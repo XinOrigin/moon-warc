@@ -13,9 +13,34 @@ pub fn dos_date_time(Int32, Int32, Int32, Int32, Int32, Int32) -> (UInt32, UInt3
 
 pub fn encode_store_zip(Array[ZipInputEntry]) -> Result[Bytes, ZipError]
 
+pub fn extract_from_lfh_window(ZipEntryMeta, Int64, BytesView, max_output_bytes? : Int32) -> Result[(Bytes, Int64), ZipError]
+
+pub fn parse_lfh_data_offset(ZipEntryMeta, BytesView) -> Result[Int64, ZipError]
+
+pub fn parse_remote_central_directory(BytesView, ZipRemoteDirPlan) -> Result[Array[ZipEntryMeta], ZipError]
+
+pub fn parse_remote_eocd(Int64, Int64, BytesView) -> Result[ZipRemoteDirPlan, ZipError]
+
+pub fn plan_entry_fetch(ZipEntryMeta, Int64, lfh_extra_slack? : Int64) -> Result[ByteRange, ZipError]
+
+pub fn plan_lfh_header_probe(ZipEntryMeta, Int64) -> Result[ByteRange, ZipError]
+
+pub fn plan_store_member_range(ZipEntryMeta, Int64, Int64, Int64) -> Result[ByteRange, ZipError]
+
+pub fn plan_tail_probe(Int64, tail_bytes? : Int64) -> Result[ByteRange, ZipError]
+
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ByteRange {
+  start : Int64
+  end_inclusive : Int64
+}
+pub fn ByteRange::length(Self) -> Int64
+pub fn ByteRange::new(Int64, Int64) -> Result[Self, ZipError]
+pub fn ByteRange::to_http_range_header(Self) -> String
+
 pub struct ZipArchive {
   // private fields
 }
@@ -58,6 +83,17 @@ pub(all) struct ZipInputEntry {
   mod_date : UInt32
 }
 pub fn ZipInputEntry::new(String, Bytes, mod_time? : UInt32, mod_date? : UInt32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ZipRemoteDirPlan {
+  total_size : Int64
+  cd_offset : Int64
+  cd_size : Int64
+  cd_upper_bound : Int64
+  entry_count : Int64
+  cd_range : ByteRange
+  cd_in_tail : Bool
+}
 
 // Type aliases
 

@@ -5,6 +5,7 @@ import {
   "XinOrigin/moon_warc/digest",
   "XinOrigin/moon_warc/header",
   "XinOrigin/moon_warc/pipeline",
+  "XinOrigin/moon_warc/corpus",
 }
 
 import {

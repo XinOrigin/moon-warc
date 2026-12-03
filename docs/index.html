@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>moon-warc v0.6.1 — 浏览器离线 WARC / .warc.gz / .wacz 归档分析台</title>
+  <title>moon-warc v0.7.0 — 浏览器离线 WARC / FineWeb AI 语料清洗 / HTTP 206 远程 .wacz 时光机</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -39,6 +39,7 @@
       background: var(--panel-2); border: 1px solid var(--border); font-size: 0.78rem; color: var(--accent);
     }
     .badge.ok { color: var(--accent-2); }
+    .badge.warn { color: var(--warn); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     button, label.btn {
       background: var(--accent); color: #081022; border: none; border-radius: 8px;
@@ -49,6 +50,7 @@
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
     }
     button:hover, label.btn:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     input[type="file"] { display: none; }
     .dropzone {
       border: 1.5px dashed var(--border); border-radius: 12px; padding: 14px 18px;
@@ -61,12 +63,17 @@
       display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 12px; margin-bottom: 18px;
     }
+    .mini-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
     }
     .card .k { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .card .v { font-size: 1.15rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
     .card .v.ok { color: var(--accent-2); }
+    .card .v.warn { color: var(--warn); }
     .card .v.err { color: var(--err); }
     .query-bar {
       display: grid; grid-template-columns: 1.2fr 1.6fr 1fr auto; gap: 10px;
@@ -75,12 +82,13 @@
     }
     @media (max-width: 860px) { .query-bar { grid-template-columns: 1fr; } }
     .field label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
-    .field input {
+    .field input, .field select {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 7px; padding: 8px 10px; font-family: var(--mono); font-size: 0.84rem;
     }
     .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; margin-bottom: 18px; }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .split-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 12px; margin-bottom: 12px; }
+    @media (max-width: 960px) { .grid, .split-2 { grid-template-columns: 1fr; } }
     .panel {
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
     }
@@ -89,7 +97,30 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .panel-head h2 { margin: 0; font-size: 0.96rem; }
+    .subpanel { padding: 14px; background: #0c1224; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px;
+      padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+    }
+    .toolbar .field { flex: 1 1 130px; min-width: 115px; }
+    .toolbar .field.wide { flex: 3 1 300px; min-width: 220px; }
+    .status-line {
+      font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; padding: 8px 11px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
+      word-break: break-word;
+    }
+    .status-line.ok { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.35); }
+    .status-line.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+    .subbox {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .subbox-head {
+      padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+      font-size: 0.82rem; font-weight: 600; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap;
+    }
     .table-wrap { max-height: 410px; overflow: auto; }
+    .table-wrap.compact { max-height: 310px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
     th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600; }
@@ -123,16 +154,18 @@
   <div class="container">
     <header>
       <div>
-        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.6.1</span></h1>
-        <p class="subtitle">纯 MoonBit 编写的离线 ISO 28500 WARC 1.0/1.1 · 多成员 <code>.warc.gz</code> · WebRecorder <code>.wacz</code> 巡检与打包工作台</p>
+        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.7.0</span></h1>
+        <p class="subtitle">纯 MoonBit 编写的 ISO 28500 WARC / 多成员 <code>.warc.gz</code> / <code>.wacz</code> 巡检、FineWeb 级 AI 语料清洗去重与 HTTP <code>206 Range</code> 远程时光机工作台</p>
         <div class="badges">
           <span class="badge ok">Uint8Array 零拷贝直传 · 零服务器上传</span>
-          <span class="badge">纯 MoonBit 32 KiB 流式 Inflate + SHA-1/256</span>
-          <span class="badge">PKWARE STORE .wacz (ReplayWeb.page 零额外 RTT)</span>
+          <span class="badge">FineWeb 级 AI 语料清洗 · SimHash + MinHash LSH 去重</span>
+          <span class="badge warn">HTTP 206 Range 远程 .wacz 时光机 (跳过大资产)</span>
+          <span class="badge">纯 MoonBit 32 KiB 流式 Inflate + PKWARE STORE .wacz</span>
         </div>
       </div>
       <div class="actions">
         <button id="btn-sample">加载样例 .warc.gz</button>
+        <button id="btn-sample-corpus" class="secondary">加载 AI 语料样例 .warc.gz</button>
         <button id="btn-sample-wacz" class="secondary">加载样例 .wacz</button>
         <label class="btn secondary" for="file-input">选择 .warc / .warc.gz / .wacz</label>
         <input id="file-input" type="file" accept=".warc,.gz,.warc.gz,.wacz,.zip" />
@@ -141,7 +174,7 @@
     </header>
 
     <div id="dropzone" class="dropzone">
-      <div id="drop-status" class="mono" style="font-size: 0.84rem;">拖拽任意 <code>.warc</code>、<code>.warc.gz</code> 或 <code>.wacz</code> 文件到此处，通过 <code>Uint8Array</code> 零拷贝在浏览器本地解析与验真。</div>
+      <div id="drop-status" class="mono" style="font-size: 0.84rem;">拖拽任意 <code>.warc</code>、<code>.warc.gz</code> 或 <code>.wacz</code> 文件到此处，通过 <code>Uint8Array</code> 零拷贝在浏览器本地解析、验真与清洗。</div>
       <div class="mono" style="font-size: 0.78rem; color: var(--muted);">Engine: <span id="engine-ver">loading...</span></div>
     </div>
 
@@ -208,6 +241,8 @@
         <button class="tab-btn" data-tab="cdx11">11 列 CDX</button>
         <button class="tab-btn" data-tab="jsonl">LLM JSONL 语料</button>
         <button class="tab-btn" data-tab="diag">ISO 28500 诊断与 Revisit</button>
+        <button class="tab-btn" data-tab="corpus">AI 语料清洗与去重 (FineWeb)</button>
+        <button class="tab-btn" data-tab="remote206">HTTP 206 远程 .wacz 时光机</button>
         <button id="btn-copy-tab" class="secondary" style="margin-left: auto; padding: 5px 10px; font-size: 0.78rem;">复制当前视图</button>
       </div>
       <pre id="tab-cdxj"></pre>
@@ -215,6 +250,150 @@
       <pre id="tab-cdx11" class="hidden"></pre>
       <pre id="tab-jsonl" class="hidden"></pre>
       <pre id="tab-diag" class="hidden"></pre>
+
+      <div id="tab-corpus" class="subpanel hidden">
+        <div class="toolbar">
+          <div class="field">
+            <label for="inp-corpus-min-chars">最小字符数 (min_chars)</label>
+            <input id="inp-corpus-min-chars" type="number" min="0" max="100000" step="10" value="80" />
+          </div>
+          <div class="field">
+            <label for="sel-corpus-dedup">去重模式 (dedup_mode)</label>
+            <select id="sel-corpus-dedup">
+              <option value="hybrid" selected>hybrid (Exact+SimHash+MinHash)</option>
+              <option value="simhash">simhash (Exact+SimHash)</option>
+              <option value="minhash">minhash (Exact+MinHash)</option>
+              <option value="exact">exact (仅精确 SHA-256)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inp-corpus-hamming">SimHash Hamming (0..6)</label>
+            <input id="inp-corpus-hamming" type="number" min="0" max="6" step="1" value="3" />
+          </div>
+          <div class="field">
+            <label for="inp-corpus-jaccard">MinHash Jaccard (0.50..0.95)</label>
+            <input id="inp-corpus-jaccard" type="number" min="0.50" max="0.95" step="0.05" value="0.80" />
+          </div>
+          <div class="field">
+            <label for="sel-corpus-lang">语种过滤 (lang)</label>
+            <select id="sel-corpus-lang">
+              <option value="all" selected>all (全部语种)</option>
+              <option value="en">en (English)</option>
+              <option value="zh">zh (中文)</option>
+              <option value="en,zh">en,zh (中英双语)</option>
+            </select>
+          </div>
+          <button id="btn-run-corpus">执行语料清洗</button>
+          <button id="btn-download-corpus" class="secondary">下载 FineWeb JSONL</button>
+        </div>
+
+        <div id="corpus-status" class="status-line mono">点击“执行语料清洗”或顶部“加载 AI 语料样例 .warc.gz”，在浏览器本地运行 FineWeb 质量评分与 SimHash/MinHash 去重。</div>
+
+        <div class="mini-stats">
+          <div class="card"><div class="k">保留文档 / Kept</div><div class="v ok mono" id="cp-kept">-</div></div>
+          <div class="card"><div class="k">精确去重 / Exact Dup</div><div class="v warn mono" id="cp-exact">-</div></div>
+          <div class="card"><div class="k">近似去重 / Near Dup</div><div class="v warn mono" id="cp-near">-</div></div>
+          <div class="card"><div class="k">低质/状态过滤 / Filtered</div><div class="v mono" id="cp-filtered">-</div></div>
+          <div class="card"><div class="k">输出字符数 / Output Chars</div><div class="v mono" id="cp-chars">-</div></div>
+        </div>
+
+        <div class="split-2">
+          <div class="subbox">
+            <div class="subbox-head">
+              <span>清洗后高质量语料文档</span>
+              <span id="cp-doc-badge" class="pill mono">0 docs</span>
+            </div>
+            <div class="table-wrap compact">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Lang</th><th>Score</th><th>SimHash</th><th>Title / URL</th></tr>
+                </thead>
+                <tbody id="corpus-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="subbox">
+            <div class="subbox-head">
+              <span id="cp-doc-title">清洗正文预览 / Clean Text</span>
+              <span id="cp-doc-meta" class="pill mono">-</span>
+            </div>
+            <pre id="cp-doc-text" style="max-height: 310px;"></pre>
+          </div>
+        </div>
+
+        <div class="subbox">
+          <div class="subbox-head">
+            <span>FineWeb JSONL 预览 (复制当前视图将复制完整 JSONL)</span>
+            <span id="cp-jsonl-meta" class="mono" style="color: var(--muted)">0 lines</span>
+          </div>
+          <pre id="cp-jsonl-preview" style="max-height: 220px;"></pre>
+        </div>
+      </div>
+
+      <div id="tab-remote206" class="subpanel hidden">
+        <div class="toolbar">
+          <div class="field wide">
+            <label for="inp-remote-url">远端 .wacz URL (需支持同源/CORS 与 HTTP Range: bytes=s-e)</label>
+            <input id="inp-remote-url" value="./sample-timemachine.wacz" placeholder="./sample-timemachine.wacz 或 https://..." />
+          </div>
+          <button id="btn-remote-live">真实 HTTP 206 远程拉取</button>
+          <button id="btn-remote-sim" class="secondary">离线 206 仿真演示</button>
+        </div>
+
+        <div id="tm-status" class="status-line mono">就绪：点击“真实 HTTP 206 远程拉取”对同源/CORS .wacz 发起真实分片请求，或点击“离线 206 仿真演示”体验完整多 RTT 跳过 48 KiB 资产的带宽节省效果。</div>
+
+        <div class="mini-stats">
+          <div class="card"><div class="k">远端归档总大小 / Total</div><div class="v mono" id="tm-total">-</div></div>
+          <div class="card"><div class="k">累计仅拉取 / Fetched</div><div class="v mono" id="tm-fetched">-</div></div>
+          <div class="card"><div class="k">节省带宽 % / Saved</div><div class="v ok mono" id="tm-saved">-</div></div>
+          <div class="card"><div class="k">HTTP 206 请求数 / RTT</div><div class="v mono" id="tm-reqs">-</div></div>
+        </div>
+
+        <div class="split-2">
+          <div class="subbox">
+            <div class="subbox-head">
+              <span>远端 CDXJ 快照索引 (点击任意行按需 206 回放)</span>
+              <span id="tm-snap-badge" class="pill mono">0 captures</span>
+            </div>
+            <div class="table-wrap compact">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Timestamp</th><th>Status / MIME</th><th>Member Bytes</th><th>URL</th></tr>
+                </thead>
+                <tbody id="tm-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="subbox">
+            <div class="subbox-head">
+              <span id="tm-replay-title">单条快照 206 回放详情</span>
+              <span id="tm-replay-badge" class="pill mono">-</span>
+            </div>
+            <pre id="tm-replay-headers" style="max-height: 120px; border-bottom: 1px solid var(--border);"></pre>
+            <pre id="tm-replay-text" style="max-height: 190px;"></pre>
+          </div>
+        </div>
+
+        <div id="tm-iframe-wrap" class="subbox hidden" style="margin-bottom: 12px;">
+          <div class="subbox-head">
+            <span>安全沙箱 HTML 快照预览 (<code>sandbox=""</code> 禁用脚本/同源/表单/跳转)</span>
+            <span id="tm-iframe-url" class="mono" style="color: var(--muted)">-</span>
+          </div>
+          <div style="padding: 10px; background: #090e1c;">
+            <iframe id="tm-iframe" sandbox="" title="Sandboxed WACZ HTML Snapshot Preview" style="width:100%;height:260px;background:#fff;border:1px solid var(--border);border-radius:8px;"></iframe>
+          </div>
+        </div>
+
+        <div class="subbox">
+          <div class="subbox-head">
+            <span>HTTP 206 Range 实时请求轨迹 (Trace Log · 复制当前视图将复制此日志)</span>
+            <span id="tm-trace-badge" class="mono" style="color: var(--muted)">0 events</span>
+          </div>
+          <pre id="tm-trace" style="max-height: 220px;"></pre>
+        </div>
+      </div>
     </div>
 
     <footer>
@@ -237,10 +416,43 @@
         return;
       }
 
+      const ALL_TABS = ["cdxj", "wacz", "cdx11", "jsonl", "diag", "corpus", "remote206"];
+      const PRE_TABS = ["cdxj", "wacz", "cdx11", "jsonl", "diag"];
+
       let currentBytes = null;
       let currentFilename = "sample-crawl-2026.warc.gz";
       let lastResult = null;
+      let lastCorpusResult = null;
       let activeTab = "cdxj";
+
+      let remoteSessionId = null;
+      let remoteMode = null; // "live" | "sim"
+      let remoteUrl = "";
+      let remoteSimBytes = null;
+      let remoteEntries = [];
+      let remoteTraceLines = [];
+      let remoteOpSeq = 0;
+
+      function formatBytes(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num) || num < 0) return "-";
+        return num.toLocaleString("en-US") + " B";
+      }
+
+      function activateTab(tabName) {
+        if (!ALL_TABS.includes(tabName)) return;
+        activeTab = tabName;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === activeTab);
+        });
+        ALL_TABS.forEach((id) => {
+          const el = document.getElementById("tab-" + id);
+          if (el) el.classList.toggle("hidden", id !== activeTab);
+        });
+        if (activeTab === "corpus" && currentBytes && !lastCorpusResult) {
+          runCorpusClean();
+        }
+      }
 
       function resetDetailPane() {
         document.getElementById("detail-title").textContent = "记录详情 / Record Inspector";
@@ -249,6 +461,22 @@
         document.getElementById("dt-pdig").textContent = "-";
         document.getElementById("dt-headers").textContent = "";
         document.getElementById("dt-body").textContent = "";
+      }
+
+      function clearCorpusView() {
+        lastCorpusResult = null;
+        document.getElementById("cp-kept").textContent = "-";
+        document.getElementById("cp-exact").textContent = "-";
+        document.getElementById("cp-near").textContent = "-";
+        document.getElementById("cp-filtered").textContent = "-";
+        document.getElementById("cp-chars").textContent = "-";
+        document.getElementById("cp-doc-badge").textContent = "0 docs";
+        document.getElementById("corpus-tbody").replaceChildren();
+        document.getElementById("cp-doc-title").textContent = "清洗正文预览 / Clean Text";
+        document.getElementById("cp-doc-meta").textContent = "-";
+        document.getElementById("cp-doc-text").textContent = "";
+        document.getElementById("cp-jsonl-meta").textContent = "0 lines";
+        document.getElementById("cp-jsonl-preview").textContent = "";
       }
 
       function clearInspectionView() {
@@ -262,9 +490,10 @@
         document.getElementById("st-size").textContent = "-";
         document.getElementById("st-count").textContent = "-";
         document.getElementById("st-cdxj").textContent = "-";
-        ["cdxj", "wacz", "cdx11", "jsonl", "diag"].forEach((id) => {
+        PRE_TABS.forEach((id) => {
           document.getElementById("tab-" + id).textContent = "";
         });
+        clearCorpusView();
       }
 
       function selectRecord(idx) {
@@ -279,6 +508,139 @@
         document.getElementById("dt-pdig").textContent = r.payload_digest || "-";
         document.getElementById("dt-headers").textContent = r.headers_text || "";
         document.getElementById("dt-body").textContent = r.body_preview || "(empty payload)";
+      }
+
+      function selectCorpusDoc(idx) {
+        if (!lastCorpusResult || !lastCorpusResult.documents[idx]) return;
+        const doc = lastCorpusResult.documents[idx];
+        document.querySelectorAll("#corpus-tbody tr").forEach((tr) => {
+          tr.classList.toggle("active", Number(tr.dataset.idx) === idx);
+        });
+        document.getElementById("cp-doc-title").textContent = doc.title || doc.url || `Doc #${idx + 1}`;
+        const scoreStr = typeof doc.quality_score === "number" ? doc.quality_score.toFixed(3) : "-";
+        const alphaStr = typeof doc.alpha_ratio === "number" ? (doc.alpha_ratio * 100).toFixed(0) + "%" : "-";
+        document.getElementById("cp-doc-meta").textContent =
+          `${doc.language} · score=${scoreStr} · alpha=${alphaStr} · ${doc.char_count} chars / ${doc.word_count} tok`;
+        document.getElementById("cp-doc-text").textContent =
+          `URL: ${doc.url}\nSURT: ${doc.surt}\nDate: ${doc.date}\nSHA-256: ${doc.content_sha256}\nSimHash64: ${doc.simhash}\n\n${doc.text}`;
+      }
+
+      function runCorpusClean() {
+        const statusEl = document.getElementById("corpus-status");
+        if (!api || typeof api.buildCorpusBytes !== "function") {
+          statusEl.textContent = "错误: 当前 moon_warc_web.js 未导出 buildCorpusBytes。";
+          statusEl.className = "status-line mono err";
+          return;
+        }
+        if (!currentBytes) {
+          statusEl.textContent = "请先加载 .warc / .warc.gz / .wacz 文件或点击顶部样例按钮。";
+          statusEl.className = "status-line mono";
+          return;
+        }
+        const minCharsRaw = Number.parseInt(document.getElementById("inp-corpus-min-chars").value, 10);
+        const minChars = Number.isFinite(minCharsRaw) && minCharsRaw >= 0 ? minCharsRaw : 80;
+        const hammingRaw = Number.parseInt(document.getElementById("inp-corpus-hamming").value, 10);
+        const hamming = Number.isFinite(hammingRaw) ? Math.min(6, Math.max(0, hammingRaw)) : 3;
+        const jaccardRaw = Number.parseFloat(document.getElementById("inp-corpus-jaccard").value);
+        const jaccard = Number.isFinite(jaccardRaw) ? Math.min(0.95, Math.max(0.5, jaccardRaw)) : 0.8;
+        const langFilter = document.getElementById("sel-corpus-lang").value || "all";
+        const dedupMode = document.getElementById("sel-corpus-dedup").value || "hybrid";
+
+        let res;
+        try {
+          res = JSON.parse(
+            api.buildCorpusBytes(currentBytes, minChars, hamming, jaccard, langFilter, dedupMode)
+          );
+        } catch (err) {
+          clearCorpusView();
+          statusEl.textContent = "语料清洗异常: " + (err && err.message ? err.message : String(err));
+          statusEl.className = "status-line mono err";
+          return;
+        }
+        if (!res.ok) {
+          clearCorpusView();
+          statusEl.textContent = "语料清洗失败: " + (res.error || "Unknown error");
+          statusEl.className = "status-line mono err";
+          return;
+        }
+
+        lastCorpusResult = res;
+        const st = res.stats || {};
+        const filteredTotal =
+          (st.dropped_non_html || 0) +
+          (st.dropped_http_status || 0) +
+          (st.dropped_too_short || 0) +
+          (st.dropped_low_quality || 0) +
+          (st.dropped_language || 0);
+
+        document.getElementById("cp-kept").textContent = `${st.kept_documents || 0} / ${st.total_records || 0}`;
+        document.getElementById("cp-exact").textContent = String(st.dropped_exact_dup || 0);
+        document.getElementById("cp-near").textContent = String(st.dropped_near_dup || 0);
+        document.getElementById("cp-filtered").textContent =
+          `${filteredTotal} (低质:${st.dropped_low_quality || 0} 状态:${st.dropped_http_status || 0} 短:${st.dropped_too_short || 0} 语种:${st.dropped_language || 0} 非HTML:${st.dropped_non_html || 0})`;
+        document.getElementById("cp-chars").textContent =
+          `${Number(st.total_output_chars || 0).toLocaleString("en-US")} chars`;
+
+        statusEl.textContent =
+          `清洗完成 (${currentFilename}) · 模式=${dedupMode} · min_chars=${minChars} · Hamming<=${hamming} · Jaccard>=${jaccard.toFixed(2)} · 语种=${langFilter} -> 保留 ${st.kept_documents || 0} 篇高质量文档`;
+        statusEl.className = "status-line mono ok";
+
+        const docs = Array.isArray(res.documents) ? res.documents : [];
+        document.getElementById("cp-doc-badge").textContent = `${docs.length} docs`;
+        const tbody = document.getElementById("corpus-tbody");
+        tbody.replaceChildren();
+        docs.forEach((doc, idx) => {
+          const tr = document.createElement("tr");
+          tr.className = "clickable";
+          tr.dataset.idx = String(idx);
+
+          const tdIdx = document.createElement("td");
+          tdIdx.className = "mono";
+          tdIdx.textContent = String(idx + 1);
+
+          const tdLang = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill mono";
+          pill.textContent = String(doc.language || "-");
+          tdLang.appendChild(pill);
+
+          const tdScore = document.createElement("td");
+          tdScore.className = "mono";
+          tdScore.textContent = typeof doc.quality_score === "number" ? doc.quality_score.toFixed(3) : "-";
+
+          const tdHash = document.createElement("td");
+          tdHash.className = "mono";
+          tdHash.textContent = String(doc.simhash || "-").slice(0, 12);
+
+          const tdTitle = document.createElement("td");
+          const titleDiv = document.createElement("div");
+          titleDiv.style.fontWeight = "600";
+          titleDiv.textContent = doc.title || "(untitled)";
+          const urlDiv = document.createElement("div");
+          urlDiv.className = "mono";
+          urlDiv.style.fontSize = "0.74rem";
+          urlDiv.style.color = "var(--muted)";
+          urlDiv.style.wordBreak = "break-all";
+          urlDiv.textContent = String(doc.url || "");
+          tdTitle.append(titleDiv, urlDiv);
+
+          tr.append(tdIdx, tdLang, tdScore, tdHash, tdTitle);
+          tr.addEventListener("click", () => selectCorpusDoc(idx));
+          tbody.appendChild(tr);
+        });
+
+        if (docs.length > 0) {
+          selectCorpusDoc(0);
+        } else {
+          document.getElementById("cp-doc-title").textContent = "清洗正文预览 / Clean Text";
+          document.getElementById("cp-doc-meta").textContent = "0 docs";
+          document.getElementById("cp-doc-text").textContent = "(当前过滤条件下无保留文档，可尝试调低 min_chars 或切换语种过滤为 all)";
+        }
+
+        const jsonlText = res.jsonl || "";
+        const lineCount = jsonlText.trim() ? jsonlText.trim().split("\n").length : 0;
+        document.getElementById("cp-jsonl-meta").textContent = `${lineCount} lines · ${jsonlText.length.toLocaleString("en-US")} chars`;
+        document.getElementById("cp-jsonl-preview").textContent = jsonlText || "(empty JSONL)";
       }
 
       function runInspect() {
@@ -306,6 +668,7 @@
           return;
         }
         lastResult = res;
+        lastCorpusResult = null;
         document.getElementById("engine-ver").textContent = "moon-warc v" + res.version + " (Uint8Array zero-copy)";
         const waczNote = res.is_wacz ? ` · WACZ Range 验真 ${res.wacz_range_verified} 条` : "";
         document.getElementById("drop-status").textContent = `当前文件: ${currentFilename} (${res.input_bytes} bytes)${waczNote} — 本地零拷贝解析与验真完成`;
@@ -426,6 +789,357 @@
           });
         }
         document.getElementById("tab-diag").textContent = diagLines.join("\n");
+
+        if (activeTab === "corpus") {
+          runCorpusClean();
+        }
+      }
+
+      // === Tab 7: HTTP 206 Remote .wacz Time Machine ===
+      function closeRemoteSession() {
+        if (remoteSessionId !== null && typeof api.remoteWaczClose === "function") {
+          try { api.remoteWaczClose(remoteSessionId); } catch (_e) {}
+          remoteSessionId = null;
+        }
+      }
+
+      function clearRemoteIframe() {
+        const wrap = document.getElementById("tm-iframe-wrap");
+        const iframe = document.getElementById("tm-iframe");
+        wrap.classList.add("hidden");
+        iframe.removeAttribute("srcdoc");
+        document.getElementById("tm-iframe-url").textContent = "-";
+      }
+
+      function appendTrace(line) {
+        remoteTraceLines.push(line);
+        document.getElementById("tm-trace").textContent = remoteTraceLines.join("\n");
+        document.getElementById("tm-trace-badge").textContent = `${remoteTraceLines.length} events`;
+      }
+
+      function updateRemoteKpis(stats) {
+        if (!stats) return;
+        document.getElementById("tm-total").textContent = formatBytes(stats.total_archive_bytes);
+        document.getElementById("tm-fetched").textContent = formatBytes(stats.fetched_bytes);
+        const saved = typeof stats.bandwidth_saved_pct === "number" ? stats.bandwidth_saved_pct : 0;
+        const savedEl = document.getElementById("tm-saved");
+        savedEl.textContent = `${saved.toFixed(1)}%`;
+        savedEl.className = "v mono " + (saved >= 50 ? "ok" : "warn");
+        document.getElementById("tm-reqs").textContent = `${stats.request_count || 0} reqs / ${stats.round_trips || 0} RTT`;
+      }
+
+      function resetRemoteView() {
+        remoteEntries = [];
+        remoteTraceLines = [];
+        document.getElementById("tm-total").textContent = "-";
+        document.getElementById("tm-fetched").textContent = "-";
+        document.getElementById("tm-saved").textContent = "-";
+        document.getElementById("tm-reqs").textContent = "-";
+        document.getElementById("tm-snap-badge").textContent = "0 captures";
+        document.getElementById("tm-tbody").replaceChildren();
+        document.getElementById("tm-replay-title").textContent = "单条快照 206 回放详情";
+        document.getElementById("tm-replay-badge").textContent = "-";
+        document.getElementById("tm-replay-headers").textContent = "";
+        document.getElementById("tm-replay-text").textContent = "";
+        document.getElementById("tm-trace").textContent = "";
+        document.getElementById("tm-trace-badge").textContent = "0 events";
+        clearRemoteIframe();
+      }
+
+      async function probeLiveTotalSize(url) {
+        try {
+          const t0 = performance.now();
+          const headResp = await fetch(url, { method: "HEAD", cache: "no-store" });
+          const dt = (performance.now() - t0).toFixed(1);
+          const clHeader = headResp.headers.get("Content-Length");
+          const ceHeader = headResp.headers.get("Content-Encoding");
+          if (headResp.ok && clHeader && !ceHeader) {
+            const parsed = Number.parseInt(clHeader.trim(), 10);
+            if (Number.isFinite(parsed) && parsed >= 22) {
+              appendTrace(`[LIVE] HEAD ${headResp.status} (${dt} ms) -> Content-Length: ${parsed} B`);
+              return parsed;
+            }
+          }
+          appendTrace(`[LIVE] HEAD ${headResp.status} (${dt} ms) lacked raw Content-Length; probing Range: bytes=0-0`);
+        } catch (_headErr) {
+          appendTrace("[LIVE] HEAD probe unavailable; falling back to GET Range: bytes=0-0");
+        }
+
+        const t1 = performance.now();
+        const probeResp = await fetch(url, {
+          method: "GET",
+          headers: { Range: "bytes=0-0" },
+          cache: "no-store",
+        });
+        const dt1 = (performance.now() - t1).toFixed(1);
+        const contentRange = probeResp.headers.get("Content-Range") || "";
+        const m = contentRange.match(/\/(\d+)\s*$/);
+        if (probeResp.status === 206 && m) {
+          const total = Number.parseInt(m[1], 10);
+          if (Number.isFinite(total) && total >= 22) {
+            appendTrace(`[LIVE] GET Range: bytes=0-0 -> HTTP 206 (${dt1} ms) Content-Range: ${contentRange}`);
+            return total;
+          }
+        }
+        if (probeResp.ok) {
+          const cl = probeResp.headers.get("Content-Length");
+          if (cl) {
+            const total = Number.parseInt(cl.trim(), 10);
+            if (Number.isFinite(total) && total >= 22) {
+              appendTrace(`[LIVE] GET Range: bytes=0-0 -> HTTP ${probeResp.status} (${dt1} ms) Content-Length: ${total} B`);
+              return total;
+            }
+          }
+        }
+        throw new Error(`无法探测远端文件大小 (HTTP ${probeResp.status}, Content-Range="${contentRange || "-"}")`);
+      }
+
+      async function fetchLiveRange(url, req) {
+        const t0 = performance.now();
+        const resp = await fetch(url, {
+          method: "GET",
+          headers: { Range: req.range_header },
+          cache: "no-store",
+        });
+        const dt = (performance.now() - t0).toFixed(1);
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        const expectedLen = Number(req.length);
+        if (resp.status === 206) {
+          appendTrace(`[LIVE] HTTP 206 Partial Content | ${req.range_header} (${buf.length} B, ${dt} ms) | tag=${req.tag} | ${req.purpose}`);
+          if (buf.length !== expectedLen) {
+            throw new Error(`HTTP 206 长度不匹配 (${req.tag}): 期望 ${expectedLen} B, 实际 ${buf.length} B`);
+          }
+          return buf;
+        }
+        if (resp.status === 200 && buf.length >= Number(req.end_inclusive) + 1) {
+          const start = Number(req.start);
+          const endExcl = Number(req.end_inclusive) + 1;
+          appendTrace(`[LIVE] HTTP 200 OK (服务端忽略 Range，本地截取 ${req.range_header}, ${dt} ms) | tag=${req.tag}`);
+          return buf.subarray(start, endExcl);
+        }
+        throw new Error(`HTTP ${resp.status} ${resp.statusText || ""} (${req.range_header}, tag=${req.tag})`);
+      }
+
+      function sliceSimRange(buf, req) {
+        const start = Number(req.start);
+        const endExcl = Number(req.end_inclusive) + 1;
+        if (!buf || start < 0 || endExcl > buf.length || endExcl < start) {
+          throw new Error(`离线 206 切片越界: ${req.range_header}`);
+        }
+        const slice = buf.subarray(start, endExcl);
+        appendTrace(`[SIM 206] HTTP 206 Partial Content (local slice) | ${req.range_header} (${slice.length} B) | tag=${req.tag} | ${req.purpose}`);
+        return slice;
+      }
+
+      async function replayRemoteEntry(entry, rowIdx) {
+        if (remoteSessionId === null) return;
+        const mySeq = ++remoteOpSeq;
+        const statusEl = document.getElementById("tm-status");
+        document.querySelectorAll("#tm-tbody tr").forEach((tr) => {
+          tr.classList.toggle("active", Number(tr.dataset.idx) === rowIdx);
+        });
+        try {
+          const plan = JSON.parse(
+            api.remoteWaczRequestReplay(remoteSessionId, entry.url, entry.timestamp)
+          );
+          if (!plan.ok || !plan.request) {
+            throw new Error(plan.error || "remoteWaczRequestReplay failed");
+          }
+          const req = plan.request;
+          const chunk =
+            remoteMode === "live"
+              ? await fetchLiveRange(remoteUrl, req)
+              : sliceSimRange(remoteSimBytes, req);
+          if (mySeq !== remoteOpSeq || remoteSessionId === null) return;
+
+          const replay = JSON.parse(api.remoteWaczSupplyReplay(remoteSessionId, chunk));
+          if (!replay.ok) {
+            throw new Error(replay.error || "remoteWaczSupplyReplay failed");
+          }
+          updateRemoteKpis(replay.stats);
+          document.getElementById("tm-replay-title").textContent =
+            `${replay.html_title || entry.url} @ ${entry.timestamp}`;
+          document.getElementById("tm-replay-badge").textContent =
+            `${replay.http_status || replay.warc_type} · ${replay.mime || "-"} · ${replay.range.range_header} (${replay.range.length} B)`;
+          document.getElementById("tm-replay-headers").textContent =
+            (replay.http_headers_text ? replay.http_headers_text + "\n\n" : "") +
+            "=== WARC Header ===\n" +
+            (replay.warc_headers_text || "");
+          document.getElementById("tm-replay-text").textContent =
+            replay.cleaned_text || replay.body_text || "(empty body)";
+
+          const mimeLower = String(replay.mime || "").toLowerCase();
+          if (mimeLower.includes("html") && typeof replay.body_text === "string" && replay.body_text.length > 0) {
+            const wrap = document.getElementById("tm-iframe-wrap");
+            const iframe = document.getElementById("tm-iframe");
+            iframe.srcdoc = replay.body_text;
+            document.getElementById("tm-iframe-url").textContent = `${entry.url} @ ${entry.timestamp}`;
+            wrap.classList.remove("hidden");
+          } else {
+            clearRemoteIframe();
+          }
+
+          statusEl.textContent =
+            `[${remoteMode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 已按需回放 ${entry.url} @ ${entry.timestamp} (仅传输 ${replay.range.length} B，累计节省 ${replay.stats.bandwidth_saved_pct.toFixed(1)}% 带宽)`;
+          statusEl.className = "status-line mono ok";
+        } catch (err) {
+          if (mySeq !== remoteOpSeq) return;
+          statusEl.textContent = "单条快照 206 回放失败: " + (err && err.message ? err.message : String(err));
+          statusEl.className = "status-line mono err";
+        }
+      }
+
+      async function startRemoteSession(mode) {
+        const statusEl = document.getElementById("tm-status");
+        if (!api || typeof api.remoteWaczCreate !== "function") {
+          statusEl.textContent = "错误: 当前 moon_warc_web.js 未导出 HTTP 206 远程会话接口。";
+          statusEl.className = "status-line mono err";
+          return;
+        }
+        const mySeq = ++remoteOpSeq;
+        closeRemoteSession();
+        resetRemoteView();
+        remoteMode = mode;
+
+        try {
+          let totalSize = 0;
+          let sourceLabel = "";
+          if (mode === "live") {
+            const url = (document.getElementById("inp-remote-url").value || "").trim();
+            if (!url) {
+              throw new Error("请输入远端 .wacz URL（例如 ./sample-timemachine.wacz）");
+            }
+            remoteUrl = url;
+            remoteSimBytes = null;
+            sourceLabel = url;
+            statusEl.textContent = `[LIVE HTTP 206] 正在探测远端归档体积: ${url} ...`;
+            statusEl.className = "status-line mono";
+            totalSize = await probeLiveTotalSize(url);
+            if (mySeq !== remoteOpSeq) return;
+          } else {
+            const currentIsWacz =
+              lastResult &&
+              lastResult.is_wacz &&
+              currentBytes &&
+              currentBytes.length >= 4 &&
+              currentBytes[0] === 0x50 &&
+              currentBytes[1] === 0x4b &&
+              currentBytes[2] === 0x03 &&
+              currentBytes[3] === 0x04;
+            remoteSimBytes = currentIsWacz ? currentBytes : api.sampleTimeMachineWaczBytes();
+            remoteUrl = "";
+            sourceLabel = currentIsWacz ? `${currentFilename} (当前已加载 .wacz)` : "sample-timemachine.wacz (内置 48 KiB 资产样例)";
+            if (!remoteSimBytes || remoteSimBytes.length < 22) {
+              throw new Error("无法构建离线 206 仿真样例 .wacz");
+            }
+            totalSize = remoteSimBytes.length;
+            appendTrace(`[SIM 206] Virtual HEAD -> total_size=${totalSize} B (${sourceLabel})`);
+          }
+
+          let step = JSON.parse(api.remoteWaczCreate(String(totalSize), 0));
+          if (!step.ok) {
+            throw new Error(step.error || "remoteWaczCreate failed");
+          }
+          remoteSessionId = step.session_id;
+          updateRemoteKpis(step.stats);
+
+          let rttGuard = 0;
+          while (step.step === "NeedRanges" && rttGuard < 16) {
+            rttGuard += 1;
+            const reqs = Array.isArray(step.requests) ? step.requests : [];
+            if (reqs.length === 0) {
+              throw new Error("Sans-IO 状态机返回空的 NeedRanges 请求批次");
+            }
+            let chunks;
+            if (mode === "live") {
+              chunks = await Promise.all(reqs.map((req) => fetchLiveRange(remoteUrl, req)));
+              if (mySeq !== remoteOpSeq) return;
+            } else {
+              chunks = reqs.map((req) => sliceSimRange(remoteSimBytes, req));
+            }
+            for (let i = 0; i < reqs.length; i++) {
+              step = JSON.parse(
+                api.remoteWaczSupplyRange(remoteSessionId, reqs[i].tag, String(reqs[i].start), chunks[i])
+              );
+              if (!step.ok) {
+                throw new Error(step.error || "remoteWaczSupplyRange failed");
+              }
+            }
+            updateRemoteKpis(step.stats);
+          }
+
+          if (step.step !== "IndexReady") {
+            throw new Error(`未到达 IndexReady 状态 (step=${step.step || "unknown"})`);
+          }
+
+          remoteEntries = Array.isArray(step.cdxj_entries) ? step.cdxj_entries : [];
+          updateRemoteKpis(step.stats);
+          document.getElementById("tm-snap-badge").textContent =
+            `${remoteEntries.length} captures · WACZ ${step.wacz_version || "1.1.1"}`;
+
+          const tbody = document.getElementById("tm-tbody");
+          tbody.replaceChildren();
+          remoteEntries.forEach((entry, idx) => {
+            const tr = document.createElement("tr");
+            tr.className = "clickable";
+            tr.dataset.idx = String(idx);
+
+            const tdIdx = document.createElement("td");
+            tdIdx.className = "mono";
+            tdIdx.textContent = String(idx + 1);
+
+            const tdTs = document.createElement("td");
+            tdTs.className = "mono";
+            tdTs.textContent = String(entry.timestamp || "-");
+
+            const tdStatus = document.createElement("td");
+            const pill = document.createElement("span");
+            pill.className = "pill mono";
+            pill.textContent = (entry.status ? `${entry.status} ` : "") + (entry.mime || entry.warc_type || "-");
+            tdStatus.appendChild(pill);
+
+            const tdLen = document.createElement("td");
+            tdLen.className = "mono";
+            tdLen.textContent = formatBytes(entry.length);
+
+            const tdUrl = document.createElement("td");
+            tdUrl.className = "mono";
+            tdUrl.style.wordBreak = "break-all";
+            tdUrl.textContent = String(entry.url || "-");
+
+            tr.append(tdIdx, tdTs, tdStatus, tdLen, tdUrl);
+            tr.addEventListener("click", () => replayRemoteEntry(entry, idx));
+            tbody.appendChild(tr);
+          });
+
+          appendTrace(
+            `[READY] WACZ ${step.wacz_version} "${step.title || "-"}" verified (${step.entry_count} ZIP entries, ${remoteEntries.length} CDXJ captures, ${(step.pages || []).length} pages) | fetched ${step.stats.fetched_bytes}/${step.stats.total_archive_bytes} B (${step.stats.bandwidth_saved_pct.toFixed(1)}% saved)`
+          );
+          statusEl.textContent =
+            `[${mode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 索引已就绪 (${sourceLabel}) · 累计仅拉取 ${formatBytes(step.stats.fetched_bytes)} / ${formatBytes(step.stats.total_archive_bytes)} (节省 ${step.stats.bandwidth_saved_pct.toFixed(1)}%)`;
+          statusEl.className = "status-line mono ok";
+
+          // Auto-replay the newest HTML capture so user sees instant 206 replay + sandboxed preview
+          let pickIdx = -1;
+          for (let i = remoteEntries.length - 1; i >= 0; i--) {
+            if (String(remoteEntries[i].mime || "").toLowerCase().includes("html")) {
+              pickIdx = i;
+              break;
+            }
+          }
+          if (pickIdx < 0 && remoteEntries.length > 0) pickIdx = 0;
+          if (pickIdx >= 0) {
+            await replayRemoteEntry(remoteEntries[pickIdx], pickIdx);
+          }
+        } catch (err) {
+          if (mySeq !== remoteOpSeq) return;
+          closeRemoteSession();
+          const detail = err && err.message ? err.message : String(err);
+          const hint = mode === "live" ? "（若通过 file:// 打开或远端未开放 CORS/Range，请改点“离线 206 仿真演示”）" : "";
+          statusEl.textContent = `HTTP 206 时光机失败: ${detail}${hint}`;
+          statusEl.className = "status-line mono err";
+          appendTrace(`[ERROR] ${detail}`);
+        }
       }
 
       function loadFile(file) {
@@ -448,17 +1162,69 @@
       document.getElementById("btn-sample").addEventListener("click", () => {
         currentBytes = api.sampleWarcGzBytes();
         currentFilename = "sample-crawl-2026.warc.gz";
+        document.getElementById("inp-prefix").value = "org,example)";
+        document.getElementById("inp-closest-url").value = "https://example.org/index.html";
+        document.getElementById("inp-closest-ts").value = "20261125121000";
         runInspect();
+      });
+
+      document.getElementById("btn-sample-corpus").addEventListener("click", () => {
+        if (typeof api.sampleCorpusWarcGzBytes !== "function") {
+          document.getElementById("drop-status").textContent = "错误: 当前 moon_warc_web.js 未导出 sampleCorpusWarcGzBytes。";
+          return;
+        }
+        currentBytes = api.sampleCorpusWarcGzBytes();
+        currentFilename = "sample-corpus-2026.warc.gz";
+        document.getElementById("inp-prefix").value = "";
+        document.getElementById("inp-closest-url").value = "https://docs.example.org/articles/moonbit-warc-guide.html";
+        document.getElementById("inp-closest-ts").value = "20261201081000";
+        runInspect();
+        activateTab("corpus");
+        if (!lastCorpusResult) {
+          runCorpusClean();
+        }
       });
 
       document.getElementById("btn-sample-wacz").addEventListener("click", () => {
         currentBytes = api.sampleWaczBytes();
         currentFilename = "sample-crawl-2026.wacz";
+        document.getElementById("inp-prefix").value = "org,example)";
+        document.getElementById("inp-closest-url").value = "https://example.org/index.html";
+        document.getElementById("inp-closest-ts").value = "20261125121000";
         runInspect();
       });
 
       document.getElementById("btn-query").addEventListener("click", runInspect);
       document.getElementById("file-input").addEventListener("change", (e) => loadFile(e.target.files[0]));
+
+      document.getElementById("btn-run-corpus").addEventListener("click", runCorpusClean);
+
+      document.getElementById("btn-download-corpus").addEventListener("click", () => {
+        if (!lastCorpusResult && currentBytes) {
+          runCorpusClean();
+        }
+        if (!lastCorpusResult || !lastCorpusResult.jsonl) {
+          const statusEl = document.getElementById("corpus-status");
+          statusEl.textContent = "当前无可供下载的 FineWeb JSONL 语料（请先执行语料清洗）。";
+          statusEl.className = "status-line mono err";
+          return;
+        }
+        const baseName = currentFilename.replace(/^.*[/\\]/, "").replace(/\.(warc\.gz|warc|wacz)$/i, "") || "corpus";
+        const outName = baseName + ".fineweb.jsonl";
+        const blob = new Blob([lastCorpusResult.jsonl], { type: "application/x-ndjson;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = outName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        const statusEl = document.getElementById("corpus-status");
+        statusEl.textContent = `已导出 FineWeb JSONL: ${outName} (${lastCorpusResult.jsonl.length} chars)`;
+        statusEl.className = "status-line mono ok";
+      });
+
+      document.getElementById("btn-remote-live").addEventListener("click", () => startRemoteSession("live"));
+      document.getElementById("btn-remote-sim").addEventListener("click", () => startRemoteSession("sim"));
 
       document.getElementById("btn-export-wacz").addEventListener("click", () => {
         if (!api || !currentBytes) {
@@ -500,19 +1266,24 @@
       });
 
       document.querySelectorAll(".tab-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          activeTab = btn.dataset.tab;
-          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-          ["cdxj", "wacz", "cdx11", "jsonl", "diag"].forEach((id) => {
-            document.getElementById("tab-" + id).classList.toggle("hidden", id !== activeTab);
-          });
-        });
+        btn.addEventListener("click", () => activateTab(btn.dataset.tab));
       });
 
       document.getElementById("btn-copy-tab").addEventListener("click", () => {
-        const txt = document.getElementById("tab-" + activeTab).textContent || "";
-        navigator.clipboard?.writeText(txt);
+        let txt = "";
+        if (activeTab === "corpus") {
+          txt = (lastCorpusResult && lastCorpusResult.jsonl) || document.getElementById("cp-jsonl-preview").textContent || "";
+        } else if (activeTab === "remote206") {
+          txt = remoteTraceLines.join("\n");
+        } else {
+          txt = document.getElementById("tab-" + activeTab).textContent || "";
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(txt).catch(() => {});
+        }
       });
+
+      window.addEventListener("beforeunload", closeRemoteSession);
 
       // Boot immediately with built-in multi-member .warc.gz sample via zero-copy Uint8Array
       currentBytes = api.sampleWarcGzBytes();

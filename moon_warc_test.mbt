@@ -1,6 +1,6 @@
 ///|
 test "root facade sample_archive_bytes parses, validates, indexes, resolves revisits, and round-trips" {
-  assert_eq(@moon_warc.library_version(), "0.6.1")
+  assert_eq(@moon_warc.library_version(), "0.7.0")
   let raw = @moon_warc.sample_archive_bytes()
   let records = match @moon_warc.parse_archive(raw) {
     Ok(recs) => recs
@@ -376,4 +376,151 @@ test "root facade enforces ReaderLimits, rejects corrupt/truncated .warc.gz, and
   )
   assert_eq(ex.length(), 2)
   assert_eq(ex[0].header.version, @header.Warc1_0)
+}
+
+///|
+test "root facade build_corpus, export_corpus_jsonl, and SimHash/MinHash dedup on sample_corpus_warc_bytes" {
+  let raw = @moon_warc.sample_corpus_warc_bytes()
+  let records = match @moon_warc.parse_archive(raw) {
+    Ok(recs) => recs
+    Err(_) => fail("parse_archive failed on sample_corpus_warc_bytes")
+  }
+  assert_eq(records.length(), 7)
+
+  let result = @moon_warc.build_corpus(records)
+  assert_eq(result.stats.total_records, 7)
+  assert_eq(result.stats.kept_documents, 2)
+  assert_eq(result.stats.dropped_exact_dup, 1)
+  assert_eq(result.stats.dropped_near_dup, 1)
+  assert_eq(result.stats.dropped_low_quality, 1)
+  assert_eq(result.stats.dropped_http_status, 1)
+  assert_eq(result.stats.dropped_non_html, 1)
+
+  let pipe = @moon_warc.new_corpus_pipeline()
+  for rec in records {
+    ignore(pipe.feed_record(rec))
+  }
+  assert_eq(pipe.finish(), result)
+
+  let jsonl = @moon_warc.export_corpus_jsonl(result)
+  assert_true(jsonl.has_suffix("\n"))
+  assert_true(jsonl.contains("\"language\":\"en\""))
+  assert_true(jsonl.contains("\"language\":\"zh\""))
+  assert_false(jsonl.contains("\\/"))
+  let mut line_count = 0
+  for lv in jsonl.split("\n") {
+    let line = lv.to_owned()
+    if !line.is_empty() {
+      line_count = line_count + 1
+    }
+  }
+  assert_eq(line_count, 2)
+
+  let doc_en = result.documents[0]
+  let doc_zh = result.documents[1]
+  assert_eq(@moon_warc.detect_script_language(doc_en.text), "en")
+  assert_eq(@moon_warc.detect_script_language(doc_zh.text), "zh")
+
+  let fp_en = @moon_warc.simhash64(doc_en.text)
+  let fp_zh = @moon_warc.simhash64(doc_zh.text)
+  assert_eq(@moon_warc.simhash_hex(fp_en), doc_en.simhash)
+  assert_eq(@moon_warc.hamming_distance64(fp_en, fp_en), 0)
+  assert_true(@moon_warc.hamming_distance64(fp_en, fp_zh) > 3)
+
+  let sig_en = @moon_warc.minhash_signature(doc_en.text)
+  let sig_zh = @moon_warc.minhash_signature(doc_zh.text)
+  assert_eq(@moon_warc.minhash_jaccard(sig_en, sig_en), 1.0)
+  assert_true(@moon_warc.minhash_jaccard(sig_en, sig_zh) < 0.8)
+
+  assert_eq(
+    @moon_warc.decode_html_entities("WARC &amp; WACZ &mdash; &#x1F680;"),
+    "WARC & WACZ \u{2014} \u{1F680}",
+  )
+  let html_snippet = b"<html><head><title>Root &amp; Facade</title></head><body><p>Clean text</p></body></html>"
+  assert_eq(@moon_warc.extract_html_title(html_snippet), Some("Root & Facade"))
+  assert_eq(@moon_warc.extract_html_text(html_snippet).text, "Clean text")
+}
+
+///|
+test "root facade simulate_remote_wacz_replay verifies IndexReady, HTTP 200 HTML replay, and fetched_bytes" {
+  let raw = @moon_warc.sample_archive_bytes()
+  let recs = match @moon_warc.parse_archive(raw) {
+    Ok(r) => r
+    Err(_) => fail("parse_archive failed")
+  }
+  let gz_wire = @moon_warc.encode_archive_gz(recs)
+  let gz_recs = match @moon_warc.parse_archive_gz(gz_wire) {
+    Ok(r) => r
+    Err(_) => fail("parse_archive_gz failed")
+  }
+  let pkg = match
+    @moon_warc.package_wacz(
+      gz_recs,
+      gz_wire,
+      warc_filename="sample-remote.warc.gz",
+      title="Sample Remote WACZ",
+      main_page_url="https://example.org/index.html",
+      main_page_date="2026-11-25T12:00:01Z",
+    ) {
+    Ok(p) => p
+    Err(_) => fail("package_wacz failed")
+  }
+
+  let session = match
+    @moon_warc.new_remote_wacz_session(pkg.bytes.length().to_int64()) {
+    Ok(s) => s
+    Err(_) => fail("new_remote_wacz_session failed")
+  }
+  let mut reached_ready = false
+  let mut steps = 0
+  while steps < 8 {
+    steps = steps + 1
+    match session.next_step() {
+      @pipeline.NeedRanges(reqs) =>
+        for req in reqs {
+          let start = req.range.start.to_int()
+          let end_excl = (req.range.end_inclusive + 1L).to_int()
+          match
+            session.supply_range(
+              req.tag,
+              req.range.start,
+              pkg.bytes[start:end_excl],
+            ) {
+            Ok(_) => ()
+            Err(_) => fail("supply_range failed")
+          }
+        }
+      @pipeline.IndexReady(idx) => {
+        assert_eq(idx.wacz_version, "1.1.1")
+        assert_eq(idx.title, Some("Sample Remote WACZ"))
+        assert_eq(idx.cdxj_entries.length(), 3)
+        assert_true(idx.stats.fetched_bytes > 0L)
+        reached_ready = true
+        break
+      }
+      @pipeline.Failed(_) => fail("remote WACZ session failed")
+    }
+  }
+  assert_true(reached_ready)
+
+  let (index, replay, req_log) = match
+    @moon_warc.simulate_remote_wacz_replay(
+      pkg.bytes,
+      "https://example.org/index.html",
+      "20261125120001",
+    ) {
+    Ok(res) => res
+    Err(_) => fail("simulate_remote_wacz_replay failed")
+  }
+  assert_eq(index.wacz_version, "1.1.1")
+  assert_eq(index.entry_count, 5)
+  assert_eq(index.archive_paths, ["archive/sample-remote.warc.gz"])
+  assert_eq(index.cdxj_entries.length(), 3)
+  assert_eq(replay.http_status, Some(200))
+  assert_eq(replay.mime, Some("text/html"))
+  assert_true(replay.body_text.contains("<h1>Hello WARC</h1>"))
+  assert_eq(replay.stats.total_archive_bytes, pkg.bytes.length().to_int64())
+  assert_true(replay.stats.fetched_bytes > index.stats.fetched_bytes)
+  assert_eq(replay.stats.request_count, req_log.length())
+  assert_eq(replay.stats.round_trips, 3)
 }

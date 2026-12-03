@@ -2,8 +2,10 @@
 package "XinOrigin/moon_warc/pipeline"
 
 import {
+  "XinOrigin/moon_warc/cdxj",
   "XinOrigin/moon_warc/codec",
   "XinOrigin/moon_warc/header",
+  "XinOrigin/moon_warc/zip",
   "moonbitlang/core/debug",
 }
 
@@ -27,6 +29,8 @@ pub fn package_wacz(Array[@codec.WarcRecord], BytesView, warc_filename? : String
 pub fn reassemble_segments(Array[@codec.WarcRecord]) -> Result[Array[@codec.WarcRecord], PipelineError]
 
 pub fn segment_record(@codec.WarcRecord, max_segment_bytes~ : Int32) -> Result[Array[@codec.WarcRecord], PipelineError]
+
+pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int64) -> Result[(WaczRemoteIndex, WaczRemoteReplay, Array[RemoteRangeRequest]), PipelineError]
 
 pub fn verify_wacz(BytesView) -> Result[WaczInspection, PipelineError]
 
@@ -65,6 +69,29 @@ pub(all) enum PipelineError {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct RemoteFetchStats {
+  total_archive_bytes : Int64
+  fetched_bytes : Int64
+  request_count : Int32
+  round_trips : Int32
+  bandwidth_saved_pct : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RemoteRangeRequest {
+  tag : String
+  range : @zip.ByteRange
+  purpose : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RemoteStep {
+  NeedRanges(Array[RemoteRangeRequest])
+  IndexReady(WaczRemoteIndex)
+  Failed(PipelineError)
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct WaczInspection {
   wacz_version : String
   title : String?
@@ -99,6 +126,55 @@ pub(all) struct WaczPackage {
   index_entry_path : String
   pages_entry_path : String
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaczRemoteIndex {
+  wacz_version : String
+  title : String?
+  entry_count : Int32
+  archive_paths : Array[String]
+  index_paths : Array[String]
+  pages : Array[WaczRemotePage]
+  cdxj_entries : Array[@cdxj.CdxjEntry]
+  datapackage_json : String
+  datapackage_digest_json : String
+  pages_jsonl : String
+  stats : RemoteFetchStats
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaczRemotePage {
+  url : String
+  ts : String
+  title : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaczRemoteReplay {
+  cdxj_entry : @cdxj.CdxjEntry
+  archive_path : String
+  range : @zip.ByteRange
+  record : @codec.WarcRecord
+  http_status : Int32?
+  mime : String?
+  http_headers_text : String
+  body_bytes : Bytes
+  body_text : String
+  stats : RemoteFetchStats
+}
+
+pub struct WaczRemoteSession {
+  // private fields
+}
+pub fn WaczRemoteSession::lookup_closest(Self, String, String) -> @cdxj.CdxjEntry?
+pub fn WaczRemoteSession::lookup_prefix(Self, String) -> Array[@cdxj.CdxjEntry]
+pub fn WaczRemoteSession::new(Int64, tail_bytes? : Int64) -> Result[Self, PipelineError]
+pub fn WaczRemoteSession::next_step(Self) -> RemoteStep
+pub fn WaczRemoteSession::request_replay(Self, String, String) -> Result[RemoteRangeRequest, PipelineError]
+pub fn WaczRemoteSession::request_replay_entry(Self, @cdxj.CdxjEntry) -> Result[RemoteRangeRequest, PipelineError]
+pub fn WaczRemoteSession::stats(Self) -> RemoteFetchStats
+pub fn WaczRemoteSession::supply_range(Self, String, Int64, BytesView) -> Result[Unit, PipelineError]
+pub fn WaczRemoteSession::supply_replay_range(Self, BytesView) -> Result[WaczRemoteReplay, PipelineError]
 
 // Type aliases
 

@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.6.1`)
+# moon-warc Architecture Guide (`v0.7.0`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, and **binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`)**, built as a layered **Sans-IO** protocol engine across 13 workspace packages (`moon.mod` version `0.6.1`, **239 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **7/7** `moon bench` native benchmarks).
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-grade AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.7.0`, **268 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **9/9** `moon bench` native benchmarks).
 
 ---
 
@@ -14,15 +14,23 @@ flowchart TD
   ROOT --> CODEC["codec (Sans-IO Stream Reader, Limits & .warc.gz)"]
   ROOT --> CDXJ["cdxj (Private Sorted Index & Binary Search)"]
   ROOT --> VAL["validate (22 Diagnostic Codes & Revisit Resolver)"]
-  ROOT --> PIPE["pipeline (ISO 28500 §9, Filter, CDX-11, WACZ 1.1.1 & JSONL)"]
+  ROOT --> PIPE["pipeline (§9, Filter, CDX-11, WACZ 1.1.1, Remote 206 & JSONL)"]
+  ROOT --> CORPUS["corpus (FineWeb HTML Cleaner, Lang/Quality, SimHash/MinHash LSH)"]
   ROOT --> HDR["header (WARC 1.0/1.1 Headers & UTC Date)"]
   ROOT --> DIG["digest (FIPS 180-4 SHA-1/256 & Base32/Hex)"]
+
+  CORPUS --> CODEC
+  CORPUS --> HDR
+  CORPUS --> DIG
+  CORPUS --> GZIP
+  CORPUS --> HTTP
+  CORPUS --> SURT
 
   PIPE --> CODEC
   PIPE --> HDR
   PIPE --> DIG
   PIPE --> GZIP
-  PIPE --> ZIP["zip (PKWARE STORE/ZIP64 Container & Range Reader)"]
+  PIPE --> ZIP["zip (PKWARE STORE/ZIP64 Container & Remote 206 Range Planner)"]
   PIPE --> HTTP["http_payload (HTTP/1.x & RFC 9112 Chunked)"]
   PIPE --> SURT["surt (URI Parser & SURT Canonicalizer)"]
   PIPE --> CDXJ
@@ -54,39 +62,40 @@ flowchart TD
 ### ASCII Dependency View
 
 ```text
-                +-----------------------+   +---------------------------+
-                |   cmd/main (demo)     |   | examples/crawler_to_rag   |
-                +-----------+-----------+   +-------------+-------------+
-                            |                             |
-                            +--------------+--------------+
-                                           |
-                               +-----------v-----------+
-                               | moon_warc (root API)  |
-                               +--+----+----+----+---+-+
-                                  |    |    |    |   |
-                +-----------------+    |    |    |   +-----------------+
-                v                      v    v    v                     v
-        +---------------+      +-------+  +-+--+ +----------+  +---------------+
-        | pipeline (§9, |      | validate| |cdxj| |  codec   |  | digest / hdr  |
-        | wacz, jsonl)  |      +----+----+ +--+-+ +----+-----+  +-------+-------+
-        +---+--+--+--+-+            |         |        |                |
-            |  |  |  |              |         |        |                |
-            |  |  v  +--------------+---------+--------+                |
-            |  | +-----+            |         |        |                |
-            |  | | zip |            |         |        |                |
-            |  | +--+--+            |         |        |                |
-            v  v    v               v         v        v                v
-         +--+--+----+---------------+---------+--------+----------------+--+
-         |     digest  |  gzip  |  header  |  http_payload  |  surt  | core|
-         +-----------------------------------------------------------------+
+                 +-----------------------+   +---------------------------+
+                 |   cmd/main (demo)     |   | examples/crawler_to_rag   |
+                 +-----------+-----------+   +-------------+-------------+
+                             |                             |
+                             +--------------+--------------+
+                                            |
+                                +-----------v-----------+
+                                | moon_warc (root API)  |
+                                ++---+---+----+----+---++
+                                 |   |   |    |    |   |
+              +------------------+   |   |    |    |   +-------------------+
+              v                      v   v    v    v                       v
+    +-------------------+   +--------+ +-+--+ +----+---+  +--------+   +---+-----+
+    | pipeline (§9,wacz,|   | corpus | |cdxj| |validate|  | codec  |   | digest/ |
+    |  remote 206,jsonl)|   |(dedup) | +--+-+ +----+---+  +---+----+   | header  |
+    +----+----+----+----+   +---+----+    |        |          |        +----+----+
+         |    |    |            |         |        |          |             |
+         |    |    v            |         |        |          |             |
+         |    | +-----+         |         |        |          |             |
+         |    | | zip |         |         |        |          |             |
+         |    | |(206)|         |         |        |          |             |
+         |    | +--+--+         |         |        |          |             |
+         v    v    v            v         v        v          v             v
+      +--+----+----+------------+---------+--------+----------+-------------+--+
+      |      digest   |  gzip   |  header | http_payload |  surt   |   core    |
+      +------------------------------------------------------------------------+
 ```
 
 Notice the strict **acyclic bottom-up** design:
 - Leaf primitives (`digest`, `gzip`, `surt`, `http_payload`) depend solely on `moonbitlang/core`.
-- `zip` builds deterministic PKWARE `STORE`/ZIP64 container encoding, strict LFH/CDFH parsing, and `read_range` atop `gzip` (CRC-32 + DEFLATE).
+- `zip` (`zip/zip.mbt` + `zip/range_plan.mbt`) builds deterministic PKWARE `STORE`/ZIP64 container encoding, strict LFH/CDFH parsing, `read_range`, and Sans-IO remote EOCD/ZIP64/CD/LFH `ByteRange` planning atop `gzip` (CRC-32 + DEFLATE).
 - `header` adds ISO 28500 framing types, UTC date validation, and folded headers.
 - `codec` drives wire-level streaming and serialization without touching filesystems or sockets.
-- `cdxj`, `validate`, and `pipeline` sit atop `codec` (and `zip` for WACZ 1.1.1) for archival indexing, conformance auditing, segmentation/reassembly, binary `.wacz` packaging/verification, subsetting, and corpus export.
+- `cdxj`, `validate`, `corpus`, and `pipeline` sit atop `codec` (with `pipeline` also atop `zip` for WACZ 1.1.1 packaging and remote HTTP `206` replay) for archival indexing, conformance auditing, FineWeb-grade HTML cleaning & SimHash/MinHash deduplication, segmentation/reassembly, binary `.wacz` packaging/verification, remote HTTP `206` Time Machine replay, subsetting, and corpus export.
 
 ---
 
@@ -141,13 +150,16 @@ flowchart TD
   WIRE --> FLT["filter_records / extract_subset(ArchiveFilter)"]
   WIRE --> CDX["export_cdx11 (CDX-11) & CdxjIndex (CDXJ)"]
   WIRE --> WACZ["build_wacz_manifests / package_wacz / verify_wacz (WACZ 1.1.1)"]
-  WIRE --> JSONL["export_jsonl (RFC 8259 JSONL + UTF-8 entity text)"]
+  WACZ --> REMOTE["WaczRemoteSession / simulate_remote_wacz_replay (HTTP 206 Time Machine)"]
+  WIRE --> CORP["corpus: CorpusPipeline / build_corpus (HTML Clean + SimHash/MinHash LSH)"]
+  WIRE --> JSONL["export_jsonl / export_corpus_jsonl (RFC 8259 JSONL)"]
 ```
 
 ### Key Pipeline Guarantees
 1. **Digest Preservation Across Wire Re-Encoding**: `codec::encode_record` checks `if h.get("WARC-Segment-Number") is None` before recomputing `WARC-Payload-Digest` on `Response` records, ensuring segmented origin records retain their full logical entity digest while per-segment `Content-Length` and `WARC-Block-Digest` are recomputed automatically.
 2. **Validation Rules in `validate`**: `continuation` records require `<...>` wrapped `WARC-Segment-Origin-ID` (`MISSING_SEGMENT_ORIGIN_ID` / `INVALID_SEGMENT_ORIGIN_ID` Errors; `UNRESOLVED_SEGMENT_ORIGIN_ID` Warning if origin missing in stream) and `WARC-Segment-Number >= 2` (`INVALID_SEGMENT_NUMBER` Error). Segmented origin records (`WARC-Segment-Number: 1`) syntax-check `WARC-Payload-Digest`, delegating byte-level entity verification to `reassemble_segments()`.
-3. **WebRecorder WACZ 1.1.1 & RAG Export (`package_wacz`, `verify_wacz`, `build_wacz_pages_jsonl`, `build_wacz_manifests`, `export_jsonl`, `examples/crawler_to_rag`)**: Packages deterministic `PKWARE STORE` (`Method=0`, `GPFlag=0x0800`, `extra_field_length=0`) binary `.wacz` archives directly playable in `ReplayWeb.page` alongside Frictionless Data `datapackage.json`, `datapackage-digest.json` (SHA-256 hex digest over `datapackage.json`), `pages/pages.jsonl` (`json-pages-1.0`), and `indexes/index.cdx`/`index.cdxj`; `verify_wacz` enforces LFH/CDFH consistency, rejects duplicate/path-traversal/smuggled ZIP entries, verifies dual-layer SHA-256 digests and `pages/pages.jsonl`, and validates Range `gzip` record slices for both `STORE` and `DEFLATE` archives. `export_jsonl` extracts de-chunked HTTP bodies or textual resource bodies (`text/*`, `application/json`, `application/xml`, `application/warc-fields`, `application/xhtml+xml`, `+json`, `+xml`), validates strict UTF-8 via `@utf8.decode`, safely truncates by Unicode scalar count (`max_body_chars`), escapes control characters per RFC 8259, and omits `"text"` cleanly on binary or non-UTF-8 payloads.
+3. **WebRecorder WACZ 1.1.1 & Sans-IO HTTP `206` Time Machine (`zip/range_plan.mbt`, `pipeline/wacz.mbt`, `pipeline/wacz_remote.mbt`)**: Packages deterministic `PKWARE STORE` (`Method=0`, `GPFlag=0x0800`, `extra_field_length=0`) binary `.wacz` archives directly playable in `ReplayWeb.page` alongside Frictionless Data `datapackage.json`, `datapackage-digest.json`, `pages/pages.jsonl` (`json-pages-1.0`), and `indexes/index.cdx`/`index.cdxj`. For remote archives, `zip/range_plan.mbt` plans suffix EOCD/ZIP64 tail probes, Central Directory slices, LFH probes, and single-member `STORE` byte ranges while `WaczRemoteSession` drives `AwaitTail -> (optional AwaitCd) -> batched AwaitManifests -> IndexReady -> request_replay/supply_replay_range`, verifying SHA-256 manifests and replaying single `.warc.gz` members without ever downloading the full archive.
+4. **FineWeb-Grade AI Corpus Engine (`corpus/html.mbt`, `corpus/dedup.mbt`, `corpus/corpus.mbt`)**: `CorpusPipeline` / `build_corpus` decodes HTTP `Content-Encoding: gzip`/`deflate` bodies transparently, runs linear `O(N)` HTML boilerplate stripping (`<script>`, `<style>`, `<nav>`, `<footer>`, `<aside>`, `<header>`, `<svg>`) and entity decoding (`18` named + numeric decimal/hex entities), detects Unicode script languages (`en`, `zh`, `ja`, `ko`, `ru`, `ar`, etc.), filters by FineWeb heuristics (`alpha_ratio`, `duplicate_line_ratio`, `unique_token_ratio`, `quality_score`), removes exact duplicates by normalized SHA-256 and near-duplicates via pure `UInt64` 64-bit Charikar SimHash (4-Band 16-bit pigeonhole LSH) and/or 64-permutation MinHash LSH with Latin + CJK shingling, and exports clean RFC 8259 JSONL (`export_corpus_jsonl`).
 
 ---
 
@@ -156,6 +168,6 @@ flowchart TD
 | Decision | Problem Prevented | Implementation |
 | --- | --- | --- |
 | Explicit `String::lexical_compare` | MoonBit `String::compare` is shortlex (length-first: `"z"` < `"aa"`), breaking canonical SURT queries and binary search | Used in [`surt/surt.mbt`](../surt/surt.mbt), [`cdxj/cdxj.mbt`](../cdxj/cdxj.mbt), and [`pipeline/filter.mbt`](../pipeline/filter.mbt) (`date_from` / `date_to` normalized to `YYYYMMDDhhmmss`) |
-| Unsigned 32/64-bit arithmetic (`UInt32`/`UInt64`) | JS numbers vs 32-bit Wasm / Native signed overflow divergence in bitwise digest rounds | [`digest/sha1.mbt`](../digest/sha1.mbt) & [`digest/sha256.mbt`](../digest/sha256.mbt) verified bit-identical across `wasm`, `wasm-gc`, `js`, `native` |
-| `Bytes` / `BytesView` payload slicing | UTF-8 normalization or NUL termination mangling binary HTTP bodies (`\x00\r\n\r\n\xff`) | [`http_payload/http_payload.mbt`](../http_payload/http_payload.mbt) & [`codec/reader.mbt`](../codec/reader.mbt) never convert arbitrary bodies to `String` unless verified valid UTF-8 for textual `export_jsonl` |
-| Minimal core-only `.moon` dependency footprint | Host/FFI incompatibilities blocking browser Wasm or Mooncakes reuse | Zero `[deps]` in [`moon.mod`](../moon.mod); all crypto, Base32/Hex, URI, HTTP, WARC, CDX/CDXJ, and JSONL logic lives inside the repository |
+| Unsigned 32/64-bit arithmetic (`UInt32`/`UInt64`) | JS numbers vs 32-bit Wasm / Native signed overflow divergence in bitwise digest rounds & SimHash/MinHash | [`digest/sha1.mbt`](../digest/sha1.mbt), [`digest/sha256.mbt`](../digest/sha256.mbt), and [`corpus/dedup.mbt`](../corpus/dedup.mbt) verified bit-identical across `wasm`, `wasm-gc`, `js`, `native` |
+| `Bytes` / `BytesView` payload slicing | UTF-8 normalization or NUL termination mangling binary HTTP bodies (`\x00\r\n\r\n\xff`) | [`http_payload/http_payload.mbt`](../http_payload/http_payload.mbt) & [`codec/reader.mbt`](../codec/reader.mbt) never convert arbitrary bodies to `String` unless verified valid UTF-8 for textual `export_jsonl` / `corpus` |
+| Minimal core-only `.moon` dependency footprint | Host/FFI incompatibilities blocking browser Wasm or Mooncakes reuse | Zero `[deps]` in [`moon.mod`](../moon.mod); all crypto, Base32/Hex, URI, HTTP, WARC, ZIP/WACZ, Remote 206 Range planning, SimHash/MinHash LSH, CDX/CDXJ, and JSONL logic lives inside the repository |

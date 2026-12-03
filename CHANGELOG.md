@@ -5,6 +5,22 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- **New `corpus/` Package — FineWeb-Grade AI Corpus Cleaning & Near-Duplicate Engine (`corpus/html.mbt`, `corpus/dedup.mbt`, `corpus/corpus.mbt`)**:
+  - Linear-time `O(N)` HTML cleaner & entity decoder (`extract_html_text`, `extract_html_title`, `decode_html_entities`, fixing `P2-05`): strips `<script>`, `<style>`, `<nav>`, `<footer>`, `<aside>`, `<header>`, and `<svg>` boilerplate; handles quoted attribute `>`, `<title-bar>`/`<title/>`/`<head>` guards, 18 named entities plus decimal/hex numeric references (`&#...;` / `&#x...;`) preserving UTF-16 surrogate pairs, and transparent HTTP `Content-Encoding: gzip`/`deflate` decompression.
+  - Pure `UInt64` 64-bit Charikar SimHash (`simhash64`, `simhash_hex`, `hamming_distance64`) with a 4-Band 16-bit pigeonhole LSH index (`SimHashIndex`, zero false negatives for `max_hamming <= 3`) plus 64-permutation MinHash LSH (`minhash_signature`, `minhash_jaccard`, `MinHashLshIndex`) supporting both Latin word and CJK/Hiragana/Katakana/Hangul ideograph shingling (`tokenize_shingles`).
+  - Unicode script language detection (`detect_script_language`), FineWeb heuristic quality scoring (`alpha_ratio`, `duplicate_line_ratio`, `unique_token_ratio`, `quality_score`), streaming `CorpusPipeline` (`ExactOnly` / `SimHash` / `MinHash` / `Hybrid`), `build_corpus`, RFC 8259 `export_corpus_jsonl`, and 7-record `sample_corpus_warc_bytes()` showcase archive.
+- **Sans-IO HTTP `206 Partial Content` Remote `.wacz` Time Machine (`zip/range_plan.mbt`, `pipeline/wacz_remote.mbt`)**:
+  - Zero-full-download remote ZIP byte-range planner (`ByteRange`, `ZipRemoteDirPlan`, `plan_tail_probe`, `parse_remote_eocd` with ZIP64 Locator/Record support, `parse_remote_central_directory`, `plan_entry_fetch`, `plan_lfh_header_probe`, `parse_lfh_data_offset`, `extract_from_lfh_window`, `plan_store_member_range`).
+  - Sans-IO `WaczRemoteSession` state machine (`AwaitTail` -> optional `AwaitCd` -> batched `AwaitManifests` -> `IndexReady` -> single-member PKWARE `STORE` `Range: bytes=s-e` replay via `request_replay` / `supply_replay_range`) and in-memory simulator `simulate_remote_wacz_replay` with cumulative `RemoteFetchStats` bandwidth-savings telemetry.
+- **Upgraded Browser Workbench & Live GitHub Pages 206 Demo (`docs/index.html`, `scripts/build_web_demo.py`, `docs/sample-timemachine.wacz`)**:
+  - Added interactive FineWeb AI Corpus cleaning/dedup tab and Live HTTPS HTTP `206 Range` + Offline Simulator `.wacz` Time Machine tab with sandboxed `<iframe sandbox="">` preview and zero `innerHTML`.
+- **Root Facade, Benchmarks, Example & Oracle (`moon_warc.mbt`, `moon_warc_bench_test.mbt`, `cmd/main`, `examples/crawler_to_rag`, `scripts/verify_oracle.py`)**:
+  - Full root API re-exports for AI corpus cleaning/dedup and remote `.wacz` Time Machine, expanded native `@bench.T` suite from `7` to `9` benchmarks, `P2-12` example cleanup, and Python differential oracle verification for both `@corpus` (`sample_corpus_warc_bytes` -> `build_corpus` -> JSONL + CPython `hashlib.sha256`) and `@pipeline.simulate_remote_wacz_replay` (CPython `gzip.decompress` over the exact `Range` byte slice + verified >50% bandwidth savings).
+
 ## [0.6.1] - 2026-12-04
 
 ### Security

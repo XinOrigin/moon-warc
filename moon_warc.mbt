@@ -1,7 +1,7 @@
 ///|
 /// Returns the library version string.
 pub fn library_version() -> String {
-  "0.6.1"
+  "0.7.0"
 }
 
 ///|
@@ -284,6 +284,131 @@ pub fn verify_wacz(
   raw : BytesView,
 ) -> Result[@pipeline.WaczInspection, @pipeline.PipelineError] {
   @pipeline.verify_wacz(raw)
+}
+
+///|
+/// Decodes common named and numeric HTML character entities in linear `O(N)` time.
+pub fn decode_html_entities(raw : String) -> String {
+  @corpus.decode_html_entities(raw)
+}
+
+///|
+/// Extracts cleaned plain text, document `<title>`, link count, and paragraph count from HTML bytes.
+pub fn extract_html_text(
+  html_bytes : BytesView,
+  max_scan_bytes~ : Int32 = 1048576,
+) -> @corpus.ExtractedHtml {
+  @corpus.extract_html_text(html_bytes, max_scan_bytes~)
+}
+
+///|
+/// Extracts and cleans the document `<title>` from raw HTML bytes.
+pub fn extract_html_title(
+  html_bytes : BytesView,
+  max_scan_bytes~ : Int32 = 262144,
+) -> String? {
+  @corpus.extract_html_title(html_bytes, max_scan_bytes~)
+}
+
+///|
+/// Computes a deterministic 64-bit Charikar SimHash fingerprint over sliding n-gram shingles.
+pub fn simhash64(text : String, shingle_size~ : Int32 = 3) -> UInt64 {
+  @corpus.simhash64(text, shingle_size~)
+}
+
+///|
+/// Computes the exact Hamming distance (`0..64`) between two 64-bit fingerprints.
+pub fn hamming_distance64(a : UInt64, b : UInt64) -> Int32 {
+  @corpus.hamming_distance64(a, b)
+}
+
+///|
+/// Formats a 64-bit fingerprint as a fixed 16-character lowercase hexadecimal string.
+pub fn simhash_hex(fp : UInt64) -> String {
+  @corpus.simhash_hex(fp)
+}
+
+///|
+/// Computes a deterministic `num_perm`-permutation MinHash signature over sliding n-gram shingles.
+pub fn minhash_signature(
+  text : String,
+  num_perm~ : Int32 = 64,
+  shingle_size~ : Int32 = 5,
+) -> @corpus.MinHashSignature {
+  @corpus.minhash_signature(text, num_perm~, shingle_size~)
+}
+
+///|
+/// Estimates Jaccard similarity (`0.0..1.0`) between two MinHash signatures.
+pub fn minhash_jaccard(
+  a : @corpus.MinHashSignature,
+  b : @corpus.MinHashSignature,
+) -> Double {
+  @corpus.minhash_jaccard(a, b)
+}
+
+///|
+/// Classifies the dominant Unicode script language of `text`.
+pub fn detect_script_language(text : String) -> String {
+  @corpus.detect_script_language(text)
+}
+
+///|
+/// Creates a fresh incremental WARC-to-LLM corpus cleaning, filtering, and deduplication pipeline.
+pub fn new_corpus_pipeline(
+  config~ : @corpus.CorpusConfig = @corpus.CorpusConfig::default(),
+) -> @corpus.CorpusPipeline {
+  @corpus.CorpusPipeline::new(config~)
+}
+
+///|
+/// Runs the FineWeb-style WARC-to-LLM corpus cleaning, heuristic filtering, and exact/near deduplication pipeline.
+pub fn build_corpus(
+  records : Array[@codec.WarcRecord],
+  config~ : @corpus.CorpusConfig = @corpus.CorpusConfig::default(),
+) -> @corpus.CorpusResult {
+  @corpus.build_corpus(records, config~)
+}
+
+///|
+/// Exports kept corpus documents as newline-delimited RFC 8259 JSON Lines (JSONL).
+pub fn export_corpus_jsonl(result : @corpus.CorpusResult) -> String {
+  @corpus.export_corpus_jsonl(result)
+}
+
+///|
+/// Generates a realistic 7-record ISO 28500 WARC/1.1 archive demonstrating HTML cleaning,
+/// language detection, quality filtering, and exact/near deduplication.
+pub fn sample_corpus_warc_bytes() -> Bytes {
+  @corpus.sample_corpus_warc_bytes()
+}
+
+///|
+/// Creates a fresh Sans-IO HTTP `206 Partial Content` remote `.wacz` session for an archive of byte size `total_size`.
+pub fn new_remote_wacz_session(
+  total_size : Int64,
+  tail_bytes~ : Int64 = 65558L,
+) -> Result[@pipeline.WaczRemoteSession, @pipeline.PipelineError] {
+  @pipeline.WaczRemoteSession::new(total_size, tail_bytes~)
+}
+
+///|
+/// Simulates a full HTTP `206 Partial Content` remote `.wacz` Time Machine session in memory,
+/// returning the verified remote index, replayed WARC record, and ordered range request log.
+pub fn simulate_remote_wacz_replay(
+  wacz_bytes : BytesView,
+  url : String,
+  timestamp : String,
+  tail_bytes~ : Int64 = 65558L,
+) -> Result[
+  (
+    @pipeline.WaczRemoteIndex,
+    @pipeline.WaczRemoteReplay,
+    Array[@pipeline.RemoteRangeRequest],
+  ),
+  @pipeline.PipelineError,
+] {
+  @pipeline.simulate_remote_wacz_replay(wacz_bytes, url, timestamp, tail_bytes~)
 }
 
 ///|

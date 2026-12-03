@@ -81,3 +81,37 @@ test "bench: package_wacz + verify_wacz (PKWARE STORE + Range)" (b : @bench.T) {
     b.keep(@moon_warc.verify_wacz(pkg.bytes))
   })
 }
+
+///|
+test "bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)" (
+  b : @bench.T,
+) {
+  let recs = @moon_warc.parse_archive(@moon_warc.sample_corpus_warc_bytes()).unwrap()
+  b.bench(fn() { b.keep(@moon_warc.build_corpus(recs)) })
+}
+
+///|
+test "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)" (
+  b : @bench.T,
+) {
+  let recs = @moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()
+  let gz = @moon_warc.encode_archive_gz(recs)
+  let gz_recs = @moon_warc.parse_archive_gz(gz).unwrap()
+  let pkg = @moon_warc.package_wacz(
+    gz_recs,
+    gz,
+    warc_filename="bench-remote.warc.gz",
+    title="Bench Remote WACZ",
+    main_page_url="https://example.org/index.html",
+    main_page_date="2026-11-25T12:00:01Z",
+  ).unwrap()
+  b.bench(fn() {
+    b.keep(
+      @moon_warc.simulate_remote_wacz_replay(
+        pkg.bytes,
+        "https://example.org/index.html",
+        "20261125120001",
+      ),
+    )
+  })
+}

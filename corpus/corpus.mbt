@@ -1,0 +1,857 @@
+///|
+/// Deduplication strategy applied by `CorpusPipeline` and `build_corpus`.
+#derive(Eq, Debug)
+pub(all) enum DedupMode {
+  ExactOnly
+  SimHash(Int32)
+  MinHash(Double)
+  Hybrid(Int32, Double)
+}
+
+///|
+/// FineWeb-style quality filtering, language gating, and deduplication configuration.
+#derive(Eq, Debug)
+pub(all) struct CorpusConfig {
+  min_chars : Int32
+  max_chars : Int32
+  min_alpha_ratio : Double
+  max_duplicate_line_ratio : Double
+  min_unique_token_ratio : Double
+  allowed_languages : Array[String]?
+  dedup_mode : DedupMode
+  keep_http_status_min : Int32
+  keep_http_status_max : Int32
+  max_html_scan_bytes : Int32
+}
+
+///|
+/// Returns the default FineWeb-style corpus extraction configuration.
+pub fn CorpusConfig::default() -> CorpusConfig {
+  {
+    min_chars: 80,
+    max_chars: 500000,
+    min_alpha_ratio: 0.50,
+    max_duplicate_line_ratio: 0.40,
+    min_unique_token_ratio: 0.25,
+    allowed_languages: None,
+    dedup_mode: Hybrid(3, 0.8),
+    keep_http_status_min: 200,
+    keep_http_status_max: 299,
+    max_html_scan_bytes: 1048576,
+  }
+}
+
+///|
+/// Cleaned, scored, and deduplicated LLM training document extracted from a WARC record.
+#derive(Eq, Debug)
+pub(all) struct CorpusDocument {
+  record_id : String
+  url : String
+  surt : String
+  date : String
+  title : String?
+  language : String
+  text : String
+  char_count : Int32
+  word_count : Int32
+  alpha_ratio : Double
+  duplicate_line_ratio : Double
+  unique_token_ratio : Double
+  quality_score : Double
+  content_sha256 : String
+  simhash : String
+  warc_offset : Int64
+  warc_length : Int64
+}
+
+///|
+/// Cumulative filtering, quality, and deduplication telemetry for a corpus run.
+#derive(Eq, Debug)
+pub(all) struct CorpusStats {
+  total_records : Int32
+  html_candidates : Int32
+  kept_documents : Int32
+  dropped_non_html : Int32
+  dropped_http_status : Int32
+  dropped_too_short : Int32
+  dropped_low_quality : Int32
+  dropped_language : Int32
+  dropped_exact_dup : Int32
+  dropped_near_dup : Int32
+  total_input_bytes : Int64
+  total_output_chars : Int64
+}
+
+///|
+/// Per-record disposition returned by `CorpusPipeline::feed_record`.
+#derive(Eq, Debug)
+pub(all) enum CorpusDecision {
+  Kept(CorpusDocument)
+  DroppedNonHtml
+  DroppedHttpStatus(Int32)
+  DroppedTooShort(Int32)
+  DroppedLowQuality(String)
+  DroppedLanguage(String)
+  DroppedExactDup(String)
+  DroppedNearDup(String)
+}
+
+///|
+/// Completed corpus extraction output containing kept documents and full telemetry.
+#derive(Eq, Debug)
+pub(all) struct CorpusResult {
+  documents : Array[CorpusDocument]
+  stats : CorpusStats
+}
+
+///|
+/// Streaming incremental WARC-to-LLM corpus cleaning, filtering, and deduplication pipeline.
+pub struct CorpusPipeline {
+  priv config : CorpusConfig
+  priv documents : Array[CorpusDocument]
+  priv seen_sha256 : Map[String, String]
+  priv simhash_index : SimHashIndex
+  priv minhash_index : MinHashLshIndex
+  priv mut total_records : Int32
+  priv mut html_candidates : Int32
+  priv mut kept_documents : Int32
+  priv mut dropped_non_html : Int32
+  priv mut dropped_http_status : Int32
+  priv mut dropped_too_short : Int32
+  priv mut dropped_low_quality : Int32
+  priv mut dropped_language : Int32
+  priv mut dropped_exact_dup : Int32
+  priv mut dropped_near_dup : Int32
+  priv mut total_input_bytes : Int64
+  priv mut total_output_chars : Int64
+}
+
+///|
+/// Classifies the dominant Unicode script language of `text`.
+///
+/// Counts CJK (`"zh"`), Hiragana/Katakana (`"ja"`), Hangul (`"ko"`), Latin (`"en"`),
+/// Cyrillic (`"ru"`), and Arabic (`"ar"`) letter scalars. Returns `"unknown"` when no
+/// script letters are present, `"ja"` when Kana appears alongside CJK with combined
+/// share >= 60%, the dominant script when its share is >= 60%, and `"mixed"` otherwise.
+pub fn detect_script_language(text : String) -> String {
+  let mut cjk = 0
+  let mut kana = 0
+  let mut hangul = 0
+  let mut latin = 0
+  let mut cyrillic = 0
+  let mut arabic = 0
+  for ch in text {
+    let c = ch.to_int()
+    if (c >= 0x4E00 && c <= 0x9FFF) ||
+      (c >= 0x3400 && c <= 0x4DBF) ||
+      (c >= 0xF900 && c <= 0xFAFF) ||
+      (c >= 0x20000 && c <= 0x2A6DF) {
+      cjk = cjk + 1
+    } else if (c >= 0x3040 && c <= 0x309F) ||
+      (c >= 0x30A0 && c <= 0x30FF) ||
+      (c >= 0x31F0 && c <= 0x31FF) {
+      kana = kana + 1
+    } else if (c >= 0xAC00 && c <= 0xD7AF) ||
+      (c >= 0x1100 && c <= 0x11FF) ||
+      (c >= 0x3130 && c <= 0x318F) {
+      hangul = hangul + 1
+    } else if (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) {
+      latin = latin + 1
+    } else if c >= 0x0400 && c <= 0x04FF {
+      cyrillic = cyrillic + 1
+    } else if (c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F) {
+      arabic = arabic + 1
+    }
+  }
+  let total = cjk + kana + hangul + latin + cyrillic + arabic
+  if total == 0 {
+    return "unknown"
+  }
+  let total64 = total.to_int64()
+  let threshold64 = total64 * 6L
+  if kana > 0 && (kana + cjk).to_int64() * 10L >= threshold64 {
+    "ja"
+  } else if cjk.to_int64() * 10L >= threshold64 {
+    "zh"
+  } else if hangul.to_int64() * 10L >= threshold64 {
+    "ko"
+  } else if latin.to_int64() * 10L >= threshold64 {
+    "en"
+  } else if cyrillic.to_int64() * 10L >= threshold64 {
+    "ru"
+  } else if arabic.to_int64() * 10L >= threshold64 {
+    "ar"
+  } else {
+    "mixed"
+  }
+}
+
+///|
+fn is_unicode_letter_code(c : Int32) -> Bool {
+  (c >= 65 && c <= 90) ||
+  (c >= 97 && c <= 122) ||
+  (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) ||
+  (c >= 0x0400 && c <= 0x04FF) ||
+  (c >= 0x0600 && c <= 0x06FF) ||
+  (c >= 0x0750 && c <= 0x077F) ||
+  (c >= 0x3040 && c <= 0x309F) ||
+  (c >= 0x30A0 && c <= 0x30FF) ||
+  (c >= 0x31F0 && c <= 0x31FF) ||
+  (c >= 0x3400 && c <= 0x4DBF) ||
+  (c >= 0x4E00 && c <= 0x9FFF) ||
+  (c >= 0xAC00 && c <= 0xD7AF) ||
+  (c >= 0x1100 && c <= 0x11FF) ||
+  (c >= 0x3130 && c <= 0x318F) ||
+  (c >= 0xF900 && c <= 0xFAFF) ||
+  (c >= 0x20000 && c <= 0x2A6DF)
+}
+
+///|
+fn is_html_mime_type(mime : String) -> Bool {
+  let lower = mime.trim().to_owned().to_lower()
+  lower == "text/html" || lower == "application/xhtml+xml"
+}
+
+///|
+fn language_allowed(allowed : Array[String], lang : String) -> Bool {
+  let target = lang.to_lower()
+  for entry in allowed {
+    if entry.trim().to_owned().to_lower() == target {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn decode_http_content_encoding(
+  headers : Array[(String, String)],
+  entity : Bytes,
+  max_output_bytes : Int32,
+) -> Result[Bytes, String] {
+  let raw_enc = match @http_payload.header_value(headers, "content-encoding") {
+    Some(v) => v.trim().to_owned().to_lower()
+    None => return Ok(entity)
+  }
+  if raw_enc.is_empty() || raw_enc == "identity" {
+    return Ok(entity)
+  }
+  let encodings : Array[String] = []
+  for part in raw_enc.split(",") {
+    let tok = part.trim().to_owned()
+    if !tok.is_empty() && tok != "identity" {
+      encodings.push(tok)
+    }
+  }
+  let limit = if max_output_bytes > 0 { max_output_bytes } else { 1048576 }
+  let mut cur = entity
+  let mut idx = encodings.length() - 1
+  while idx >= 0 {
+    let enc = encodings[idx]
+    if enc == "gzip" || enc == "x-gzip" {
+      match @gzip.decompress(cur, max_output_bytes=limit) {
+        Ok(out) => cur = out
+        Err(_) => return Err("failed to decompress gzip content-encoding")
+      }
+    } else if enc == "deflate" {
+      match @gzip.inflate_raw(cur, max_output_bytes=limit) {
+        Ok((out, _)) => cur = out
+        Err(_) =>
+          if cur.length() > 6 && (cur[0].to_int() & 0x0f) == 8 {
+            match
+              @gzip.inflate_raw(cur[2:cur.length()], max_output_bytes=limit) {
+              Ok((out, _)) => cur = out
+              Err(_) =>
+                return Err("failed to decompress deflate content-encoding")
+            }
+          } else {
+            return Err("failed to decompress deflate content-encoding")
+          }
+      }
+    } else {
+      return Err("unsupported content-encoding: " + enc)
+    }
+    idx = idx - 1
+  }
+  Ok(cur)
+}
+
+///|
+fn compute_alpha_ratio(text : String) -> Double {
+  let mut letters = 0
+  let mut non_ws = 0
+  for ch in text {
+    if !is_ws_char(ch) {
+      non_ws = non_ws + 1
+      if is_unicode_letter_code(ch.to_int()) {
+        letters = letters + 1
+      }
+    }
+  }
+  if non_ws == 0 {
+    0.0
+  } else {
+    letters.to_double() / non_ws.to_double()
+  }
+}
+
+///|
+fn compute_duplicate_line_ratio(text : String) -> Double {
+  let seen : Map[String, Bool] = Map([])
+  let mut total = 0
+  let mut dups = 0
+  for line_v in text.split("\n") {
+    let norm = line_v.trim().to_owned().to_lower()
+    if norm.is_empty() {
+      continue
+    }
+    total = total + 1
+    if seen.contains(norm) {
+      dups = dups + 1
+    } else {
+      seen[norm] = true
+    }
+  }
+  if total == 0 {
+    0.0
+  } else {
+    dups.to_double() / total.to_double()
+  }
+}
+
+///|
+fn compute_token_stats(text : String) -> (Int32, Double) {
+  let tokens = tokenize_shingles(text, shingle_size=1)
+  let total = tokens.length()
+  if total == 0 {
+    return (0, 0.0)
+  }
+  let seen : Map[String, Bool] = Map([])
+  let mut unique_count = 0
+  for tok in tokens {
+    if !seen.contains(tok) {
+      seen[tok] = true
+      unique_count = unique_count + 1
+    }
+  }
+  (total, unique_count.to_double() / total.to_double())
+}
+
+///|
+fn compute_quality_score(
+  char_count : Int32,
+  alpha_ratio : Double,
+  duplicate_line_ratio : Double,
+  unique_token_ratio : Double,
+) -> Double {
+  let len_score = if char_count >= 400 {
+    1.0
+  } else if char_count <= 0 {
+    0.0
+  } else {
+    char_count.to_double() / 400.0
+  }
+  let score = 0.40 * alpha_ratio +
+    0.25 * (1.0 - duplicate_line_ratio) +
+    0.20 * unique_token_ratio +
+    0.15 * len_score
+  if score < 0.0 {
+    0.0
+  } else if score > 1.0 {
+    1.0
+  } else {
+    score
+  }
+}
+
+///|
+/// Creates a fresh incremental `CorpusPipeline` configured with `config`.
+pub fn CorpusPipeline::new(
+  config~ : CorpusConfig = CorpusConfig::default(),
+) -> CorpusPipeline {
+  let (sim_k, min_t) = match config.dedup_mode {
+    ExactOnly => (3, 0.8)
+    SimHash(k) => (k, 0.8)
+    MinHash(t) => (3, t)
+    Hybrid(k, t) => (k, t)
+  }
+  {
+    config,
+    documents: [],
+    seen_sha256: Map([]),
+    simhash_index: SimHashIndex::new(max_hamming=sim_k),
+    minhash_index: MinHashLshIndex::new(threshold=min_t, num_perm=64, bands=8),
+    total_records: 0,
+    html_candidates: 0,
+    kept_documents: 0,
+    dropped_non_html: 0,
+    dropped_http_status: 0,
+    dropped_too_short: 0,
+    dropped_low_quality: 0,
+    dropped_language: 0,
+    dropped_exact_dup: 0,
+    dropped_near_dup: 0,
+    total_input_bytes: 0L,
+    total_output_chars: 0L,
+  }
+}
+
+///|
+/// Processes a single WARC record through HTTP/MIME filtering, transparent gzip/deflate
+/// decoding, HTML text extraction, language & quality gating, and exact/near deduplication.
+pub fn CorpusPipeline::feed_record(
+  self : CorpusPipeline,
+  rec : @codec.WarcRecord,
+) -> CorpusDecision {
+  self.total_records = self.total_records + 1
+  let rec_bytes = if rec.record_length > 0L {
+    rec.record_length
+  } else {
+    rec.payload.length().to_int64()
+  }
+  self.total_input_bytes = self.total_input_bytes + rec_bytes
+
+  if rec.header.warc_type() != Some(@header.Response) {
+    self.dropped_non_html = self.dropped_non_html + 1
+    return DroppedNonHtml
+  }
+  let resp = match @http_payload.parse_http_response(rec.payload) {
+    Ok(r) => r
+    Err(_) => {
+      self.dropped_non_html = self.dropped_non_html + 1
+      return DroppedNonHtml
+    }
+  }
+  if resp.status_code < self.config.keep_http_status_min ||
+    resp.status_code > self.config.keep_http_status_max {
+    self.dropped_http_status = self.dropped_http_status + 1
+    return DroppedHttpStatus(resp.status_code)
+  }
+  let mime = resp.content_type_mime().unwrap_or("")
+  if !is_html_mime_type(mime) {
+    self.dropped_non_html = self.dropped_non_html + 1
+    return DroppedNonHtml
+  }
+
+  self.html_candidates = self.html_candidates + 1
+
+  let entity = match @http_payload.extract_entity_body(resp) {
+    Ok(ent) => ent
+    Err(_) => {
+      self.dropped_low_quality = self.dropped_low_quality + 1
+      return DroppedLowQuality("invalid http entity body")
+    }
+  }
+  let html_bytes = match
+    decode_http_content_encoding(
+      resp.headers,
+      entity,
+      self.config.max_html_scan_bytes,
+    ) {
+    Ok(decoded) => decoded
+    Err(msg) => {
+      self.dropped_low_quality = self.dropped_low_quality + 1
+      return DroppedLowQuality(msg)
+    }
+  }
+
+  let extracted = extract_html_text(
+    html_bytes,
+    max_scan_bytes=self.config.max_html_scan_bytes,
+  )
+  let text = extracted.text
+  let char_count = extracted.text_length
+
+  if char_count < self.config.min_chars {
+    self.dropped_too_short = self.dropped_too_short + 1
+    return DroppedTooShort(char_count)
+  }
+  if self.config.max_chars > 0 && char_count > self.config.max_chars {
+    self.dropped_low_quality = self.dropped_low_quality + 1
+    return DroppedLowQuality("exceeds max_chars")
+  }
+
+  let language = detect_script_language(text)
+  match self.config.allowed_languages {
+    Some(allowed) =>
+      if !language_allowed(allowed, language) {
+        self.dropped_language = self.dropped_language + 1
+        return DroppedLanguage(language)
+      }
+    None => ()
+  }
+
+  let alpha_ratio = compute_alpha_ratio(text)
+  if alpha_ratio < self.config.min_alpha_ratio {
+    self.dropped_low_quality = self.dropped_low_quality + 1
+    return DroppedLowQuality("low alpha_ratio")
+  }
+  let duplicate_line_ratio = compute_duplicate_line_ratio(text)
+  if duplicate_line_ratio > self.config.max_duplicate_line_ratio {
+    self.dropped_low_quality = self.dropped_low_quality + 1
+    return DroppedLowQuality("high duplicate_line_ratio")
+  }
+  let (word_count, unique_token_ratio) = compute_token_stats(text)
+  if unique_token_ratio < self.config.min_unique_token_ratio {
+    self.dropped_low_quality = self.dropped_low_quality + 1
+    return DroppedLowQuality("low unique_token_ratio")
+  }
+  let quality_score = compute_quality_score(
+    char_count, alpha_ratio, duplicate_line_ratio, unique_token_ratio,
+  )
+
+  let normalized_text = collapse_line_whitespace(text).to_lower()
+  let content_sha256 = @digest.hex_encode(
+    @digest.sha256(@utf8.encode(normalized_text)),
+  )
+  match self.seen_sha256.get(content_sha256) {
+    Some(orig_id) => {
+      self.dropped_exact_dup = self.dropped_exact_dup + 1
+      return DroppedExactDup(orig_id)
+    }
+    None => ()
+  }
+
+  let fp = simhash64(text)
+  let simhash = simhash_hex(fp)
+  let mut minhash_sig : MinHashSignature? = None
+
+  match self.config.dedup_mode {
+    ExactOnly => ()
+    SimHash(_) =>
+      match self.simhash_index.find_near_duplicate(fp) {
+        Some(idx) => {
+          self.dropped_near_dup = self.dropped_near_dup + 1
+          return DroppedNearDup(self.documents[idx].record_id)
+        }
+        None => ()
+      }
+    MinHash(_) => {
+      let sig = minhash_signature(text, num_perm=64, shingle_size=5)
+      match self.minhash_index.find_near_duplicate(sig) {
+        Some(idx) => {
+          self.dropped_near_dup = self.dropped_near_dup + 1
+          return DroppedNearDup(self.documents[idx].record_id)
+        }
+        None => minhash_sig = Some(sig)
+      }
+    }
+    Hybrid(_, _) =>
+      match self.simhash_index.find_near_duplicate(fp) {
+        Some(idx) => {
+          self.dropped_near_dup = self.dropped_near_dup + 1
+          return DroppedNearDup(self.documents[idx].record_id)
+        }
+        None => {
+          let sig = minhash_signature(text, num_perm=64, shingle_size=5)
+          match self.minhash_index.find_near_duplicate(sig) {
+            Some(idx) => {
+              self.dropped_near_dup = self.dropped_near_dup + 1
+              return DroppedNearDup(self.documents[idx].record_id)
+            }
+            None => minhash_sig = Some(sig)
+          }
+        }
+      }
+  }
+
+  let record_id = rec.header.record_id().unwrap_or("")
+  let url = rec.header.target_uri().unwrap_or("")
+  let surt = if url.is_empty() {
+    ""
+  } else {
+    match @surt.to_surt(url) {
+      Ok(s) => s
+      Err(_) => ""
+    }
+  }
+  let date = match rec.header.warc_date() {
+    Some(raw_d) =>
+      match @header.WarcDate::parse(raw_d) {
+        Ok(wd) => wd.to_iso_string()
+        Err(_) => raw_d.trim().to_owned()
+      }
+    None => ""
+  }
+
+  let doc : CorpusDocument = {
+    record_id,
+    url,
+    surt,
+    date,
+    title: extracted.title,
+    language,
+    text,
+    char_count,
+    word_count,
+    alpha_ratio,
+    duplicate_line_ratio,
+    unique_token_ratio,
+    quality_score,
+    content_sha256,
+    simhash,
+    warc_offset: rec.offset,
+    warc_length: rec.record_length,
+  }
+
+  self.seen_sha256[content_sha256] = record_id
+  match self.config.dedup_mode {
+    ExactOnly => ()
+    SimHash(_) => ignore(self.simhash_index.insert(fp))
+    MinHash(_) =>
+      match minhash_sig {
+        Some(sig) => ignore(self.minhash_index.insert(sig))
+        None => ()
+      }
+    Hybrid(_, _) => {
+      ignore(self.simhash_index.insert(fp))
+      match minhash_sig {
+        Some(sig) => ignore(self.minhash_index.insert(sig))
+        None => ()
+      }
+    }
+  }
+  self.documents.push(doc)
+  self.kept_documents = self.kept_documents + 1
+  self.total_output_chars = self.total_output_chars + char_count.to_int64()
+  Kept(doc)
+}
+
+///|
+/// Returns a snapshot of the cumulative corpus filtering and deduplication statistics.
+pub fn CorpusPipeline::stats(self : CorpusPipeline) -> CorpusStats {
+  {
+    total_records: self.total_records,
+    html_candidates: self.html_candidates,
+    kept_documents: self.kept_documents,
+    dropped_non_html: self.dropped_non_html,
+    dropped_http_status: self.dropped_http_status,
+    dropped_too_short: self.dropped_too_short,
+    dropped_low_quality: self.dropped_low_quality,
+    dropped_language: self.dropped_language,
+    dropped_exact_dup: self.dropped_exact_dup,
+    dropped_near_dup: self.dropped_near_dup,
+    total_input_bytes: self.total_input_bytes,
+    total_output_chars: self.total_output_chars,
+  }
+}
+
+///|
+/// Returns a defensive copy of all kept `CorpusDocument`s collected so far.
+pub fn CorpusPipeline::documents(
+  self : CorpusPipeline,
+) -> Array[CorpusDocument] {
+  self.documents.copy()
+}
+
+///|
+/// Finalizes the pipeline and returns kept documents together with cumulative telemetry.
+pub fn CorpusPipeline::finish(self : CorpusPipeline) -> CorpusResult {
+  { documents: self.documents.copy(), stats: self.stats(), }
+}
+
+///|
+/// Runs the complete WARC-to-LLM corpus pipeline over an array of parsed `WarcRecord`s.
+pub fn build_corpus(
+  records : Array[@codec.WarcRecord],
+  config~ : CorpusConfig = CorpusConfig::default(),
+) -> CorpusResult {
+  let pipe = CorpusPipeline::new(config~)
+  for rec in records {
+    ignore(pipe.feed_record(rec))
+  }
+  pipe.finish()
+}
+
+///|
+/// Exports kept corpus documents as newline-delimited RFC 8259 JSON Lines (JSONL),
+/// one JSON object per kept `CorpusDocument`, with unescaped forward slashes and a
+/// trailing newline when non-empty.
+pub fn export_corpus_jsonl(result : CorpusResult) -> String {
+  if result.documents.is_empty() {
+    return ""
+  }
+  let sb = StringBuilder()
+  for doc in result.documents {
+    let obj : Map[String, Json] = Map([])
+    obj["record_id"] = Json::string(doc.record_id)
+    obj["url"] = Json::string(doc.url)
+    obj["surt"] = Json::string(doc.surt)
+    obj["date"] = Json::string(doc.date)
+    obj["title"] = match doc.title {
+      Some(t) => Json::string(t)
+      None => @json.null
+    }
+    obj["language"] = Json::string(doc.language)
+    obj["text"] = Json::string(doc.text)
+    obj["char_count"] = Json::number(doc.char_count.to_double())
+    obj["word_count"] = Json::number(doc.word_count.to_double())
+    obj["alpha_ratio"] = Json::number(doc.alpha_ratio)
+    obj["duplicate_line_ratio"] = Json::number(doc.duplicate_line_ratio)
+    obj["unique_token_ratio"] = Json::number(doc.unique_token_ratio)
+    obj["quality_score"] = Json::number(doc.quality_score)
+    obj["content_sha256"] = Json::string(doc.content_sha256)
+    obj["simhash"] = Json::string(doc.simhash)
+    obj["warc_offset"] = Json::number(doc.warc_offset.to_double())
+    obj["warc_length"] = Json::number(doc.warc_length.to_double())
+    sb.write_string(Json::object(obj).stringify(escape_slash=false))
+    sb.write_char('\n')
+  }
+  sb.to_string()
+}
+
+///|
+/// Builds a realistic 7-record ISO 28500 WARC/1.1 archive demonstrating every stage
+/// of `build_corpus`:
+/// 1. `warcinfo` metadata record (`DroppedNonHtml`)
+/// 2. Clean English article with `Content-Encoding: gzip`, `<script>`/`<nav>`/`<footer>`,
+///    and HTML entities `&mdash;` / `&#x1F680;` (`Kept`)
+/// 3. Clean Chinese UTF-8 article (`Kept`)
+/// 4. Near-duplicate of record #2 with tweaked date and ad banner (`DroppedNearDup`)
+/// 5. Exact duplicate of record #3 on a mirror URL (`DroppedExactDup`)
+/// 6. Low-quality symbol-heavy boilerplate page (`DroppedLowQuality`)
+/// 7. HTTP 404 Not Found page (`DroppedHttpStatus(404)`)
+pub fn sample_corpus_warc_bytes() -> Bytes {
+  let r1_warcinfo = @codec.build_warcinfo(
+    record_id="<urn:uuid:corpus-sample-0001>",
+    date="2026-12-01T08:00:00Z",
+    filename="sample-corpus.warc",
+    b"software: moon-warc/0.7.0\r\nformat: WARC File Format 1.1\r\n",
+  )
+
+  let en_body_core = "<p><a href=\"https://moonbitlang.com\" title=\"speed > bloat\">MoonBit</a> compiles clean functional and imperative modules directly to compact WebAssembly, native binaries, and JavaScript &mdash; making deterministic archival data pipelines portable across browsers and servers &#x1F680;.</p>" +
+    "<p>ISO 28500 WARC 1.1 captures raw HTTP exchanges together with cryptographic block and payload digests, SURT canonical URLs, and multi-member RFC 1952 Gzip compression for random-access retrieval at petabyte crawl scale.</p>" +
+    "<p>Building high-signal pretraining corpora from web archives requires linear-time HTML cleaning, transparent HTTP content-encoding decompression, FineWeb-style heuristic filtering, exact SHA-256 deduplication, and locality-sensitive SimHash and MinHash near-duplicate removal.</p>" +
+    "<p>Every fingerprinting step in this library relies strictly on unsigned 64-bit integer arithmetic so that corpus digests and deduplication decisions remain bit-identical across WebAssembly, JavaScript, and native CPU backends.</p>"
+
+  let en_html = "<!DOCTYPE html><html lang=\"en\"><head>" +
+    "<title>MoonBit WebAssembly &amp; WARC Archiving Guide &mdash; 2026</title>" +
+    "<style>.nav { display: flex; } .ad { color: red; }</style>" +
+    "<script>var fake = \"<title>Script Trap</title>\"; if (a < b && c > d) { console.log(1); }</script>" +
+    "</head><body>" +
+    "<header><nav><a href=\"/\">Home</a> <a href=\"/archive\">Archive</a></nav></header>" +
+    "<main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>" +
+    en_body_core +
+    "<p>Archival engineering edition: updated November 2026.</p>" +
+    "</article></main>" +
+    "<footer>Copyright &copy; 2026 Example Web Archive Consortium.</footer>" +
+    "</body></html>"
+
+  let en_gz = @gzip.compress(@utf8.encode(en_html), level=6)
+  let en_resp_bytes = @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n",
+    ) +
+    en_gz
+  let r2_en = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0002>",
+    date="2026-12-01T08:05:00Z",
+    target_uri="https://docs.example.org/articles/moonbit-warc-guide.html",
+    en_resp_bytes,
+  )
+
+  let zh_body_core = "<p>MoonBit 是一门面向云计算与边缘计算的现代编程语言，支持直接编译为高效紧凑的 WebAssembly、原生二进制与 JavaScript 目标代码，非常适合构建跨平台的网页归档与数据处理工具链。</p>" +
+    "<p>遵循 ISO 28500 标准的 WARC 1.1 网页归档格式完整保留了 HTTP 响应头、内容编码与加密校验摘要，配合多成员 Gzip 压缩布局与 CDXJ 索引即可实现低内存流式解析与精确字节范围定位。</p>" +
+    "<p>面向大语言模型训练的语料清洗流程需要去除脚本、样式表与导航栏噪声，自动识别文本语种并结合字符质量指标、SHA-256 精确去重以及 SimHash 与 MinHash 近似去重算法，持续沉淀高价值中文与多语种知识文档。</p>"
+
+  let zh_html = "<!DOCTYPE html><html lang=\"zh\"><head>" +
+    "<title>MoonBit 开源生态与网页归档实践</title>" +
+    "</head><body>" +
+    "<nav><a href=\"/\">首页</a> <a href=\"/blog\">博客</a></nav>" +
+    "<main><article><h1>MoonBit 开源生态与网页归档实践</h1>" +
+    zh_body_core +
+    "</article></main>" +
+    "<footer>版权所有 &copy; 2026 开放归档实验室</footer>" +
+    "</body></html>"
+
+  let r3_zh = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0003>",
+    date="2026-12-01T08:10:00Z",
+    target_uri="https://cn.example.org/blog/moonbit-web-archive.html",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+      zh_html,
+    ),
+  )
+
+  // Near-duplicate of r2_en: identical core paragraphs, minor date/edition tweak + ad aside
+  let en_near_dup_html = "<!DOCTYPE html><html lang=\"en\"><head>" +
+    "<title>Mirror: MoonBit WebAssembly &amp; WARC Guide</title>" +
+    "</head><body>" +
+    "<aside>Sponsored Cloud Promo Banner &mdash; Subscribe Today!</aside>" +
+    "<main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>" +
+    en_body_core +
+    "<p>Archival engineering edition: updated November 2027.</p>" +
+    "</article></main>" +
+    "<footer>Syndicated by Mirror Network 2026.</footer>" +
+    "</body></html>"
+
+  let r4_near_dup = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0004>",
+    date="2026-12-01T08:15:00Z",
+    target_uri="https://mirror.example.org/repost/moonbit-warc-guide.html",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+      en_near_dup_html,
+    ),
+  )
+
+  // Exact duplicate of r3_zh on a different mirror URL with different nav/footer chrome
+  let zh_exact_dup_html = "<!DOCTYPE html><html lang=\"zh\"><head>" +
+    "<title>镜像站点：MoonBit 网页归档</title>" +
+    "</head><body>" +
+    "<header><nav><a href=\"/\">镜像首页</a></nav></header>" +
+    "<main><article><h1>MoonBit 开源生态与网页归档实践</h1>" +
+    zh_body_core +
+    "</article></main>" +
+    "<footer>由第三方镜像节点同步存档</footer>" +
+    "</body></html>"
+
+  let r5_exact_dup = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0005>",
+    date="2026-12-01T08:20:00Z",
+    target_uri="https://cn-mirror.example.org/articles/moonbit-web-archive.html",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+      zh_exact_dup_html,
+    ),
+  )
+
+  // Low-quality symbol-heavy boilerplate (>= 80 chars, alpha_ratio << 0.50)
+  let low_quality_html = "<html><head><title>Promo 999</title></head><body>" +
+    "<p>$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000</p>" +
+    "</body></html>"
+
+  let r6_low_quality = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0006>",
+    date="2026-12-01T08:25:00Z",
+    target_uri="https://spam.example.org/promo-999.html",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+      low_quality_html,
+    ),
+  )
+
+  // HTTP 404 Not Found
+  let not_found_html = "<html><head><title>404 Not Found</title></head><body>" +
+    "<p>The requested archival document could not be located on this origin server. Please verify the URL or browse the index.</p>" +
+    "</body></html>"
+
+  let r7_not_found = @codec.build_response(
+    record_id="<urn:uuid:corpus-sample-0007>",
+    date="2026-12-01T08:30:00Z",
+    target_uri="https://docs.example.org/missing-page.html",
+    @utf8.encode(
+      "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+      not_found_html,
+    ),
+  )
+
+  @codec.encode_all(
+    [
+      r1_warcinfo, r2_en, r3_zh, r4_near_dup, r5_exact_dup, r6_low_quality, r7_not_found,
+    ],
+    auto_digest=true,
+  )
+}

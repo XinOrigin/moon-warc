@@ -1,0 +1,160 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "XinOrigin/moon_warc/corpus"
+
+import {
+  "XinOrigin/moon_warc/codec",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn build_corpus(Array[@codec.WarcRecord], config? : CorpusConfig) -> CorpusResult
+
+pub fn decode_html_entities(String) -> String
+
+pub fn detect_script_language(String) -> String
+
+pub fn export_corpus_jsonl(CorpusResult) -> String
+
+pub fn extract_html_text(BytesView, max_scan_bytes? : Int32) -> ExtractedHtml
+
+pub fn extract_html_title(BytesView, max_scan_bytes? : Int32) -> String?
+
+pub fn hamming_distance64(UInt64, UInt64) -> Int32
+
+pub fn hash64_fnv1a(String) -> UInt64
+
+pub fn minhash_jaccard(MinHashSignature, MinHashSignature) -> Double
+
+pub fn minhash_signature(String, num_perm? : Int32, shingle_size? : Int32) -> MinHashSignature
+
+pub fn sample_corpus_warc_bytes() -> Bytes
+
+pub fn simhash64(String, shingle_size? : Int32) -> UInt64
+
+pub fn simhash_hex(UInt64) -> String
+
+pub fn tokenize_shingles(String, shingle_size? : Int32) -> Array[String]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CorpusConfig {
+  min_chars : Int32
+  max_chars : Int32
+  min_alpha_ratio : Double
+  max_duplicate_line_ratio : Double
+  min_unique_token_ratio : Double
+  allowed_languages : Array[String]?
+  dedup_mode : DedupMode
+  keep_http_status_min : Int32
+  keep_http_status_max : Int32
+  max_html_scan_bytes : Int32
+}
+pub fn CorpusConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CorpusDecision {
+  Kept(CorpusDocument)
+  DroppedNonHtml
+  DroppedHttpStatus(Int32)
+  DroppedTooShort(Int32)
+  DroppedLowQuality(String)
+  DroppedLanguage(String)
+  DroppedExactDup(String)
+  DroppedNearDup(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CorpusDocument {
+  record_id : String
+  url : String
+  surt : String
+  date : String
+  title : String?
+  language : String
+  text : String
+  char_count : Int32
+  word_count : Int32
+  alpha_ratio : Double
+  duplicate_line_ratio : Double
+  unique_token_ratio : Double
+  quality_score : Double
+  content_sha256 : String
+  simhash : String
+  warc_offset : Int64
+  warc_length : Int64
+}
+
+pub struct CorpusPipeline {
+  // private fields
+}
+pub fn CorpusPipeline::documents(Self) -> Array[CorpusDocument]
+pub fn CorpusPipeline::feed_record(Self, @codec.WarcRecord) -> CorpusDecision
+pub fn CorpusPipeline::finish(Self) -> CorpusResult
+pub fn CorpusPipeline::new(config? : CorpusConfig) -> Self
+pub fn CorpusPipeline::stats(Self) -> CorpusStats
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CorpusResult {
+  documents : Array[CorpusDocument]
+  stats : CorpusStats
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CorpusStats {
+  total_records : Int32
+  html_candidates : Int32
+  kept_documents : Int32
+  dropped_non_html : Int32
+  dropped_http_status : Int32
+  dropped_too_short : Int32
+  dropped_low_quality : Int32
+  dropped_language : Int32
+  dropped_exact_dup : Int32
+  dropped_near_dup : Int32
+  total_input_bytes : Int64
+  total_output_chars : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DedupMode {
+  ExactOnly
+  SimHash(Int32)
+  MinHash(Double)
+  Hybrid(Int32, Double)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExtractedHtml {
+  title : String?
+  text : String
+  text_length : Int32
+  link_count : Int32
+  paragraph_count : Int32
+}
+
+pub struct MinHashLshIndex {
+  // private fields
+}
+pub fn MinHashLshIndex::find_near_duplicate(Self, MinHashSignature) -> Int32?
+pub fn MinHashLshIndex::insert(Self, MinHashSignature) -> Int32
+pub fn MinHashLshIndex::length(Self) -> Int32
+pub fn MinHashLshIndex::new(threshold? : Double, num_perm? : Int32, bands? : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MinHashSignature {
+  hashes : Array[UInt64]
+}
+
+pub struct SimHashIndex {
+  // private fields
+}
+pub fn SimHashIndex::find_near_duplicate(Self, UInt64) -> Int32?
+pub fn SimHashIndex::insert(Self, UInt64) -> Int32
+pub fn SimHashIndex::length(Self) -> Int32
+pub fn SimHashIndex::new(max_hamming? : Int32) -> Self
+
+// Type aliases
+
+// Traits
