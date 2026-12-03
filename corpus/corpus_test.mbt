@@ -447,3 +447,796 @@ test "quality filters reject too-short, high duplicate-line, and low unique-toke
   assert_eq(stats.dropped_too_short, 1)
   assert_eq(stats.dropped_low_quality, 2)
 }
+
+///|
+fn make_html_warc_record(
+  record_id : String,
+  target_uri : String,
+  html : String,
+) -> @codec.WarcRecord {
+  @codec.build_response(
+    record_id~,
+    date="2026-12-03T12:00:00Z",
+    target_uri~,
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" + html,
+    ),
+  )
+}
+
+///|
+fn hangul_to_nfd(s : String) -> String {
+  let sb = StringBuilder()
+  for ch in s {
+    let cp = ch.to_int()
+    if cp >= 0xAC00 && cp <= 0xD7A3 {
+      let s_idx = cp - 0xAC00
+      let l = s_idx / 588
+      let v = s_idx % 588 / 28
+      let t = s_idx % 28
+      sb.write_char((0x1100 + l).to_char().unwrap())
+      sb.write_char((0x1161 + v).to_char().unwrap())
+      if t > 0 {
+        sb.write_char((0x11A7 + t).to_char().unwrap())
+      }
+    } else {
+      sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn test_adler32(data : Bytes) -> UInt32 {
+  let mut s1 : UInt32 = 1U
+  let mut s2 : UInt32 = 0U
+  for i in 0..<data.length() {
+    s1 = (s1 + data[i].to_uint()) % 65521U
+    s2 = (s2 + s1) % 65521U
+  }
+  (s2 << 16) | s1
+}
+
+///|
+fn build_prime_cjk_html(
+  title : String,
+  pool_str : String,
+  line_len : Int32,
+  comma : String,
+  period : String,
+  min_total_chars : Int32,
+) -> String {
+  let pool : Array[Char] = []
+  for ch in pool_str {
+    pool.push(ch)
+  }
+  let n = pool.length()
+  let sb = StringBuilder()
+  sb.write_string("<!DOCTYPE html><html><head><title>")
+  sb.write_string(title)
+  sb.write_string("</title></head><body><main>")
+  let mut produced = 0
+  for step in 1..<20 {
+    if produced >= min_total_chars {
+      break
+    }
+    let mut i = 0
+    while i < n && produced < min_total_chars {
+      sb.write_string("<p>")
+      let mid = line_len / 2
+      for j in 0..<line_len {
+        let pos = (i + j * step) % n
+        sb.write_char(pool[pos])
+        if j == mid - 1 {
+          sb.write_string(comma)
+        }
+      }
+      sb.write_string(period)
+      sb.write_string("</p>")
+      produced = produced + line_len + 2
+      i = i + line_len
+    }
+  }
+  sb.write_string("</main></body></html>")
+  sb.to_string()
+}
+
+///|
+test "v0.7.1 P1-01 MinHashLshIndex dynamic banding and CorpusPipeline catch 50-word near-duplicates" {
+  // Exact 50-word witness with a single mid-document word edit ("token" -> "revision")
+  // whose MinHash Jaccard is 53/64 (0.8281 >= 0.80) yet misses fixed 8x8 bands and SimHash(3).
+  let doc_a = "modern distributed web archive engineering systems capture immutable snapshots " +
+    "across global internet domains while preserving cryptographic checksums " +
+    "structured metadata canonical resource identifiers compressed payload streams " +
+    "deterministic token extraction pipelines clean multilingual documents " +
+    "filtering boilerplate navigation fragments before indexing high quality " +
+    "corpora for reproducible scientific language model evaluation and archival retrieval"
+  let doc_b = "modern distributed web archive engineering systems capture immutable snapshots " +
+    "across global internet domains while preserving cryptographic checksums " +
+    "structured metadata canonical resource identifiers compressed payload streams " +
+    "deterministic revision extraction pipelines clean multilingual documents " +
+    "filtering boilerplate navigation fragments before indexing high quality " +
+    "corpora for reproducible scientific language model evaluation and archival retrieval"
+  // 2-word edit (~0.6875 Jaccard) for threshold 0.6 and 3-word edit (~0.5938) for threshold 0.5
+  let doc_c = "modern distributed web archive engineering systems capture immutable snapshots " +
+    "across telemetry internet verification while preserving cryptographic checksums " +
+    "structured metadata canonical resource identifiers compressed payload streams " +
+    "deterministic token extraction pipelines clean multilingual documents " +
+    "filtering boilerplate navigation fragments before indexing high quality " +
+    "corpora for reproducible scientific language model evaluation and archival retrieval"
+  let doc_d = "modern distributed web archive engineering systems capture immutable telemetry " +
+    "across global internet domains while preserving cryptographic checksums " +
+    "repositories metadata canonical verification identifiers compressed payload streams " +
+    "deterministic token extraction pipelines clean multilingual documents " +
+    "filtering boilerplate navigation fragments before indexing high quality " +
+    "corpora for reproducible scientific language model evaluation and archival retrieval"
+
+  let sig_a = @corpus.minhash_signature(doc_a, num_perm=64, shingle_size=5)
+  let sig_b = @corpus.minhash_signature(doc_b, num_perm=64, shingle_size=5)
+  let sig_c = @corpus.minhash_signature(doc_c, num_perm=64, shingle_size=5)
+  let sig_d = @corpus.minhash_signature(doc_d, num_perm=64, shingle_size=5)
+  assert_true(@corpus.minhash_jaccard(sig_a, sig_b) >= 0.8)
+  assert_true(@corpus.minhash_jaccard(sig_a, sig_c) >= 0.6)
+  assert_true(@corpus.minhash_jaccard(sig_a, sig_d) >= 0.5)
+
+  // Dynamic auto-tuned MinHashLshIndex (default bands=0) catches doc_b directly
+  let lsh80 = @corpus.MinHashLshIndex::new(threshold=0.8)
+  assert_eq(lsh80.insert(sig_a), 0)
+  assert_eq(lsh80.find_near_duplicate(sig_b), Some(0))
+
+  let rec_a = make_html_warc_record(
+    "<urn:uuid:p1-01-a>",
+    "https://p101.example.org/a",
+    "<main><p>" + doc_a + "</p></main>",
+  )
+  let rec_b = make_html_warc_record(
+    "<urn:uuid:p1-01-b>",
+    "https://p101.example.org/b",
+    "<main><p>" + doc_b + "</p></main>",
+  )
+  let rec_c = make_html_warc_record(
+    "<urn:uuid:p1-01-c>",
+    "https://p101.example.org/c",
+    "<main><p>" + doc_c + "</p></main>",
+  )
+  let rec_d = make_html_warc_record(
+    "<urn:uuid:p1-01-d>",
+    "https://p101.example.org/d",
+    "<main><p>" + doc_d + "</p></main>",
+  )
+
+  let base = @corpus.CorpusConfig::default()
+
+  let pipe_m80 = @corpus.CorpusPipeline::new(config={
+    ..base,
+    dedup_mode: @corpus.MinHash(0.8),
+  })
+  assert_true(pipe_m80.feed_record(rec_a) is @corpus.Kept(_))
+  assert_true(
+    pipe_m80.feed_record(rec_b) is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+
+  let pipe_m60 = @corpus.CorpusPipeline::new(config={
+    ..base,
+    dedup_mode: @corpus.MinHash(0.6),
+  })
+  assert_true(pipe_m60.feed_record(rec_a) is @corpus.Kept(_))
+  assert_true(
+    pipe_m60.feed_record(rec_b) is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+  assert_true(
+    pipe_m60.feed_record(rec_c) is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+
+  let pipe_m50 = @corpus.CorpusPipeline::new(config={
+    ..base,
+    dedup_mode: @corpus.MinHash(0.5),
+  })
+  assert_true(pipe_m50.feed_record(rec_a) is @corpus.Kept(_))
+  assert_true(
+    pipe_m50.feed_record(rec_b) is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+  assert_true(
+    pipe_m50.feed_record(rec_d) is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+
+  let pipe_hybrid = @corpus.CorpusPipeline::new(config={
+    ..base,
+    dedup_mode: @corpus.Hybrid(3, 0.8),
+  })
+  assert_true(pipe_hybrid.feed_record(rec_a) is @corpus.Kept(_))
+  assert_true(
+    pipe_hybrid.feed_record(rec_b)
+    is @corpus.DroppedNearDup("<urn:uuid:p1-01-a>"),
+  )
+}
+
+///|
+test "v0.7.1 P1-02 unrelated Greek and Hindi texts do not collide in SimHashIndex or CorpusPipeline" {
+  let doc_el = "Η επεξεργασία ψηφιακών αρχείων ιστού απαιτεί ακριβή ανάλυση κειμένου, φιλτράρισμα θορύβου, αναγνώριση γραφής και αξιόπιστη αφαίρεση διπλότυπων εγγράφων μεγάλης κλίμακας."
+  let doc_hi = "डिजिटल वेब अभिलेखागार के प्रसंस्करण के लिए सटीक पाठ निष्कर्षण, गुणवत्ता मूल्यांकन, भाषा पहचान और बड़े पैमाने पर लगभग समान दस्तावेजों की कुशल छंटाई अत्यंत आवश्यक होती है।"
+
+  assert_eq(@corpus.simhash64_opt("!!! --- ***"), None)
+  let fp_el = match @corpus.simhash64_opt(doc_el) {
+    Some(fp) => fp
+    None => fail("expected non-empty SimHash for Greek text")
+  }
+  let fp_hi = match @corpus.simhash64_opt(doc_hi) {
+    Some(fp) => fp
+    None => fail("expected non-empty SimHash for Hindi text")
+  }
+  assert_true(@corpus.hamming_distance64(fp_el, fp_hi) > 10)
+
+  let idx = @corpus.SimHashIndex::new(max_hamming=3)
+  assert_eq(idx.insert_opt(None), 0)
+  assert_eq(idx.find_near_duplicate_opt(None), None)
+  assert_eq(idx.insert_opt(Some(fp_el)), 1)
+  assert_eq(idx.find_near_duplicate_opt(Some(fp_hi)), None)
+  assert_eq(idx.insert_opt(Some(fp_hi)), 2)
+  assert_eq(idx.find_near_duplicate_opt(Some(fp_el)), Some(1))
+  assert_eq(idx.find_near_duplicate_opt(Some(fp_hi)), Some(2))
+  assert_eq(idx.length(), 3)
+
+  // Linear-scan mode (max_hamming > 3) also safely skips None slots
+  let idx_wide = @corpus.SimHashIndex::new(max_hamming=4)
+  assert_eq(idx_wide.insert_opt(None), 0)
+  assert_eq(idx_wide.insert_opt(Some(fp_el)), 1)
+  assert_eq(idx_wide.find_near_duplicate_opt(None), None)
+  assert_eq(idx_wide.find_near_duplicate_opt(Some(fp_hi)), None)
+  assert_eq(idx_wide.find_near_duplicate_opt(Some(fp_el)), Some(1))
+
+  let rec_el = make_html_warc_record(
+    "<urn:uuid:p1-02-el>",
+    "https://el.example.org/article",
+    "<main><p>" + doc_el + "</p></main>",
+  )
+  let rec_hi = make_html_warc_record(
+    "<urn:uuid:p1-02-hi>",
+    "https://hi.example.org/article",
+    "<main><p>" + doc_hi + "</p></main>",
+  )
+  let pipe = @corpus.CorpusPipeline::new()
+  assert_true(pipe.feed_record(rec_el) is @corpus.Kept(_))
+  assert_true(pipe.feed_record(rec_hi) is @corpus.Kept(_))
+  assert_eq(pipe.stats().kept_documents, 2)
+  assert_eq(pipe.stats().dropped_near_dup, 0)
+}
+
+///|
+test "v0.7.1 P1-03 NFD Korean Hangul Jamo and Vietnamese are preserved without false drops" {
+  let nfd_ko_a = hangul_to_nfd(
+    "MoonBit 2026 분산 웹 아카이브 시스템은 고성능 컴파일러와 정적 타입 검증을 바탕으로 대규모 문서 정제와 언어 판별 파이프라인을 안정적으로 처리합니다.",
+  )
+  let nfd_ko_b = hangul_to_nfd(
+    "MoonBit 2026 해양 생태계 관측 연구소는 심해 온도 변화와 해류 순환 모델을 분석하여 계절별 플랑크톤 분포와 어족 자원 회복 추세를 기록합니다.",
+  )
+  let mut jamo_count = 0
+  for ch in nfd_ko_a {
+    let cp = ch.to_int()
+    if cp >= 0x1100 && cp <= 0x11FF {
+      jamo_count = jamo_count + 1
+    }
+    assert_false(cp >= 0xAC00 && cp <= 0xD7A3)
+  }
+  assert_true(jamo_count > 100)
+
+  let rec_ko_a = make_html_warc_record(
+    "<urn:uuid:p1-03-ko-a>",
+    "https://ko.example.org/nfd-a",
+    "<main><p>" + nfd_ko_a + "</p></main>",
+  )
+  let rec_ko_b = make_html_warc_record(
+    "<urn:uuid:p1-03-ko-b>",
+    "https://ko.example.org/nfd-b",
+    "<main><p>" + nfd_ko_b + "</p></main>",
+  )
+
+  let pipe = @corpus.CorpusPipeline::new()
+  match pipe.feed_record(rec_ko_a) {
+    @corpus.Kept(doc) => assert_eq(doc.language, "ko")
+    _ => fail("expected first NFD Korean document to be kept")
+  }
+  match pipe.feed_record(rec_ko_b) {
+    @corpus.Kept(doc) => assert_eq(doc.language, "ko")
+    _ =>
+      fail(
+        "expected second distinct NFD Korean document not to collide on shared MoonBit 2026 tokens",
+      )
+  }
+
+  // Vietnamese Latin Extended Additional (0x1E00..0x1EFF) preserved and case-folded
+  assert_eq(
+    @corpus.tokenize_shingles(
+      "TIẾNG VIỆT Tiếng Việt 2026",
+      shingle_size=1,
+    ),
+    ["tiếng", "việt", "tiếng", "việt", "2026"],
+  )
+  let vi_text = "Tiếng Việt sử dụng hệ thống chữ Quốc ngữ với nhiều dấu thanh điệu phong phú và các ký tự Latinh mở rộng phục vụ xử lý ngôn ngữ tự nhiên hiện đại."
+  let rec_vi = make_html_warc_record(
+    "<urn:uuid:p1-03-vi>",
+    "https://vi.example.org/article",
+    "<main><p>" + vi_text + "</p></main>",
+  )
+  match pipe.feed_record(rec_vi) {
+    @corpus.Kept(doc) => {
+      assert_true(doc.text.contains("Tiếng Việt"))
+      assert_true(doc.alpha_ratio > 0.85)
+    }
+    _ => fail("expected Vietnamese document to be kept")
+  }
+}
+
+///|
+test "v0.7.1 P1-04 clean long Japanese (>1600 chars) and Chinese (>4000 chars) articles are kept" {
+  // Prime-length unique character pools guarantee low 1-char ratio (<0.15) with rich bigram diversity (>0.60)
+  let ja_pool = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん" +
+    "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワ" +
+    "春夏秋冬山川海空風雲雨雪花鳥月星光影水火木金土石森草竹松梅桜菊楓鶴亀龍虎" +
+    "東西南北上下左右前後内外大小長短高低新古明暗強弱軽重遠近早遅多寡広狭深浅" +
+    "朝昼夕夜時分秒年週間今昔未来歴史文化科学技術言語情報記録研究設計解析評価鏡"
+  let zh_pool = "天地玄黄宇宙洪荒日月盈昃辰宿列张寒来暑往秋收冬藏闰余成岁律吕调阳" +
+    "云腾致雨露结为霜金生丽水玉出昆冈剑号巨阙珠称夜光果珍李柰菜重芥姜" +
+    "海咸河淡鳞潜羽翔龙师火帝鸟官人皇始制文字乃服衣裳推位让国有虞陶唐" +
+    "吊民伐罪周发殷汤坐朝问道垂拱平章爱育黎首臣伏戎羌遐迩一体率宾归王" +
+    "鸣凤在竹白驹食场化被草木赖及万方盖此身四大五常恭惟鞠养岂敢毁伤" +
+    "女慕贞洁男效才良知过必改得能莫忘罔谈彼短靡恃己长信使可覆器欲难量" +
+    "墨悲丝染诗赞羔羊景行维贤克念作圣德建名立形端表正空谷传声虚堂习听" +
+    "祸因恶积福缘善庆尺璧非宝寸阴是竞资父事君曰严与敬孝当竭力忠则尽命" +
+    "临深履薄夙兴温清似兰斯馨如松之盛川流不息渊澄取映容止若思言辞安定" +
+    "笃初诚美慎终宜令荣业所基籍甚无竟学优登仕摄职从政存以甘棠去而益咏" +
+    "乐殊贵贱礼别尊卑上和下睦夫唱妇随外受傅训入奉母仪诸姑伯叔犹子比儿" +
+    "孔怀兄弟同气连枝交友投分切磨箴规仁慈隐恻造次弗离节义廉退颠沛匪亏"
+
+  let ja_html = build_prime_cjk_html(
+    "長文日本語記事", ja_pool, 14, "、", "。", 1750,
+  )
+  let zh_html = build_prime_cjk_html(
+    "长篇中文知识文章", zh_pool, 12, "，", "。", 4200,
+  )
+  let rec_ja = make_html_warc_record(
+    "<urn:uuid:p1-04-ja>", "https://ja.example.org/long-article", ja_html,
+  )
+  let rec_zh = make_html_warc_record(
+    "<urn:uuid:p1-04-zh>", "https://zh.example.org/long-article", zh_html,
+  )
+
+  let pipe = @corpus.CorpusPipeline::new()
+  match pipe.feed_record(rec_ja) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.language, "ja")
+      assert_true(doc.char_count > 1600)
+    }
+    _ => fail("expected clean >1600-char Japanese article to be kept")
+  }
+  match pipe.feed_record(rec_zh) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.language, "zh")
+      assert_true(doc.char_count > 4000)
+    }
+    _ => fail("expected clean >4000-char Chinese article to be kept")
+  }
+}
+
+///|
+test "v0.7.1 P1-05 Katakana middle dot in Chinese stays zh and Arabic-Indic digits get alpha_ratio 0.0" {
+  let zh_with_dot = "史蒂夫・乔布斯推动了个人计算机与移动终端工业设计的重大变革，许多中文技术传记与百科条目都会使用片假名间隔号书写外文译名，高质量语料清洗引擎必须稳定将其判定为中文语料而不是误判为日文。"
+  assert_eq(@corpus.detect_script_language(zh_with_dot), "zh")
+  assert_eq(
+    @corpus.detect_script_language(
+      "\u{0660}\u{0661}\u{0662}\u{0663}\u{0664}\u{0665}\u{0666}\u{0667}\u{0668}\u{0669}\u{060C}\u{061B}\u{061F}",
+    ),
+    "unknown",
+  )
+
+  let rec_zh = make_html_warc_record(
+    "<urn:uuid:p1-05-zh>",
+    "https://zh.example.org/jobs",
+    "<main><p>" + zh_with_dot + "</p></main>",
+  )
+  let ar_digits_html = "<html><head><title>123456</title></head><body>" +
+    "<p>\u{0660}\u{0661}\u{0662}\u{0663}\u{0664}\u{0665}\u{0666}\u{0667}\u{0668}\u{0669}\u{060C}\u{061B}\u{061F} \u{06F0}\u{06F1}\u{06F2}\u{06F3}\u{06F4}\u{06F5}\u{06F6}\u{06F7}\u{06F8}\u{06F9}\u{06D4}</p>" +
+    "<p>\u{0669}\u{0668}\u{0667}\u{0666}\u{0665}\u{0664}\u{0663}\u{0662}\u{0661}\u{0660}\u{060C}\u{061B}\u{061F} \u{06F9}\u{06F8}\u{06F7}\u{06F6}\u{06F5}\u{06F4}\u{06F3}\u{06F2}\u{06F1}\u{06F0}\u{06D4}</p>" +
+    "<p>\u{0661}\u{0663}\u{0665}\u{0667}\u{0669}\u{0660}\u{0662}\u{0664}\u{0666}\u{0668}\u{060C}\u{061B}\u{061F} \u{06F1}\u{06F3}\u{06F5}\u{06F7}\u{06F9}\u{06F0}\u{06F2}\u{06F4}\u{06F6}\u{06F8}\u{06D4}</p>" +
+    "<p>\u{0662}\u{0664}\u{0666}\u{0668}\u{0660}\u{0661}\u{0663}\u{0665}\u{0667}\u{0669}\u{060C}\u{061B}\u{061F} \u{06F2}\u{06F4}\u{06F6}\u{06F8}\u{06F0}\u{06F1}\u{06F3}\u{06F5}\u{06F7}\u{06F9}\u{06D4}</p>" +
+    "</body></html>"
+  let rec_ar_digits = make_html_warc_record(
+    "<urn:uuid:p1-05-ar-digits>", "https://ar.example.org/digits", ar_digits_html,
+  )
+
+  let pipe = @corpus.CorpusPipeline::new()
+  match pipe.feed_record(rec_zh) {
+    @corpus.Kept(doc) => assert_eq(doc.language, "zh")
+    _ => fail("expected Chinese article with Katakana middle dot to be kept")
+  }
+  assert_true(
+    pipe.feed_record(rec_ar_digits)
+    is @corpus.DroppedLowQuality("low alpha_ratio"),
+  )
+
+  // Verify exact alpha_ratio == 0.0 when min_alpha_ratio gate is disabled
+  let base = @corpus.CorpusConfig::default()
+  let pipe_measure = @corpus.CorpusPipeline::new(config={
+    ..base,
+    min_alpha_ratio: 0.0,
+    min_unique_token_ratio: 0.0,
+  })
+  match pipe_measure.feed_record(rec_ar_digits) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.alpha_ratio, 0.0)
+      assert_eq(doc.language, "unknown")
+    }
+    _ => fail("expected Arabic-Indic digit measurement record to be kept")
+  }
+}
+
+///|
+test "v0.7.1 P1-06 P2-01 P2-02 P3-01 P3-02 P3-03 MinHashLshIndex and SimHash hardening invariants" {
+  let doc = "MoonBit archival fingerprinting verifies short signatures, uneven LSH band remainders, threshold sanitization, defensive copy isolation, and balanced tie-breaking."
+  let unrelated = "Botanical alpine expeditions survey subarctic lichens across crystalline granite ridges during summer solstice."
+
+  // P1-06: short-signature symmetry (insert 32-perm, query 64-perm, and vice versa)
+  let sig32 = @corpus.minhash_signature(doc, num_perm=32, shingle_size=5)
+  let sig64 = @corpus.minhash_signature(doc, num_perm=64, shingle_size=5)
+  let sig_u = @corpus.minhash_signature(unrelated, num_perm=64, shingle_size=5)
+
+  let sym_a = @corpus.MinHashLshIndex::new(threshold=0.8, num_perm=64)
+  assert_eq(sym_a.insert(sig32), 0)
+  assert_eq(sym_a.find_near_duplicate(sig64), Some(0))
+
+  let sym_b = @corpus.MinHashLshIndex::new(threshold=0.8, num_perm=64)
+  assert_eq(sym_b.insert(sig64), 0)
+  assert_eq(sym_b.find_near_duplicate(sig32), Some(0))
+
+  // P2-01: uneven bands=10 over 64 permutations covers tail indices [58..63]
+  let hashes_a : Array[UInt64] = []
+  let hashes_b : Array[UInt64] = []
+  for i in 0..<64 {
+    hashes_a.push((1000 + i).to_uint64())
+    if i >= 58 {
+      hashes_b.push((1000 + i).to_uint64())
+    } else {
+      hashes_b.push((5000 + i).to_uint64())
+    }
+  }
+  let tail_a : @corpus.MinHashSignature = { hashes: hashes_a, }
+  let tail_b : @corpus.MinHashSignature = { hashes: hashes_b, }
+  let idx_uneven = @corpus.MinHashLshIndex::new(
+    threshold=0.05,
+    num_perm=64,
+    bands=10,
+  )
+  assert_eq(idx_uneven.insert(tail_a), 0)
+  assert_eq(idx_uneven.find_near_duplicate(tail_b), Some(0))
+
+  // P2-02: NaN threshold sanitizes to 0.8; threshold=0.0 skips empty stored signatures
+  let nan_val = 0x7FF8000000000001L.reinterpret_as_double()
+  let idx_nan = @corpus.MinHashLshIndex::new(threshold=nan_val, num_perm=64)
+  assert_eq(idx_nan.insert(sig64), 0)
+  assert_eq(idx_nan.find_near_duplicate(sig64), Some(0))
+  assert_eq(idx_nan.find_near_duplicate(sig_u), None)
+
+  let idx_zero = @corpus.MinHashLshIndex::new(threshold=0.0, num_perm=64)
+  let empty_sig : @corpus.MinHashSignature = { hashes: [], }
+  assert_eq(idx_zero.insert(empty_sig), 0)
+  assert_eq(idx_zero.find_near_duplicate(sig64), None)
+  assert_eq(idx_zero.insert(sig64), 1)
+  assert_eq(idx_zero.find_near_duplicate(empty_sig), None)
+  assert_eq(idx_zero.find_near_duplicate(sig_u), Some(1))
+
+  // P3-03: defensive copy isolates index from caller post-insert mutation
+  let mut_sig = @corpus.minhash_signature(doc, num_perm=64, shingle_size=5)
+  let idx_iso = @corpus.MinHashLshIndex::new(threshold=0.8, num_perm=64)
+  assert_eq(idx_iso.insert(mut_sig), 0)
+  mut_sig.hashes.clear()
+  assert_eq(idx_iso.find_near_duplicate(sig64), Some(0))
+
+  // P3-01 & P3-02: short-doc full-span order sensitivity and balanced 2-shingle tie-breaking
+  let fp_ab = @corpus.simhash64_opt("alpha beta", shingle_size=3)
+  let fp_ba = @corpus.simhash64_opt("beta alpha", shingle_size=3)
+  assert_true(fp_ab is Some(_))
+  assert_true(fp_ba is Some(_))
+  assert_true(fp_ab != fp_ba)
+  let mut ones_sum = 0
+  for i in 0..<24 {
+    let sample = "alpha" +
+      i.to_string() +
+      " beta" +
+      i.to_string() +
+      " gamma" +
+      i.to_string() +
+      " delta" +
+      i.to_string()
+    ones_sum = ones_sum +
+      @corpus.hamming_distance64(@corpus.simhash64(sample), 0UL)
+  }
+  let avg_ones = ones_sum.to_double() / 24.0
+  assert_true(avg_ones > 26.0 && avg_ones < 38.0)
+}
+
+///|
+test "v0.7.1 P0-03 P1-07 P1-08 HTTP content-encoding hardening, RFC 1950 zlib, and >1.2 MiB gzip prefix" {
+  let clean_html = "<!DOCTYPE html><html><head><title>Encoded Archive Doc</title></head><body><main>" +
+    "<p>Hardened HTTP content-encoding decoding handles stacked headers, validates RFC 1950 zlib Adler-32 trailers, rejects preset dictionaries and deep chains, and prefix-decodes large gzipped pages cleanly.</p>" +
+    "</main></body></html>"
+  let clean_bytes = @utf8.encode(clean_html)
+
+  // P0-03: deep 4-layer Content-Encoding: gzip, gzip, gzip, gzip is rejected
+  let gz1 = @gzip.compress(clean_bytes, level=6)
+  let gz2 = @gzip.compress(gz1, level=6)
+  let gz3 = @gzip.compress(gz2, level=6)
+  let gz4 = @gzip.compress(gz3, level=6)
+  let rec_deep = @codec.build_response(
+    record_id="<urn:uuid:p0-03-deep>",
+    date="2026-12-03T13:00:00Z",
+    target_uri="https://enc.example.org/deep",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip, gzip, gzip, gzip\r\n\r\n",
+    ) +
+    gz4,
+  )
+  let pipe_deep = @corpus.CorpusPipeline::new()
+  assert_true(pipe_deep.feed_record(rec_deep) is @corpus.DroppedLowQuality(_))
+
+  // P1-07a: multiple Content-Encoding header lines (identity + gzip) decode properly
+  let rec_multi_hdr = @codec.build_response(
+    record_id="<urn:uuid:p1-07-multi>",
+    date="2026-12-03T13:01:00Z",
+    target_uri="https://enc.example.org/multi",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: identity\r\nContent-Encoding: gzip\r\n\r\n",
+    ) +
+    gz1,
+  )
+  let pipe_multi = @corpus.CorpusPipeline::new()
+  match pipe_multi.feed_record(rec_multi_hdr) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Encoded Archive Doc"))
+      assert_true(doc.text.contains("Hardened HTTP content-encoding"))
+    }
+    _ =>
+      fail(
+        "expected response with separate identity + gzip Content-Encoding headers to be kept",
+      )
+  }
+
+  // P1-07b: RFC 1950 zlib with valid Adler-32 accepted; bad Adler-32 & FDICT rejected
+  let raw_deflated = @gzip.deflate_raw(clean_bytes, level=6)
+  let adler = test_adler32(clean_bytes)
+  let valid_trailer = Bytes::from_array([
+    ((adler >> 24) & 0xffU).to_byte(),
+    ((adler >> 16) & 0xffU).to_byte(),
+    ((adler >> 8) & 0xffU).to_byte(),
+    (adler & 0xffU).to_byte(),
+  ])
+  let bad_trailer = Bytes::from_array([
+    ((adler >> 24) & 0xffU).to_byte(),
+    ((adler >> 16) & 0xffU).to_byte(),
+    ((adler >> 8) & 0xffU).to_byte(),
+    ((adler & 0xffU) ^ 0x01U).to_byte(),
+  ])
+  let zlib_ok = Bytes::from_array([b'\x78', b'\x9c']) +
+    raw_deflated +
+    valid_trailer
+  let zlib_bad_adler = Bytes::from_array([b'\x78', b'\x9c']) +
+    raw_deflated +
+    bad_trailer
+  // CMF=0x78, FLG=0xBB -> (0x78*256 + 0xBB) % 31 == 0 and FDICT bit (0x20) set
+  let zlib_fdict = Bytes::from_array([
+      b'\x78', b'\xbb', b'\x01', b'\x02', b'\x03', b'\x04',
+    ]) +
+    raw_deflated +
+    valid_trailer
+
+  let deflate_hdr = @utf8.encode(
+    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+  )
+  let rec_zlib_ok = @codec.build_response(
+    record_id="<urn:uuid:p1-07-zlib-ok>",
+    date="2026-12-03T13:02:00Z",
+    target_uri="https://enc.example.org/zlib-ok",
+    deflate_hdr + zlib_ok,
+  )
+  let rec_zlib_bad = @codec.build_response(
+    record_id="<urn:uuid:p1-07-zlib-bad>",
+    date="2026-12-03T13:03:00Z",
+    target_uri="https://enc.example.org/zlib-bad",
+    deflate_hdr + zlib_bad_adler,
+  )
+  let rec_zlib_fdict = @codec.build_response(
+    record_id="<urn:uuid:p1-07-zlib-fdict>",
+    date="2026-12-03T13:04:00Z",
+    target_uri="https://enc.example.org/zlib-fdict",
+    deflate_hdr + zlib_fdict,
+  )
+
+  let pipe_zlib = @corpus.CorpusPipeline::new()
+  match pipe_zlib.feed_record(rec_zlib_ok) {
+    @corpus.Kept(doc) => assert_eq(doc.title, Some("Encoded Archive Doc"))
+    _ => fail("expected valid RFC 1950 zlib response to be kept")
+  }
+  assert_true(
+    pipe_zlib.feed_record(rec_zlib_bad) is @corpus.DroppedLowQuality(_),
+  )
+  assert_true(
+    pipe_zlib.feed_record(rec_zlib_fdict) is @corpus.DroppedLowQuality(_),
+  )
+
+  // P1-08: valid >1.2 MiB gzipped HTML page prefix-decoded and kept under default config
+  let big_prefix = @utf8.encode(
+    "<!DOCTYPE html><html><head><title>Large Gzipped HTML Page</title></head><body><main>" +
+    "<p>Streaming prefix decompression enables web archive pipelines to preserve clean editorial content from oversized gzipped HTML pages exceeding one point two megabytes under default limits.</p>" +
+    "</main><!-- ",
+  )
+  let big_html = big_prefix +
+    Bytes::make(1300000, b'a') +
+    @utf8.encode(" --></body></html>")
+  assert_true(big_html.length() > 1258291)
+  let big_gz = @gzip.compress(big_html, level=1)
+  let rec_big = @codec.build_response(
+    record_id="<urn:uuid:p1-08-big-gz>",
+    date="2026-12-03T13:05:00Z",
+    target_uri="https://enc.example.org/large-page",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n",
+    ) +
+    big_gz,
+  )
+  let pipe_big = @corpus.CorpusPipeline::new()
+  match pipe_big.feed_record(rec_big) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Large Gzipped HTML Page"))
+      assert_true(doc.text.contains("Streaming prefix decompression"))
+    }
+    _ =>
+      fail("expected >1.2 MiB gzipped HTML page to be prefix-decoded and kept")
+  }
+}
+
+///|
+test "v0.7.1 P1-09..P1-14 P2-06 P3-04 P3-05 HTML parser hardening and exact Int64 JSONL export" {
+  // P1-09: mismatched close tags & unclosed nested skip containers
+  let svg_res = @corpus.extract_html_text(
+    @utf8.encode(
+      "<svg></nav><title>Trap</title></svg><title>Real</title><p>Body</p>",
+    ),
+  )
+  assert_eq(svg_res.title, Some("Real"))
+  assert_eq(svg_res.text, "Body")
+
+  let hdr_res = @corpus.extract_html_text(
+    @utf8.encode("<header><nav>Menu</header><main><p>Body</p></main>"),
+  )
+  assert_eq(hdr_res.text, "Body")
+  assert_false(hdr_res.text.contains("Menu"))
+
+  let iframe_res = @corpus.extract_html_text(
+    @utf8.encode("<iframe><nav>No frames</iframe><p>Body</p>"),
+  )
+  assert_eq(iframe_res.text, "Body")
+  assert_false(iframe_res.text.contains("No frames"))
+
+  // P1-10: RCDATA <title> and <textarea> do not open nested tags or skip subtrees
+  let rcdata_title = @corpus.extract_html_text(
+    @utf8.encode(
+      "<head><title>Using <script> in HTML</title></head><body><p>Body</p></body>",
+    ),
+  )
+  assert_eq(rcdata_title.title, Some("Using <script> in HTML"))
+  assert_eq(rcdata_title.text, "Body")
+
+  let rcdata_ta = @corpus.extract_html_text(
+    @utf8.encode("<textarea><nav>x</textarea><p>Body</p>"),
+  )
+  assert_true(rcdata_ta.text.contains("Body"))
+
+  // P1-11: <head> inside <template> and HTML5 omitted </head>/<body>
+  let tpl_head = @corpus.extract_html_text(
+    @utf8.encode("<template><head></template><p>Body</p>"),
+  )
+  assert_eq(tpl_head.text, "Body")
+
+  let omitted_head = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title><main><p>Body</p></main></html>"),
+  )
+  assert_eq(omitted_head.title, Some("T"))
+  assert_eq(omitted_head.text, "Body")
+
+  // P1-12: apostrophe in unquoted attribute & slash in unquoted <script src=...>
+  let unquoted_apos = @corpus.extract_html_text(
+    @utf8.encode("<img alt=Bob's><p>Body</p>"),
+  )
+  assert_eq(unquoted_apos.text, "Body")
+
+  let script_slash = @corpus.extract_html_text(
+    @utf8.encode(
+      "<script src=https://example.com/>alert(1);</script><p>Body</p>",
+    ),
+  )
+  assert_eq(script_slash.text, "Body")
+  assert_false(script_slash.text.contains("alert"))
+
+  // P1-13: HTML5 abrupt comments <!-->, <!--->, and --!>
+  let comments_res = @corpus.extract_html_text(
+    @utf8.encode("<!--><p>A</p><!---><p>B</p><!-- c --!><p>C</p>"),
+  )
+  assert_eq(comments_res.text, "A\nB\nC")
+
+  // P1-14: UTF-8 boundary-safe max_scan_bytes truncation emits no U+FFFD
+  let trunc4 = @corpus.extract_html_text(
+    @utf8.encode("<p>中文</p>"),
+    max_scan_bytes=4,
+  )
+  assert_false(trunc4.text.contains("\u{FFFD}"))
+  let trunc7 = @corpus.extract_html_text(
+    @utf8.encode("<p>中文</p>"),
+    max_scan_bytes=7,
+  )
+  assert_eq(trunc7.text, "中")
+  assert_false(trunc7.text.contains("\u{FFFD}"))
+
+  // P2-06: CDATA payload stays literal (entities are not decoded)
+  let cdata_res = @corpus.extract_html_text(
+    @utf8.encode("<p><![CDATA[&amp; &lt;]]></p>"),
+  )
+  assert_eq(cdata_res.text, "&amp; &lt;")
+
+  // P3-04: Windows-1252 numeric entities, zero-padded numeric references, and control stripping
+  assert_eq(
+    @corpus.decode_html_entities("&#146; &#151; &#000000000000065;"),
+    "\u{2019} \u{2014} A",
+  )
+  let ctrl_res = @corpus.extract_html_text(
+    @utf8.encode("<p>X&#7;Y &#146; &#151; &#000000000000065;</p>"),
+  )
+  assert_eq(ctrl_res.text, "XY \u{2019} \u{2014} A")
+  assert_false(ctrl_res.text.contains("\u{0007}"))
+
+  // P3-05: export_corpus_jsonl preserves exact 64-bit integers above 2^53
+  let big_doc : @corpus.CorpusDocument = {
+    record_id: "<urn:uuid:p3-05-int64>",
+    url: "https://int64.example.org/record",
+    surt: "org,example,int64)/record",
+    date: "2026-12-03T14:00:00Z",
+    title: Some("Int64 Precision"),
+    language: "en",
+    text: "Exact 64-bit integer serialization prevents precision loss above two to the fifty-third.",
+    char_count: 87,
+    word_count: 13,
+    alpha_ratio: 0.9,
+    duplicate_line_ratio: 0.0,
+    unique_token_ratio: 1.0,
+    quality_score: 0.9,
+    content_sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+    simhash: "0123456789abcdef",
+    warc_offset: 9007199254740993L,
+    warc_length: 9007199254740995L,
+  }
+  let big_stats : @corpus.CorpusStats = {
+    total_records: 1,
+    html_candidates: 1,
+    kept_documents: 1,
+    dropped_non_html: 0,
+    dropped_http_status: 0,
+    dropped_too_short: 0,
+    dropped_low_quality: 0,
+    dropped_language: 0,
+    dropped_exact_dup: 0,
+    dropped_near_dup: 0,
+    total_input_bytes: 9007199254740995L,
+    total_output_chars: 87L,
+  }
+  let jsonl = @corpus.export_corpus_jsonl({
+    documents: [big_doc],
+    stats: big_stats,
+  })
+  assert_true(jsonl.contains("9007199254740993"))
+  assert_true(jsonl.contains("9007199254740995"))
+  assert_false(jsonl.contains("9007199254740992"))
+  assert_false(jsonl.contains("9007199254740996"))
+  let trimmed = jsonl.trim().to_owned()
+  let parsed = @json.parse(trimmed) catch {
+    _ => fail("Int64 JSONL line must remain valid RFC 8259 JSON")
+  }
+  assert_true(parsed is Object(_))
+}

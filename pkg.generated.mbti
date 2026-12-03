@@ -21,6 +21,10 @@ pub fn build_wacz_pages_jsonl(Array[@codec.WarcRecord]) -> String
 
 pub fn decode_html_entities(String) -> String
 
+pub fn default_corpus_config() -> @corpus.CorpusConfig
+
+pub fn default_remote_session_limits() -> @pipeline.RemoteSessionLimits
+
 pub fn detect_script_language(String) -> String
 
 pub fn encode_archive(Array[@codec.WarcRecord], auto_digest? : Bool) -> Bytes
@@ -45,6 +49,8 @@ pub fn filter_records(Array[@codec.WarcRecord], @pipeline.ArchiveFilter, include
 
 pub fn hamming_distance64(UInt64, UInt64) -> Int32
 
+pub fn hash64_fnv1a(String) -> UInt64
+
 pub fn library_version() -> String
 
 pub fn minhash_jaccard(@corpus.MinHashSignature, @corpus.MinHashSignature) -> Double
@@ -55,9 +61,13 @@ pub fn new_corpus_pipeline(config? : @corpus.CorpusConfig) -> @corpus.CorpusPipe
 
 pub fn new_gz_reader(limits? : @codec.ReaderLimits) -> @codec.WarcGzReader
 
+pub fn new_minhash_lsh_index(threshold? : Double, num_perm? : Int32, bands? : Int32) -> @corpus.MinHashLshIndex
+
 pub fn new_reader(limits? : @codec.ReaderLimits) -> @codec.WarcReader
 
-pub fn new_remote_wacz_session(Int64, tail_bytes? : Int64) -> Result[@pipeline.WaczRemoteSession, @pipeline.PipelineError]
+pub fn new_remote_wacz_session(Int64, tail_bytes? : Int64, limits? : @pipeline.RemoteSessionLimits) -> Result[@pipeline.WaczRemoteSession, @pipeline.PipelineError]
+
+pub fn new_simhash_index(max_hamming? : Int32) -> @corpus.SimHashIndex
 
 pub fn package_wacz(Array[@codec.WarcRecord], BytesView, warc_filename? : String, index_filename? : String, title? : String, main_page_url? : String, main_page_date? : String) -> Result[@pipeline.WaczPackage, @pipeline.PipelineError]
 
@@ -85,9 +95,13 @@ pub fn segment_record(@codec.WarcRecord, max_segment_bytes~ : Int32) -> Result[A
 
 pub fn simhash64(String, shingle_size? : Int32) -> UInt64
 
+pub fn simhash64_opt(String, shingle_size? : Int32) -> UInt64?
+
 pub fn simhash_hex(UInt64) -> String
 
-pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int64) -> Result[(@pipeline.WaczRemoteIndex, @pipeline.WaczRemoteReplay, Array[@pipeline.RemoteRangeRequest]), @pipeline.PipelineError]
+pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int64, limits? : @pipeline.RemoteSessionLimits) -> Result[(@pipeline.WaczRemoteIndex, @pipeline.WaczRemoteReplay, Array[@pipeline.RemoteRangeRequest]), @pipeline.PipelineError]
+
+pub fn tokenize_shingles(String, shingle_size? : Int32) -> Array[String]
 
 pub fn validate_archive(Array[@codec.WarcRecord]) -> @validate.ValidationReport
 

@@ -206,9 +206,9 @@ test "ByteRange construction, length, HTTP Range header, and plan_tail_probe bou
   assert_eq(small.length(), 128L)
 
   let big = @zip.plan_tail_probe(100000L).unwrap()
-  assert_eq(big.start, 100000L - 65558L)
+  assert_eq(big.start, 100000L - 65664L)
   assert_eq(big.end_inclusive, 99999L)
-  assert_eq(big.length(), 65558L)
+  assert_eq(big.length(), 65664L)
 }
 
 ///|
@@ -880,4 +880,417 @@ test "ZIP64 remote >4 GiB EOCD, CD extra field, LFH probe, and member range plan
   assert_eq(member_range.start, data_off + 1000L)
   assert_eq(member_range.end_inclusive, data_off + 5095L)
   assert_eq(member_range.length(), 4096L)
+}
+
+///|
+test "P2-08: ByteRange rejects Int64::MAX wraparound and plan_entry_fetch clamps near Int64::MAX cleanly" {
+  let i64_max = 9223372036854775807L
+  assert_true(@zip.ByteRange::new(0L, i64_max) is Err(@zip.InvalidArchive(_)))
+  assert_true(@zip.ByteRange::new(10L, i64_max) is Err(@zip.InvalidArchive(_)))
+
+  let near_max = @zip.ByteRange::new(0L, i64_max - 1L).unwrap()
+  assert_eq(near_max.length(), i64_max)
+
+  let meta : @zip.ZipEntryMeta = {
+    name: "a.txt",
+    compression_method: 0,
+    gp_flags: 0x0800,
+    crc32: 0U,
+    compressed_size: 16L,
+    uncompressed_size: 16L,
+    local_header_offset: i64_max - 100L,
+    data_offset: -1L,
+    extra_field_length: 0,
+    mod_time: 0U,
+    mod_date: @zip.default_dos_date,
+  }
+  // Default slack and Int64::MAX slack both clamp cleanly to total_size - 1 without Int64 overflow
+  let r1 = @zip.plan_entry_fetch(meta, i64_max).unwrap()
+  assert_eq(r1.start, i64_max - 100L)
+  assert_eq(r1.end_inclusive, i64_max - 1L)
+
+  let r2 = @zip.plan_entry_fetch(meta, i64_max, lfh_extra_slack=i64_max).unwrap()
+  assert_eq(r2.start, i64_max - 100L)
+  assert_eq(r2.end_inclusive, i64_max - 1L)
+
+  // Clamping against cd_offset prevents slack from bleeding into Central Directory
+  let r3 = @zip.plan_entry_fetch(
+    meta,
+    i64_max,
+    lfh_extra_slack=i64_max,
+    cd_offset=i64_max - 20L,
+  ).unwrap()
+  assert_eq(r3.start, i64_max - 100L)
+  assert_eq(r3.end_inclusive, i64_max - 21L)
+}
+
+///|
+test "P1-15: cd_offset upper bound enforced in extract_from_lfh_window, parse_lfh_data_offset, and plan_store_member_range" {
+  let payload = b"0123456789abcdef"
+  let raw = @zip.encode_store_zip([
+    @zip.ZipInputEntry::new("archive/item.bin", payload),
+  ]).unwrap()
+  let total_size = raw.length().to_int64()
+  let plan = @zip.parse_remote_eocd(total_size, 0L, raw[:]).unwrap()
+  let entries = @zip.parse_remote_central_directory(
+    rp_test_slice(raw, plan.cd_range),
+    plan,
+  ).unwrap()
+  let entry = entries[0]
+
+  // Mutate LFH extra_field_length (bytes 28..30) to 200 so verified_data_offset + comp_size > plan.cd_offset
+  let bloated_lfh = Bytes::makei(raw.length(), i => {
+    if i == 28 {
+      b'\xc8' // 200 LE low byte
+    } else if i == 29 {
+      b'\x00'
+    } else {
+      raw[i]
+    }
+  })
+
+  match
+    @zip.extract_from_lfh_window(
+      entry,
+      0L,
+      bloated_lfh[:],
+      cd_offset=plan.cd_offset,
+    ) {
+    Err(@zip.TruncatedEntry(msg)) =>
+      assert_true(msg.contains("Central Directory boundary"))
+    _ => fail("expected TruncatedEntry for LFH extra pushing past cd_offset")
+  }
+
+  match
+    @zip.parse_lfh_data_offset(entry, bloated_lfh[:], cd_offset=plan.cd_offset) {
+    Err(@zip.TruncatedEntry(msg)) =>
+      assert_true(msg.contains("Central Directory boundary"))
+    _ =>
+      fail(
+        "expected TruncatedEntry in parse_lfh_data_offset when exceeding cd_offset",
+      )
+  }
+
+  // plan_store_member_range rejects verified_data_offset < local_header_offset + 30L even without cd_offset
+  assert_true(
+    @zip.plan_store_member_range(entry, entry.local_header_offset + 10L, 0L, 4L)
+    is Err(@zip.TruncatedEntry(_)),
+  )
+  // And rejects verified_data_offset + compressed_size > cd_offset when cd_offset is provided
+  match
+    @zip.plan_store_member_range(
+      entry,
+      plan.cd_offset - 4L,
+      0L,
+      4L,
+      cd_offset=plan.cd_offset,
+    ) {
+    Err(@zip.TruncatedEntry(msg)) =>
+      assert_true(msg.contains("Central Directory boundary"))
+    _ =>
+      fail(
+        "expected TruncatedEntry in plan_store_member_range when exceeding cd_offset",
+      )
+  }
+}
+
+///|
+test "P0-02: overlapping ZIP entry ranges in remote Central Directory are rejected" {
+  let name_a = @utf8.encode("a.txt")
+  let name_b = @utf8.encode("b.txt")
+  let cd_buf = @buffer.Buffer()
+  // Entry 0: local_header_offset = 0, comp_size = 20 -> spans [0, 30 + 5 + 20) = [0, 55)
+  rp_test_u32_le(cd_buf, 0x02014b50U)
+  rp_test_u16_le(cd_buf, 0x0314)
+  rp_test_u16_le(cd_buf, 20)
+  rp_test_u16_le(cd_buf, 0x0800)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0x0021)
+  rp_test_u32_le(cd_buf, 0U)
+  rp_test_u32_le(cd_buf, 20U)
+  rp_test_u32_le(cd_buf, 20U)
+  rp_test_u16_le(cd_buf, name_a.length())
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u32_le(cd_buf, 0x81a40000U)
+  rp_test_u32_le(cd_buf, 0U)
+  cd_buf.write_bytesview(name_a[:])
+
+  // Entry 1: local_header_offset = 40 (overlaps [0, 55)!)
+  rp_test_u32_le(cd_buf, 0x02014b50U)
+  rp_test_u16_le(cd_buf, 0x0314)
+  rp_test_u16_le(cd_buf, 20)
+  rp_test_u16_le(cd_buf, 0x0800)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0x0021)
+  rp_test_u32_le(cd_buf, 0U)
+  rp_test_u32_le(cd_buf, 20U)
+  rp_test_u32_le(cd_buf, 20U)
+  rp_test_u16_le(cd_buf, name_b.length())
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u16_le(cd_buf, 0)
+  rp_test_u32_le(cd_buf, 0x81a40000U)
+  rp_test_u32_le(cd_buf, 40U)
+  cd_buf.write_bytesview(name_b[:])
+
+  let cd_bytes = cd_buf.to_bytes()
+  let cd_size = cd_bytes.length().to_int64()
+  let cd_offset = 200L
+  let total_size = cd_offset + cd_size + 22L
+  let plan : @zip.ZipRemoteDirPlan = {
+    total_size,
+    cd_offset,
+    cd_size,
+    cd_upper_bound: cd_offset + cd_size,
+    entry_count: 2L,
+    cd_range: @zip.ByteRange::new(cd_offset, cd_offset + cd_size - 1L).unwrap(),
+    cd_in_tail: true,
+  }
+  match @zip.parse_remote_central_directory(cd_bytes[:], plan) {
+    Err(@zip.InvalidArchive(msg)) => assert_true(msg.contains("overlapping"))
+    _ => fail("expected InvalidArchive for overlapping remote ZIP entries")
+  }
+}
+
+///|
+test "P2-07 and P2-09: ZIP64 EOCD non-sentinel disagreement, z64_rec_size gap, LFH hint bit parity, and LFH ZIP64 sentinel validation" {
+  // 1. P2-07: EOCD non-sentinel entry_count (2) disagrees with ZIP64 EOCD entry_count (1)
+  let total_size = 5000000000L
+  let cd_offset = 4500000000L
+  let cd_size = 64L
+  let z64_eocd_offset = total_size - 22L - 20L - 56L
+  let bad_eocd_buf = @buffer.Buffer()
+  rp_test_u32_le(bad_eocd_buf, 0x06064b50U)
+  rp_test_u64_le(bad_eocd_buf, 44L)
+  rp_test_u16_le(bad_eocd_buf, 0x032d)
+  rp_test_u16_le(bad_eocd_buf, 45)
+  rp_test_u32_le(bad_eocd_buf, 0U)
+  rp_test_u32_le(bad_eocd_buf, 0U)
+  rp_test_u64_le(bad_eocd_buf, 1L)
+  rp_test_u64_le(bad_eocd_buf, 1L)
+  rp_test_u64_le(bad_eocd_buf, cd_size)
+  rp_test_u64_le(bad_eocd_buf, cd_offset)
+  rp_test_u32_le(bad_eocd_buf, 0x07064b50U)
+  rp_test_u32_le(bad_eocd_buf, 0U)
+  rp_test_u64_le(bad_eocd_buf, z64_eocd_offset)
+  rp_test_u32_le(bad_eocd_buf, 1U)
+  rp_test_u32_le(bad_eocd_buf, 0x06054b50U)
+  rp_test_u16_le(bad_eocd_buf, 0)
+  rp_test_u16_le(bad_eocd_buf, 0)
+  rp_test_u16_le(bad_eocd_buf, 2) // disagrees with z64_disk_entries = 1
+  rp_test_u16_le(bad_eocd_buf, 2) // disagrees with z64_entry_count = 1
+  rp_test_u32_le(bad_eocd_buf, 0xffffffffU)
+  rp_test_u32_le(bad_eocd_buf, 0xffffffffU)
+  rp_test_u16_le(bad_eocd_buf, 0)
+  let bad_eocd = bad_eocd_buf.to_bytes()
+  let bad_start = total_size - bad_eocd.length().to_int64()
+  match @zip.parse_remote_eocd(total_size, bad_start, bad_eocd[:]) {
+    Err(@zip.InvalidArchive(msg)) => assert_true(msg.contains("disagree"))
+    _ =>
+      fail(
+        "expected InvalidArchive when EOCD non-sentinel fields disagree with ZIP64 EOCD",
+      )
+  }
+
+  // 2. P2-07: z64_rec_size != loc_abs - z64_off - 12L (hidden 4-byte gap)
+  let gap_z64_off = total_size - 22L - 20L - 60L
+  let gap_buf = @buffer.Buffer()
+  rp_test_u32_le(gap_buf, 0x06064b50U)
+  rp_test_u64_le(gap_buf, 44L) // should be 48L for a 60-byte span!
+  rp_test_u16_le(gap_buf, 0x032d)
+  rp_test_u16_le(gap_buf, 45)
+  rp_test_u32_le(gap_buf, 0U)
+  rp_test_u32_le(gap_buf, 0U)
+  rp_test_u64_le(gap_buf, 1L)
+  rp_test_u64_le(gap_buf, 1L)
+  rp_test_u64_le(gap_buf, cd_size)
+  rp_test_u64_le(gap_buf, cd_offset)
+  rp_test_u32_le(gap_buf, 0U) // 4-byte hidden gap before Locator
+  rp_test_u32_le(gap_buf, 0x07064b50U)
+  rp_test_u32_le(gap_buf, 0U)
+  rp_test_u64_le(gap_buf, gap_z64_off)
+  rp_test_u32_le(gap_buf, 1U)
+  rp_test_u32_le(gap_buf, 0x06054b50U)
+  rp_test_u16_le(gap_buf, 0)
+  rp_test_u16_le(gap_buf, 0)
+  rp_test_u16_le(gap_buf, 1)
+  rp_test_u16_le(gap_buf, 1)
+  rp_test_u32_le(gap_buf, 0xffffffffU)
+  rp_test_u32_le(gap_buf, 0xffffffffU)
+  rp_test_u16_le(gap_buf, 0)
+  let gap_bytes = gap_buf.to_bytes()
+  match
+    @zip.parse_remote_eocd(
+      total_size,
+      total_size - gap_bytes.length().to_int64(),
+      gap_bytes[:],
+    ) {
+    Err(@zip.InvalidArchive(msg)) => assert_true(msg.contains("record size"))
+    _ => fail("expected InvalidArchive for ZIP64 EOCD record size gap")
+  }
+
+  // 3. P2-09: LFH hint-bit 0x0002 difference accepted (parity with zip/zip.mbt)
+  let plain = b"deflate-hint-bit-parity-payload"
+  let deflated = @gzip.deflate_raw(plain, level=6)
+  let hint_raw = rp_test_build_single_zip(
+    "hint.txt",
+    "hint.txt",
+    deflated,
+    @gzip.crc32(plain),
+    lfh_flags=0x0802,
+    cd_flags=0x0800,
+    lfh_method=8,
+    cd_method=8,
+    lfh_comp_size=deflated.length().reinterpret_as_uint(),
+    cd_comp_size=deflated.length().reinterpret_as_uint(),
+    lfh_uncomp_size=plain.length().reinterpret_as_uint(),
+    cd_uncomp_size=plain.length().reinterpret_as_uint(),
+    use_explicit_sizes=true,
+  )
+  let hint_plan = @zip.parse_remote_eocd(
+    hint_raw.length().to_int64(),
+    0L,
+    hint_raw[:],
+  ).unwrap()
+  let hint_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(hint_raw, hint_plan.cd_range),
+    hint_plan,
+  ).unwrap()
+  let (hint_out, _) = @zip.extract_from_lfh_window(
+    hint_entries[0],
+    0L,
+    hint_raw[:],
+    cd_offset=hint_plan.cd_offset,
+  ).unwrap()
+  assert_eq(hint_out, plain)
+
+  // 4. P2-09: LFH 0xffffffffU sentinel without 0x0001 extra field rejected
+  let sentinel_no_extra = rp_test_build_single_zip(
+    "z64.txt",
+    "z64.txt",
+    b"hello",
+    @gzip.crc32(b"hello"),
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+  )
+  let sne_plan = @zip.parse_remote_eocd(
+    sentinel_no_extra.length().to_int64(),
+    0L,
+    sentinel_no_extra[:],
+  ).unwrap()
+  let sne_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(sentinel_no_extra, sne_plan.cd_range),
+    sne_plan,
+  ).unwrap()
+  match @zip.parse_lfh_data_offset(sne_entries[0], sentinel_no_extra[:]) {
+    Err(@zip.InvalidArchive(msg)) => assert_true(msg.contains("0x0001"))
+    _ =>
+      fail(
+        "expected InvalidArchive for LFH 0xffffffffU sentinel without 0x0001 extra",
+      )
+  }
+
+  // 5. P2-09: LFH 0xffffffffU sentinel WITH valid matching 0x0001 extra accepted, mismatched rejected
+  let z64_extra_ok = @buffer.Buffer()
+  rp_test_u16_le(z64_extra_ok, 0x0001)
+  rp_test_u16_le(z64_extra_ok, 16)
+  rp_test_u64_le(z64_extra_ok, 5L) // uncomp
+  rp_test_u64_le(z64_extra_ok, 5L) // comp
+  let sentinel_ok = rp_test_build_single_zip(
+    "z64ok.txt",
+    "z64ok.txt",
+    b"hello",
+    @gzip.crc32(b"hello"),
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_extra=z64_extra_ok.to_bytes(),
+  )
+  let sok_plan = @zip.parse_remote_eocd(
+    sentinel_ok.length().to_int64(),
+    0L,
+    sentinel_ok[:],
+  ).unwrap()
+  let sok_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(sentinel_ok, sok_plan.cd_range),
+    sok_plan,
+  ).unwrap()
+  let (sok_out, _) = @zip.extract_from_lfh_window(
+    sok_entries[0],
+    0L,
+    sentinel_ok[:],
+    cd_offset=sok_plan.cd_offset,
+  ).unwrap()
+  assert_eq(sok_out, b"hello")
+
+  let z64_extra_bad = @buffer.Buffer()
+  rp_test_u16_le(z64_extra_bad, 0x0001)
+  rp_test_u16_le(z64_extra_bad, 16)
+  rp_test_u64_le(z64_extra_bad, 999L) // mismatched uncomp
+  rp_test_u64_le(z64_extra_bad, 5L)
+  let sentinel_bad = rp_test_build_single_zip(
+    "z64bad.txt",
+    "z64bad.txt",
+    b"hello",
+    @gzip.crc32(b"hello"),
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_extra=z64_extra_bad.to_bytes(),
+  )
+  let sbad_plan = @zip.parse_remote_eocd(
+    sentinel_bad.length().to_int64(),
+    0L,
+    sentinel_bad[:],
+  ).unwrap()
+  let sbad_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(sentinel_bad, sbad_plan.cd_range),
+    sbad_plan,
+  ).unwrap()
+  assert_true(
+    @zip.extract_from_lfh_window(
+      sbad_entries[0],
+      0L,
+      sentinel_bad[:],
+      cd_offset=sbad_plan.cd_offset,
+    )
+    is Err(@zip.InvalidArchive(_)),
+  )
+
+  // 6. P2-09: Bit 3 set with bogus non-zero LFH CRC rejected, while 0U accepted
+  let bit3_bad = rp_test_build_single_zip(
+    "b3.txt",
+    "b3.txt",
+    b"hello",
+    @gzip.crc32(b"hello"),
+    lfh_flags=0x0808,
+    cd_flags=0x0808,
+    lfh_crc_override=Some(0xdeadbeefU),
+  )
+  let b3_plan = @zip.parse_remote_eocd(
+    bit3_bad.length().to_int64(),
+    0L,
+    bit3_bad[:],
+  ).unwrap()
+  let b3_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(bit3_bad, b3_plan.cd_range),
+    b3_plan,
+  ).unwrap()
+  match @zip.parse_lfh_data_offset(b3_entries[0], bit3_bad[:]) {
+    Err(@zip.InvalidArchive(msg)) => assert_true(msg.contains("CRC-32"))
+    _ => fail("expected InvalidArchive for Bit 3 bogus non-zero LFH CRC")
+  }
 }

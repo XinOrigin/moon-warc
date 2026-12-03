@@ -19,12 +19,12 @@ pub(all) struct ByteRange {
 }
 
 ///|
-/// Constructs a validated inclusive byte range (`0 <= start <= end_inclusive`).
+/// Constructs a validated inclusive byte range (`0 <= start <= end_inclusive < Int64::MAX`).
 pub fn ByteRange::new(
   start : Int64,
   end_inclusive : Int64,
 ) -> Result[ByteRange, ZipError] {
-  if start < 0L || end_inclusive < start {
+  if start < 0L || end_inclusive < start || end_inclusive == i64_max {
     return Err(
       InvalidArchive(
         "invalid byte range: start=\{start.to_string()}, end_inclusive=\{end_inclusive.to_string()}",
@@ -64,7 +64,7 @@ pub(all) struct ZipRemoteDirPlan {
 /// archives, the Central Directory itself) from the end of a remote ZIP object.
 pub fn plan_tail_probe(
   total_size : Int64,
-  tail_bytes~ : Int64 = 65558L,
+  tail_bytes~ : Int64 = 65664L,
 ) -> Result[ByteRange, ZipError] {
   if total_size < 22L {
     return Err(
@@ -135,18 +135,21 @@ pub fn parse_remote_eocd(
     Ok(v) => v.to_int64()
     Err(e) => return Err(e)
   }
-  let mut entry_count = match read_u16_le(tail_bytes, eocd_rel + 10) {
+  let eocd_entry_count = match read_u16_le(tail_bytes, eocd_rel + 10) {
     Ok(v) => v.to_int64()
     Err(e) => return Err(e)
   }
-  let mut cd_size = match read_u32_le(tail_bytes, eocd_rel + 12) {
+  let eocd_cd_size = match read_u32_le(tail_bytes, eocd_rel + 12) {
     Ok(v) => v.to_uint64().reinterpret_as_int64()
     Err(e) => return Err(e)
   }
-  let mut cd_offset = match read_u32_le(tail_bytes, eocd_rel + 16) {
+  let eocd_cd_offset = match read_u32_le(tail_bytes, eocd_rel + 16) {
     Ok(v) => v.to_uint64().reinterpret_as_int64()
     Err(e) => return Err(e)
   }
+  let mut entry_count = eocd_entry_count
+  let mut cd_size = eocd_cd_size
+  let mut cd_offset = eocd_cd_offset
   let has_eocd_sentinel = disk_num == 0xffff ||
     cd_disk == 0xffff ||
     disk_entries == 0xffffL ||
@@ -206,7 +209,7 @@ pub fn parse_remote_eocd(
             Ok(v) => v
             Err(e) => return Err(e)
           }
-          if z64_rec_size < 44L || z64_rec_size > loc_abs - z64_off - 12L {
+          if z64_rec_size < 44L || z64_rec_size != loc_abs - z64_off - 12L {
             return Err(InvalidArchive("invalid ZIP64 EOCD record size"))
           }
           let z64_disk = match read_u32_le(tail_bytes, z64_rel + 16) {
@@ -222,25 +225,41 @@ pub fn parse_remote_eocd(
             Ok(v) => v
             Err(e) => return Err(e)
           }
-          entry_count = match read_u64_le_i64(tail_bytes, z64_rel + 32) {
+          let z64_entry_count = match
+            read_u64_le_i64(tail_bytes, z64_rel + 32) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
           if z64_disk != 0U ||
             z64_cd_disk != 0U ||
-            z64_disk_entries != entry_count {
+            z64_disk_entries != z64_entry_count {
             return Err(
               InvalidArchive("multi-disk ZIP64 Central Directory unsupported"),
             )
           }
-          cd_size = match read_u64_le_i64(tail_bytes, z64_rel + 40) {
+          let z64_cd_size = match read_u64_le_i64(tail_bytes, z64_rel + 40) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
-          cd_offset = match read_u64_le_i64(tail_bytes, z64_rel + 48) {
+          let z64_cd_offset = match read_u64_le_i64(tail_bytes, z64_rel + 48) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
+          if (disk_num != 0xffff && disk_num != 0) ||
+            (cd_disk != 0xffff && cd_disk != 0) ||
+            (disk_entries != 0xffffL && disk_entries != z64_disk_entries) ||
+            (eocd_entry_count != 0xffffL && eocd_entry_count != z64_entry_count) ||
+            (eocd_cd_size != 0xffffffffL && eocd_cd_size != z64_cd_size) ||
+            (eocd_cd_offset != 0xffffffffL && eocd_cd_offset != z64_cd_offset) {
+            return Err(
+              InvalidArchive(
+                "EOCD non-sentinel fields disagree with ZIP64 EOCD",
+              ),
+            )
+          }
+          entry_count = z64_entry_count
+          cd_size = z64_cd_size
+          cd_offset = z64_cd_offset
           cd_upper_bound = z64_off
           used_zip64 = true
         }
@@ -310,6 +329,7 @@ pub fn parse_remote_central_directory(
   let cd_end = cd_bytes.length()
   let mut pos = 0
   let entries : Array[ZipEntryMeta] = []
+  let entry_spans : Array[(Int64, Int64)] = []
   let seen : Map[String, Bool] = Map([])
 
   let mut idx = 0L
@@ -506,6 +526,11 @@ pub fn parse_remote_central_directory(
       )
     }
 
+    if !is_empty_dir {
+      let min_end = lfh_offset + 30L + name_len.to_int64() + comp_size
+      entry_spans.push((lfh_offset, min_end))
+    }
+
     entries.push({
       name,
       compression_method,
@@ -529,16 +554,70 @@ pub fn parse_remote_central_directory(
       ),
     )
   }
+  if entry_spans.length() > 1 {
+    entry_spans.sort_by(fn(a, b) {
+      let c = a.0.compare(b.0)
+      if c != 0 {
+        c
+      } else {
+        a.1.compare(b.1)
+      }
+    })
+    for i in 1..<entry_spans.length() {
+      let prev = entry_spans[i - 1]
+      let cur = entry_spans[i]
+      if prev.1 > cur.0 {
+        return Err(
+          InvalidArchive(
+            "overlapping ZIP entries detected in Central Directory (\{prev.0.to_string()}..\{prev.1.to_string()} overlaps \{cur.0.to_string()}..\{cur.1.to_string()})",
+          ),
+        )
+      }
+    }
+  }
   Ok(entries)
 }
 
 ///|
+fn validate_data_offset_bounds(
+  entry : ZipEntryMeta,
+  verified_data_offset : Int64,
+  cd_offset : Int64,
+) -> Result[Unit, ZipError] {
+  let min_data_offset = match
+    checked_add_nonneg(entry.local_header_offset, 30L) {
+    Some(v) => v
+    None =>
+      return Err(
+        TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+      )
+  }
+  if verified_data_offset < min_data_offset {
+    return Err(
+      TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+    )
+  }
+  if cd_offset >= 0L {
+    if verified_data_offset > cd_offset ||
+      entry.compressed_size < 0L ||
+      entry.compressed_size > cd_offset - verified_data_offset {
+      return Err(
+        TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+      )
+    }
+  }
+  Ok(())
+}
+
+///|
 /// Plans a single HTTP `Range` request covering an entry's Local File Header, optional
-/// LFH extra-field slack, and compressed payload, clamped to `total_size - 1`.
+/// LFH extra-field slack, and compressed payload, clamped to `cd_offset - 1` (when provided)
+/// or `total_size - 1`.
 pub fn plan_entry_fetch(
   entry : ZipEntryMeta,
   total_size : Int64,
   lfh_extra_slack~ : Int64 = 256L,
+  cd_offset~ : Int64 = -1L,
 ) -> Result[ByteRange, ZipError] {
   if entry.local_header_offset < 0L || total_size <= entry.local_header_offset {
     return Err(
@@ -560,22 +639,42 @@ pub fn plan_entry_fetch(
     )
   }
   let name_len = @utf8.encode(entry.name).length().to_int64()
-  let mut span = 30L + name_len + entry.extra_field_length.to_int64()
-  span = match checked_add_nonneg(span, lfh_extra_slack) {
-    Some(v) => v
-    None => return Err(InvalidArchive("entry fetch range calculation overflow"))
+  if cd_offset >= 0L {
+    let min_header_len = 30L + name_len
+    if cd_offset < entry.local_header_offset ||
+      cd_offset - entry.local_header_offset < min_header_len ||
+      entry.compressed_size >
+      cd_offset - entry.local_header_offset - min_header_len {
+      return Err(
+        TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+      )
+    }
   }
-  span = match checked_add_nonneg(span, entry.compressed_size) {
-    Some(v) => v
-    None => return Err(InvalidArchive("entry fetch range calculation overflow"))
+  let max_end = if cd_offset >= 0L && cd_offset < total_size {
+    cd_offset - 1L
+  } else {
+    total_size - 1L
   }
-  let wanted_end = match
-    checked_add_nonneg(entry.local_header_offset, span - 1L) {
-    Some(v) => v
-    None => return Err(InvalidArchive("entry fetch end offset overflow"))
+  if max_end < entry.local_header_offset {
+    return Err(
+      TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+    )
   }
-  let max_end = total_size - 1L
-  let end_inclusive = if wanted_end > max_end { max_end } else { wanted_end }
+  let avail = max_end - entry.local_header_offset
+  let base_span = 30L + name_len + entry.extra_field_length.to_int64()
+  let core_span = match checked_add_nonneg(base_span, entry.compressed_size) {
+    Some(v) => v
+    None => i64_max
+  }
+  let span = match checked_add_nonneg(core_span, lfh_extra_slack) {
+    Some(v) => v
+    None => i64_max
+  }
+  let end_inclusive = if span - 1L > avail {
+    max_end
+  } else {
+    entry.local_header_offset + (span - 1L)
+  }
   ByteRange::new(entry.local_header_offset, end_inclusive)
 }
 
@@ -609,7 +708,7 @@ fn verify_lfh_at(
   if (lfh_flags & 0x2041) != 0 {
     return Err(InvalidArchive("encrypted ZIP local header is not supported"))
   }
-  if lfh_flags != entry.gp_flags {
+  if (lfh_flags & 0x0808) != (entry.gp_flags & 0x0808) {
     return Err(
       InvalidArchive(
         "ZIP CDFH/LFH general purpose flags mismatch: \{entry.name}",
@@ -664,7 +763,25 @@ fn verify_lfh_at(
       )
     }
   }
-  if (entry.gp_flags & 0x0008) == 0 {
+  if (entry.gp_flags & 0x0008) != 0 {
+    if lfh_crc != 0U && lfh_crc != entry.crc32 {
+      return Err(InvalidArchive("ZIP CDFH/LFH CRC-32 mismatch: \{entry.name}"))
+    }
+    if lfh_comp != 0U &&
+      lfh_comp != 0xffffffffU &&
+      lfh_comp.to_uint64().reinterpret_as_int64() != entry.compressed_size {
+      return Err(
+        InvalidArchive("ZIP CDFH/LFH compressed size mismatch: \{entry.name}"),
+      )
+    }
+    if lfh_uncomp != 0U &&
+      lfh_uncomp != 0xffffffffU &&
+      lfh_uncomp.to_uint64().reinterpret_as_int64() != entry.uncompressed_size {
+      return Err(
+        InvalidArchive("ZIP CDFH/LFH uncompressed size mismatch: \{entry.name}"),
+      )
+    }
+  } else {
     if lfh_crc != entry.crc32 {
       return Err(InvalidArchive("ZIP CDFH/LFH CRC-32 mismatch: \{entry.name}"))
     }
@@ -679,6 +796,78 @@ fn verify_lfh_at(
       return Err(
         InvalidArchive("ZIP CDFH/LFH uncompressed size mismatch: \{entry.name}"),
       )
+    }
+    if lfh_comp == 0xffffffffU || lfh_uncomp == 0xffffffffU {
+      if lfh_extra_len < 20 {
+        return Err(
+          InvalidArchive(
+            "ZIP LFH has ZIP64 sentinel without 0x0001 extra field: \{entry.name}",
+          ),
+        )
+      }
+      let rel_extra = name_start + lfh_name_len
+      if buf.length() - rel_extra >= lfh_extra_len {
+        let extra_end = rel_extra + lfh_extra_len
+        let mut ep = rel_extra
+        let mut found_z64 = false
+        while extra_end - ep >= 4 {
+          let header_id = match read_u16_le(buf, ep) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          let field_sz = match read_u16_le(buf, ep + 2) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          ep = ep + 4
+          if extra_end - ep < field_sz {
+            return Err(
+              InvalidArchive("truncated ZIP LFH extra field: \{entry.name}"),
+            )
+          }
+          if header_id == 0x0001 {
+            found_z64 = true
+            if field_sz < 16 {
+              return Err(
+                InvalidArchive(
+                  "ZIP LFH 0x0001 extra field missing 64-bit sizes: \{entry.name}",
+                ),
+              )
+            }
+            let z64_uncomp = match read_u64_le_i64(buf, ep) {
+              Ok(v) => v
+              Err(e) => return Err(e)
+            }
+            let z64_comp = match read_u64_le_i64(buf, ep + 8) {
+              Ok(v) => v
+              Err(e) => return Err(e)
+            }
+            if z64_uncomp != entry.uncompressed_size {
+              return Err(
+                InvalidArchive(
+                  "ZIP CDFH/LFH ZIP64 uncompressed size mismatch: \{entry.name}",
+                ),
+              )
+            }
+            if z64_comp != entry.compressed_size {
+              return Err(
+                InvalidArchive(
+                  "ZIP CDFH/LFH ZIP64 compressed size mismatch: \{entry.name}",
+                ),
+              )
+            }
+            break
+          }
+          ep = ep + field_sz
+        }
+        if !found_z64 {
+          return Err(
+            InvalidArchive(
+              "ZIP LFH has ZIP64 sentinel without 0x0001 extra field: \{entry.name}",
+            ),
+          )
+        }
+      }
     }
   }
   let header_len = 30 + lfh_name_len + lfh_extra_len
@@ -702,6 +891,7 @@ pub fn extract_from_lfh_window(
   window_start : Int64,
   window_bytes : BytesView,
   max_output_bytes~ : Int32 = 67108864,
+  cd_offset~ : Int64 = -1L,
 ) -> Result[(Bytes, Int64), ZipError] {
   if window_start < 0L || entry.local_header_offset < window_start {
     return Err(
@@ -727,6 +917,10 @@ pub fn extract_from_lfh_window(
   }
   if entry.compressed_size < 0L || entry.uncompressed_size < 0L {
     return Err(InvalidArchive("negative ZIP entry size: \{entry.name}"))
+  }
+  match validate_data_offset_bounds(entry, verified_data_offset, cd_offset) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
   }
   if entry.compression_method == 0 &&
     entry.compressed_size != entry.uncompressed_size {
@@ -830,9 +1024,14 @@ pub fn plan_lfh_header_probe(
 pub fn parse_lfh_data_offset(
   entry : ZipEntryMeta,
   lfh_bytes : BytesView,
+  cd_offset~ : Int64 = -1L,
 ) -> Result[Int64, ZipError] {
-  match verify_lfh_at(entry, lfh_bytes, 0) {
-    Ok((_, verified_data_offset)) => Ok(verified_data_offset)
+  let verified_data_offset = match verify_lfh_at(entry, lfh_bytes, 0) {
+    Ok((_, off)) => off
+    Err(e) => return Err(e)
+  }
+  match validate_data_offset_bounds(entry, verified_data_offset, cd_offset) {
+    Ok(_) => Ok(verified_data_offset)
     Err(e) => Err(e)
   }
 }
@@ -845,6 +1044,7 @@ pub fn plan_store_member_range(
   verified_data_offset : Int64,
   member_offset : Int64,
   member_length : Int64,
+  cd_offset~ : Int64 = -1L,
 ) -> Result[ByteRange, ZipError] {
   if entry.compression_method != 0 {
     return Err(UnsupportedMethod(entry.compression_method))
@@ -860,6 +1060,10 @@ pub fn plan_store_member_range(
         "remote STORE member range out of bounds for \{entry.name}",
       ),
     )
+  }
+  match validate_data_offset_bounds(entry, verified_data_offset, cd_offset) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
   }
   let start = match checked_add_nonneg(verified_data_offset, member_offset) {
     Some(v) => v

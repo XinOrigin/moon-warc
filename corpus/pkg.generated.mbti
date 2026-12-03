@@ -31,6 +31,8 @@ pub fn sample_corpus_warc_bytes() -> Bytes
 
 pub fn simhash64(String, shingle_size? : Int32) -> UInt64
 
+pub fn simhash64_opt(String, shingle_size? : Int32) -> UInt64?
+
 pub fn simhash_hex(UInt64) -> String
 
 pub fn tokenize_shingles(String, shingle_size? : Int32) -> Array[String]
@@ -151,7 +153,9 @@ pub struct SimHashIndex {
   // private fields
 }
 pub fn SimHashIndex::find_near_duplicate(Self, UInt64) -> Int32?
+pub fn SimHashIndex::find_near_duplicate_opt(Self, UInt64?) -> Int32?
 pub fn SimHashIndex::insert(Self, UInt64) -> Int32
+pub fn SimHashIndex::insert_opt(Self, UInt64?) -> Int32
 pub fn SimHashIndex::length(Self) -> Int32
 pub fn SimHashIndex::new(max_hamming? : Int32) -> Self
 

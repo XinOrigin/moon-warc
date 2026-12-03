@@ -5,6 +5,23 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-04
+
+### Security
+
+- **4-Lane Adversarial Cross-Audit Hardening (3 P0)**:
+  - **Cryptographic CDXJ/WARC Digest & Metadata Binding on HTTP `206` Replay (`P0-01`)**: `WaczRemoteSession::supply_replay_range` now verifies exact byte length, `WARC-Block-Digest`, `WARC-Payload-Digest` (de-chunked for HTTP responses), CDXJ `digest`, SURT/URL, 14-digit timestamp, and `WARC-Type` binding so tampered or forged `.warc.gz` range slices cannot spoof historical snapshots.
+  - **Single-Member Replay, `RemoteSessionLimits` & Overlapping-ZIP Rejection (`P0-02`)**: Enforced single-member single-record replay, configurable `RemoteSessionLimits` (`max_cd_bytes`, `max_manifest_bytes`, `max_manifest_requests`, `max_total_index_bytes`, `max_replay_compressed_bytes`, `max_replay_uncompressed_bytes`, `max_http_gzip_bytes`), and strict overlapping ZIP entry rejection in `zip/` and `pipeline/wacz_remote.mbt`.
+  - **Bounded HTTP `Content-Encoding` Decompression (`P0-03`, `P1-07`, `P1-08`)**: Enforced bounded prefix streaming for HTTP `Content-Encoding: gzip`, depth caps on chained encodings, and strict RFC 1950 zlib Adler-32 checksum + `FDICT` rejection for `deflate` bodies in `corpus/corpus.mbt`.
+
+### Fixed & Hardened
+
+- **AI Corpus Dedup, Tokenization & Quality Scoring (`P1-01`..`P1-06`, `corpus/`)**: Dynamic auto-tuned MinHash LSH band selection (`bands = 0`) with tail-permutation coverage and short-signature symmetry; optional `UInt64?` SimHash (`simhash64_opt`, `SimHashIndex::insert_opt`/`find_near_duplicate_opt`) avoiding empty-token collisions; unified multilingual Unicode script tokenization and case folding; windowed MATTR lexical diversity (`unique_token_ratio`) preventing false drops on long articles.
+- **HTML5 Cleaning & UTF-8 Boundary Hardening (`P1-09`..`P1-14`, `corpus/html.mbt`)**: Hardened HTML5 RCDATA (`<title>`/`<textarea>`) parsing, stack-based nested boilerplate tag skipping, omitted-`</head>` recovery, quoted/unquoted attribute parsing, short-comment (`<!-->`, `<!--->`), and UTF-8 cut alignment.
+- **WACZ `py-wacz` Interop & LFH Retry (`P1-15`, `P1-16`, `P2-10`, `zip/`, `pipeline/`)**: Added empty directory-entry tolerance, `py-wacz` manifest/ZIP interop, and automatic LFH extra-field retry on non-zero `extra_field_length` archives.
+- **Browser Workbench & JS FFI Hardening (`P1-17`..`P1-23`, `docs/index.html`, `scripts/build_web_demo.py`)**: CSP-hardened `<iframe sandbox="" srcdoc>` previews, strict HTTP `206` status & `Content-Range` validation, `AbortController` session cancellation, and strict UMD input validation.
+- **Root Facade, CLI/Example/Bench & Windows-Safe Differential Oracle (`P2-11`, `P2-16`, `P2-17`, `P3-06`)**: Exported `default_corpus_config`, `tokenize_shingles`, `hash64_fnv1a`, `simhash64_opt`, `new_simhash_index`, `new_minhash_lsh_index`, and `default_remote_session_limits` at root with updated `tail_bytes=65664L` and optional `limits` on remote session APIs; switched `cmd/main` & `examples/crawler_to_rag` error paths to `abort(...)` and padded Remote `206` showcases/benchmarks with a 32 KiB LCG binary asset (`tail_bytes=2048L`, `>65%` real bandwidth savings); guarded `pwd`/`os.getuid` for Windows in `scripts/verify_oracle.py` and added independent `SimHash(3)`/`MinHash(0.8)`/`ExactOnly` + boilerplate-absence checks, 3-RTT & 4-RTT `AwaitCd` remote probes, `zipfile.testzip()` validation, and a `P0-01` length-matched tampered replay negative probe.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added

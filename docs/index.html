@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>moon-warc v0.7.0 — 浏览器离线 WARC / FineWeb AI 语料清洗 / HTTP 206 远程 .wacz 时光机</title>
+  <title>moon-warc v0.7.1 — 浏览器离线 WARC / FineWeb AI 语料清洗 / HTTP 206 远程 .wacz 时光机</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -154,7 +154,7 @@
   <div class="container">
     <header>
       <div>
-        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.7.0</span></h1>
+        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.7.1</span></h1>
         <p class="subtitle">纯 MoonBit 编写的 ISO 28500 WARC / 多成员 <code>.warc.gz</code> / <code>.wacz</code> 巡检、FineWeb 级 AI 语料清洗去重与 HTTP <code>206 Range</code> 远程时光机工作台</p>
         <div class="badges">
           <span class="badge ok">Uint8Array 零拷贝直传 · 零服务器上传</span>
@@ -378,7 +378,7 @@
 
         <div id="tm-iframe-wrap" class="subbox hidden" style="margin-bottom: 12px;">
           <div class="subbox-head">
-            <span>安全沙箱 HTML 快照预览 (<code>sandbox=""</code> 禁用脚本/同源/表单/跳转)</span>
+            <span>安全沙箱 HTML 快照预览 (<code>sandbox=""</code> + 严格 CSP <code>default-src 'none'</code> 禁用脚本/外链/表单/跳转)</span>
             <span id="tm-iframe-url" class="mono" style="color: var(--muted)">-</span>
           </div>
           <div style="padding: 10px; background: #090e1c;">
@@ -424,19 +424,66 @@
       let lastResult = null;
       let lastCorpusResult = null;
       let activeTab = "cdxj";
+      let fileLoadSeq = 0;
 
       let remoteSessionId = null;
       let remoteMode = null; // "live" | "sim"
       let remoteUrl = "";
+      let remoteTotalSizeStr = "0";
       let remoteSimBytes = null;
       let remoteEntries = [];
       let remoteTraceLines = [];
       let remoteOpSeq = 0;
+      let remoteAbortCtrl = null;
+      let remoteEtag = null;
 
-      function formatBytes(n) {
-        const num = Number(n);
-        if (!Number.isFinite(num) || num < 0) return "-";
-        return num.toLocaleString("en-US") + " B";
+      const CSP_SRCDOC_META =
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\';">';
+
+      function buildSafeSrcdoc(htmlStr) {
+        let safe = typeof htmlStr === "string" ? htmlStr : "";
+        if (safe.length > 262144) {
+          safe = safe.slice(0, 262144);
+        }
+        safe = safe
+          .replace(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi, (tag) =>
+            /\bhttp-equiv\s*=\s*(?:"[^"]*refresh[^"]*"|'[^']*refresh[^']*'|[^\s>"']*refresh[^\s>"']*)/i.test(tag)
+              ? ""
+              : tag
+          )
+          .replace(/<base\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi, "");
+        return CSP_SRCDOC_META + safe;
+      }
+
+      function parseNonNegBigInt(v) {
+        if (typeof v === "bigint") {
+          return v >= 0n ? v : null;
+        }
+        if (typeof v === "string") {
+          const trimmed = v.trim();
+          if (!/^\d+$/.test(trimmed)) return null;
+          try { return BigInt(trimmed); } catch (_e) { return null; }
+        }
+        if (typeof v === "number") {
+          if (!Number.isFinite(v) || v < 0) return null;
+          try { return BigInt(Math.trunc(v)); } catch (_e) { return null; }
+        }
+        return null;
+      }
+
+      function formatInt(v) {
+        const bi = parseNonNegBigInt(v);
+        if (bi === null) return "-";
+        try {
+          return bi.toLocaleString("en-US");
+        } catch (_e) {
+          return bi.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+      }
+
+      function formatBytes(v) {
+        const formatted = formatInt(v);
+        return formatted === "-" ? "-" : formatted + " B";
       }
 
       function activateTab(tabName) {
@@ -465,6 +512,9 @@
 
       function clearCorpusView() {
         lastCorpusResult = null;
+        const statusEl = document.getElementById("corpus-status");
+        statusEl.textContent = "点击“执行语料清洗”或顶部“加载 AI 语料样例 .warc.gz”，在浏览器本地运行 FineWeb 质量评分与 SimHash/MinHash 去重。";
+        statusEl.className = "status-line mono";
         document.getElementById("cp-kept").textContent = "-";
         document.getElementById("cp-exact").textContent = "-";
         document.getElementById("cp-near").textContent = "-";
@@ -578,8 +628,8 @@
         document.getElementById("cp-near").textContent = String(st.dropped_near_dup || 0);
         document.getElementById("cp-filtered").textContent =
           `${filteredTotal} (低质:${st.dropped_low_quality || 0} 状态:${st.dropped_http_status || 0} 短:${st.dropped_too_short || 0} 语种:${st.dropped_language || 0} 非HTML:${st.dropped_non_html || 0})`;
-        document.getElementById("cp-chars").textContent =
-          `${Number(st.total_output_chars || 0).toLocaleString("en-US")} chars`;
+        const outputCharsVal = st.total_output_chars_str !== undefined ? st.total_output_chars_str : (st.total_output_chars || 0);
+        document.getElementById("cp-chars").textContent = `${formatInt(outputCharsVal)} chars`;
 
         statusEl.textContent =
           `清洗完成 (${currentFilename}) · 模式=${dedupMode} · min_chars=${minChars} · Hamming<=${hamming} · Jaccard>=${jaccard.toFixed(2)} · 语种=${langFilter} -> 保留 ${st.kept_documents || 0} 篇高质量文档`;
@@ -796,17 +846,27 @@
       }
 
       // === Tab 7: HTTP 206 Remote .wacz Time Machine ===
+      function abortRemoteFetches() {
+        if (remoteAbortCtrl) {
+          try { remoteAbortCtrl.abort(); } catch (_e) {}
+          remoteAbortCtrl = null;
+        }
+      }
+
       function closeRemoteSession() {
+        abortRemoteFetches();
+        remoteEtag = null;
         if (remoteSessionId !== null && typeof api.remoteWaczClose === "function") {
           try { api.remoteWaczClose(remoteSessionId); } catch (_e) {}
-          remoteSessionId = null;
         }
+        remoteSessionId = null;
       }
 
       function clearRemoteIframe() {
         const wrap = document.getElementById("tm-iframe-wrap");
         const iframe = document.getElementById("tm-iframe");
         wrap.classList.add("hidden");
+        iframe.srcdoc = "";
         iframe.removeAttribute("srcdoc");
         document.getElementById("tm-iframe-url").textContent = "-";
       }
@@ -817,11 +877,32 @@
         document.getElementById("tm-trace-badge").textContent = `${remoteTraceLines.length} events`;
       }
 
+      function appendTraceIfCurrent(seq, line) {
+        if (seq !== remoteOpSeq) return;
+        appendTrace(line);
+      }
+
+      function isNonIdentityEncoding(ceHeader) {
+        if (!ceHeader) return false;
+        const norm = ceHeader.trim().toLowerCase();
+        return norm !== "" && norm !== "identity";
+      }
+
+      function cancelRespBody(resp) {
+        try {
+          if (resp && resp.body && typeof resp.body.cancel === "function") {
+            resp.body.cancel().catch(() => {});
+          }
+        } catch (_e) {}
+      }
+
       function updateRemoteKpis(stats) {
         if (!stats) return;
-        document.getElementById("tm-total").textContent = formatBytes(stats.total_archive_bytes);
-        document.getElementById("tm-fetched").textContent = formatBytes(stats.fetched_bytes);
-        const saved = typeof stats.bandwidth_saved_pct === "number" ? stats.bandwidth_saved_pct : 0;
+        const totalVal = stats.total_archive_bytes_str !== undefined ? stats.total_archive_bytes_str : stats.total_archive_bytes;
+        const fetchedVal = stats.fetched_bytes_str !== undefined ? stats.fetched_bytes_str : stats.fetched_bytes;
+        document.getElementById("tm-total").textContent = formatBytes(totalVal);
+        document.getElementById("tm-fetched").textContent = formatBytes(fetchedVal);
+        const saved = typeof stats.bandwidth_saved_pct === "number" && Number.isFinite(stats.bandwidth_saved_pct) ? stats.bandwidth_saved_pct : 0;
         const savedEl = document.getElementById("tm-saved");
         savedEl.textContent = `${saved.toFixed(1)}%`;
         savedEl.className = "v mono " + (saved >= 50 ? "ok" : "warn");
@@ -846,110 +927,202 @@
         clearRemoteIframe();
       }
 
-      async function probeLiveTotalSize(url) {
+      async function probeLiveTotalSize(url, seq, signal) {
         try {
           const t0 = performance.now();
-          const headResp = await fetch(url, { method: "HEAD", cache: "no-store" });
+          const headResp = await fetch(url, { method: "HEAD", cache: "no-store", signal });
           const dt = (performance.now() - t0).toFixed(1);
+          if (seq !== remoteOpSeq) return null;
           const clHeader = headResp.headers.get("Content-Length");
           const ceHeader = headResp.headers.get("Content-Encoding");
-          if (headResp.ok && clHeader && !ceHeader) {
-            const parsed = Number.parseInt(clHeader.trim(), 10);
-            if (Number.isFinite(parsed) && parsed >= 22) {
-              appendTrace(`[LIVE] HEAD ${headResp.status} (${dt} ms) -> Content-Length: ${parsed} B`);
-              return parsed;
+          const etagHeader = headResp.headers.get("ETag");
+          if (headResp.ok && clHeader && !isNonIdentityEncoding(ceHeader)) {
+            const clClean = clHeader.trim();
+            if (/^\d+$/.test(clClean)) {
+              const parsed = BigInt(clClean);
+              if (parsed >= 22n) {
+                if (etagHeader && etagHeader.trim()) {
+                  remoteEtag = etagHeader.trim();
+                }
+                const sizeStr = parsed.toString();
+                appendTraceIfCurrent(seq, `[LIVE] HEAD ${headResp.status} (${dt} ms) -> Content-Length: ${sizeStr} B`);
+                return sizeStr;
+              }
             }
           }
-          appendTrace(`[LIVE] HEAD ${headResp.status} (${dt} ms) lacked raw Content-Length; probing Range: bytes=0-0`);
-        } catch (_headErr) {
-          appendTrace("[LIVE] HEAD probe unavailable; falling back to GET Range: bytes=0-0");
+          appendTraceIfCurrent(seq, `[LIVE] HEAD ${headResp.status} (${dt} ms) lacked raw Content-Length; probing Range: bytes=0-0`);
+        } catch (headErr) {
+          if ((headErr && headErr.name === "AbortError") || (signal && signal.aborted) || seq !== remoteOpSeq) {
+            throw headErr;
+          }
+          appendTraceIfCurrent(seq, "[LIVE] HEAD probe unavailable; falling back to GET Range: bytes=0-0");
         }
+
+        if (seq !== remoteOpSeq || (signal && signal.aborted)) return null;
 
         const t1 = performance.now();
         const probeResp = await fetch(url, {
           method: "GET",
           headers: { Range: "bytes=0-0" },
           cache: "no-store",
+          signal,
         });
-        const dt1 = (performance.now() - t1).toFixed(1);
-        const contentRange = probeResp.headers.get("Content-Range") || "";
-        const m = contentRange.match(/\/(\d+)\s*$/);
-        if (probeResp.status === 206 && m) {
-          const total = Number.parseInt(m[1], 10);
-          if (Number.isFinite(total) && total >= 22) {
-            appendTrace(`[LIVE] GET Range: bytes=0-0 -> HTTP 206 (${dt1} ms) Content-Range: ${contentRange}`);
-            return total;
-          }
-        }
-        if (probeResp.ok) {
-          const cl = probeResp.headers.get("Content-Length");
-          if (cl) {
-            const total = Number.parseInt(cl.trim(), 10);
-            if (Number.isFinite(total) && total >= 22) {
-              appendTrace(`[LIVE] GET Range: bytes=0-0 -> HTTP ${probeResp.status} (${dt1} ms) Content-Length: ${total} B`);
-              return total;
+        try {
+          const dt1 = (performance.now() - t1).toFixed(1);
+          if (seq !== remoteOpSeq) return null;
+          const contentRange = (probeResp.headers.get("Content-Range") || "").trim();
+          const etagHeader = probeResp.headers.get("ETag");
+          if (probeResp.status === 206) {
+            const m = contentRange.match(/^bytes\s+0-0\/(\d+)$/i);
+            if (m) {
+              const total = BigInt(m[1]);
+              if (total >= 22n) {
+                if (etagHeader && etagHeader.trim()) {
+                  remoteEtag = etagHeader.trim();
+                }
+                const sizeStr = total.toString();
+                appendTraceIfCurrent(seq, `[LIVE] GET Range: bytes=0-0 -> HTTP 206 (${dt1} ms) Content-Range: ${contentRange}`);
+                return sizeStr;
+              }
             }
           }
+          if (probeResp.status === 200) {
+            const ceHeader = probeResp.headers.get("Content-Encoding");
+            const clHeader = probeResp.headers.get("Content-Length");
+            if (clHeader && !isNonIdentityEncoding(ceHeader)) {
+              const clClean = clHeader.trim();
+              if (/^\d+$/.test(clClean)) {
+                const total = BigInt(clClean);
+                if (total >= 22n) {
+                  if (etagHeader && etagHeader.trim()) {
+                    remoteEtag = etagHeader.trim();
+                  }
+                  const sizeStr = total.toString();
+                  appendTraceIfCurrent(
+                    seq,
+                    `[LIVE] [WARN] GET Range: bytes=0-0 -> HTTP 200 OK (${dt1} ms, 服务端可能不支持 Range) Content-Length: ${sizeStr} B`
+                  );
+                  return sizeStr;
+                }
+              }
+            }
+          }
+          throw new Error(`无法探测远端文件大小 (HTTP ${probeResp.status}, Content-Range="${contentRange || "-"}")`);
+        } finally {
+          cancelRespBody(probeResp);
         }
-        throw new Error(`无法探测远端文件大小 (HTTP ${probeResp.status}, Content-Range="${contentRange || "-"}")`);
       }
 
-      async function fetchLiveRange(url, req) {
+      async function fetchLiveRange(url, req, totalSizeStr, seq, signal) {
         const t0 = performance.now();
         const resp = await fetch(url, {
           method: "GET",
           headers: { Range: req.range_header },
           cache: "no-store",
+          signal,
         });
         const dt = (performance.now() - t0).toFixed(1);
-        const buf = new Uint8Array(await resp.arrayBuffer());
-        const expectedLen = Number(req.length);
-        if (resp.status === 206) {
-          appendTrace(`[LIVE] HTTP 206 Partial Content | ${req.range_header} (${buf.length} B, ${dt} ms) | tag=${req.tag} | ${req.purpose}`);
-          if (buf.length !== expectedLen) {
-            throw new Error(`HTTP 206 长度不匹配 (${req.tag}): 期望 ${expectedLen} B, 实际 ${buf.length} B`);
+        if (resp.status === 200) {
+          cancelRespBody(resp);
+          throw new Error("服务端返回 HTTP 200 OK（不支持 HTTP 206 Partial Content Range 请求，拒绝整包重复下载）");
+        }
+        if (resp.status !== 206) {
+          cancelRespBody(resp);
+          throw new Error(`HTTP ${resp.status} ${resp.statusText || ""} (${req.range_header}, tag=${req.tag})`);
+        }
+        const ctHeader = String(resp.headers.get("Content-Type") || "").toLowerCase();
+        if (ctHeader.includes("multipart/byteranges")) {
+          cancelRespBody(resp);
+          throw new Error(`服务端返回不支持的 multipart/byteranges 响应 (${req.tag})`);
+        }
+        const respEtag = resp.headers.get("ETag");
+        if (respEtag && respEtag.trim()) {
+          const cleanEtag = respEtag.trim();
+          if (remoteEtag && remoteEtag !== cleanEtag) {
+            cancelRespBody(resp);
+            throw new Error(`远端文件 ETag 在会话期间发生变化 (${remoteEtag} -> ${cleanEtag})，已中止`);
           }
-          return buf;
+          if (!remoteEtag) {
+            remoteEtag = cleanEtag;
+          }
         }
-        if (resp.status === 200 && buf.length >= Number(req.end_inclusive) + 1) {
-          const start = Number(req.start);
-          const endExcl = Number(req.end_inclusive) + 1;
-          appendTrace(`[LIVE] HTTP 200 OK (服务端忽略 Range，本地截取 ${req.range_header}, ${dt} ms) | tag=${req.tag}`);
-          return buf.subarray(start, endExcl);
+        const crHeader = resp.headers.get("Content-Range");
+        if (crHeader !== null && crHeader.trim() !== "") {
+          const crClean = crHeader.trim();
+          const m = crClean.match(/^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i);
+          if (!m) {
+            cancelRespBody(resp);
+            throw new Error(`非法 HTTP 206 Content-Range 头: "${crClean}" (${req.tag})`);
+          }
+          const crStart = BigInt(m[1]);
+          const crEnd = BigInt(m[2]);
+          const expStart = BigInt(req.start);
+          const expEnd = BigInt(req.end_inclusive);
+          if (crStart !== expStart || crEnd !== expEnd) {
+            cancelRespBody(resp);
+            throw new Error(`HTTP 206 Content-Range 区间不匹配 (${req.tag}): 期望 ${expStart}-${expEnd}, 实际 ${crStart}-${crEnd}`);
+          }
+          if (m[3] !== "*") {
+            const crTotal = BigInt(m[3]);
+            const expTotal = BigInt(totalSizeStr);
+            if (crTotal !== expTotal) {
+              cancelRespBody(resp);
+              throw new Error(`HTTP 206 远端文件总大小发生变化 (${req.tag}): 期望 ${expTotal} B, 实际 ${crTotal} B`);
+            }
+          }
         }
-        throw new Error(`HTTP ${resp.status} ${resp.statusText || ""} (${req.range_header}, tag=${req.tag})`);
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        if (BigInt(buf.length) !== BigInt(req.length)) {
+          throw new Error(`HTTP 206 长度不匹配 (${req.tag}): 期望 ${req.length} B, 实际 ${buf.length} B`);
+        }
+        appendTraceIfCurrent(
+          seq,
+          `[LIVE] HTTP 206 Partial Content | ${req.range_header} (${buf.length} B, ${dt} ms) | tag=${req.tag} | ${req.purpose}`
+        );
+        return buf;
       }
 
-      function sliceSimRange(buf, req) {
-        const start = Number(req.start);
-        const endExcl = Number(req.end_inclusive) + 1;
-        if (!buf || start < 0 || endExcl > buf.length || endExcl < start) {
+      function sliceSimRange(buf, req, seq) {
+        const startBi = BigInt(req.start);
+        const endExclBi = BigInt(req.end_inclusive) + 1n;
+        if (!buf || startBi < 0n || endExclBi > BigInt(buf.length) || endExclBi < startBi) {
           throw new Error(`离线 206 切片越界: ${req.range_header}`);
         }
-        const slice = buf.subarray(start, endExcl);
-        appendTrace(`[SIM 206] HTTP 206 Partial Content (local slice) | ${req.range_header} (${slice.length} B) | tag=${req.tag} | ${req.purpose}`);
+        const slice = buf.subarray(Number(startBi), Number(endExclBi));
+        appendTraceIfCurrent(
+          seq,
+          `[SIM 206] HTTP 206 Partial Content (local slice) | ${req.range_header} (${slice.length} B) | tag=${req.tag} | ${req.purpose}`
+        );
         return slice;
       }
 
       async function replayRemoteEntry(entry, rowIdx) {
         if (remoteSessionId === null) return;
         const mySeq = ++remoteOpSeq;
+        abortRemoteFetches();
+        const ctrl = new AbortController();
+        remoteAbortCtrl = ctrl;
         const statusEl = document.getElementById("tm-status");
         document.querySelectorAll("#tm-tbody tr").forEach((tr) => {
           tr.classList.toggle("active", Number(tr.dataset.idx) === rowIdx);
         });
         try {
+          if (typeof api.remoteWaczCancelReplay === "function") {
+            api.remoteWaczCancelReplay(remoteSessionId);
+          }
           const plan = JSON.parse(
-            api.remoteWaczRequestReplay(remoteSessionId, entry.url, entry.timestamp)
+            typeof api.remoteWaczRequestReplayIndex === "function"
+              ? api.remoteWaczRequestReplayIndex(remoteSessionId, rowIdx)
+              : api.remoteWaczRequestReplay(remoteSessionId, entry.url, entry.timestamp)
           );
           if (!plan.ok || !plan.request) {
-            throw new Error(plan.error || "remoteWaczRequestReplay failed");
+            throw new Error(plan.error || "remoteWaczRequestReplayIndex failed");
           }
           const req = plan.request;
           const chunk =
             remoteMode === "live"
-              ? await fetchLiveRange(remoteUrl, req)
-              : sliceSimRange(remoteSimBytes, req);
+              ? await fetchLiveRange(remoteUrl, req, remoteTotalSizeStr, mySeq, ctrl.signal)
+              : sliceSimRange(remoteSimBytes, req, mySeq);
           if (mySeq !== remoteOpSeq || remoteSessionId === null) return;
 
           const replay = JSON.parse(api.remoteWaczSupplyReplay(remoteSessionId, chunk));
@@ -965,14 +1138,19 @@
             (replay.http_headers_text ? replay.http_headers_text + "\n\n" : "") +
             "=== WARC Header ===\n" +
             (replay.warc_headers_text || "");
+          const replayText = replay.cleaned_text || replay.body_text || "(empty body)";
           document.getElementById("tm-replay-text").textContent =
-            replay.cleaned_text || replay.body_text || "(empty body)";
+            replay.cleaned_truncated ? replayText + "\n\n... (preview truncated at 65,536 chars)" : replayText;
 
-          const mimeLower = String(replay.mime || "").toLowerCase();
-          if (mimeLower.includes("html") && typeof replay.body_text === "string" && replay.body_text.length > 0) {
+          const mimeLower = String(replay.mime || "").split(";")[0].trim().toLowerCase();
+          if (
+            (mimeLower === "text/html" || mimeLower === "application/xhtml+xml") &&
+            typeof replay.body_text === "string" &&
+            replay.body_text.length > 0
+          ) {
             const wrap = document.getElementById("tm-iframe-wrap");
             const iframe = document.getElementById("tm-iframe");
-            iframe.srcdoc = replay.body_text;
+            iframe.srcdoc = buildSafeSrcdoc(replay.body_text);
             document.getElementById("tm-iframe-url").textContent = `${entry.url} @ ${entry.timestamp}`;
             wrap.classList.remove("hidden");
           } else {
@@ -980,12 +1158,24 @@
           }
 
           statusEl.textContent =
-            `[${remoteMode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 已按需回放 ${entry.url} @ ${entry.timestamp} (仅传输 ${replay.range.length} B，累计节省 ${replay.stats.bandwidth_saved_pct.toFixed(1)}% 带宽)`;
+            `[${remoteMode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 已按需回放 ${entry.url} @ ${entry.timestamp} (仅传输 ${formatBytes(replay.range.length)}，累计节省 ${replay.stats.bandwidth_saved_pct.toFixed(1)}% 带宽)`;
           statusEl.className = "status-line mono ok";
         } catch (err) {
           if (mySeq !== remoteOpSeq) return;
+          if (remoteSessionId !== null && typeof api.remoteWaczCancelReplay === "function") {
+            try { api.remoteWaczCancelReplay(remoteSessionId); } catch (_e) {}
+          }
+          document.getElementById("tm-replay-title").textContent = "单条快照 206 回放详情";
+          document.getElementById("tm-replay-badge").textContent = "-";
+          document.getElementById("tm-replay-headers").textContent = "";
+          document.getElementById("tm-replay-text").textContent = "";
+          clearRemoteIframe();
           statusEl.textContent = "单条快照 206 回放失败: " + (err && err.message ? err.message : String(err));
           statusEl.className = "status-line mono err";
+        } finally {
+          if (remoteAbortCtrl === ctrl) {
+            remoteAbortCtrl = null;
+          }
         }
       }
 
@@ -1000,22 +1190,33 @@
         closeRemoteSession();
         resetRemoteView();
         remoteMode = mode;
+        const ctrl = new AbortController();
+        remoteAbortCtrl = ctrl;
 
         try {
-          let totalSize = 0;
+          let totalSizeStr = "0";
           let sourceLabel = "";
           if (mode === "live") {
             const url = (document.getElementById("inp-remote-url").value || "").trim();
             if (!url) {
               throw new Error("请输入远端 .wacz URL（例如 ./sample-timemachine.wacz）");
             }
-            remoteUrl = url;
+            let parsedUrl;
+            try {
+              parsedUrl = new URL(url, window.location.href);
+            } catch (_urlErr) {
+              throw new Error("无效的远程 URL 格式");
+            }
+            if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+              throw new Error("仅支持 http:// 或 https:// 远程地址");
+            }
+            remoteUrl = parsedUrl.href;
             remoteSimBytes = null;
             sourceLabel = url;
             statusEl.textContent = `[LIVE HTTP 206] 正在探测远端归档体积: ${url} ...`;
             statusEl.className = "status-line mono";
-            totalSize = await probeLiveTotalSize(url);
-            if (mySeq !== remoteOpSeq) return;
+            totalSizeStr = await probeLiveTotalSize(remoteUrl, mySeq, ctrl.signal);
+            if (mySeq !== remoteOpSeq || !totalSizeStr) return;
           } else {
             const currentIsWacz =
               lastResult &&
@@ -1032,44 +1233,73 @@
             if (!remoteSimBytes || remoteSimBytes.length < 22) {
               throw new Error("无法构建离线 206 仿真样例 .wacz");
             }
-            totalSize = remoteSimBytes.length;
-            appendTrace(`[SIM 206] Virtual HEAD -> total_size=${totalSize} B (${sourceLabel})`);
+            totalSizeStr = String(remoteSimBytes.length);
+            appendTraceIfCurrent(mySeq, `[SIM 206] Virtual HEAD -> total_size=${totalSizeStr} B (${sourceLabel})`);
           }
 
-          let step = JSON.parse(api.remoteWaczCreate(String(totalSize), 0));
-          if (!step.ok) {
-            throw new Error(step.error || "remoteWaczCreate failed");
-          }
-          remoteSessionId = step.session_id;
-          updateRemoteKpis(step.stats);
+          remoteTotalSizeStr = totalSizeStr;
+          const totalSizeBi = BigInt(totalSizeStr);
+          const retryTailBi = totalSizeBi < 65664n ? totalSizeBi : 65664n;
+          let step = null;
 
-          let rttGuard = 0;
-          while (step.step === "NeedRanges" && rttGuard < 16) {
-            rttGuard += 1;
-            const reqs = Array.isArray(step.requests) ? step.requests : [];
-            if (reqs.length === 0) {
-              throw new Error("Sans-IO 状态机返回空的 NeedRanges 请求批次");
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const tailBytesArg = attempt === 0 ? 0 : Number(retryTailBi);
+            step = JSON.parse(api.remoteWaczCreate(totalSizeStr, tailBytesArg));
+            if (!step.ok) {
+              throw new Error(step.error || "remoteWaczCreate failed");
             }
-            let chunks;
-            if (mode === "live") {
-              chunks = await Promise.all(reqs.map((req) => fetchLiveRange(remoteUrl, req)));
-              if (mySeq !== remoteOpSeq) return;
-            } else {
-              chunks = reqs.map((req) => sliceSimRange(remoteSimBytes, req));
-            }
-            for (let i = 0; i < reqs.length; i++) {
-              step = JSON.parse(
-                api.remoteWaczSupplyRange(remoteSessionId, reqs[i].tag, String(reqs[i].start), chunks[i])
-              );
-              if (!step.ok) {
-                throw new Error(step.error || "remoteWaczSupplyRange failed");
-              }
-            }
+            remoteSessionId = step.session_id;
             updateRemoteKpis(step.stats);
+
+            let shouldRetryLargeTail = false;
+            let rttGuard = 0;
+            while (step.step === "NeedRanges" && rttGuard < 16) {
+              rttGuard += 1;
+              const reqs = Array.isArray(step.requests) ? step.requests : [];
+              if (reqs.length === 0) {
+                throw new Error("Sans-IO 状态机返回空的 NeedRanges 请求批次");
+              }
+              let chunks;
+              if (mode === "live") {
+                chunks = await Promise.all(
+                  reqs.map((req) => fetchLiveRange(remoteUrl, req, totalSizeStr, mySeq, ctrl.signal))
+                );
+                if (mySeq !== remoteOpSeq) return;
+              } else {
+                chunks = reqs.map((req) => sliceSimRange(remoteSimBytes, req, mySeq));
+              }
+              for (let i = 0; i < reqs.length; i++) {
+                step = JSON.parse(
+                  api.remoteWaczSupplyRange(remoteSessionId, reqs[i].tag, String(reqs[i].start), chunks[i])
+                );
+                if (!step.ok) {
+                  const errText = step.error || "remoteWaczSupplyRange failed";
+                  if (
+                    attempt === 0 &&
+                    reqs[i].tag === "tail" &&
+                    totalSizeBi > 2048n &&
+                    BigInt(reqs[i].length) < retryTailBi &&
+                    /EOCD|ZIP64/i.test(errText)
+                  ) {
+                    appendTraceIfCurrent(mySeq, "[RETRY] 检测到 ZIP 注释或大尾部，自动扩窗至 65664 B 重试");
+                    if (remoteSessionId !== null && typeof api.remoteWaczClose === "function") {
+                      try { api.remoteWaczClose(remoteSessionId); } catch (_e) {}
+                    }
+                    remoteSessionId = null;
+                    shouldRetryLargeTail = true;
+                    break;
+                  }
+                  throw new Error(errText);
+                }
+              }
+              if (shouldRetryLargeTail) break;
+              updateRemoteKpis(step.stats);
+            }
+            if (!shouldRetryLargeTail) break;
           }
 
-          if (step.step !== "IndexReady") {
-            throw new Error(`未到达 IndexReady 状态 (step=${step.step || "unknown"})`);
+          if (!step || step.step !== "IndexReady") {
+            throw new Error(`未到达 IndexReady 状态 (step=${(step && step.step) || "unknown"})`);
           }
 
           remoteEntries = Array.isArray(step.cdxj_entries) ? step.cdxj_entries : [];
@@ -1112,17 +1342,21 @@
             tbody.appendChild(tr);
           });
 
-          appendTrace(
-            `[READY] WACZ ${step.wacz_version} "${step.title || "-"}" verified (${step.entry_count} ZIP entries, ${remoteEntries.length} CDXJ captures, ${(step.pages || []).length} pages) | fetched ${step.stats.fetched_bytes}/${step.stats.total_archive_bytes} B (${step.stats.bandwidth_saved_pct.toFixed(1)}% saved)`
+          const fetchedDisp = step.stats.fetched_bytes_str !== undefined ? step.stats.fetched_bytes_str : step.stats.fetched_bytes;
+          const totalDisp = step.stats.total_archive_bytes_str !== undefined ? step.stats.total_archive_bytes_str : step.stats.total_archive_bytes;
+          appendTraceIfCurrent(
+            mySeq,
+            `[READY] WACZ ${step.wacz_version} "${step.title || "-"}" verified (${step.entry_count} ZIP entries, ${remoteEntries.length} CDXJ captures, ${(step.pages || []).length} pages) | fetched ${fetchedDisp}/${totalDisp} B (${step.stats.bandwidth_saved_pct.toFixed(1)}% saved)`
           );
           statusEl.textContent =
-            `[${mode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 索引已就绪 (${sourceLabel}) · 累计仅拉取 ${formatBytes(step.stats.fetched_bytes)} / ${formatBytes(step.stats.total_archive_bytes)} (节省 ${step.stats.bandwidth_saved_pct.toFixed(1)}%)`;
+            `[${mode === "live" ? "LIVE HTTP 206" : "OFFLINE 206 SIM"}] 索引已就绪 (${sourceLabel}) · 累计仅拉取 ${formatBytes(fetchedDisp)} / ${formatBytes(totalDisp)} (节省 ${step.stats.bandwidth_saved_pct.toFixed(1)}%)`;
           statusEl.className = "status-line mono ok";
 
           // Auto-replay the newest HTML capture so user sees instant 206 replay + sandboxed preview
           let pickIdx = -1;
           for (let i = remoteEntries.length - 1; i >= 0; i--) {
-            if (String(remoteEntries[i].mime || "").toLowerCase().includes("html")) {
+            const entryMime = String(remoteEntries[i].mime || "").split(";")[0].trim().toLowerCase();
+            if (entryMime === "text/html" || entryMime === "application/xhtml+xml") {
               pickIdx = i;
               break;
             }
@@ -1138,19 +1372,28 @@
           const hint = mode === "live" ? "（若通过 file:// 打开或远端未开放 CORS/Range，请改点“离线 206 仿真演示”）" : "";
           statusEl.textContent = `HTTP 206 时光机失败: ${detail}${hint}`;
           statusEl.className = "status-line mono err";
-          appendTrace(`[ERROR] ${detail}`);
+          appendTraceIfCurrent(mySeq, `[ERROR] ${detail}`);
+        } finally {
+          if (remoteAbortCtrl === ctrl) {
+            remoteAbortCtrl = null;
+          }
         }
       }
 
       function loadFile(file) {
         if (!file) return;
+        const seq = ++fileLoadSeq;
         const reader = new FileReader();
         reader.onload = () => {
+          if (seq !== fileLoadSeq) return;
           currentBytes = new Uint8Array(reader.result);
           currentFilename = file.name || "uploaded.warc";
           runInspect();
         };
         reader.onerror = () => {
+          if (seq !== fileLoadSeq) return;
+          currentBytes = null;
+          currentFilename = "";
           clearInspectionView();
           document.getElementById("drop-status").textContent = "读取本地文件失败: " + (file.name || "unknown");
           document.getElementById("st-valid").textContent = "Read Error";
@@ -1160,6 +1403,7 @@
       }
 
       document.getElementById("btn-sample").addEventListener("click", () => {
+        fileLoadSeq += 1;
         currentBytes = api.sampleWarcGzBytes();
         currentFilename = "sample-crawl-2026.warc.gz";
         document.getElementById("inp-prefix").value = "org,example)";
@@ -1169,6 +1413,7 @@
       });
 
       document.getElementById("btn-sample-corpus").addEventListener("click", () => {
+        fileLoadSeq += 1;
         if (typeof api.sampleCorpusWarcGzBytes !== "function") {
           document.getElementById("drop-status").textContent = "错误: 当前 moon_warc_web.js 未导出 sampleCorpusWarcGzBytes。";
           return;
@@ -1186,6 +1431,7 @@
       });
 
       document.getElementById("btn-sample-wacz").addEventListener("click", () => {
+        fileLoadSeq += 1;
         currentBytes = api.sampleWaczBytes();
         currentFilename = "sample-crawl-2026.wacz";
         document.getElementById("inp-prefix").value = "org,example)";

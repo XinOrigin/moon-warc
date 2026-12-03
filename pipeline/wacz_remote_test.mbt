@@ -49,6 +49,7 @@ fn remote_test_datapackage_json(resources_json : Array[String]) -> String {
 fn remote_test_build_zip(
   entries : Array[(String, Bytes)],
   raw_deflate_names : Array[String],
+  lfh_extras~ : Map[String, Bytes] = Map([]),
 ) -> Bytes {
   let out = @buffer.Buffer()
   let cd_names : Array[Bytes] = []
@@ -73,6 +74,10 @@ fn remote_test_build_zip(
     } else {
       plain_data
     }
+    let lfh_extra = match lfh_extras.get(name) {
+      Some(ex) => ex
+      None => b""
+    }
     let name_bytes = @utf8.encode(name)
     let crc = @gzip.crc32(plain_data)
     let comp_sz = comp_data.length().reinterpret_as_uint()
@@ -89,11 +94,16 @@ fn remote_test_build_zip(
     remote_test_u32_le(out, comp_sz)
     remote_test_u32_le(out, uncomp_sz)
     remote_test_u16_le(out, name_bytes.length())
-    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, lfh_extra.length())
     out.write_bytesview(name_bytes[:])
+    out.write_bytesview(lfh_extra[:])
     out.write_bytesview(comp_data[:])
 
-    cursor = cursor + 30 + name_bytes.length() + comp_data.length()
+    cursor = cursor +
+      30 +
+      name_bytes.length() +
+      lfh_extra.length() +
+      comp_data.length()
     cd_names.push(name_bytes)
     cd_comp_modes.push(comp_mode)
     cd_crcs.push(crc)
@@ -527,4 +537,461 @@ test "remote WACZ replay transparently decompresses HTTP Content-Encoding: gzip 
   assert_eq(replay.body_bytes, inner_html)
   assert_true(replay.body_text.contains("Decompressed HTTP Body OK!"))
   assert_true(replay.stats.request_count > 0)
+}
+
+///|
+fn remote_test_pad_gzip_to_len(gz : Bytes, target_len : Int32) -> Bytes {
+  if gz.length() == target_len {
+    return gz
+  }
+  let extra_len = target_len - gz.length() - 2
+  let out = @buffer.Buffer(capacity=target_len)
+  out.write_bytesview(gz[0:3])
+  out.write_byte(b'\x04') // RFC 1952 FEXTRA flag
+  out.write_bytesview(gz[4:10])
+  remote_test_u16_le(out, extra_len)
+  for _ in 0..<extra_len {
+    out.write_byte(b'\x00')
+  }
+  out.write_bytesview(gz[10:gz.length()])
+  out.to_bytes()
+}
+
+///|
+fn remote_test_repeat_ascii(ch : String, count : Int32) -> String {
+  let sb = StringBuilder()
+  for _ in 0..<count {
+    sb.write_string(ch)
+  }
+  sb.to_string()
+}
+
+///|
+test "P0-01: supply_replay_range rejects forged HTML, wrong URL, wrong timestamp, wrong WARC-Type, bad CDXJ digest, and multi-record slices" {
+  let pad_a = remote_test_repeat_ascii("A", 1200)
+  let pad_b = remote_test_repeat_ascii("B", 1200)
+  let orig_html = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Trusted</title></head><body>TRUSTED-" +
+    pad_a +
+    "</body></html>"
+  let forged_html = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Forged!</title></head><body>FORGED!-" +
+    pad_b +
+    "</body></html>"
+  assert_eq(orig_html.length(), forged_html.length())
+
+  let orig_resp = @codec.build_response(
+    record_id="<urn:uuid:p0-01-orig>",
+    date="2026-12-04T07:00:00Z",
+    target_uri="https://secure.example.org/page",
+    @utf8.encode(orig_html),
+  )
+  // Compress original at level=0 (STORED) so its member byte length easily accommodates padded level=6 forged slices
+  let orig_gz = @codec.encode_record_gz(orig_resp, level=0)
+  let orig_recs = @codec.parse_all_gz(orig_gz).unwrap()
+  let pkg = @pipeline.package_wacz(orig_recs, orig_gz).unwrap()
+
+  let session = @pipeline.WaczRemoteSession::new(pkg.bytes.length().to_int64()).unwrap()
+  ignore(remote_test_drive_to_index(session, pkg.bytes).unwrap())
+
+  // 1. Forged HTML with equal byte length and valid self-consistent WARC digests -> caught by CDXJ digest binding
+  let req1 = session
+    .request_replay("https://secure.example.org/page", "20261204070000")
+    .unwrap()
+  let target_len = req1.range.length().to_int()
+  let forged_resp = @codec.build_response(
+    record_id="<urn:uuid:p0-01-forged>",
+    date="2026-12-04T07:00:00Z",
+    target_uri="https://secure.example.org/page",
+    @utf8.encode(forged_html),
+  )
+  let forged_slice = remote_test_pad_gzip_to_len(
+    @codec.encode_record_gz(forged_resp, level=6),
+    target_len,
+  )
+  assert_eq(forged_slice.length(), target_len)
+  match session.supply_replay_range(forged_slice[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("cryptographic digest mismatch"))
+    _ => fail("expected cryptographic digest mismatch for forged HTML replay")
+  }
+
+  // 2. Wrong WARC-Target-URI -> rejected
+  ignore(
+    session
+    .request_replay("https://secure.example.org/page", "20261204070000")
+    .unwrap(),
+  )
+  let wrong_url_resp = @codec.build_response(
+    record_id="<urn:uuid:p0-01-url>",
+    date="2026-12-04T07:00:00Z",
+    target_uri="https://evil.example.org/phish",
+    @utf8.encode(orig_html),
+  )
+  let wrong_url_slice = remote_test_pad_gzip_to_len(
+    @codec.encode_record_gz(wrong_url_resp, level=6),
+    target_len,
+  )
+  match session.supply_replay_range(wrong_url_slice[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("WARC-Target-URI mismatch"))
+    _ => fail("expected WARC-Target-URI mismatch")
+  }
+
+  // 3. Wrong WARC-Date timestamp -> rejected
+  ignore(
+    session
+    .request_replay("https://secure.example.org/page", "20261204070000")
+    .unwrap(),
+  )
+  let wrong_ts_resp = @codec.build_response(
+    record_id="<urn:uuid:p0-01-ts>",
+    date="2026-12-04T09:59:59Z",
+    target_uri="https://secure.example.org/page",
+    @utf8.encode(orig_html),
+  )
+  let wrong_ts_slice = remote_test_pad_gzip_to_len(
+    @codec.encode_record_gz(wrong_ts_resp, level=6),
+    target_len,
+  )
+  match session.supply_replay_range(wrong_ts_slice[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("WARC-Date timestamp mismatch"))
+    _ => fail("expected WARC-Date timestamp mismatch")
+  }
+
+  // 4. Wrong WARC-Type (resource instead of response) -> rejected
+  ignore(
+    session
+    .request_replay("https://secure.example.org/page", "20261204070000")
+    .unwrap(),
+  )
+  let wrong_type_rec = @codec.build_resource(
+    record_id="<urn:uuid:p0-01-type>",
+    date="2026-12-04T07:00:00Z",
+    target_uri="https://secure.example.org/page",
+    content_type="text/html",
+    b"<html><body>resource</body></html>",
+  )
+  let wrong_type_slice = remote_test_pad_gzip_to_len(
+    @codec.encode_record_gz(wrong_type_rec, level=6),
+    target_len,
+  )
+  match session.supply_replay_range(wrong_type_slice[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("WARC-Type mismatch"))
+    _ => fail("expected WARC-Type mismatch")
+  }
+
+  // 5. Two concatenated WARC records inside a single gzip member -> rejected
+  ignore(
+    session
+    .request_replay("https://secure.example.org/page", "20261204070000")
+    .unwrap(),
+  )
+  let extra_rec = @codec.build_response(
+    record_id="<urn:uuid:p0-01-smuggled>",
+    date="2026-12-04T07:00:00Z",
+    target_uri="https://secure.example.org/smuggled",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>smuggled</body></html>",
+  )
+  let two_recs_wire = @codec.encode_all([orig_resp, extra_rec])
+  let two_recs_slice = remote_test_pad_gzip_to_len(
+    @gzip.compress(two_recs_wire[:], level=6),
+    target_len,
+  )
+  match session.supply_replay_range(two_recs_slice[:]) {
+    Err(@pipeline.WaczError(msg)) => assert_true(msg.contains("exactly 1 WARC"))
+    _ => fail("expected rejection of 2 concatenated WARC records")
+  }
+
+  // 6. Bad CDXJ digest in a validly hashed WACZ -> rejected on replay
+  let bad_cdxj_line = "org,example,secure)/page 20261204070000 {\"url\":\"https://secure.example.org/page\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"length\":\"" +
+    orig_gz.length().to_string() +
+    "\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n"
+  let bad_cdxj_bytes = @utf8.encode(bad_cdxj_line)
+  let pages_bytes = @utf8.encode(pkg.pages_jsonl)
+  let dp_str = remote_test_datapackage_json([
+    remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", orig_gz),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", bad_cdxj_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp_str)
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"\{remote_test_sha256_uri(dp_bytes)}\"}",
+  )
+  let bad_dig_wacz = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", orig_gz),
+      ("indexes/index.cdx", bad_cdxj_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", dd_bytes),
+    ],
+    [],
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      bad_dig_wacz[:],
+      "https://secure.example.org/page",
+      "20261204070000",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("cryptographic digest mismatch"))
+    _ => fail("expected cryptographic digest mismatch for bad CDXJ digest")
+  }
+}
+
+///|
+test "P0-02: 2-member gzip bomb rejected and RemoteSessionLimits reject oversized CD/manifest/replay before NeedRanges" {
+  let pad = remote_test_repeat_ascii("Z", 1200)
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:p0-02-limits>",
+    date="2026-12-04T08:00:00Z",
+    target_uri="https://limits.example.org/doc",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Limits</title></head><body>" +
+      pad +
+      "</body></html>",
+    ),
+  )
+  let gz_wire = @codec.encode_record_gz(resp, level=0)
+  let gz_recs = @codec.parse_all_gz(gz_wire).unwrap()
+  let pkg = @pipeline.package_wacz(gz_recs, gz_wire).unwrap()
+  let total_size = pkg.bytes.length().to_int64()
+
+  // 1. 2-member gzip bomb slice rejected by supply_replay_range
+  let sess_ok = @pipeline.WaczRemoteSession::new(total_size).unwrap()
+  ignore(remote_test_drive_to_index(sess_ok, pkg.bytes).unwrap())
+  let req = sess_ok
+    .request_replay("https://limits.example.org/doc", "20261204080000")
+    .unwrap()
+  let req_len = req.range.length().to_int()
+  let m1 = @codec.encode_record_gz(resp, level=6)
+  let m2 = @gzip.compress(b"second-gzip-member-bomb", level=6)
+  let padded_m1 = remote_test_pad_gzip_to_len(m1, req_len - m2.length())
+  let bomb_buf = @buffer.Buffer(capacity=req_len)
+  bomb_buf.write_bytesview(padded_m1[:])
+  bomb_buf.write_bytesview(m2[:])
+  let two_member_slice = bomb_buf.to_bytes()
+  assert_eq(two_member_slice.length(), req_len)
+  match sess_ok.supply_replay_range(two_member_slice[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("multiple gzip members"))
+    _ => fail("expected rejection of 2-member gzip bomb replay slice")
+  }
+
+  // 2. max_cd_bytes rejects oversized CD BEFORE emitting NeedRanges for CD
+  let cd_limits : @pipeline.RemoteSessionLimits = {
+    ..@pipeline.RemoteSessionLimits::default(),
+    max_cd_bytes: 16L,
+  }
+  let sess_cd = @pipeline.WaczRemoteSession::new(
+    total_size,
+    tail_bytes=64L,
+    limits=cd_limits,
+  ).unwrap()
+  match sess_cd.next_step() {
+    @pipeline.NeedRanges(reqs) => {
+      assert_eq(reqs.length(), 1)
+      assert_eq(reqs[0].tag, "tail")
+      let slice = remote_test_slice(pkg.bytes, reqs[0].range)
+      match sess_cd.supply_range("tail", reqs[0].range.start, slice) {
+        Err(@pipeline.WaczError(msg)) =>
+          assert_true(msg.contains("max_cd_bytes"))
+        _ => fail("expected max_cd_bytes error on tail supply")
+      }
+      assert_true(
+        sess_cd.next_step() is @pipeline.Failed(@pipeline.WaczError(_)),
+      )
+    }
+    _ => fail("expected initial tail NeedRanges")
+  }
+
+  // 3. max_manifest_bytes rejects oversized manifest BEFORE emitting NeedRanges for manifests
+  let manifest_limits : @pipeline.RemoteSessionLimits = {
+    ..@pipeline.RemoteSessionLimits::default(),
+    max_manifest_bytes: 32L,
+  }
+  let sess_mf = @pipeline.WaczRemoteSession::new(
+    total_size,
+    limits=manifest_limits,
+  ).unwrap()
+  match sess_mf.next_step() {
+    @pipeline.NeedRanges(reqs) => {
+      assert_eq(reqs.length(), 1)
+      assert_eq(reqs[0].tag, "tail")
+      let slice = remote_test_slice(pkg.bytes, reqs[0].range)
+      match sess_mf.supply_range("tail", reqs[0].range.start, slice) {
+        Err(@pipeline.WaczError(msg)) =>
+          assert_true(msg.contains("max_manifest_bytes"))
+        _ => fail("expected max_manifest_bytes error before manifest fetches")
+      }
+      assert_true(
+        sess_mf.next_step() is @pipeline.Failed(@pipeline.WaczError(_)),
+      )
+    }
+    _ => fail("expected initial tail NeedRanges")
+  }
+
+  // 4. max_replay_compressed_bytes rejects oversized member BEFORE returning replay RemoteRangeRequest
+  let replay_limits : @pipeline.RemoteSessionLimits = {
+    ..@pipeline.RemoteSessionLimits::default(),
+    max_replay_compressed_bytes: 64L,
+  }
+  let sess_rp = @pipeline.WaczRemoteSession::new(
+    total_size,
+    limits=replay_limits,
+  ).unwrap()
+  ignore(remote_test_drive_to_index(sess_rp, pkg.bytes).unwrap())
+  match
+    sess_rp.request_replay("https://limits.example.org/doc", "20261204080000") {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("max_replay_compressed_bytes"))
+    _ => fail("expected max_replay_compressed_bytes rejection")
+  }
+}
+
+///|
+test "P1-16 and P3-06: single-flight replay, cancel_pending_replay, unindexed entry rejection, and stats ordering" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:p1-16-flight>",
+    date="2026-12-04T09:00:00Z",
+    target_uri="https://flight.example.org/item",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Flight</title></head><body>ok</body></html>",
+  )
+  let gz_wire = @codec.encode_all_gz([resp])
+  let gz_recs = @codec.parse_all_gz(gz_wire).unwrap()
+  let pkg = @pipeline.package_wacz(gz_recs, gz_wire).unwrap()
+
+  let session = @pipeline.WaczRemoteSession::new(pkg.bytes.length().to_int64()).unwrap()
+  let idx = remote_test_drive_to_index(session, pkg.bytes).unwrap()
+  let valid_entry = idx.cdxj_entries[0]
+
+  // 1. P1-16: second request_replay while first is in-flight fails
+  ignore(
+    session
+    .request_replay("https://flight.example.org/item", "20261204090000")
+    .unwrap(),
+  )
+  match
+    session.request_replay("https://flight.example.org/item", "20261204090000") {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("already in flight"))
+    _ => fail("expected in-flight error on duplicate request_replay")
+  }
+
+  // 2. P1-16: cancel_pending_replay allows the next request_replay
+  session.cancel_pending_replay()
+  let req2 = session
+    .request_replay("https://flight.example.org/item", "20261204090000")
+    .unwrap()
+  assert_eq(req2.tag, "replay")
+
+  // 3. P3-06: wrong-size supply_replay_range returns Err WITHOUT inflating stats
+  let stats_before = session.stats()
+  match session.supply_replay_range(b"tiny"[:]) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("byte length mismatch"))
+    _ => fail("expected byte length mismatch error")
+  }
+  let stats_after = session.stats()
+  assert_eq(stats_after.fetched_bytes, stats_before.fetched_bytes)
+  assert_eq(stats_after.request_count, stats_before.request_count)
+  assert_eq(stats_after.round_trips, stats_before.round_trips)
+
+  // 4. P1-16: forged unindexed CdxjEntry rejected by request_replay_entry
+  let forged_entry : @cdxj.CdxjEntry = {
+    ..valid_entry,
+    offset: valid_entry.offset + 1L,
+  }
+  match session.request_replay_entry(forged_entry) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("does not exist in verified remote WACZ index"))
+    _ => fail("expected rejection of forged unindexed CdxjEntry")
+  }
+}
+
+///|
+test "P2-10: py-wacz indexes/index.idx interop and automatic retry for 512-byte LFH extra field" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:p2-10-pywacz>",
+    date="2026-12-04T10:00:00Z",
+    target_uri="https://pywacz.example.org/article",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>py-wacz Interop</title></head><body>Hello py-wacz!</body></html>",
+  )
+  let gz_wire = @codec.encode_all_gz([resp])
+  let gz_recs = @codec.parse_all_gz(gz_wire).unwrap()
+  let pkg = @pipeline.package_wacz(gz_recs, gz_wire).unwrap()
+
+  let cdx_gz_bytes = @gzip.compress(@utf8.encode(pkg.cdxj_text), level=6)
+  let idx_bytes = b"!meta 0 {\"format\":\"cdxj-indexing-1.0\"}\n"
+  let pages_bytes = @utf8.encode(pkg.pages_jsonl)
+  let extra_pages_bytes = b"{\"format\":\"json-pages-1.0\",\"id\":\"extraPages\"}\n"
+  let dp_str = remote_test_datapackage_json([
+    remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+    remote_test_resource_json(
+      "index.cdx.gz", "indexes/index.cdx.gz", cdx_gz_bytes,
+    ),
+    remote_test_resource_json("index.idx", "indexes/index.idx", idx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    remote_test_resource_json(
+      "extraPages.jsonl", "pages/extraPages.jsonl", extra_pages_bytes,
+    ),
+  ])
+  let dp_bytes = @utf8.encode(dp_str)
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"\{remote_test_sha256_uri(dp_bytes)}\"}",
+  )
+
+  // 1. py-wacz archive with indexes/index.idx and pages/extraPages.jsonl succeeds
+  let pywacz_bytes = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx.gz", cdx_gz_bytes),
+      ("indexes/index.idx", idx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("pages/extraPages.jsonl", extra_pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", dd_bytes),
+    ],
+    [],
+  )
+  let (py_idx, py_replay, py_log) = @pipeline.simulate_remote_wacz_replay(
+    pywacz_bytes[:],
+    "https://pywacz.example.org/article",
+    "20261204100000",
+  ).unwrap()
+  assert_eq(py_idx.index_paths, ["indexes/index.cdx.gz", "indexes/index.idx"])
+  assert_true(remote_test_has_tag(py_log, "file:indexes/index.idx"))
+  assert_true(remote_test_has_tag(py_log, "file:pages/extraPages.jsonl"))
+  assert_true(py_replay.body_text.contains("Hello py-wacz!"))
+
+  // 2. Archive with a 512-byte LFH extra field on datapackage.json (>256 default slack) automatically retries and succeeds
+  let extras : Map[String, Bytes] = Map([])
+  extras["datapackage.json"] = Bytes::make(512, b'\x00')
+  let big_extra_wacz = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx.gz", cdx_gz_bytes),
+      ("indexes/index.idx", idx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("pages/extraPages.jsonl", extra_pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", dd_bytes),
+    ],
+    [],
+    lfh_extras=extras,
+  )
+  let (_retry_idx, retry_replay, retry_log) = @pipeline.simulate_remote_wacz_replay(
+    big_extra_wacz[:],
+    "https://pywacz.example.org/article",
+    "20261204100000",
+  ).unwrap()
+  let mut dp_fetches = 0
+  for req in retry_log {
+    if req.tag == "file:datapackage.json" {
+      dp_fetches = dp_fetches + 1
+    }
+  }
+  assert_eq(dp_fetches, 2)
+  assert_true(retry_replay.body_text.contains("Hello py-wacz!"))
 }

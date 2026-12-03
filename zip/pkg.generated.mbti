@@ -13,19 +13,19 @@ pub fn dos_date_time(Int32, Int32, Int32, Int32, Int32, Int32) -> (UInt32, UInt3
 
 pub fn encode_store_zip(Array[ZipInputEntry]) -> Result[Bytes, ZipError]
 
-pub fn extract_from_lfh_window(ZipEntryMeta, Int64, BytesView, max_output_bytes? : Int32) -> Result[(Bytes, Int64), ZipError]
+pub fn extract_from_lfh_window(ZipEntryMeta, Int64, BytesView, max_output_bytes? : Int32, cd_offset? : Int64) -> Result[(Bytes, Int64), ZipError]
 
-pub fn parse_lfh_data_offset(ZipEntryMeta, BytesView) -> Result[Int64, ZipError]
+pub fn parse_lfh_data_offset(ZipEntryMeta, BytesView, cd_offset? : Int64) -> Result[Int64, ZipError]
 
 pub fn parse_remote_central_directory(BytesView, ZipRemoteDirPlan) -> Result[Array[ZipEntryMeta], ZipError]
 
 pub fn parse_remote_eocd(Int64, Int64, BytesView) -> Result[ZipRemoteDirPlan, ZipError]
 
-pub fn plan_entry_fetch(ZipEntryMeta, Int64, lfh_extra_slack? : Int64) -> Result[ByteRange, ZipError]
+pub fn plan_entry_fetch(ZipEntryMeta, Int64, lfh_extra_slack? : Int64, cd_offset? : Int64) -> Result[ByteRange, ZipError]
 
 pub fn plan_lfh_header_probe(ZipEntryMeta, Int64) -> Result[ByteRange, ZipError]
 
-pub fn plan_store_member_range(ZipEntryMeta, Int64, Int64, Int64) -> Result[ByteRange, ZipError]
+pub fn plan_store_member_range(ZipEntryMeta, Int64, Int64, Int64, cd_offset? : Int64) -> Result[ByteRange, ZipError]
 
 pub fn plan_tail_probe(Int64, tail_bytes? : Int64) -> Result[ByteRange, ZipError]
 

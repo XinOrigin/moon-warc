@@ -1,6 +1,6 @@
 ///|
 test "root facade sample_archive_bytes parses, validates, indexes, resolves revisits, and round-trips" {
-  assert_eq(@moon_warc.library_version(), "0.7.0")
+  assert_eq(@moon_warc.library_version(), "0.7.1")
   let raw = @moon_warc.sample_archive_bytes()
   let records = match @moon_warc.parse_archive(raw) {
     Ok(recs) => recs
@@ -523,4 +523,58 @@ test "root facade simulate_remote_wacz_replay verifies IndexReady, HTTP 200 HTML
   assert_true(replay.stats.fetched_bytes > index.stats.fetched_bytes)
   assert_eq(replay.stats.request_count, req_log.length())
   assert_eq(replay.stats.round_trips, 3)
+}
+
+///|
+test "root facade corpus helpers, LSH indices, and default_remote_session_limits" {
+  let cfg = @moon_warc.default_corpus_config()
+  assert_eq(cfg.min_chars, 80)
+  assert_eq(cfg.dedup_mode, @corpus.Hybrid(3, 0.8))
+
+  let shingles = @moon_warc.tokenize_shingles(
+    "MoonBit WebAssembly WARC archive",
+    shingle_size=3,
+  )
+  assert_eq(shingles.length(), 2)
+  assert_eq(shingles[0], "moonbit webassembly warc")
+  assert_eq(shingles[1], "webassembly warc archive")
+  assert_eq(
+    @moon_warc.hash64_fnv1a("moon-warc"),
+    @moon_warc.hash64_fnv1a("moon-warc"),
+  )
+  assert_true(
+    @moon_warc.hash64_fnv1a("moon-warc") != @moon_warc.hash64_fnv1a("moon-wacz"),
+  )
+
+  assert_eq(@moon_warc.simhash64_opt("!!! --- ???"), None)
+  let text_a = "MoonBit compiles functional modules to WebAssembly native and JavaScript for archival pipelines"
+  let text_b = "MoonBit compiles functional modules to WebAssembly native and JavaScript for archival pipelines"
+  let fp_opt = @moon_warc.simhash64_opt(text_a)
+  assert_true(fp_opt is Some(_))
+
+  let sh_idx = @moon_warc.new_simhash_index(max_hamming=3)
+  assert_eq(sh_idx.length(), 0)
+  assert_eq(sh_idx.insert_opt(None), 0)
+  assert_eq(sh_idx.find_near_duplicate_opt(None), None)
+  assert_eq(sh_idx.insert_opt(fp_opt), 1)
+  assert_eq(sh_idx.find_near_duplicate_opt(fp_opt), Some(1))
+  assert_eq(sh_idx.length(), 2)
+
+  let mh_idx = @moon_warc.new_minhash_lsh_index(
+    threshold=0.8,
+    num_perm=64,
+    bands=0,
+  )
+  let sig_a = @moon_warc.minhash_signature(text_a)
+  let sig_b = @moon_warc.minhash_signature(text_b)
+  assert_eq(mh_idx.insert(sig_a), 0)
+  assert_eq(mh_idx.find_near_duplicate(sig_b), Some(0))
+  assert_eq(mh_idx.length(), 1)
+
+  let limits = @moon_warc.default_remote_session_limits()
+  assert_true(limits.max_cd_bytes > 0L)
+  assert_true(limits.max_replay_compressed_bytes > 0L)
+  assert_true(
+    @moon_warc.new_remote_wacz_session(1024L, tail_bytes=512L, limits~) is Ok(_),
+  )
 }

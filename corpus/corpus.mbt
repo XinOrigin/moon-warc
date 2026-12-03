@@ -127,12 +127,26 @@ pub struct CorpusPipeline {
 }
 
 ///|
+fn is_arabic_letter_code(c : Int32) -> Bool {
+  (c >= 0x0620 && c <= 0x064A && c != 0x0640) ||
+  (c >= 0x066E && c <= 0x066F) ||
+  (c >= 0x0671 && c <= 0x06D3) ||
+  c == 0x06D5 ||
+  (c >= 0x06EE && c <= 0x06EF) ||
+  (c >= 0x06FA && c <= 0x06FC) ||
+  c == 0x06FF ||
+  (c >= 0x0750 && c <= 0x077F)
+}
+
+///|
 /// Classifies the dominant Unicode script language of `text`.
 ///
-/// Counts CJK (`"zh"`), Hiragana/Katakana (`"ja"`), Hangul (`"ko"`), Latin (`"en"`),
-/// Cyrillic (`"ru"`), and Arabic (`"ar"`) letter scalars. Returns `"unknown"` when no
-/// script letters are present, `"ja"` when Kana appears alongside CJK with combined
-/// share >= 60%, the dominant script when its share is >= 60%, and `"mixed"` otherwise.
+/// Counts CJK (`"zh"`), true Hiragana/Katakana letters (`"ja"`), Hangul (`"ko"`),
+/// Latin (`"en"`, including Latin Extended Additional), Cyrillic (`"ru"`), and true
+/// Arabic letters (`"ar"`, excluding Arabic-Indic digits and punctuation). Returns
+/// `"unknown"` when no classified script letters are present, `"ja"` for pure Kana
+/// (>= 60%) or Kana+CJK (>= 60%) with >= 3 Kana and >= 5% Kana share of Kana+CJK,
+/// the dominant script when its share is >= 60%, and `"mixed"` otherwise.
 pub fn detect_script_language(text : String) -> String {
   let mut cjk = 0
   let mut kana = 0
@@ -147,9 +161,10 @@ pub fn detect_script_language(text : String) -> String {
       (c >= 0xF900 && c <= 0xFAFF) ||
       (c >= 0x20000 && c <= 0x2A6DF) {
       cjk = cjk + 1
-    } else if (c >= 0x3040 && c <= 0x309F) ||
-      (c >= 0x30A0 && c <= 0x30FF) ||
-      (c >= 0x31F0 && c <= 0x31FF) {
+    } else if (c >= 0x3041 && c <= 0x3096) ||
+      (c >= 0x30A1 && c <= 0x30FA) ||
+      (c >= 0x31F0 && c <= 0x31FF) ||
+      (c >= 0xFF66 && c <= 0xFF9F) {
       kana = kana + 1
     } else if (c >= 0xAC00 && c <= 0xD7AF) ||
       (c >= 0x1100 && c <= 0x11FF) ||
@@ -157,11 +172,12 @@ pub fn detect_script_language(text : String) -> String {
       hangul = hangul + 1
     } else if (c >= 65 && c <= 90) ||
       (c >= 97 && c <= 122) ||
-      (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) {
+      (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) ||
+      (c >= 0x1E00 && c <= 0x1EFF) {
       latin = latin + 1
     } else if c >= 0x0400 && c <= 0x04FF {
       cyrillic = cyrillic + 1
-    } else if (c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F) {
+    } else if is_arabic_letter_code(c) {
       arabic = arabic + 1
     }
   }
@@ -171,9 +187,13 @@ pub fn detect_script_language(text : String) -> String {
   }
   let total64 = total.to_int64()
   let threshold64 = total64 * 6L
-  if kana > 0 && (kana + cjk).to_int64() * 10L >= threshold64 {
+  let kana64 = kana.to_int64()
+  let cjk64 = cjk.to_int64()
+  let cjk_kana64 = kana64 + cjk64
+  if (kana > 0 && cjk == 0 && kana64 * 10L >= threshold64) ||
+    (kana >= 3 && kana64 * 20L >= cjk_kana64 && cjk_kana64 * 10L >= threshold64) {
     "ja"
-  } else if cjk.to_int64() * 10L >= threshold64 {
+  } else if cjk64 * 10L >= threshold64 {
     "zh"
   } else if hangul.to_int64() * 10L >= threshold64 {
     "ko"
@@ -186,26 +206,6 @@ pub fn detect_script_language(text : String) -> String {
   } else {
     "mixed"
   }
-}
-
-///|
-fn is_unicode_letter_code(c : Int32) -> Bool {
-  (c >= 65 && c <= 90) ||
-  (c >= 97 && c <= 122) ||
-  (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) ||
-  (c >= 0x0400 && c <= 0x04FF) ||
-  (c >= 0x0600 && c <= 0x06FF) ||
-  (c >= 0x0750 && c <= 0x077F) ||
-  (c >= 0x3040 && c <= 0x309F) ||
-  (c >= 0x30A0 && c <= 0x30FF) ||
-  (c >= 0x31F0 && c <= 0x31FF) ||
-  (c >= 0x3400 && c <= 0x4DBF) ||
-  (c >= 0x4E00 && c <= 0x9FFF) ||
-  (c >= 0xAC00 && c <= 0xD7AF) ||
-  (c >= 0x1100 && c <= 0x11FF) ||
-  (c >= 0x3130 && c <= 0x318F) ||
-  (c >= 0xF900 && c <= 0xFAFF) ||
-  (c >= 0x20000 && c <= 0x2A6DF)
 }
 
 ///|
@@ -226,53 +226,191 @@ fn language_allowed(allowed : Array[String], lang : String) -> Bool {
 }
 
 ///|
+fn adler32(data : BytesView) -> UInt32 {
+  let mut s1 = 1U
+  let mut s2 = 0U
+  for i in 0..<data.length() {
+    s1 = (s1 + data[i].to_uint()) % 65521U
+    s2 = (s2 + s1) % 65521U
+  }
+  (s2 << 16) | s1
+}
+
+///|
+fn decompress_gzip_prefix(
+  src : BytesView,
+  max_scan : Int32,
+) -> Result[Bytes, String] {
+  let total_in = src.length()
+  if total_in == 0 {
+    return Ok(b"")
+  }
+  let scaled_comp = max_scan.to_int64() * 4L
+  let max_comp64 = if scaled_comp < 65536L { 65536L } else { scaled_comp }
+  let stream = @gzip.GzipMemberStream::new(
+    max_member_output_bytes=-1L,
+    max_compressed_bytes=max_comp64,
+  )
+  let chunk_size = if max_scan < 16384 { max_scan } else { 16384 }
+  let dst = FixedArray::make(chunk_size, b'\x00')
+  let out : Array[Byte] = []
+  let mut in_pos = 0
+  let mut truncated_prefix = false
+  while in_pos < total_in || !stream.is_idle() {
+    let rem = max_scan - out.length()
+    if rem <= 0 {
+      truncated_prefix = true
+      break
+    }
+    let want = if rem < chunk_size { rem } else { chunk_size }
+    let step = stream.step(src[in_pos:total_in], dst, 0, want)
+    in_pos = in_pos + step.consumed
+    if step.produced > 0 {
+      let take = if step.produced < rem { step.produced } else { rem }
+      out.append(dst[0:take])
+    }
+    match step.status {
+      Failed(_) => return Err("failed to decompress gzip content-encoding")
+      MemberEnd(_, _, _) =>
+        if out.length() >= max_scan {
+          if in_pos < total_in {
+            truncated_prefix = true
+          }
+          break
+        }
+      OutputFull =>
+        if out.length() >= max_scan {
+          truncated_prefix = true
+          break
+        }
+      NeedMoreInput =>
+        if in_pos >= total_in {
+          if out.length() >= max_scan {
+            truncated_prefix = true
+            break
+          }
+          if stream.is_idle() {
+            break
+          }
+          return Err("failed to decompress gzip content-encoding")
+        } else if step.consumed == 0 && step.produced == 0 {
+          return Err("failed to decompress gzip content-encoding")
+        }
+    }
+  }
+  let raw = Bytes::from_array(out[:])
+  if truncated_prefix {
+    let cut = align_utf8_cut(raw[:], raw.length())
+    if cut < raw.length() {
+      return Ok(raw[0:cut].to_owned())
+    }
+  }
+  Ok(raw)
+}
+
+///|
+fn decompress_deflate_layer(
+  cur : Bytes,
+  limit : Int32,
+) -> Result[Bytes, String] {
+  let is_zlib_header = if cur.length() >= 6 {
+    let cmf = cur[0].to_int()
+    let flg = cur[1].to_int()
+    (cmf & 0x0f) == 8 && cmf >> 4 <= 7 && (cmf * 256 + flg) % 31 == 0
+  } else {
+    false
+  }
+  if is_zlib_header {
+    let flg = cur[1].to_int()
+    if (flg & 0x20) != 0 {
+      return Err("deflate preset dictionary (FDICT) is not supported")
+    }
+    match @gzip.inflate_raw(cur, start=2, max_output_bytes=limit) {
+      Ok((out, end_pos)) => {
+        if cur.length() - end_pos < 4 {
+          return Err("truncated deflate zlib Adler-32 trailer")
+        }
+        let expected_adler = (cur[end_pos].to_uint() << 24) |
+          (cur[end_pos + 1].to_uint() << 16) |
+          (cur[end_pos + 2].to_uint() << 8) |
+          cur[end_pos + 3].to_uint()
+        let actual_adler = adler32(out[:])
+        if actual_adler != expected_adler {
+          return Err("deflate zlib Adler-32 checksum mismatch")
+        }
+        return Ok(out)
+      }
+      Err(@gzip.LimitExceeded(_)) =>
+        return Err("deflate content-encoding exceeds maximum output size")
+      Err(_) =>
+        // Fallback once to raw RFC 1951 DEFLATE in case of coincidental FCHECK match
+        match @gzip.inflate_raw(cur, max_output_bytes=limit) {
+          Ok((out, _)) => return Ok(out)
+          Err(_) => return Err("failed to decompress deflate content-encoding")
+        }
+    }
+  }
+  match @gzip.inflate_raw(cur, max_output_bytes=limit) {
+    Ok((out, _)) => Ok(out)
+    Err(_) => Err("failed to decompress deflate content-encoding")
+  }
+}
+
+///|
 fn decode_http_content_encoding(
   headers : Array[(String, String)],
   entity : Bytes,
   max_output_bytes : Int32,
 ) -> Result[Bytes, String] {
-  let raw_enc = match @http_payload.header_value(headers, "content-encoding") {
-    Some(v) => v.trim().to_owned().to_lower()
-    None => return Ok(entity)
-  }
-  if raw_enc.is_empty() || raw_enc == "identity" {
-    return Ok(entity)
-  }
   let encodings : Array[String] = []
-  for part in raw_enc.split(",") {
-    let tok = part.trim().to_owned()
-    if !tok.is_empty() && tok != "identity" {
-      encodings.push(tok)
+  for pair in headers {
+    let (k, v) = pair
+    if k.trim().to_owned().to_lower() == "content-encoding" {
+      for part in v.split(",") {
+        let tok = part.trim().to_owned().to_lower()
+        if !tok.is_empty() && tok != "identity" {
+          encodings.push(tok)
+        }
+      }
     }
   }
-  let limit = if max_output_bytes > 0 { max_output_bytes } else { 1048576 }
+  if encodings.is_empty() {
+    return Ok(entity)
+  }
+  if encodings.length() > 3 {
+    return Err("content-encoding chain exceeds maximum depth")
+  }
+  for enc in encodings {
+    if enc != "gzip" && enc != "x-gzip" && enc != "deflate" {
+      return Err("unsupported content-encoding: " + enc)
+    }
+  }
+  let max_scan = if max_output_bytes > 0 { max_output_bytes } else { 1048576 }
+  if encodings.length() == 1 {
+    let enc = encodings[0]
+    if enc == "gzip" || enc == "x-gzip" {
+      return decompress_gzip_prefix(entity[:], max_scan)
+    }
+    return decompress_deflate_layer(entity, max_scan)
+  }
+  let mut remaining = max_scan
   let mut cur = entity
   let mut idx = encodings.length() - 1
   while idx >= 0 {
     let enc = encodings[idx]
-    if enc == "gzip" || enc == "x-gzip" {
-      match @gzip.decompress(cur, max_output_bytes=limit) {
-        Ok(out) => cur = out
+    let out = if enc == "gzip" || enc == "x-gzip" {
+      match @gzip.decompress(cur, max_output_bytes=remaining) {
+        Ok(b) => b
         Err(_) => return Err("failed to decompress gzip content-encoding")
       }
-    } else if enc == "deflate" {
-      match @gzip.inflate_raw(cur, max_output_bytes=limit) {
-        Ok((out, _)) => cur = out
-        Err(_) =>
-          if cur.length() > 6 && (cur[0].to_int() & 0x0f) == 8 {
-            match
-              @gzip.inflate_raw(cur[2:cur.length()], max_output_bytes=limit) {
-              Ok((out, _)) => cur = out
-              Err(_) =>
-                return Err("failed to decompress deflate content-encoding")
-            }
-          } else {
-            return Err("failed to decompress deflate content-encoding")
-          }
-      }
     } else {
-      return Err("unsupported content-encoding: " + enc)
+      match decompress_deflate_layer(cur, remaining) {
+        Ok(b) => b
+        Err(msg) => return Err(msg)
+      }
     }
+    remaining = remaining - out.length()
+    cur = out
     idx = idx - 1
   }
   Ok(cur)
@@ -285,7 +423,7 @@ fn compute_alpha_ratio(text : String) -> Double {
   for ch in text {
     if !is_ws_char(ch) {
       non_ws = non_ws + 1
-      if is_unicode_letter_code(ch.to_int()) {
+      if is_unified_letter_code(ch.to_int()) {
         letters = letters + 1
       }
     }
@@ -303,7 +441,7 @@ fn compute_duplicate_line_ratio(text : String) -> Double {
   let mut total = 0
   let mut dups = 0
   for line_v in text.split("\n") {
-    let norm = line_v.trim().to_owned().to_lower()
+    let norm = fold_case_unicode(line_v.trim().to_owned())
     if norm.is_empty() {
       continue
     }
@@ -322,21 +460,73 @@ fn compute_duplicate_line_ratio(text : String) -> Double {
 }
 
 ///|
-fn compute_token_stats(text : String) -> (Int32, Double) {
-  let tokens = tokenize_shingles(text, shingle_size=1)
+fn compute_token_stats_from_tokens(
+  tokens : Array[String],
+  lang : String,
+) -> (Int32, Double) {
   let total = tokens.length()
   if total == 0 {
     return (0, 0.0)
   }
-  let seen : Map[String, Bool] = Map([])
-  let mut unique_count = 0
-  for tok in tokens {
-    if !seen.contains(tok) {
-      seen[tok] = true
-      unique_count = unique_count + 1
+  let window_size = 200
+  if lang == "zh" || lang == "ja" {
+    if total == 1 {
+      return (1, 1.0)
     }
+    let mut unique_total = 0
+    let mut item_total = 0
+    let mut start = 0
+    while start < total {
+      let end = if start + window_size < total {
+        start + window_size
+      } else {
+        total
+      }
+      if end - start >= 2 {
+        let seen : Map[(String, String), Bool] = Map([])
+        let mut win_unique = 0
+        for k in start..<(end - 1) {
+          let pair = (tokens[k], tokens[k + 1])
+          if !seen.contains(pair) {
+            seen[pair] = true
+            win_unique = win_unique + 1
+          }
+        }
+        unique_total = unique_total + win_unique
+        item_total = item_total + (end - start - 1)
+      }
+      start = end
+    }
+    if item_total == 0 {
+      (total, 1.0)
+    } else {
+      (total, unique_total.to_double() / item_total.to_double())
+    }
+  } else {
+    let mut unique_total = 0
+    let mut item_total = 0
+    let mut start = 0
+    while start < total {
+      let end = if start + window_size < total {
+        start + window_size
+      } else {
+        total
+      }
+      let seen : Map[String, Bool] = Map([])
+      let mut win_unique = 0
+      for k in start..<end {
+        let tok = tokens[k]
+        if !seen.contains(tok) {
+          seen[tok] = true
+          win_unique = win_unique + 1
+        }
+      }
+      unique_total = unique_total + win_unique
+      item_total = item_total + (end - start)
+      start = end
+    }
+    (total, unique_total.to_double() / item_total.to_double())
   }
-  (total, unique_count.to_double() / total.to_double())
 }
 
 ///|
@@ -367,22 +557,86 @@ fn compute_quality_score(
 }
 
 ///|
+fn sanitize_ratio(v : Double, fallback : Double) -> Double {
+  if v.is_nan() {
+    fallback
+  } else if v < 0.0 {
+    0.0
+  } else if v > 1.0 {
+    1.0
+  } else {
+    v
+  }
+}
+
+///|
+fn sanitize_hamming(k : Int32) -> Int32 {
+  if k < 0 {
+    0
+  } else if k > 64 {
+    64
+  } else {
+    k
+  }
+}
+
+///|
 /// Creates a fresh incremental `CorpusPipeline` configured with `config`.
 pub fn CorpusPipeline::new(
   config~ : CorpusConfig = CorpusConfig::default(),
 ) -> CorpusPipeline {
-  let (sim_k, min_t) = match config.dedup_mode {
-    ExactOnly => (3, 0.8)
-    SimHash(k) => (k, 0.8)
-    MinHash(t) => (3, t)
-    Hybrid(k, t) => (k, t)
+  let min_chars = if config.min_chars < 0 { 0 } else { config.min_chars }
+  let max_chars = if config.max_chars < min_chars {
+    min_chars
+  } else {
+    config.max_chars
+  }
+  let min_alpha_ratio = sanitize_ratio(config.min_alpha_ratio, 0.50)
+  let max_duplicate_line_ratio = sanitize_ratio(
+    config.max_duplicate_line_ratio,
+    0.40,
+  )
+  let min_unique_token_ratio = sanitize_ratio(
+    config.min_unique_token_ratio,
+    0.25,
+  )
+  let max_html_scan_bytes = if config.max_html_scan_bytes <= 0 {
+    1048576
+  } else {
+    config.max_html_scan_bytes
+  }
+  let (sim_k, min_t, clean_dedup_mode) = match config.dedup_mode {
+    ExactOnly => (3, 0.80, ExactOnly)
+    SimHash(k) => {
+      let ck = sanitize_hamming(k)
+      (ck, 0.80, SimHash(ck))
+    }
+    MinHash(t) => {
+      let ct = sanitize_ratio(t, 0.80)
+      (3, ct, MinHash(ct))
+    }
+    Hybrid(k, t) => {
+      let ck = sanitize_hamming(k)
+      let ct = sanitize_ratio(t, 0.80)
+      (ck, ct, Hybrid(ck, ct))
+    }
+  }
+  let clean_config : CorpusConfig = {
+    ..config,
+    min_chars,
+    max_chars,
+    min_alpha_ratio,
+    max_duplicate_line_ratio,
+    min_unique_token_ratio,
+    dedup_mode: clean_dedup_mode,
+    max_html_scan_bytes,
   }
   {
-    config,
+    config: clean_config,
     documents: [],
     seen_sha256: Map([]),
     simhash_index: SimHashIndex::new(max_hamming=sim_k),
-    minhash_index: MinHashLshIndex::new(threshold=min_t, num_perm=64, bands=8),
+    minhash_index: MinHashLshIndex::new(threshold=min_t, num_perm=64, bands=0),
     total_records: 0,
     html_candidates: 0,
     kept_documents: 0,
@@ -493,7 +747,10 @@ pub fn CorpusPipeline::feed_record(
     self.dropped_low_quality = self.dropped_low_quality + 1
     return DroppedLowQuality("high duplicate_line_ratio")
   }
-  let (word_count, unique_token_ratio) = compute_token_stats(text)
+  let tokens = tokenize_words_internal(text)
+  let (word_count, unique_token_ratio) = compute_token_stats_from_tokens(
+    tokens, language,
+  )
   if unique_token_ratio < self.config.min_unique_token_ratio {
     self.dropped_low_quality = self.dropped_low_quality + 1
     return DroppedLowQuality("low unique_token_ratio")
@@ -502,7 +759,7 @@ pub fn CorpusPipeline::feed_record(
     char_count, alpha_ratio, duplicate_line_ratio, unique_token_ratio,
   )
 
-  let normalized_text = collapse_line_whitespace(text).to_lower()
+  let normalized_text = fold_case_unicode(collapse_line_whitespace(text))
   let content_sha256 = @digest.hex_encode(
     @digest.sha256(@utf8.encode(normalized_text)),
   )
@@ -514,14 +771,17 @@ pub fn CorpusPipeline::feed_record(
     None => ()
   }
 
-  let fp = simhash64(text)
-  let simhash = simhash_hex(fp)
+  let simhash_opt = simhash64_from_tokens(tokens, shingle_size=3)
+  let simhash = match simhash_opt {
+    Some(fp) => simhash_hex(fp)
+    None => "0000000000000000"
+  }
   let mut minhash_sig : MinHashSignature? = None
 
   match self.config.dedup_mode {
     ExactOnly => ()
     SimHash(_) =>
-      match self.simhash_index.find_near_duplicate(fp) {
+      match self.simhash_index.find_near_duplicate_opt(simhash_opt) {
         Some(idx) => {
           self.dropped_near_dup = self.dropped_near_dup + 1
           return DroppedNearDup(self.documents[idx].record_id)
@@ -529,7 +789,7 @@ pub fn CorpusPipeline::feed_record(
         None => ()
       }
     MinHash(_) => {
-      let sig = minhash_signature(text, num_perm=64, shingle_size=5)
+      let sig = minhash_from_tokens(tokens, num_perm=64, shingle_size=5)
       match self.minhash_index.find_near_duplicate(sig) {
         Some(idx) => {
           self.dropped_near_dup = self.dropped_near_dup + 1
@@ -539,13 +799,13 @@ pub fn CorpusPipeline::feed_record(
       }
     }
     Hybrid(_, _) =>
-      match self.simhash_index.find_near_duplicate(fp) {
+      match self.simhash_index.find_near_duplicate_opt(simhash_opt) {
         Some(idx) => {
           self.dropped_near_dup = self.dropped_near_dup + 1
           return DroppedNearDup(self.documents[idx].record_id)
         }
         None => {
-          let sig = minhash_signature(text, num_perm=64, shingle_size=5)
+          let sig = minhash_from_tokens(tokens, num_perm=64, shingle_size=5)
           match self.minhash_index.find_near_duplicate(sig) {
             Some(idx) => {
               self.dropped_near_dup = self.dropped_near_dup + 1
@@ -599,14 +859,14 @@ pub fn CorpusPipeline::feed_record(
   self.seen_sha256[content_sha256] = record_id
   match self.config.dedup_mode {
     ExactOnly => ()
-    SimHash(_) => ignore(self.simhash_index.insert(fp))
+    SimHash(_) => ignore(self.simhash_index.insert_opt(simhash_opt))
     MinHash(_) =>
       match minhash_sig {
         Some(sig) => ignore(self.minhash_index.insert(sig))
         None => ()
       }
     Hybrid(_, _) => {
-      ignore(self.simhash_index.insert(fp))
+      ignore(self.simhash_index.insert_opt(simhash_opt))
       match minhash_sig {
         Some(sig) => ignore(self.minhash_index.insert(sig))
         None => ()
@@ -694,8 +954,14 @@ pub fn export_corpus_jsonl(result : CorpusResult) -> String {
     obj["quality_score"] = Json::number(doc.quality_score)
     obj["content_sha256"] = Json::string(doc.content_sha256)
     obj["simhash"] = Json::string(doc.simhash)
-    obj["warc_offset"] = Json::number(doc.warc_offset.to_double())
-    obj["warc_length"] = Json::number(doc.warc_length.to_double())
+    obj["warc_offset"] = Json::number(
+      doc.warc_offset.to_double(),
+      repr=doc.warc_offset.to_string(),
+    )
+    obj["warc_length"] = Json::number(
+      doc.warc_length.to_double(),
+      repr=doc.warc_length.to_string(),
+    )
     sb.write_string(Json::object(obj).stringify(escape_slash=false))
     sb.write_char('\n')
   }

@@ -11,7 +11,10 @@ import io
 import json
 import os
 from pathlib import Path
-import pwd
+try:
+    import pwd
+except ImportError:
+    pwd = None  # type: ignore[assignment]
 import shutil
 import subprocess
 import sys
@@ -25,7 +28,8 @@ PROBE_DIR_NAME = "_oracle_probe_tmp"
 
 
 def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
-    which_moon = shutil.which("moon")
+    exe_name = "moon.exe" if os.name == "nt" else "moon"
+    which_moon = shutil.which(exe_name) or shutil.which("moon")
     if which_moon:
         moon_bin = str(Path(which_moon).resolve().parent)
         return moon_bin, str(Path(moon_bin).parent)
@@ -33,14 +37,16 @@ def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
     if os.environ.get("MOON_HOME"):
         candidates.append(Path(os.environ["MOON_HOME"]))
     candidates.append(Path.home() / ".moon")
-    try:
-        candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-    except KeyError:
-        pass
-    candidates.append(Path("/Users/xinorigin/.moon"))
+    if pwd is not None and hasattr(os, "getuid"):
+        try:
+            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except KeyError:
+            pass
+    if os.name != "nt":
+        candidates.append(Path("/Users/xinorigin/.moon"))
     for home_dir in candidates:
-        exe = home_dir / "bin" / "moon"
-        if exe.is_file() and os.access(exe, os.X_OK):
+        exe = home_dir / "bin" / exe_name
+        if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)):
             return str(exe.parent), str(home_dir)
     return None, None
 
@@ -248,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.7.0",
+        "moon-warc v0.7.1",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -284,6 +290,27 @@ def verify_cli_outputs() -> None:
         if marker not in native_out:
             raise AssertionError(f"Missing expected CLI marker: {marker!r}")
 
+    remote_cli_lines = [
+        line
+        for line in native_out.splitlines()
+        if line.startswith("Remote WACZ 206 replay:")
+    ]
+    if len(remote_cli_lines) != 1:
+        raise AssertionError(
+            f"Expected 1 CLI Remote WACZ 206 replay line, got {remote_cli_lines}"
+        )
+    remote_cli_line = remote_cli_lines[0]
+    for tok in ("rtts=3", "status=200", "saved="):
+        if tok not in remote_cli_line:
+            raise AssertionError(
+                f"Missing {tok!r} in CLI Remote 206 output: {remote_cli_line!r}"
+            )
+    saved_cli_str = remote_cli_line.split("saved=", 1)[1].split()[0]
+    if not saved_cli_str.endswith("%") or float(saved_cli_str[:-1]) <= 65.0:
+        raise AssertionError(
+            f"Expected >65% bandwidth savings in CLI Remote 206 output: {remote_cli_line!r}"
+        )
+
     # Cross-check Python hashlib digests against sample_archive_bytes() output markers
     sample_html = b"<!doctype html><html><body><h1>Hello WARC</h1></body></html>\n"
     sample_json = b'{"status":"ok","version":1}\n'
@@ -317,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.7.0 Example:",
+        "moon-warc v0.7.1 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -330,6 +357,27 @@ def verify_cli_outputs() -> None:
     ]:
         if marker not in ex_native:
             raise AssertionError(f"Missing expected example marker: {marker!r}")
+
+    remote_ex_lines = [
+        line
+        for line in ex_native.splitlines()
+        if line.startswith("Remote HTTP 206 replay:")
+    ]
+    if len(remote_ex_lines) != 1:
+        raise AssertionError(
+            f"Expected 1 example Remote HTTP 206 replay line, got {remote_ex_lines}"
+        )
+    remote_ex_line = remote_ex_lines[0]
+    for tok in ("rtts=3", "status=200", "saved="):
+        if tok not in remote_ex_line:
+            raise AssertionError(
+                f"Missing {tok!r} in example Remote 206 output: {remote_ex_line!r}"
+            )
+    saved_ex_str = remote_ex_line.split("saved=", 1)[1].split()[0]
+    if not saved_ex_str.endswith("%") or float(saved_ex_str[:-1]) <= 65.0:
+        raise AssertionError(
+            f"Expected >65% bandwidth savings in example Remote 206 output: {remote_ex_line!r}"
+        )
 
 
 def run_differential_probe() -> None:
@@ -966,6 +1014,33 @@ fn main {{
   let corpus_jsonl = @corpus.export_corpus_jsonl(corpus_res)
   println("CORPUS_JSONL_HEX|" + @digest.hex_encode(@utf8.encode(corpus_jsonl)))
 
+  let corpus_base = @warc.default_corpus_config()
+  let near_dup_fixture = [corpus_recs[1], corpus_recs[3]]
+  let exact_res = @corpus.build_corpus(
+    near_dup_fixture,
+    config={{ ..corpus_base, dedup_mode: @corpus.ExactOnly }},
+  )
+  let sim_res = @corpus.build_corpus(
+    near_dup_fixture,
+    config={{ ..corpus_base, dedup_mode: @corpus.SimHash(3) }},
+  )
+  let min_res = @corpus.build_corpus(
+    near_dup_fixture,
+    config={{ ..corpus_base, dedup_mode: @corpus.MinHash(0.8) }},
+  )
+  println(
+    "CORPUS_MODES|{{" +
+    "\\"exact_kept\\":" + exact_res.stats.kept_documents.to_string() + "," +
+    "\\"exact_near_dup\\":" + exact_res.stats.dropped_near_dup.to_string() + "," +
+    "\\"simhash_kept\\":" + sim_res.stats.kept_documents.to_string() + "," +
+    "\\"simhash_near_dup\\":" + sim_res.stats.dropped_near_dup.to_string() + "," +
+    "\\"minhash_kept\\":" + min_res.stats.kept_documents.to_string() + "," +
+    "\\"minhash_near_dup\\":" + min_res.stats.dropped_near_dup.to_string() +
+    "}}",
+  )
+  let exact_jsonl = @corpus.export_corpus_jsonl(exact_res)
+  println("CORPUS_EXACT_JSONL_HEX|" + @digest.hex_encode(@utf8.encode(exact_jsonl)))
+
   let tm_resp_v1 = @codec.build_response(
     record_id="<urn:uuid:ora-tm-0001>",
     date="2026-12-04T01:30:00Z",
@@ -986,7 +1061,7 @@ fn main {{
     target_uri="https://archive.example.org/time-machine",
     b"HTTP/1.1 200 OK\\r\\nContent-Type: text/html; charset=utf-8\\r\\n\\r\\n<!doctype html><html><head><title>Oracle Time Machine v2</title></head><body><h1>Snapshot Two Oracle</h1></body></html>",
   )
-  let tm_gz_wire = @codec.encode_record_gz(tm_resp_v1, level=6) +
+  let tm_gz_wire = @codec.encode_record_gz(tm_resp_v1, level=0) +
     @codec.encode_record_gz(tm_pad_res, level=0) +
     @codec.encode_record_gz(tm_resp_v2, level=6)
   let tm_gz_recs = @warc.parse_archive_gz(tm_gz_wire).unwrap()
@@ -998,10 +1073,11 @@ fn main {{
     main_page_url="https://archive.example.org/time-machine",
     main_page_date="2026-12-04T01:30:00Z",
   ).unwrap()
-  let (tm_idx, tm_replay, tm_log) = @pipeline.simulate_remote_wacz_replay(
+  let (tm_idx, tm_replay, tm_log) = @warc.simulate_remote_wacz_replay(
     tm_wacz_pkg.bytes,
     "https://archive.example.org/time-machine",
     "20261204012900",
+    tail_bytes=65664L,
   ).unwrap()
   let tm_status_str = match tm_replay.http_status {{
     Some(code) => code.to_string()
@@ -1017,11 +1093,86 @@ fn main {{
     "\\"range_end_inclusive\\":" + tm_replay.range.end_inclusive.to_string() + "," +
     "\\"http_status\\":" + tm_status_str + "," +
     "\\"index_entries\\":" + tm_idx.cdxj_entries.length().to_string() + "," +
-    "\\"request_count\\":" + tm_log.length().to_string() +
+    "\\"request_count\\":" + tm_replay.stats.request_count.to_string() + "," +
+    "\\"log_len\\":" + tm_log.length().to_string() +
     "}}",
   )
   println("REMOTE_WACZ_BODY_HEX|" + @digest.hex_encode(@utf8.encode(tm_replay.body_text)))
   println("REMOTE_WACZ_HEX|" + @digest.hex_encode(tm_wacz_pkg.bytes))
+
+  let (tm_idx_4, tm_replay_4, tm_log_4) = @warc.simulate_remote_wacz_replay(
+    tm_wacz_pkg.bytes,
+    "https://archive.example.org/time-machine",
+    "20261204012900",
+    tail_bytes=64L,
+  ).unwrap()
+  let tm4_status_str = match tm_replay_4.http_status {{
+    Some(code) => code.to_string()
+    None => "null"
+  }}
+  println(
+    "REMOTE_WACZ_4RTT_META|{{" +
+    "\\"total_archive_bytes\\":" + tm_replay_4.stats.total_archive_bytes.to_string() + "," +
+    "\\"fetched_bytes\\":" + tm_replay_4.stats.fetched_bytes.to_string() + "," +
+    "\\"round_trips\\":" + tm_replay_4.stats.round_trips.to_string() + "," +
+    "\\"bandwidth_saved_pct\\":" + tm_replay_4.stats.bandwidth_saved_pct.to_string() + "," +
+    "\\"http_status\\":" + tm4_status_str + "," +
+    "\\"index_entries\\":" + tm_idx_4.cdxj_entries.length().to_string() + "," +
+    "\\"request_count\\":" + tm_replay_4.stats.request_count.to_string() + "," +
+    "\\"log_len\\":" + tm_log_4.length().to_string() +
+    "}}",
+  )
+  println("REMOTE_WACZ_4RTT_BODY_HEX|" + @digest.hex_encode(@utf8.encode(tm_replay_4.body_text)))
+
+  let tm_sess = @warc.new_remote_wacz_session(
+    tm_wacz_pkg.bytes.length().to_int64(),
+    tail_bytes=65664L,
+    limits=@warc.default_remote_session_limits(),
+  ).unwrap()
+  let mut tm_steps = 0
+  while tm_steps < 16 {{
+    tm_steps = tm_steps + 1
+    match tm_sess.next_step() {{
+      @pipeline.NeedRanges(reqs) =>
+        for req in reqs {{
+          let s_i = req.range.start.to_int()
+          let e_i = (req.range.end_inclusive + 1L).to_int()
+          match tm_sess.supply_range(req.tag, req.range.start, tm_wacz_pkg.bytes[s_i:e_i]) {{
+            Ok(_) => ()
+            Err(_) => {{
+              println("REMOTE_WACZ_TAMPER_INIT_ERR")
+              return
+            }}
+          }}
+        }}
+      @pipeline.IndexReady(_) => break
+      @pipeline.Failed(_) => {{
+        println("REMOTE_WACZ_TAMPER_INIT_ERR")
+        return
+      }}
+    }}
+  }}
+  let tm_t_req = tm_sess.request_replay(
+    "https://archive.example.org/time-machine",
+    "20261204012900",
+  ).unwrap()
+  let tm_forged_v1 = @codec.build_response(
+    record_id="<urn:uuid:ora-tm-0001>",
+    date="2026-12-04T01:30:00Z",
+    target_uri="https://archive.example.org/time-machine",
+    b"HTTP/1.1 200 OK\\r\\nContent-Type: text/html; charset=utf-8\\r\\n\\r\\n<!doctype html><html><head><title>Oracle Time Machine</title></head><body><h1>TAMPR Remote 206 Oracle</h1></body></html>",
+  )
+  let tm_forged_gz = @codec.encode_record_gz(tm_forged_v1, level=0)
+  let tm_expected_len = (tm_t_req.range.end_inclusive - tm_t_req.range.start + 1L).to_int()
+  let tm_len_match = tm_forged_gz.length() == tm_expected_len
+  match tm_sess.supply_replay_range(tm_forged_gz[:]) {{
+    Err(@pipeline.WaczError(msg)) =>
+      println("REMOTE_WACZ_TAMPER|err|" + tm_len_match.to_string() + "|" + msg)
+    Err(_) =>
+      println("REMOTE_WACZ_TAMPER|other_err|" + tm_len_match.to_string() + "|other")
+    Ok(_) =>
+      println("REMOTE_WACZ_TAMPER|unexpected_ok|" + tm_len_match.to_string() + "|ok")
+  }}
 }}
 '''
         (probe_dir / "main.mbt").write_text(main_mbt, encoding="utf-8")
@@ -1048,7 +1199,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.7.0"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.7.1"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1290,7 +1441,7 @@ fn main {{
             plain_rec = gzip.decompress(raw_slice)
             assert plain_rec.startswith(b"WARC/1.1\r\n")
 
-    # Verify v0.7.0 AI Corpus Cleaning & SimHash/MinHash Dedup (@corpus)
+    # Verify v0.7.1 AI Corpus Cleaning & SimHash/MinHash Dedup (@corpus)
     assert "CORPUS_PARSE_ERR" not in by_prefix
     corpus_stats = json.loads(by_prefix["CORPUS_STATS"][0].split("|", 1)[1])
     assert corpus_stats["kept_documents"] == 2, f"Unexpected kept_documents: {corpus_stats}"
@@ -1335,14 +1486,58 @@ fn main {{
         f"Expected decoded em-dash and rocket emoji in English corpus text: {corpus_texts['en']!r}"
     )
 
-    # Verify v0.7.0 Sans-IO HTTP 206 Range remote .wacz Time Machine (@pipeline.simulate_remote_wacz_replay)
+    # Verify independent SimHash(3), MinHash(0.8), and ExactOnly dedup modes plus boilerplate stripping
+    corpus_modes = json.loads(by_prefix["CORPUS_MODES"][0].split("|", 1)[1])
+    assert corpus_modes["simhash_near_dup"] == 1 and corpus_modes["simhash_kept"] == 1, (
+        f"Expected SimHash(3) to drop near-dup: {corpus_modes}"
+    )
+    assert corpus_modes["minhash_near_dup"] == 1 and corpus_modes["minhash_kept"] == 1, (
+        f"Expected MinHash(0.8) to drop near-dup: {corpus_modes}"
+    )
+    assert corpus_modes["exact_near_dup"] == 0 and corpus_modes["exact_kept"] == 2, (
+        f"Expected ExactOnly to keep near-dup: {corpus_modes}"
+    )
+    exact_jsonl_text = bytes.fromhex(
+        by_prefix["CORPUS_EXACT_JSONL_HEX"][0].split("|", 1)[1]
+    ).decode("utf-8")
+    exact_docs = [json.loads(l) for l in exact_jsonl_text.splitlines() if l.strip()]
+    assert len(exact_docs) == 2, f"Expected 2 ExactOnly corpus docs, got {len(exact_docs)}"
+    all_corpus_docs = [json.loads(l) for l in corpus_jsonl_lines] + exact_docs
+    forbidden_boilerplate = [
+        "Script Trap",
+        "console.log",
+        "display: flex",
+        "Home",
+        "首页",
+        "博客",
+        "Example Web Archive Consortium",
+        "Syndicated by Mirror Network",
+        "开放归档实验室",
+        "Sponsored Cloud Promo Banner",
+    ]
+    for doc in all_corpus_docs:
+        txt = doc["text"]
+        ttl = doc.get("title") or ""
+        for bad in forbidden_boilerplate:
+            assert bad not in txt, f"Boilerplate {bad!r} leaked into corpus text: {txt!r}"
+            assert bad not in ttl, f"Boilerplate {bad!r} leaked into corpus title: {ttl!r}"
+
+    # Verify v0.7.1 Sans-IO HTTP 206 Range remote .wacz Time Machine (3-RTT, 4-RTT AwaitCd, zipfile, P0-01 tamper)
     tm_meta = json.loads(by_prefix["REMOTE_WACZ_META"][0].split("|", 1)[1])
     tm_body_text = bytes.fromhex(by_prefix["REMOTE_WACZ_BODY_HEX"][0].split("|", 1)[1]).decode("utf-8")
     tm_wacz_bytes = bytes.fromhex(by_prefix["REMOTE_WACZ_HEX"][0].split("|", 1)[1])
 
+    with zipfile.ZipFile(io.BytesIO(tm_wacz_bytes), "r") as tm_zf:
+        tm_bad_member = tm_zf.testzip()
+        assert tm_bad_member is None, f"tm_wacz zipfile.testzip() failed on member: {tm_bad_member}"
+
     assert tm_meta["total_archive_bytes"] == len(tm_wacz_bytes)
     assert tm_meta["fetched_bytes"] < tm_meta["total_archive_bytes"], f"Expected partial fetch: {tm_meta}"
     assert tm_meta["round_trips"] == 3, f"Expected 3 round trips (tail -> manifests -> replay): {tm_meta}"
+    assert tm_meta["index_entries"] == 3, f"Expected 3 remote CDXJ index entries: {tm_meta}"
+    assert tm_meta["request_count"] == tm_meta["log_len"] == 7, (
+        f"Expected 7 HTTP 206 range requests for 3-RTT session: {tm_meta}"
+    )
     assert tm_meta["bandwidth_saved_pct"] > 50.0, f"Expected >50% bandwidth savings: {tm_meta}"
     py_saved_pct = (1.0 - tm_meta["fetched_bytes"] / tm_meta["total_archive_bytes"]) * 100.0
     assert abs(tm_meta["bandwidth_saved_pct"] - py_saved_pct) < 1e-6, (
@@ -1360,18 +1555,45 @@ fn main {{
     assert b"Hello Remote 206 Oracle" in plain_tm_rec
     assert tm_body_text.encode("utf-8") in plain_tm_rec
 
+    tm4_meta = json.loads(by_prefix["REMOTE_WACZ_4RTT_META"][0].split("|", 1)[1])
+    tm4_body_text = bytes.fromhex(
+        by_prefix["REMOTE_WACZ_4RTT_BODY_HEX"][0].split("|", 1)[1]
+    ).decode("utf-8")
+    assert tm4_meta["total_archive_bytes"] == len(tm_wacz_bytes)
+    assert tm4_meta["round_trips"] == 4, f"Expected 4 round trips (tail -> cd -> manifests -> replay): {tm4_meta}"
+    assert tm4_meta["index_entries"] == 3, f"Expected 3 remote CDXJ entries in 4-RTT mode: {tm4_meta}"
+    assert tm4_meta["request_count"] == tm4_meta["log_len"] == 8, (
+        f"Expected 8 HTTP 206 range requests in 4-RTT mode: {tm4_meta}"
+    )
+    assert tm4_meta["http_status"] == 200, f"Expected HTTP 200 replay status in 4-RTT mode: {tm4_meta}"
+    assert tm4_meta["fetched_bytes"] < tm_meta["fetched_bytes"], (
+        f"Expected 64B tail 4-RTT fetch to transfer fewer bytes than 64KiB tail: {tm4_meta} vs {tm_meta}"
+    )
+    assert tm4_meta["bandwidth_saved_pct"] > 90.0, f"Expected >90% savings in 4-RTT mode: {tm4_meta}"
+    assert tm4_body_text == tm_body_text, "4-RTT replay body_text differed from 3-RTT replay"
+
+    assert "REMOTE_WACZ_TAMPER_INIT_ERR" not in by_prefix
+    tamper_parts = by_prefix["REMOTE_WACZ_TAMPER"][0].split("|", 3)
+    assert tamper_parts[1] == "err", f"Expected Err for tampered replay slice: {tamper_parts}"
+    assert tamper_parts[2] == "true", (
+        f"Expected length-matched tampered .warc.gz slice: {tamper_parts}"
+    )
+    assert "cryptographic digest mismatch" in tamper_parts[3], (
+        f"Expected cryptographic digest mismatch error (P0-01): {tamper_parts}"
+    )
+
 
 def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.7.0, SHA-1/SHA-256 Base32 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.7.1, SHA-1/SHA-256 Base32 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "
         "WACZ 1.1.1 manifests + binary PKWARE STORE .wacz (zipfile.testzip + zero-RTT Range), "
-        "v0.7.0 AI corpus cleaning/SimHash-MinHash dedup (@corpus), "
-        "Sans-IO HTTP 206 Range remote .wacz Time Machine (@pipeline.simulate_remote_wacz_replay), "
+        "v0.7.1 AI corpus cleaning/SimHash-MinHash/ExactOnly dedup (@corpus), "
+        "Sans-IO HTTP 206 Range remote .wacz Time Machine (3-RTT + 4-RTT AwaitCd + zipfile + P0-01 tamper rejection), "
         "and segmentation/subset/CDX-11/JSONL verified."
     )
     return 0

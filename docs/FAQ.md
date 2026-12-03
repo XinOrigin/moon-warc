@@ -1,11 +1,11 @@
-# 设计问答与技术说明 / Design FAQ (`v0.7.0`)
+# 设计问答与技术说明 / Design FAQ (`v0.7.1`)
 
 本文档记录 `XinOrigin/moon-warc` 在架构选型、MoonBit 语义细节、恒定 32 KiB 滑窗 `InflateStream` 与 `.warc.gz` 多成员 Dynamic Huffman 设计、PKWARE ZIP / 二进制 WACZ 1.1.1、Sans-IO HTTP `206 Range` 远程时光机、FineWeb 级 AI 语料清洗与 SimHash/MinHash 去重、验证方法与 AI 使用披露上的 12 个常见问题。
 
 ---
 
 ### Q1：为什么选择实现纯 MoonBit 的 ISO 28500 WARC 与 `.warc.gz` 解析与管线库？生态查重情况如何？
-- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc`（`0.1.0`），其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确聚焦基础 `WARC/1.1` 帧解析，暂未实现 `.warc.gz`（Gzip/DEFLATE）、摘要计算（`SHA` deferred）、RFC 9112 Chunked 解码与导出管线。本项目截至 `v0.7.0` 已完整覆盖 `WARC/1.0+1.1`、纯 MoonBit 增量 SHA-1/SHA-256 与 Base32/Hex 验真、恒定 32 KiB 可挂起 `InflateStream` / 多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、零依赖 `zip/` PKWARE `STORE`/ZIP64 容器与二进制 WebRecorder WACZ 1.1.1（`package_wacz` / `verify_wacz`）、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（`zip/range_plan.mbt` + `WaczRemoteSession` / `simulate_remote_wacz_replay`）、FineWeb 级 AI 语料清洗与 SimHash/MinHash LSH 去重引擎（`corpus/`）、RFC 9112 Chunked HTTP 实体提取、SURT/CDXJ/CDX-11 词法序索引、`revisit` 溯源、§9 分片重组与 RFC 8259 JSONL 导出。
+- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc`（`0.1.0`），其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确聚焦基础 `WARC/1.1` 帧解析，暂未实现 `.warc.gz`（Gzip/DEFLATE）、摘要计算（`SHA` deferred）、RFC 9112 Chunked 解码与导出管线。本项目截至 `v0.7.1` 已完整覆盖 `WARC/1.0+1.1`、纯 MoonBit 增量 SHA-1/SHA-256 与 Base32/Hex 验真、恒定 32 KiB 可挂起 `InflateStream` / 多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、零依赖 `zip/` PKWARE `STORE`/ZIP64 容器与二进制 WebRecorder WACZ 1.1.1（`package_wacz` / `verify_wacz`）、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（`zip/range_plan.mbt` + `WaczRemoteSession` / `simulate_remote_wacz_replay`，支持密码学 CDXJ/WARC 绑定与 `RemoteSessionLimits`）、FineWeb 级 AI 语料清洗与 SimHash/MinHash LSH 去重引擎（`corpus/`）、RFC 9112 Chunked HTTP 实体提取、SURT/CDXJ/CDX-11 词法序索引、`revisit` 溯源、§9 分片重组与 RFC 8259 JSONL 导出。
 - **真实需求**：WARC 与多成员 `.warc.gz` 是 Internet Archive、Common Crawl 及大模型预训练网页语料库的标准载体。主流工具链依赖 Python/Java/C++，而 `moon-warc` 零第三方依赖，一次编写可编译到 `wasm`、`wasm-gc`、`js` 与 `native` 运行（含纯前端 [`docs/index.html`](https://xinorigin.github.io/moon-warc/) 离线分析台与实时 HTTPS `206 Range` 时光机）。
 
 ### Q2：核心解析器 `WarcReader` 为什么采用 Sans-IO 设计，如何防范超大文件与畸形流？
@@ -22,7 +22,7 @@
 
 ### Q5：`sha1`、`sha256` 以及 SimHash/MinHash 在 `wasm` / `wasm-gc` / `js` / `native` 上如何保证比特级一致？
 - **确定性算术**：纯 MoonBit 实现的 FIPS 180-4 / RFC 3174 哈希器与 AI 语料指纹器在 [`digest/sha1.mbt`](../digest/sha1.mbt)、[`digest/sha256.mbt`](../digest/sha256.mbt) 与 [`corpus/dedup.mbt`](../corpus/dedup.mbt) 中显式使用 32/64 位无符号整型（`UInt32` / `UInt64`）和定长掩码位运算，完全规避 JS 53-bit float 精度截断及有符号右移语义差异。
-- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **268 个测试用例**（覆盖全部 **14 个包**）在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（**9/9 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致。
+- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **285 个测试用例**（覆盖全部 **14 个包**）在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（**9/9 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致。
 
 ### Q6：ISO 28500 §9 分片记录（`WARC-Segment-Number`）是如何解决 `auto_digest` 冲突的？
 - 当一条超长 HTTP `response` 被 `segment_record` 切分为第 1 段（origin）和第 `2..N` 段（`continuation`）时，第 1 段的 `payload` 仅包含前 `max_segment_bytes` 字节，但协议要求其保留整个完整逻辑实体的 `WARC-Payload-Digest`。
@@ -38,20 +38,20 @@
 - 本地验收门禁 [`scripts/verify_all.sh`](../scripts/verify_all.sh) 每次运行都会执行 `moon package --list` 并使用正则断言**未泄漏任何非包源码文件**。
 
 ### Q9：如何回应大赛规则中的“AI 辅助编程必须可解释、可审查、可验证”？
-- **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.7.0` 的多轮安全与协议交叉审计、AI 语料与 HTTP `206` 远程 `.wacz` 演进、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
-- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（**268 项**，覆盖全部 **14 个包**）+ **9 项** `moon bench --release`、`moon coverage analyze` 分支统计（`v0.5.1` 基线全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由 [`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`zipfile`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获、WACZ 1.1.1 清单与二进制 PKWARE `STORE` `.wacz`（`zipfile.testzip()` + 零额外 RTT Range `gzip` 切片）、`@corpus` AI 语料清洗/去重 JSONL 及 `@pipeline.simulate_remote_wacz_replay` 单成员 HTTP `206` Range 解压与带宽节省率。
+- **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.7.1` 的多轮安全与协议交叉审计、AI 语料与 HTTP `206` 远程 `.wacz` 演进及四路对抗加固、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
+- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（**285 项**，覆盖全部 **14 个包**）+ **9 项** `moon bench --release`、`moon coverage analyze` 分支统计（`v0.5.1` 基线全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由跨平台（Windows 兼容）[`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`zipfile`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获、WACZ 1.1.1 清单与二进制 PKWARE `STORE` `.wacz`（`zipfile.testzip()` + 零额外 RTT Range `gzip` 切片）、`@corpus` 独立 `SimHash(3)`/`MinHash(0.8)`/`ExactOnly` 去重及模板剥离，以及 `@pipeline.simulate_remote_wacz_replay` 3-RTT/4-RTT `AwaitCd` 单成员 HTTP `206` Range 解压与 `P0-01` 等长篡改切片拒收。
 - **公共契约固化**：通过 `moon info` 生成并跟踪各包 `pkg.generated.mbti` 接口文件，`v0.2.1+` 已将 `WarcReader`、`WarcGzReader`、`Sha1Hasher`、`Sha256Hasher`、`CdxjIndex`、`SimHashIndex`、`MinHashLshIndex`、`CorpusPipeline` 与 `WaczRemoteSession` 内部可变字段收紧至包内私有（`v0.6.1` 进一步将 `ReaderState` 设为 `priv`）。
 
 ### Q10：多成员 `.warc.gz` 流式解码、Dynamic Huffman 压缩与 WACZ/爬虫对接达到了什么水平？
-- **已全面交付至 `v0.7.0`**：
+- **已全面交付至 `v0.7.1`**：
   1. **零分配 Dynamic Huffman (`BTYPE=2`) 与 `InflateScratch` 复用**：`deflate_raw(level >= 6)` 采用 O(1) 查找表、自适应哈希窗口、`DeflateScratch` 双队列+Kraft 限长哈夫曼构造，在 240 条多成员 `.warc.gz` 语料上将压缩体积从 `v0.4.0` 的 `136,056 B` (`84.3%`) 压降至 **`118,906 B` (`73.7%`)**（与 CPython `gzip -6` `118,547 B` 仅差 `359 B` / `0.3%`）；同时 `scan_members_while` + `InflateScratch` 复用使全流程在腾讯云 CNB `16C32G`（`Linux x86_64`, `moonc v1.0.0-rc1`）保持 **`native 76.26 MiB/s`**、**`wasm-gc 68.42 MiB/s`**、**`js 43.76 MiB/s`**、**`wasm 31.74 MiB/s`**。
   2. **恒定 32 KiB 可挂起流式 `InflateStream` 与 `O(M)` Member-Commit `WarcGzReader`**：`v0.6.0` 引入无栈 12 阶段 `InflateStream` / `GzipMemberStream` 驱动线性 `O(M)` 成员提交式 `WarcGzReader`；`v0.6.1` 进一步严格加固各状态下的 `max_compressed_bytes` 限流、10..15-bit EOB 零余量输出边界与 CRC/ISIZE 优先报错。
   3. **二进制 WACZ 1.1.1、爬虫直录接口与零拷贝工作台**：内置独立 `zip/` 包与 `package_wacz` / `verify_wacz` / `build_wacz_pages_jsonl` / `build_wacz_manifests`，直接产出兼容 `ReplayWeb.page` / `wabac.js` 零额外 RTT Range 读取的 `PKWARE STORE` `.wacz` 二进制包（`v0.6.1` 严格拦截重复项、路径穿越、走私项与 LFH/CDFH 失配），配套 [`examples/crawler_to_rag/`](../examples/crawler_to_rag/) 端到端示例、**9 项** [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) 原生基准与零拷贝 `Uint8Array` 浏览器工作台 [`docs/index.html`](https://xinorigin.github.io/moon-warc/)。
 
-### Q11：`v0.7.0` 新增的 `corpus/` AI 语料清洗与 SimHash/MinHash 去重引擎如何支持中英文混合网页？
-- **线性 `O(N)` HTML 清洗与 HTTP 透明解压 (`corpus/html.mbt`, `corpus/corpus.mbt`)**：在单遍扫描中剥离 `<script>`、`<style>`、`<nav>`、`<footer>`、`<aside>`、`<header>` 与 `<svg>` 等模板噪声，正确处理带引号属性中的 `>` 以及 `<title-bar>`/`<title/>`/`<head>` 边界（修复 `P2-05`），解码 18 种常见命名实体及十进制/十六进制数字字符引用（保持 UTF-16 代理对完整），并透明解压 `Content-Encoding: gzip`/`deflate` 的 HTTP 响应体。
-- **双语 Shingling + 纯 `UInt64` LSH 去重 (`corpus/dedup.mbt`)**：`tokenize_shingles` 对拉丁/西里尔/阿拉伯语按词切分，同时对中日韩表意文字（CJK / 平假名 / 片假名 / 谚文）按单字切分生成滑动 n-gram，再通过纯 `UInt64` 64-bit Charikar SimHash（4-Band 16-bit 鸽巢 LSH，`max_hamming <= 3` 零漏报）与 64-置换 MinHash LSH（支持 `ExactOnly` / `SimHash` / `MinHash` / `Hybrid` 模式）实现跨四端比特一致的近似去重，并结合 Unicode 脚本语种识别与 FineWeb 启发式质量分输出干净的 RFC 8259 JSONL。
+### Q11：`v0.7.0`–`v0.7.1` 的 `corpus/` AI 语料清洗与 SimHash/MinHash 去重引擎如何支持中英文混合网页与安全防护？
+- **线性 `O(N)` HTML5 加固清洗与有界 HTTP 解压 (`corpus/html.mbt`, `corpus/corpus.mbt`)**：在单遍扫描中以栈式嵌套跳过剥离 `<script>`、`<style>`、`<nav>`、`<footer>`、`<aside>`、`<header>` 与 `<svg>` 等模板噪声，支持 HTML5 RCDATA（`<title>`/`<textarea>`）、省略 `</head>`、带引号/无引号属性、短注释（`<!-->`/`<!--->`）与 UTF-8 截断对齐，解码 18 种常见命名实体及十进制/十六进制数字字符引用（保持 UTF-16 代理对完整）；并对 HTTP `Content-Encoding: gzip`/`deflate` 执行有界前缀流式解压、编码链深度限制及 RFC 1950 zlib Adler-32 校验（`P0-03`/`P1-07`..`P1-14`）。
+- **多语种统一 Shingling + 纯 `UInt64` 动态 LSH 去重 (`corpus/dedup.mbt`)**：`tokenize_shingles` 统一处理多语种字母分词与大小写折叠，同时对中日韩表意文字（CJK / 平假名 / 片假名）按单字切分生成滑动 n-gram，再通过纯 `UInt64` 可选 64-bit Charikar SimHash（`simhash64_opt` + 4-Band 16-bit 鸽巢 LSH，`max_hamming <= 3` 零漏报）与动态自动调参 64-置换 MinHash LSH（支持 `ExactOnly` / `SimHash` / `MinHash` / `Hybrid` 模式）实现跨四端比特一致的近似去重，并结合 Unicode 脚本语种识别与窗口化 MATTR 词汇多样性（`unique_token_ratio`）输出干净的 RFC 8259 JSONL（`P1-01`..`P1-06`）。
 
-### Q12：Sans-IO HTTP `206 Partial Content` 远程 `.wacz` 时光机如何在不下载全包的情况下回放任意历史快照？
-- **两层 Sans-IO 分工 (`zip/range_plan.mbt` + `pipeline/wacz_remote.mbt`)**：底层 `zip/range_plan.mbt` 只基于远端文件总长度规划 `Range: bytes=start-end` 字节区间——先探测文件尾部 EOCD（含 ZIP64 Locator/Record），必要时补拉 Central Directory，再按目录项定位 Manifest 与 `archive/*.warc.gz` 的 Local File Header (`data_offset`)。
-- **极简往返与单成员按需回放**：`WaczRemoteSession` 将流程推进为 `AwaitTail` ->（按需 `AwaitCd`）-> 批量 `AwaitManifests` -> `IndexReady`，在内存中验真 `datapackage-digest.json` / `datapackage.json` / `pages/pages.jsonl` 并建立 CDXJ 索引；用户查询任意 `(url, timestamp)` 时，会话仅发出 **1 次** 精确覆盖目标 `.warc.gz` 单成员的 `Range: bytes=s-e` 请求（绝不拉取归档中无关的大体积记录），在浏览器离线模拟器和实时 HTTPS GitHub Pages 演示中均可直观看到显著的带宽节省率，并通过 `<iframe sandbox="">` 安全隔离预览。
+### Q12：Sans-IO HTTP `206 Partial Content` 远程 `.wacz` 时光机如何在不下载全包的情况下安全回放任意历史快照？
+- **两层 Sans-IO 分工 (`zip/range_plan.mbt` + `pipeline/wacz_remote.mbt`)**：底层 `zip/range_plan.mbt` 只基于远端文件总长度规划 `Range: bytes=start-end` 字节区间——先探测文件尾部 EOCD（含 ZIP64 Locator/Record），必要时补拉 Central Directory，拦截重叠 ZIP 项，再按目录项定位 Manifest 与 `archive/*.warc.gz` 的 Local File Header (`data_offset`，兼容 `py-wacz` 目录项与非零 `extra_field_length` 自动重试）。
+- **密码学绑定、资源护栏与极简往返**：`WaczRemoteSession` 在 `RemoteSessionLimits` 限流护栏下推进 `AwaitTail` ->（按需 `AwaitCd`）-> 批量 `AwaitManifests` -> `IndexReady`，在内存中验真 `datapackage-digest.json` / `datapackage.json` / `pages/pages.jsonl` 并建立 CDXJ 索引；回放单条 `.warc.gz` 成员时强制单成员单记录并绑定校验字节长度、`WARC-Block-Digest`、去分块 `WARC-Payload-Digest`、CDXJ `digest`、SURT/URL、时间戳与 `WARC-Type`（`P0-01`/`P0-02`），在浏览器离线模拟器和实时 HTTPS GitHub Pages 演示中搭配严格 `206` 校验、`AbortController` 与 CSP 加固的 `<iframe sandbox="" srcdoc>` 安全隔离预览。

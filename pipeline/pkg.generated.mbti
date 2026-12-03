@@ -30,7 +30,7 @@ pub fn reassemble_segments(Array[@codec.WarcRecord]) -> Result[Array[@codec.Warc
 
 pub fn segment_record(@codec.WarcRecord, max_segment_bytes~ : Int32) -> Result[Array[@codec.WarcRecord], PipelineError]
 
-pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int64) -> Result[(WaczRemoteIndex, WaczRemoteReplay, Array[RemoteRangeRequest]), PipelineError]
+pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int64, limits? : RemoteSessionLimits) -> Result[(WaczRemoteIndex, WaczRemoteReplay, Array[RemoteRangeRequest]), PipelineError]
 
 pub fn verify_wacz(BytesView) -> Result[WaczInspection, PipelineError]
 
@@ -83,6 +83,18 @@ pub(all) struct RemoteRangeRequest {
   range : @zip.ByteRange
   purpose : String
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RemoteSessionLimits {
+  max_cd_bytes : Int64
+  max_manifest_bytes : Int64
+  max_manifest_requests : Int32
+  max_total_index_bytes : Int32
+  max_replay_compressed_bytes : Int64
+  max_replay_uncompressed_bytes : Int32
+  max_http_gzip_bytes : Int32
+}
+pub fn RemoteSessionLimits::default() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum RemoteStep {
@@ -166,9 +178,10 @@ pub(all) struct WaczRemoteReplay {
 pub struct WaczRemoteSession {
   // private fields
 }
+pub fn WaczRemoteSession::cancel_pending_replay(Self) -> Unit
 pub fn WaczRemoteSession::lookup_closest(Self, String, String) -> @cdxj.CdxjEntry?
 pub fn WaczRemoteSession::lookup_prefix(Self, String) -> Array[@cdxj.CdxjEntry]
-pub fn WaczRemoteSession::new(Int64, tail_bytes? : Int64) -> Result[Self, PipelineError]
+pub fn WaczRemoteSession::new(Int64, tail_bytes? : Int64, limits? : RemoteSessionLimits) -> Result[Self, PipelineError]
 pub fn WaczRemoteSession::next_step(Self) -> RemoteStep
 pub fn WaczRemoteSession::request_replay(Self, String, String) -> Result[RemoteRangeRequest, PipelineError]
 pub fn WaczRemoteSession::request_replay_entry(Self, @cdxj.CdxjEntry) -> Result[RemoteRangeRequest, PipelineError]

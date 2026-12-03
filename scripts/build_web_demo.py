@@ -7,7 +7,10 @@ import atexit
 import json
 import os
 from pathlib import Path
-import pwd
+try:
+    import pwd
+except ImportError:
+    pwd = None
 import re
 import shutil
 import subprocess
@@ -18,7 +21,8 @@ TMP_PKG = "_web_build_tmp"
 
 
 def resolve_moon_bin() -> tuple[str | None, str | None]:
-    which_moon = shutil.which("moon")
+    exe_name = "moon.exe" if os.name == "nt" else "moon"
+    which_moon = shutil.which(exe_name) or shutil.which("moon")
     if which_moon:
         moon_bin = str(Path(which_moon).resolve().parent)
         return moon_bin, str(Path(moon_bin).parent)
@@ -26,13 +30,16 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
     if os.environ.get("MOON_HOME"):
         candidates.append(Path(os.environ["MOON_HOME"]))
     candidates.append(Path.home() / ".moon")
-    try:
-        candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-    except KeyError:
-        pass
-    candidates.append(Path("/Users/xinorigin/.moon"))
+    if pwd is not None and hasattr(os, "getuid"):
+        try:
+            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except (KeyError, OSError):
+            pass
+    fallback_home = Path("/Users/xinorigin/.moon")
+    if fallback_home.exists():
+        candidates.append(fallback_home)
     for home_dir in candidates:
-        exe = home_dir / "bin" / "moon"
+        exe = home_dir / "bin" / exe_name
         if exe.is_file() and os.access(exe, os.X_OK):
             return str(exe.parent), str(home_dir)
     return None, None
@@ -213,7 +220,7 @@ pub fn sample_wacz_bytes() -> Bytes {
           recs,
           gz,
           warc_filename="sample-crawl-2026.warc.gz",
-          title="moon-warc v0.7.0 Sample WACZ",
+          title="moon-warc v0.7.1 Sample WACZ",
           main_page_url="https://example.org/index.html",
           main_page_date="2026-11-25T12:00:01Z",
         ) {
@@ -230,7 +237,7 @@ fn http_html_response(html : String) -> Bytes {
   let head = @utf8.encode(
     "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
       body.length().to_string() +
-      "\r\nX-Archive-Engine: moon-warc/0.7.0\r\n\r\n",
+      "\r\nX-Archive-Engine: moon-warc/0.7.1\r\n\r\n",
   )
   let buf = @buffer.Buffer(capacity=head.length() + body.length())
   buf.write_bytesview(head[:])
@@ -255,23 +262,23 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000001>",
     date="2026-12-04T08:00:00Z",
     filename="timemachine-2026.warc.gz",
-    b"software: moon-warc/0.7.0\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
+    b"software: moon-warc/0.7.1\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
   )
-  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.7.0 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
+  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.7.1 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
   let r_en_old = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000002>",
     date="2026-10-01T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_old_html),
   )
-  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.7.0</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.7.0. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
+  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.7.1</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.7.1. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
   let r_en_new = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000003>",
     date="2026-12-04T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_new_html),
   )
-  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.7.0 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
+  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.7.1 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
   let r_zh = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000004>",
     date="2026-12-04T08:05:00Z",
@@ -300,7 +307,7 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
           gz_recs,
           gz,
           warc_filename="timemachine-2026.warc.gz",
-          title="moon-warc v0.7.0 HTTP 206 Time Machine",
+          title="moon-warc v0.7.1 HTTP 206 Time Machine",
           main_page_url="https://moonbit-archive.org/index.html",
           main_page_date="2026-12-04T08:00:00Z",
         ) {
@@ -427,11 +434,17 @@ pub fn build_corpus_bytes(
     Err(msg) => return error_json(msg)
   }
   let clean_min_chars = if min_chars < 0 { 0 } else { min_chars }
-  let clean_hamming = if simhash_hamming < 0 { 0 } else { simhash_hamming }
-  let clean_jaccard = if minhash_jaccard.is_nan() || minhash_jaccard < 0.0 {
+  let clean_hamming = if simhash_hamming < 0 {
+    0
+  } else if simhash_hamming > 64 {
+    64
+  } else {
+    simhash_hamming
+  }
+  let clean_jaccard = if minhash_jaccard.is_nan() ||
+    minhash_jaccard < 0.0 ||
+    minhash_jaccard > 1.0 {
     0.8
-  } else if minhash_jaccard > 1.0 {
-    1.0
   } else {
     minhash_jaccard
   }
@@ -480,7 +493,9 @@ pub fn build_corpus_bytes(
   stats_obj["dropped_exact_dup"] = Json::number(st.dropped_exact_dup.to_double())
   stats_obj["dropped_near_dup"] = Json::number(st.dropped_near_dup.to_double())
   stats_obj["total_input_bytes"] = Json::number(st.total_input_bytes.to_double())
+  stats_obj["total_input_bytes_str"] = Json::string(st.total_input_bytes.to_string())
   stats_obj["total_output_chars"] = Json::number(st.total_output_chars.to_double())
+  stats_obj["total_output_chars_str"] = Json::string(st.total_output_chars.to_string())
 
   let docs_arr : Array[Json] = []
   for doc in result.documents {
@@ -503,7 +518,9 @@ pub fn build_corpus_bytes(
     do_obj["content_sha256"] = Json::string(doc.content_sha256)
     do_obj["simhash"] = Json::string(doc.simhash)
     do_obj["warc_offset"] = Json::number(doc.warc_offset.to_double())
+    do_obj["warc_offset_str"] = Json::string(doc.warc_offset.to_string())
     do_obj["warc_length"] = Json::number(doc.warc_length.to_double())
+    do_obj["warc_length_str"] = Json::string(doc.warc_length.to_string())
     do_obj["text"] = Json::string(doc.text)
     docs_arr.push(Json::object(do_obj))
   }
@@ -517,10 +534,89 @@ pub fn build_corpus_bytes(
 }
 
 ///|
+let max_remote_sessions : Int32 = 64
+
+///|
 let remote_sessions : Map[Int32, @pipeline.WaczRemoteSession] = Map([])
 
 ///|
+let remote_indices : Map[Int32, @pipeline.WaczRemoteIndex] = Map([])
+
+///|
+let remote_session_order : Array[Int32] = []
+
+///|
 let next_remote_id : Ref[Int32] = { val: 1 }
+
+///|
+fn evict_remote_session(sid : Int32) -> Unit {
+  if remote_sessions.contains(sid) {
+    remote_sessions.remove(sid)
+  }
+  if remote_indices.contains(sid) {
+    remote_indices.remove(sid)
+  }
+  let kept : Array[Int32] = []
+  for existing in remote_session_order {
+    if existing != sid {
+      kept.push(existing)
+    }
+  }
+  remote_session_order.clear()
+  for existing in kept {
+    remote_session_order.push(existing)
+  }
+}
+
+///|
+fn normalize_mime_essence(raw : String) -> String {
+  let mime = match raw.split_once(";") {
+    Some((m, _)) => m.trim().to_owned()
+    None => raw.trim().to_owned()
+  }
+  mime.to_lower()
+}
+
+///|
+fn bytes_has_nul(data : Bytes) -> Bool {
+  for i in 0..<data.length() {
+    if data[i] == b'\x00' {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn is_text_replay_mime(mime_low : String) -> Bool {
+  mime_low.has_prefix("text/") ||
+  mime_low == "application/xhtml+xml" ||
+  mime_low == "application/json" ||
+  mime_low == "application/xml" ||
+  mime_low == "application/javascript" ||
+  mime_low.has_suffix("+json") ||
+  mime_low.has_suffix("+xml")
+}
+
+///|
+fn cap_string_chars(s : String, max_chars : Int32) -> (String, Bool) {
+  if max_chars <= 0 {
+    return ("", !s.is_empty())
+  }
+  if s.length() <= max_chars {
+    return (s, false)
+  }
+  let sb = StringBuilder()
+  let mut count = 0
+  for ch in s {
+    if count >= max_chars {
+      return (sb.to_string(), true)
+    }
+    sb.write_char(ch)
+    count = count + 1
+  }
+  (s, false)
+}
 
 ///|
 fn parse_decimal_i64_web(s : String) -> Int64? {
@@ -591,6 +687,7 @@ fn step_to_json(
       Json::object(out).stringify(escape_slash=false)
     }
     @pipeline.IndexReady(idx) => {
+      remote_indices[session_id] = idx
       let out : Map[String, Json] = Map([])
       out["ok"] = Json::boolean(true)
       out["session_id"] = Json::number(session_id.to_double())
@@ -635,6 +732,7 @@ fn step_to_json(
       Json::object(out).stringify(escape_slash=false)
     }
     @pipeline.Failed(err) => {
+      evict_remote_session(session_id)
       let out : Map[String, Json] = Map([])
       out["ok"] = Json::boolean(false)
       out["session_id"] = Json::number(session_id.to_double())
@@ -660,7 +758,7 @@ pub fn remote_wacz_create(total_size_str : String, tail_bytes : Int32) -> String
   } else if total_size <= 524288L {
     8192L
   } else {
-    65558L
+    65664L
   }
   let session = match
     @pipeline.WaczRemoteSession::new(total_size, tail_bytes=effective_tail) {
@@ -670,9 +768,22 @@ pub fn remote_wacz_create(total_size_str : String, tail_bytes : Int32) -> String
         "remoteWaczCreate failed: " + Debug::to_repr(e).to_string(),
       )
   }
-  let id = next_remote_id.val
-  next_remote_id.val = id + 1
+  while remote_session_order.length() >= max_remote_sessions {
+    let oldest = remote_session_order[0]
+    evict_remote_session(oldest)
+  }
+  if next_remote_id.val <= 0 || next_remote_id.val >= 2147483640 {
+    next_remote_id.val = 1
+  }
+  let mut id = next_remote_id.val
+  let mut probes = 0
+  while remote_sessions.contains(id) && probes < max_remote_sessions + 2 {
+    id = if id <= 0 || id >= 2147483640 { 1 } else { id + 1 }
+    probes = probes + 1
+  }
+  next_remote_id.val = if id <= 0 || id >= 2147483640 { 1 } else { id + 1 }
   remote_sessions[id] = session
+  remote_session_order.push(id)
   step_to_json(id, session.next_step(), session.stats())
 }
 
@@ -697,10 +808,12 @@ pub fn remote_wacz_supply_range(
   }
   match session.supply_range(tag, range_start, data[:]) {
     Ok(_) => step_to_json(session_id, session.next_step(), session.stats())
-    Err(e) =>
+    Err(e) => {
+      evict_remote_session(session_id)
       error_json(
         "remoteWaczSupplyRange failed: " + Debug::to_repr(e).to_string(),
       )
+    }
   }
 }
 
@@ -731,6 +844,64 @@ pub fn remote_wacz_request_replay(
       error_json(
         "remoteWaczRequestReplay failed: " + Debug::to_repr(e).to_string(),
       )
+  }
+}
+
+///|
+#export_name("remoteWaczRequestReplayIndex")
+pub fn remote_wacz_request_replay_index(
+  session_id : Int32,
+  entry_index : Int32,
+) -> String {
+  let session = match remote_sessions.get(session_id) {
+    Some(s) => s
+    None =>
+      return error_json(
+        "Unknown remote WACZ session_id: " + session_id.to_string(),
+      )
+  }
+  let idx = match remote_indices.get(session_id) {
+    Some(i) => i
+    None =>
+      return error_json(
+        "Remote WACZ session index is not ready for session_id: " +
+        session_id.to_string(),
+      )
+  }
+  if entry_index < 0 || entry_index >= idx.cdxj_entries.length() {
+    return error_json(
+      "CDXJ entry_index out of bounds: " +
+      entry_index.to_string() +
+      " (length=" +
+      idx.cdxj_entries.length().to_string() +
+      ")",
+    )
+  }
+  match session.request_replay_entry(idx.cdxj_entries[entry_index]) {
+    Ok(req) => {
+      let out : Map[String, Json] = Map([])
+      out["ok"] = Json::boolean(true)
+      out["session_id"] = Json::number(session_id.to_double())
+      out["request"] = remote_range_req_json(req)
+      out["stats"] = remote_stats_json(session.stats())
+      Json::object(out).stringify(escape_slash=false)
+    }
+    Err(e) =>
+      error_json(
+        "remoteWaczRequestReplayIndex failed: " + Debug::to_repr(e).to_string(),
+      )
+  }
+}
+
+///|
+#export_name("remoteWaczCancelReplay")
+pub fn remote_wacz_cancel_replay(session_id : Int32) -> Bool {
+  match remote_sessions.get(session_id) {
+    Some(session) => {
+      session.cancel_pending_replay()
+      true
+    }
+    None => false
   }
 }
 
@@ -784,44 +955,53 @@ pub fn remote_wacz_supply_replay(
       out["body_byte_length"] = Json::number(
         replay.body_bytes.length().to_double(),
       )
-      let is_binary_mime = match replay.mime {
-        Some(m) => {
-          let lm = m.trim().to_owned().to_lower()
-          lm == "application/octet-stream" ||
-          lm.has_prefix("image/") ||
-          lm.has_prefix("audio/") ||
-          lm.has_prefix("video/") ||
-          lm == "application/zip" ||
-          lm == "application/gzip"
-        }
-        None => false
+      let mime_low = match replay.mime {
+        Some(m) => normalize_mime_essence(m)
+        None => ""
       }
-      let body_text_out = if is_binary_mime && replay.body_bytes.length() > 1024 {
-        "<binary payload: " +
-        replay.body_bytes.length().to_string() +
-        " bytes (" +
-        replay.mime.unwrap_or("application/octet-stream") +
-        ")>"
+      let is_binary_payload = if mime_low.is_empty() {
+        bytes_has_nul(replay.body_bytes)
       } else {
-        replay.body_text
+        !is_text_replay_mime(mime_low)
+      }
+      let mime_label = if mime_low.is_empty() {
+        "application/octet-stream"
+      } else {
+        mime_low
+      }
+      let (body_text_out, body_truncated) = if is_binary_payload {
+        (
+          "<binary payload: " +
+          replay.body_bytes.length().to_string() +
+          " bytes (" +
+          mime_label +
+          ")>",
+          false,
+        )
+      } else {
+        cap_string_chars(replay.body_text, 262144)
       }
       out["body_text"] = Json::string(body_text_out)
-      let is_html = match replay.mime {
-        Some(m) => {
-          let lm = m.trim().to_owned().to_lower()
-          lm == "text/html" || lm == "application/xhtml+xml"
-        }
-        None => false
-      }
+      out["body_truncated"] = Json::boolean(body_truncated)
+      let is_html = mime_low == "text/html" ||
+        mime_low == "application/xhtml+xml"
       if is_html {
         let ext = @corpus.extract_html_text(replay.body_bytes[:])
-        out["cleaned_text"] = Json::string(ext.text)
+        let (cleaned_out, cleaned_truncated) = cap_string_chars(ext.text, 65536)
+        out["cleaned_text"] = Json::string(cleaned_out)
+        out["cleaned_truncated"] = Json::boolean(cleaned_truncated)
         out["html_title"] = match ext.title {
           Some(t) => Json::string(t)
           None => Json::null()
         }
       } else {
-        out["cleaned_text"] = Json::string(body_text_out)
+        let (cleaned_out, cleaned_truncated) = cap_string_chars(
+          body_text_out, 65536,
+        )
+        out["cleaned_text"] = Json::string(cleaned_out)
+        out["cleaned_truncated"] = Json::boolean(
+          cleaned_truncated || body_truncated,
+        )
         out["html_title"] = Json::null()
       }
       out["stats"] = remote_stats_json(replay.stats)
@@ -838,7 +1018,7 @@ pub fn remote_wacz_supply_replay(
 #export_name("remoteWaczClose")
 pub fn remote_wacz_close(session_id : Int32) -> Bool {
   if remote_sessions.contains(session_id) {
-    remote_sessions.remove(session_id)
+    evict_remote_session(session_id)
     true
   } else {
     false
@@ -1352,10 +1532,18 @@ def main() -> int:
     (tmp_dir / "moon.pkg").write_text(MOON_PKG, encoding="utf-8")
     (tmp_dir / "web_api.mbt").write_text(WEB_MBT, encoding="utf-8")
 
+    env = moon_env()
+    moon_bin, _ = resolve_moon_bin()
+    exe_name = "moon.exe" if os.name == "nt" else "moon"
+    moon_cmd = (
+        str(Path(moon_bin) / exe_name)
+        if moon_bin and (Path(moon_bin) / exe_name).is_file()
+        else "moon"
+    )
     proc = subprocess.run(
-        ["moon", "build", TMP_PKG, "--target", "js", "--release"],
+        [moon_cmd, "build", TMP_PKG, "--target", "js", "--release"],
         cwd=str(REPO_ROOT),
-        env=moon_env(),
+        env=env,
         capture_output=True,
         text=True,
         check=False,
@@ -1399,31 +1587,125 @@ def main() -> int:
             "  }\n"
             "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n"
             "}\n"
+            "function normalizeStr(v, fallback = '') {\n"
+            "  if (v === undefined || v === null) { return fallback; }\n"
+            "  return String(v);\n"
+            "}\n"
+            "function normalizeInt(v, fallback, minVal, maxVal) {\n"
+            "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n"
+            "  const n = Number(v);\n"
+            "  if (!Number.isFinite(n)) { return fallback; }\n"
+            "  const t = Math.trunc(n);\n"
+            "  if (minVal !== undefined && t < minVal) { return minVal; }\n"
+            "  if (maxVal !== undefined && t > maxVal) { return maxVal; }\n"
+            "  if (minVal === undefined && t < -2147483648) { return fallback; }\n"
+            "  if (maxVal === undefined && t > 2147483647) { return fallback; }\n"
+            "  return t | 0;\n"
+            "}\n"
+            "function normalizeFloat(v, fallback, minVal, maxVal) {\n"
+            "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n"
+            "  const n = Number(v);\n"
+            "  if (!Number.isFinite(n)) { return fallback; }\n"
+            "  if (minVal !== undefined && n < minVal) { return minVal; }\n"
+            "  if (maxVal !== undefined && n > maxVal) { return maxVal; }\n"
+            "  return n;\n"
+            "}\n"
             + f"const rawApi = {api_obj};\n"
             "const api = Object.assign({}, rawApi);\n"
             "if (typeof rawApi.inspectArchiveBytes === 'function') {\n"
             "  api.inspectArchiveBytes = function(raw, filename, surtPrefix, closestUrl, closestTs) {\n"
-            "    return rawApi.inspectArchiveBytes(normalizeBytes(raw, 'inspectArchiveBytes'), filename, surtPrefix, closestUrl, closestTs);\n"
+            "    return rawApi.inspectArchiveBytes(\n"
+            "      normalizeBytes(raw, 'inspectArchiveBytes'),\n"
+            "      normalizeStr(filename, ''),\n"
+            "      normalizeStr(surtPrefix, ''),\n"
+            "      normalizeStr(closestUrl, ''),\n"
+            "      normalizeStr(closestTs, '')\n"
+            "    );\n"
             "  };\n"
             "}\n"
             "if (typeof rawApi.packageWaczBytes === 'function') {\n"
             "  api.packageWaczBytes = function(raw, filename, title) {\n"
-            "    return rawApi.packageWaczBytes(normalizeBytes(raw, 'packageWaczBytes'), filename, title);\n"
+            "    return rawApi.packageWaczBytes(\n"
+            "      normalizeBytes(raw, 'packageWaczBytes'),\n"
+            "      normalizeStr(filename, ''),\n"
+            "      normalizeStr(title, '')\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.inspectArchiveHex === 'function') {\n"
+            "  api.inspectArchiveHex = function(hex, filename, surtPrefix, closestUrl, closestTs) {\n"
+            "    return rawApi.inspectArchiveHex(\n"
+            "      normalizeStr(hex, ''),\n"
+            "      normalizeStr(filename, ''),\n"
+            "      normalizeStr(surtPrefix, ''),\n"
+            "      normalizeStr(closestUrl, ''),\n"
+            "      normalizeStr(closestTs, '')\n"
+            "    );\n"
             "  };\n"
             "}\n"
             "if (typeof rawApi.buildCorpusBytes === 'function') {\n"
-            "  api.buildCorpusBytes = function(raw, minChars, simhashHamming, minhashJaccard, langFilter, dedupModeName) {\n"
-            "    return rawApi.buildCorpusBytes(normalizeBytes(raw, 'buildCorpusBytes'), minChars, simhashHamming, minhashJaccard, langFilter, dedupModeName);\n"
+            "  api.buildCorpusBytes = function(raw, minChars, simhashHamming, minhashJaccard, langFilter, dedupMode) {\n"
+            "    return rawApi.buildCorpusBytes(\n"
+            "      normalizeBytes(raw, 'buildCorpusBytes'),\n"
+            "      normalizeInt(minChars, 80, 0, 10000000),\n"
+            "      normalizeInt(simhashHamming, 3, 0, 64),\n"
+            "      normalizeFloat(minhashJaccard, 0.8, 0.0, 1.0),\n"
+            "      normalizeStr(langFilter, ''),\n"
+            "      normalizeStr(dedupMode, 'hybrid')\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.remoteWaczCreate === 'function') {\n"
+            "  api.remoteWaczCreate = function(totalSizeStr, tailBytes) {\n"
+            "    return rawApi.remoteWaczCreate(\n"
+            "      normalizeStr(totalSizeStr, '0'),\n"
+            "      normalizeInt(tailBytes, 0, 0, 10485760)\n"
+            "    );\n"
             "  };\n"
             "}\n"
             "if (typeof rawApi.remoteWaczSupplyRange === 'function') {\n"
-            "  api.remoteWaczSupplyRange = function(sessionId, tag, rangeStartStr, data) {\n"
-            "    return rawApi.remoteWaczSupplyRange(sessionId, tag, rangeStartStr, normalizeBytes(data, 'remoteWaczSupplyRange'));\n"
+            "  api.remoteWaczSupplyRange = function(sid, tag, rangeStartStr, data) {\n"
+            "    return rawApi.remoteWaczSupplyRange(\n"
+            "      normalizeInt(sid, -1),\n"
+            "      normalizeStr(tag, ''),\n"
+            "      normalizeStr(rangeStartStr, '0'),\n"
+            "      normalizeBytes(data, 'remoteWaczSupplyRange')\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.remoteWaczRequestReplay === 'function') {\n"
+            "  api.remoteWaczRequestReplay = function(sid, url, ts) {\n"
+            "    return rawApi.remoteWaczRequestReplay(\n"
+            "      normalizeInt(sid, -1),\n"
+            "      normalizeStr(url, ''),\n"
+            "      normalizeStr(ts, '')\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.remoteWaczRequestReplayIndex === 'function') {\n"
+            "  api.remoteWaczRequestReplayIndex = function(sid, entryIdx) {\n"
+            "    return rawApi.remoteWaczRequestReplayIndex(\n"
+            "      normalizeInt(sid, -1),\n"
+            "      normalizeInt(entryIdx, -1)\n"
+            "    );\n"
             "  };\n"
             "}\n"
             "if (typeof rawApi.remoteWaczSupplyReplay === 'function') {\n"
-            "  api.remoteWaczSupplyReplay = function(sessionId, data) {\n"
-            "    return rawApi.remoteWaczSupplyReplay(sessionId, normalizeBytes(data, 'remoteWaczSupplyReplay'));\n"
+            "  api.remoteWaczSupplyReplay = function(sid, data) {\n"
+            "    return rawApi.remoteWaczSupplyReplay(\n"
+            "      normalizeInt(sid, -1),\n"
+            "      normalizeBytes(data, 'remoteWaczSupplyReplay')\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.remoteWaczCancelReplay === 'function') {\n"
+            "  api.remoteWaczCancelReplay = function(sid) {\n"
+            "    return rawApi.remoteWaczCancelReplay(normalizeInt(sid, -1));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.remoteWaczClose === 'function') {\n"
+            "  api.remoteWaczClose = function(sid) {\n"
+            "    return rawApi.remoteWaczClose(normalizeInt(sid, -1));\n"
             "  };\n"
             "}\n"
             "if (typeof module !== 'undefined' && module.exports) { module.exports = api; }\n"
@@ -1710,8 +1992,167 @@ if (!oldReplay.ok || !oldReplay.body_text.includes('October 2026')) {
   console.error('remoteWaczSupplyReplay (Oct snapshot) content mismatch', oldReplay);
   process.exit(1);
 }
+
+// 8b) v0.7.1 index-based replay + cancel + retry + binary placeholder + truncation flags (P1-16, P2-13, P2-15)
+const idxPlan1 = JSON.parse(api.remoteWaczRequestReplayIndex(sid, 0));
+if (!idxPlan1.ok || !idxPlan1.request) {
+  console.error('remoteWaczRequestReplayIndex(0) failed', idxPlan1);
+  process.exit(1);
+}
+if (api.remoteWaczCancelReplay(sid) !== true || api.remoteWaczCancelReplay(-999) !== false) {
+  console.error('remoteWaczCancelReplay lifecycle check failed');
+  process.exit(1);
+}
+const idxPlan2 = JSON.parse(api.remoteWaczRequestReplayIndex(sid, 0));
+if (!idxPlan2.ok || !idxPlan2.request) {
+  console.error('remoteWaczRequestReplayIndex(0) retry after cancel failed', idxPlan2);
+  process.exit(1);
+}
+const idxReplay = JSON.parse(
+  api.remoteWaczSupplyReplay(sid, tmU8.subarray(Number(idxPlan2.request.start), Number(idxPlan2.request.end_inclusive) + 1))
+);
+if (
+  !idxReplay.ok ||
+  typeof idxReplay.body_truncated !== 'boolean' ||
+  typeof idxReplay.cleaned_truncated !== 'boolean'
+) {
+  console.error('remoteWaczSupplyReplay after index request failed', idxReplay);
+  process.exit(1);
+}
+const binIdx = step.cdxj_entries.findIndex((e) => e.mime === 'application/octet-stream');
+if (binIdx >= 0) {
+  const binPlan = JSON.parse(api.remoteWaczRequestReplayIndex(sid, binIdx));
+  if (!binPlan.ok || !binPlan.request) {
+    console.error('remoteWaczRequestReplayIndex(binary) failed', binPlan);
+    process.exit(1);
+  }
+  const binReplay = JSON.parse(
+    api.remoteWaczSupplyReplay(sid, tmU8.subarray(Number(binPlan.request.start), Number(binPlan.request.end_inclusive) + 1))
+  );
+  if (
+    !binReplay.ok ||
+    typeof binReplay.body_text !== 'string' ||
+    !binReplay.body_text.startsWith('<binary payload:') ||
+    binReplay.body_truncated !== false
+  ) {
+    console.error('binary replay placeholder check failed', binReplay);
+    process.exit(1);
+  }
+}
+
 if (api.remoteWaczClose(sid) !== true || api.remoteWaczClose(sid) !== false) {
   console.error('remoteWaczClose lifecycle check failed');
+  process.exit(1);
+}
+
+// 8c) v0.7.1 dead failed session auto-eviction (P1-21)
+const failCreate = JSON.parse(api.remoteWaczCreate(String(tmU8.length), 0));
+if (!failCreate.ok || failCreate.step !== 'NeedRanges' || !failCreate.requests || failCreate.requests.length === 0) {
+  console.error('failCreate setup failed', failCreate);
+  process.exit(1);
+}
+const failedSid = failCreate.session_id;
+const badTail = new Uint8Array(Number(failCreate.requests[0].length));
+const failSupply = JSON.parse(
+  api.remoteWaczSupplyRange(failedSid, failCreate.requests[0].tag, String(failCreate.requests[0].start), badTail)
+);
+if (failSupply.ok !== false || api.remoteWaczClose(failedSid) !== false) {
+  console.error('expected dead failed session to auto-evict', failSupply);
+  process.exit(1);
+}
+
+// 8d) v0.7.1 UMD input coercion & 64-bit string counterparts (P1-22, P2-14)
+const cCoerced = JSON.parse(api.buildCorpusBytes(cU8, NaN, NaN, undefined, 'all', 'hybrid'));
+if (
+  !cCoerced.ok ||
+  !cCoerced.stats ||
+  cCoerced.stats.kept_documents !== 2 ||
+  cCoerced.stats.dropped_near_dup !== 1 ||
+  typeof cCoerced.stats.total_input_bytes_str !== 'string' ||
+  typeof cCoerced.stats.total_output_chars_str !== 'string' ||
+  !Array.isArray(cCoerced.documents) ||
+  cCoerced.documents.length !== 2 ||
+  typeof cCoerced.documents[0].warc_offset_str !== 'string' ||
+  typeof cCoerced.documents[0].warc_length_str !== 'string'
+) {
+  console.error('buildCorpusBytes coercion / Int64 str check failed', cCoerced);
+  process.exit(1);
+}
+const coercedCreate = JSON.parse(api.remoteWaczCreate(50000, 25.9));
+if (!coercedCreate.ok || coercedCreate.step !== 'NeedRanges' || Number(coercedCreate.requests[0].length) !== 25) {
+  console.error('remoteWaczCreate(50000, 25.9) coercion failed', coercedCreate);
+  process.exit(1);
+}
+if (api.remoteWaczClose(coercedCreate.session_id) !== true) {
+  console.error('coercedCreate close failed');
+  process.exit(1);
+}
+
+// 8e) v0.7.1 valid .wacz with 2,500-byte ZIP comment fails 2048 B tail and succeeds with 65664 B tail (P1-23)
+const zipCommentLen = 2500;
+const commentedWacz = new Uint8Array(tmU8.length + zipCommentLen);
+commentedWacz.set(tmU8, 0);
+const eocdPos = tmU8.length - 22;
+if (
+  commentedWacz[eocdPos] !== 0x50 ||
+  commentedWacz[eocdPos + 1] !== 0x4b ||
+  commentedWacz[eocdPos + 2] !== 0x05 ||
+  commentedWacz[eocdPos + 3] !== 0x06
+) {
+  console.error('expected EOCD at end of sampleTimeMachineWaczBytes');
+  process.exit(1);
+}
+commentedWacz[eocdPos + 20] = zipCommentLen & 0xff;
+commentedWacz[eocdPos + 21] = (zipCommentLen >> 8) & 0xff;
+commentedWacz.fill(0x23, tmU8.length);
+const smallTailCreate = JSON.parse(api.remoteWaczCreate(String(commentedWacz.length), 2048));
+if (!smallTailCreate.ok || smallTailCreate.step !== 'NeedRanges') {
+  console.error('commentedWacz smallTailCreate failed', smallTailCreate);
+  process.exit(1);
+}
+const smallReq = smallTailCreate.requests[0];
+const smallTailRes = JSON.parse(
+  api.remoteWaczSupplyRange(
+    smallTailCreate.session_id,
+    smallReq.tag,
+    String(smallReq.start),
+    commentedWacz.subarray(Number(smallReq.start), Number(smallReq.end_inclusive) + 1)
+  )
+);
+if (smallTailRes.ok !== false || api.remoteWaczClose(smallTailCreate.session_id) !== false) {
+  console.error('expected 2048 B tail to fail and auto-evict on 2500 B ZIP comment', smallTailRes);
+  process.exit(1);
+}
+let bigStep = JSON.parse(api.remoteWaczCreate(String(commentedWacz.length), 65664));
+if (!bigStep.ok || bigStep.step !== 'NeedRanges') {
+  console.error('commentedWacz 65664 tail create failed', bigStep);
+  process.exit(1);
+}
+const bigSid = bigStep.session_id;
+let bigGuard = 0;
+while (bigStep.step === 'NeedRanges' && bigGuard < 16) {
+  bigGuard += 1;
+  for (const req of bigStep.requests || []) {
+    bigStep = JSON.parse(
+      api.remoteWaczSupplyRange(
+        bigSid,
+        req.tag,
+        String(req.start),
+        commentedWacz.subarray(Number(req.start), Number(req.end_inclusive) + 1)
+      )
+    );
+    if (!bigStep.ok) {
+      console.error('commentedWacz 65664 tail supply failed', bigStep);
+      process.exit(1);
+    }
+  }
+}
+if (bigStep.step !== 'IndexReady' || !Array.isArray(bigStep.cdxj_entries) || bigStep.cdxj_entries.length !== 4) {
+  console.error('commentedWacz 65664 tail did not reach IndexReady', bigStep);
+  process.exit(1);
+}
+if (api.remoteWaczClose(bigSid) !== true) {
+  console.error('commentedWacz session close failed');
   process.exit(1);
 }
 

@@ -95,6 +95,19 @@ test "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)" (
   b : @bench.T,
 ) {
   let recs = @moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()
+  let mut state = 0x12345678U
+  let pad_payload = Bytes::makei(32768, _ => {
+    state = state * 1664525U + 1013904223U
+    ((state >> 24) & 0xffU).to_byte()
+  })
+  let pad_rec = @codec.build_resource(
+    record_id="<urn:uuid:00000000-0000-4000-8000-000000000099>",
+    date="2026-11-25T12:00:06Z",
+    target_uri="https://cdn.example.org/assets/bench-32k.bin",
+    content_type="application/octet-stream",
+    pad_payload,
+  )
+  recs.push(pad_rec)
   let gz = @moon_warc.encode_archive_gz(recs)
   let gz_recs = @moon_warc.parse_archive_gz(gz).unwrap()
   let pkg = @moon_warc.package_wacz(
@@ -111,6 +124,7 @@ test "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)" (
         pkg.bytes,
         "https://example.org/index.html",
         "20261125120001",
+        tail_bytes=2048L,
       ),
     )
   })

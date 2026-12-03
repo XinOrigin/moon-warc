@@ -1,7 +1,7 @@
 ///|
 /// Returns the library version string.
 pub fn library_version() -> String {
-  "0.7.0"
+  "0.7.1"
 }
 
 ///|
@@ -311,6 +311,30 @@ pub fn extract_html_title(
 }
 
 ///|
+/// Tokenizes `text` into normalized lowercase multilingual script words plus individual
+/// unsegmented CJK/Hiragana/Katakana ideographs, emitting sliding n-gram shingles of
+/// length `shingle_size`.
+pub fn tokenize_shingles(
+  text : String,
+  shingle_size~ : Int32 = 3,
+) -> Array[String] {
+  @corpus.tokenize_shingles(text, shingle_size~)
+}
+
+///|
+/// Computes a deterministic 64-bit FNV-1a hash over UTF-8 bytes of `s` with SplitMix64 finalization.
+pub fn hash64_fnv1a(s : String) -> UInt64 {
+  @corpus.hash64_fnv1a(s)
+}
+
+///|
+/// Computes an optional 64-bit Charikar SimHash fingerprint over sliding n-gram shingles,
+/// returning `None` when `text` contains no indexable tokens.
+pub fn simhash64_opt(text : String, shingle_size~ : Int32 = 3) -> UInt64? {
+  @corpus.simhash64_opt(text, shingle_size~)
+}
+
+///|
 /// Computes a deterministic 64-bit Charikar SimHash fingerprint over sliding n-gram shingles.
 pub fn simhash64(text : String, shingle_size~ : Int32 = 3) -> UInt64 {
   @corpus.simhash64(text, shingle_size~)
@@ -326,6 +350,12 @@ pub fn hamming_distance64(a : UInt64, b : UInt64) -> Int32 {
 /// Formats a 64-bit fingerprint as a fixed 16-character lowercase hexadecimal string.
 pub fn simhash_hex(fp : UInt64) -> String {
   @corpus.simhash_hex(fp)
+}
+
+///|
+/// Creates an empty 4-Band 16-bit LSH index over 64-bit Charikar SimHash fingerprints.
+pub fn new_simhash_index(max_hamming~ : Int32 = 3) -> @corpus.SimHashIndex {
+  @corpus.SimHashIndex::new(max_hamming~)
 }
 
 ///|
@@ -348,9 +378,25 @@ pub fn minhash_jaccard(
 }
 
 ///|
+/// Creates a dynamic banded LSH index over MinHash signatures (`bands = 0` auto-tunes bands from `threshold` and `num_perm`).
+pub fn new_minhash_lsh_index(
+  threshold~ : Double = 0.8,
+  num_perm~ : Int32 = 64,
+  bands~ : Int32 = 0,
+) -> @corpus.MinHashLshIndex {
+  @corpus.MinHashLshIndex::new(threshold~, num_perm~, bands~)
+}
+
+///|
 /// Classifies the dominant Unicode script language of `text`.
 pub fn detect_script_language(text : String) -> String {
   @corpus.detect_script_language(text)
+}
+
+///|
+/// Returns the default FineWeb-style WARC-to-LLM corpus cleaning and deduplication configuration.
+pub fn default_corpus_config() -> @corpus.CorpusConfig {
+  @corpus.CorpusConfig::default()
 }
 
 ///|
@@ -384,12 +430,19 @@ pub fn sample_corpus_warc_bytes() -> Bytes {
 }
 
 ///|
+/// Returns the default resource limits enforced by Sans-IO remote HTTP `206` `.wacz` sessions.
+pub fn default_remote_session_limits() -> @pipeline.RemoteSessionLimits {
+  @pipeline.RemoteSessionLimits::default()
+}
+
+///|
 /// Creates a fresh Sans-IO HTTP `206 Partial Content` remote `.wacz` session for an archive of byte size `total_size`.
 pub fn new_remote_wacz_session(
   total_size : Int64,
-  tail_bytes~ : Int64 = 65558L,
+  tail_bytes~ : Int64 = 65664L,
+  limits~ : @pipeline.RemoteSessionLimits = @pipeline.RemoteSessionLimits::default(),
 ) -> Result[@pipeline.WaczRemoteSession, @pipeline.PipelineError] {
-  @pipeline.WaczRemoteSession::new(total_size, tail_bytes~)
+  @pipeline.WaczRemoteSession::new(total_size, tail_bytes~, limits~)
 }
 
 ///|
@@ -399,7 +452,8 @@ pub fn simulate_remote_wacz_replay(
   wacz_bytes : BytesView,
   url : String,
   timestamp : String,
-  tail_bytes~ : Int64 = 65558L,
+  tail_bytes~ : Int64 = 65664L,
+  limits~ : @pipeline.RemoteSessionLimits = @pipeline.RemoteSessionLimits::default(),
 ) -> Result[
   (
     @pipeline.WaczRemoteIndex,
@@ -408,7 +462,13 @@ pub fn simulate_remote_wacz_replay(
   ),
   @pipeline.PipelineError,
 ] {
-  @pipeline.simulate_remote_wacz_replay(wacz_bytes, url, timestamp, tail_bytes~)
+  @pipeline.simulate_remote_wacz_replay(
+    wacz_bytes,
+    url,
+    timestamp,
+    tail_bytes~,
+    limits~,
+  )
 }
 
 ///|

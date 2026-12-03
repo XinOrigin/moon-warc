@@ -1,4 +1,23 @@
 ///|
+fn make_incompressible_asset(len : Int32) -> Bytes {
+  let mut state = 0x12345678U
+  Bytes::makei(len, _ => {
+    state = state * 1664525U + 1013904223U
+    ((state >> 24) & 0xffU).to_byte()
+  })
+}
+
+///|
+fn format_saved_pct(total : Int64, fetched : Int64) -> String {
+  if total <= 0L || fetched >= total {
+    return "0.0%"
+  }
+  let saved = total - fetched
+  let tenths = (saved * 1000L + total / 2L) / total
+  "\{(tenths / 10L).to_string()}.\{(tenths % 10L).to_string()}%"
+}
+
+///|
 fn main {
   println(
     "moon-warc v\{@warc.library_version()} Example: Crawler Capture -> .warc.gz -> WarcGzReader -> WACZ 1.1.1 -> Remote 206 & Corpus RAG JSONL",
@@ -40,24 +59,21 @@ fn main {
       match gz_reader.next_record() {
         Ok(Some(r)) => records.push(r)
         Ok(None) => break
-        Err(e) => {
-          println("Stream decode error: \{Debug::to_repr(e).to_string()}")
-          return
-        }
+        Err(e) => abort("Stream decode error: \{Debug::to_repr(e).to_string()}")
       }
     }
     pos = end
   }
   match gz_reader.finish() {
     Ok(_) => ()
-    Err(e) => {
-      println("Stream finish error: \{Debug::to_repr(e).to_string()}")
-      return
-    }
+    Err(e) => abort("Stream finish error: \{Debug::to_repr(e).to_string()}")
   }
 
   // 3. Validate ISO 28500 conformance, package binary WACZ 1.1.1, and verify in memory
   let report = @warc.validate_archive(records)
+  if !report.is_valid() {
+    abort("Crawler capture validation failed")
+  }
   let wacz_pkg = match
     @warc.package_wacz(
       records,
@@ -68,31 +84,55 @@ fn main {
       main_page_date="2026-11-28T01:05:00Z",
     ) {
     Ok(pkg) => pkg
-    Err(e) => {
-      println("WACZ package error: \{Debug::to_repr(e).to_string()}")
-      return
-    }
+    Err(e) => abort("WACZ package error: \{Debug::to_repr(e).to_string()}")
   }
   let wacz_verified = match @warc.verify_wacz(wacz_pkg.bytes) {
     Ok(info) => info
-    Err(e) => {
-      println("WACZ verify error: \{Debug::to_repr(e).to_string()}")
-      return
-    }
+    Err(e) => abort("WACZ verify error: \{Debug::to_repr(e).to_string()}")
   }
 
-  // 4. Simulate HTTP 206 Partial Content remote replay (reusing packaged CDXJ index)
+  // 4. Simulate HTTP 206 Partial Content remote replay on a padded WACZ archive
+  let asset_wire = b"WARC/1.1\r\nWARC-Type: resource\r\nWARC-Record-ID: <urn:uuid:crawl-asset-32k>\r\nWARC-Date: 2026-11-28T01:06:00Z\r\nWARC-Target-URI: https://docs.example.org/assets/media-32k.bin\r\nContent-Type: application/octet-stream\r\nContent-Length: 32768\r\n\r\n" +
+    make_incompressible_asset(32768) +
+    b"\r\n\r\n"
+  let asset_recs = match @warc.parse_archive(asset_wire) {
+    Ok(r) => r
+    Err(e) =>
+      abort("Remote asset parse error: \{Debug::to_repr(e).to_string()}")
+  }
+  let remote_archive_gz = archive_gz + @warc.encode_archive_gz(asset_recs)
+  let remote_records = match @warc.parse_archive_gz(remote_archive_gz) {
+    Ok(r) => r
+    Err(e) => abort("Remote gzip parse error: \{Debug::to_repr(e).to_string()}")
+  }
+  let remote_wacz_pkg = match
+    @warc.package_wacz(
+      remote_records,
+      remote_archive_gz,
+      warc_filename="crawl-session-remote.warc.gz",
+      title="MoonBit Crawl Session Remote 206",
+      main_page_url="https://docs.example.org/moonbit/warc.html",
+      main_page_date="2026-11-28T01:05:00Z",
+    ) {
+    Ok(pkg) => pkg
+    Err(e) =>
+      abort("Remote WACZ package error: \{Debug::to_repr(e).to_string()}")
+  }
   let (remote_idx, remote_replay, remote_reqs) = match
     @warc.simulate_remote_wacz_replay(
-      wacz_pkg.bytes,
+      remote_wacz_pkg.bytes,
       "https://docs.example.org/moonbit/warc.html",
       "20261128010400",
+      tail_bytes=2048L,
     ) {
     Ok(res) => res
-    Err(e) => {
-      println("Remote WACZ replay error: \{Debug::to_repr(e).to_string()}")
-      return
-    }
+    Err(e) =>
+      abort("Remote WACZ replay error: \{Debug::to_repr(e).to_string()}")
+  }
+  if remote_replay.http_status != Some(200) ||
+    remote_replay.stats.round_trips != 3 ||
+    remote_replay.stats.bandwidth_saved_pct <= 65.0 {
+    abort("Remote HTTP 206 replay invariants failed")
   }
   let hit = remote_replay.cdxj_entry
 
@@ -128,17 +168,18 @@ fn main {
     Some(code) => code.to_string()
     None => "-"
   }
+  let saved_str = format_saved_pct(
+    remote_replay.stats.total_archive_bytes,
+    remote_replay.stats.fetched_bytes,
+  )
   println(
-    "Remote HTTP 206 replay: rtts=\{remote_replay.stats.round_trips.to_string()} requests=\{remote_reqs.length().to_string()} fetched=\{remote_replay.stats.fetched_bytes.to_string()}B index_entries=\{remote_idx.cdxj_entries.length().to_string()} status=\{replay_status} body=\{remote_replay.body_text}",
+    "Remote HTTP 206 replay: wacz=\{remote_wacz_pkg.bytes.length().to_string()}B rtts=\{remote_replay.stats.round_trips.to_string()} requests=\{remote_reqs.length().to_string()} fetched=\{remote_replay.stats.fetched_bytes.to_string()}B saved=\{saved_str} index_entries=\{remote_idx.cdxj_entries.length().to_string()} status=\{replay_status} body=\{remote_replay.body_text}",
   )
 
   let corpus_raw = @warc.sample_corpus_warc_bytes()
   let corpus_recs = match @warc.parse_archive(corpus_raw) {
     Ok(recs) => recs
-    Err(e) => {
-      println("Corpus parse error: \{Debug::to_repr(e).to_string()}")
-      return
-    }
+    Err(e) => abort("Corpus parse error: \{Debug::to_repr(e).to_string()}")
   }
   let corpus_res = @warc.build_corpus(corpus_recs)
   let corpus_jsonl = @warc.export_corpus_jsonl(corpus_res)
