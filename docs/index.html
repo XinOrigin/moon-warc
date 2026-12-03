@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>moon-warc v0.6.0 — 浏览器离线 WARC / .warc.gz / .wacz 归档分析台</title>
+  <title>moon-warc v0.6.1 — 浏览器离线 WARC / .warc.gz / .wacz 归档分析台</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -123,7 +123,7 @@
   <div class="container">
     <header>
       <div>
-        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.6.0</span></h1>
+        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.6.1</span></h1>
         <p class="subtitle">纯 MoonBit 编写的离线 ISO 28500 WARC 1.0/1.1 · 多成员 <code>.warc.gz</code> · WebRecorder <code>.wacz</code> 巡检与打包工作台</p>
         <div class="badges">
           <span class="badge ok">Uint8Array 零拷贝直传 · 零服务器上传</span>
@@ -227,10 +227,45 @@
   <script>
     (function () {
       const api = window.MoonWarcWeb;
+      if (!api) {
+        document.getElementById("engine-ver").textContent = "load failed (MoonWarcWeb unavailable)";
+        document.getElementById("drop-status").textContent =
+          "引擎加载失败: 未找到 window.MoonWarcWeb，请确认 ./moon_warc_web.js 已正确构建并加载。";
+        const validEl = document.getElementById("st-valid");
+        validEl.textContent = "Engine Error";
+        validEl.className = "v err";
+        return;
+      }
+
       let currentBytes = null;
       let currentFilename = "sample-crawl-2026.warc.gz";
       let lastResult = null;
       let activeTab = "cdxj";
+
+      function resetDetailPane() {
+        document.getElementById("detail-title").textContent = "记录详情 / Record Inspector";
+        document.getElementById("detail-badge").textContent = "-";
+        document.getElementById("dt-bdig").textContent = "-";
+        document.getElementById("dt-pdig").textContent = "-";
+        document.getElementById("dt-headers").textContent = "";
+        document.getElementById("dt-body").textContent = "";
+      }
+
+      function clearInspectionView() {
+        lastResult = null;
+        const closestBox = document.getElementById("closest-box");
+        closestBox.classList.add("hidden");
+        closestBox.replaceChildren();
+        document.getElementById("rec-tbody").replaceChildren();
+        resetDetailPane();
+        document.getElementById("st-format").textContent = "-";
+        document.getElementById("st-size").textContent = "-";
+        document.getElementById("st-count").textContent = "-";
+        document.getElementById("st-cdxj").textContent = "-";
+        ["cdxj", "wacz", "cdx11", "jsonl", "diag"].forEach((id) => {
+          document.getElementById("tab-" + id).textContent = "";
+        });
+      }
 
       function selectRecord(idx) {
         if (!lastResult || !lastResult.records[idx]) return;
@@ -251,10 +286,21 @@
         const prefix = document.getElementById("inp-prefix").value || "";
         const cu = document.getElementById("inp-closest-url").value || "";
         const ct = document.getElementById("inp-closest-ts").value || "";
-        const rawJson = api.inspectArchiveBytes(currentBytes, currentFilename, prefix, cu, ct);
-        const res = JSON.parse(rawJson);
+        let res;
+        try {
+          const rawJson = api.inspectArchiveBytes(currentBytes, currentFilename, prefix, cu, ct);
+          res = JSON.parse(rawJson);
+        } catch (err) {
+          clearInspectionView();
+          const detail = err && err.message ? err.message : String(err);
+          document.getElementById("drop-status").textContent = "解析异常: " + detail;
+          document.getElementById("st-valid").textContent = "Parse Error";
+          document.getElementById("st-valid").className = "v err";
+          return;
+        }
         if (!res.ok) {
-          document.getElementById("drop-status").textContent = "解析错误: " + res.error;
+          clearInspectionView();
+          document.getElementById("drop-status").textContent = "解析错误: " + (res.error || "Unknown error");
           document.getElementById("st-valid").textContent = "Parse Error";
           document.getElementById("st-valid").className = "v err";
           return;
@@ -275,32 +321,84 @@
         const closestBox = document.getElementById("closest-box");
         if (res.closest_hit) {
           closestBox.classList.remove("hidden");
-          closestBox.innerHTML =
-            `<strong><code>lookup_closest</code> 最近邻命中：</strong> ` +
-            `<span class="mono">${res.closest_hit.surt} @ ${res.closest_hit.timestamp}</span> · ` +
-            `type=<code>${res.closest_hit.warc_type}</code> · ` +
-            `range=<code>${res.closest_hit.offset}..${Number(res.closest_hit.offset) + Number(res.closest_hit.length)}</code>`;
+          closestBox.replaceChildren();
+
+          const strong = document.createElement("strong");
+          const fnCode = document.createElement("code");
+          fnCode.textContent = "lookup_closest";
+          strong.appendChild(fnCode);
+          strong.appendChild(document.createTextNode(" 最近邻命中："));
+
+          const surtSpan = document.createElement("span");
+          surtSpan.className = "mono";
+          surtSpan.textContent = `${res.closest_hit.surt} @ ${res.closest_hit.timestamp}`;
+
+          const typeCode = document.createElement("code");
+          typeCode.textContent = String(res.closest_hit.warc_type ?? "");
+
+          let rangeEnd;
+          try {
+            rangeEnd = (BigInt(res.closest_hit.offset) + BigInt(res.closest_hit.length)).toString();
+          } catch (_e) {
+            rangeEnd = String(Number(res.closest_hit.offset) + Number(res.closest_hit.length));
+          }
+          const rangeCode = document.createElement("code");
+          rangeCode.textContent = `${res.closest_hit.offset}..${rangeEnd}`;
+
+          closestBox.append(
+            strong,
+            document.createTextNode(" "),
+            surtSpan,
+            document.createTextNode(" · type="),
+            typeCode,
+            document.createTextNode(" · range="),
+            rangeCode
+          );
         } else {
           closestBox.classList.add("hidden");
+          closestBox.replaceChildren();
         }
 
         const tbody = document.getElementById("rec-tbody");
-        tbody.innerHTML = "";
+        tbody.replaceChildren();
         res.records.forEach((r, idx) => {
           const tr = document.createElement("tr");
           tr.className = "clickable";
           tr.dataset.idx = String(idx);
           const statusMime = (r.http_status ? `${r.http_status} ` : "") + (r.mime || "-");
-          tr.innerHTML =
-            `<td class="mono">${r.index}</td>` +
-            `<td><span class="pill mono">${r.warc_type}</span></td>` +
-            `<td class="mono">${r.offset} (+${r.length})</td>` +
-            `<td class="mono">${statusMime}</td>` +
-            `<td class="mono" style="word-break:break-all">${r.target_uri}</td>`;
+
+          const tdIdx = document.createElement("td");
+          tdIdx.className = "mono";
+          tdIdx.textContent = String(r.index);
+
+          const tdType = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill mono";
+          pill.textContent = String(r.warc_type ?? "");
+          tdType.appendChild(pill);
+
+          const tdRange = document.createElement("td");
+          tdRange.className = "mono";
+          tdRange.textContent = `${r.offset} (+${r.length})`;
+
+          const tdStatus = document.createElement("td");
+          tdStatus.className = "mono";
+          tdStatus.textContent = statusMime;
+
+          const tdUri = document.createElement("td");
+          tdUri.className = "mono";
+          tdUri.style.wordBreak = "break-all";
+          tdUri.textContent = String(r.target_uri ?? "");
+
+          tr.append(tdIdx, tdType, tdRange, tdStatus, tdUri);
           tr.addEventListener("click", () => selectRecord(idx));
           tbody.appendChild(tr);
         });
-        if (res.records.length > 0) selectRecord(0);
+        if (res.records.length > 0) {
+          selectRecord(0);
+        } else {
+          resetDetailPane();
+        }
 
         const filteredLines = res.cdxj_entries.map((e) => e.line).join("\n");
         document.getElementById("tab-cdxj").textContent =
@@ -338,6 +436,12 @@
           currentFilename = file.name || "uploaded.warc";
           runInspect();
         };
+        reader.onerror = () => {
+          clearInspectionView();
+          document.getElementById("drop-status").textContent = "读取本地文件失败: " + (file.name || "unknown");
+          document.getElementById("st-valid").textContent = "Read Error";
+          document.getElementById("st-valid").className = "v err";
+        };
         reader.readAsArrayBuffer(file);
       }
 
@@ -357,16 +461,33 @@
       document.getElementById("file-input").addEventListener("change", (e) => loadFile(e.target.files[0]));
 
       document.getElementById("btn-export-wacz").addEventListener("click", () => {
-        if (!api || !currentBytes) return;
-        const waczBytes = api.packageWaczBytes(currentBytes, currentFilename, "moon-warc Exported WACZ");
-        if (!waczBytes || waczBytes.length === 0) return;
-        const blob = new Blob([waczBytes], { type: "application/zip" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = currentFilename.replace(/\.(warc\.gz|warc|wacz)$/i, "") + ".wacz";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        if (!api || !currentBytes) {
+          document.getElementById("drop-status").textContent = "导出 .wacz 失败: 当前尚未加载可导出的归档数据。";
+          return;
+        }
+        try {
+          const waczBytes = api.packageWaczBytes(currentBytes, currentFilename, "moon-warc Exported WACZ");
+          if (!waczBytes || waczBytes.length === 0) {
+            const reason = typeof api.lastPackageError === "function" ? api.lastPackageError() : "";
+            document.getElementById("drop-status").textContent =
+              "导出 .wacz 失败: " + (reason || "打包器返回空数据（请检查输入归档是否有效）");
+            return;
+          }
+          const baseName = currentFilename.replace(/^.*[/\\]/, "").replace(/\.(warc\.gz|warc|wacz)$/i, "") || "archive";
+          const outName = baseName + ".wacz";
+          const blob = new Blob([waczBytes], { type: "application/zip" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = outName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+          document.getElementById("drop-status").textContent =
+            `已导出 WACZ: ${outName} (${waczBytes.length} bytes, PKWARE STORE)`;
+        } catch (err) {
+          const detail = err && err.message ? err.message : String(err);
+          document.getElementById("drop-status").textContent = "导出 .wacz 异常: " + detail;
+        }
       });
 
       const dz = document.getElementById("dropzone");

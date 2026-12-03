@@ -1,11 +1,11 @@
-# 设计问答与技术说明 / Design FAQ (`v0.6.0`)
+# 设计问答与技术说明 / Design FAQ (`v0.6.1`)
 
-本文档记录 `XinOrigin/moon-warc` 在架构选型、MoonBit 语义细节、`.warc.gz` 多成员 Dynamic Huffman 设计、WACZ 1.1.1、验证方法与 AI 使用披露上的 10 个常见问题。
+本文档记录 `XinOrigin/moon-warc` 在架构选型、MoonBit 语义细节、恒定 32 KiB 滑窗 `InflateStream` 与 `.warc.gz` 多成员 Dynamic Huffman 设计、PKWARE ZIP / 二进制 WACZ 1.1.1、验证方法与 AI 使用披露上的 10 个常见问题。
 
 ---
 
 ### Q1：为什么选择实现纯 MoonBit 的 ISO 28500 WARC 与 `.warc.gz` 解析与管线库？生态查重情况如何？
-- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc`（`0.1.0`），其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确聚焦基础 `WARC/1.1` 帧解析，暂未实现 `.warc.gz`（Gzip/DEFLATE）、摘要计算（`SHA` deferred）、RFC 9112 Chunked 解码与导出管线。本项目在 `v0.5.0` 完整覆盖了 `WARC/1.0+1.1`、纯 MoonBit 增量 SHA-1/SHA-256 与 Base32/Hex 验真、多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、RFC 9112 Chunked HTTP 实体提取、SURT/CDXJ/CDX-11 词法序索引、`revisit` 溯源、§9 分片重组、WebRecorder WACZ 1.1.1 清单与 RFC 8259 JSONL 导出。
+- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc`（`0.1.0`），其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确聚焦基础 `WARC/1.1` 帧解析，暂未实现 `.warc.gz`（Gzip/DEFLATE）、摘要计算（`SHA` deferred）、RFC 9112 Chunked 解码与导出管线。本项目截至 `v0.6.1` 已完整覆盖 `WARC/1.0+1.1`、纯 MoonBit 增量 SHA-1/SHA-256 与 Base32/Hex 验真、恒定 32 KiB 可挂起 `InflateStream` / 多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、零依赖 `zip/` PKWARE `STORE`/ZIP64 容器与二进制 WebRecorder WACZ 1.1.1（`package_wacz` / `verify_wacz`）、RFC 9112 Chunked HTTP 实体提取、SURT/CDXJ/CDX-11 词法序索引、`revisit` 溯源、§9 分片重组与 RFC 8259 JSONL 导出。
 - **真实需求**：WARC 与多成员 `.warc.gz` 是 Internet Archive、Common Crawl 及大模型预训练网页语料库的标准载体。主流工具链依赖 Python/Java/C++，而 `moon-warc` 零第三方依赖，一次编写可编译到 `wasm`、`wasm-gc`、`js` 与 `native` 运行（含纯前端 [`docs/index.html`](https://xinorigin.github.io/moon-warc/) 离线分析台）。
 
 ### Q2：核心解析器 `WarcReader` 为什么采用 Sans-IO 设计，如何防范超大文件与畸形流？
@@ -22,7 +22,7 @@
 
 ### Q5：`sha1` 和 `sha256` 在 `wasm` / `wasm-gc` / `js` / `native` 上如何保证比特级一致？
 - **确定性算术**：纯 MoonBit 实现的 FIPS 180-4 / RFC 3174 哈希器在 [`digest/sha1.mbt`](../digest/sha1.mbt) 与 [`digest/sha256.mbt`](../digest/sha256.mbt) 中显式使用 32/64 位无符号整型（`UInt32` / `UInt64`）和定长掩码位运算，完全规避 JS 53-bit float 精度截断及有符号右移语义差异。
-- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、Fuzz 与负例的 **211 个测试用例**在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（`211/211 passed` + **5/5 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致。
+- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Fuzz 与安全负例的 **239 个测试用例**（覆盖全部 **13 个包**）在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（**7/7 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致。
 
 ### Q6：ISO 28500 §9 分片记录（`WARC-Segment-Number`）是如何解决 `auto_digest` 冲突的？
 - 当一条超长 HTTP `response` 被 `segment_record` 切分为第 1 段（origin）和第 `2..N` 段（`continuation`）时，第 1 段的 `payload` 仅包含前 `max_segment_bytes` 字节，但协议要求其保留整个完整逻辑实体的 `WARC-Payload-Digest`。
@@ -38,11 +38,12 @@
 - 本地验收门禁 [`scripts/verify_all.sh`](../scripts/verify_all.sh) 每次运行都会执行 `moon package --list` 并使用正则断言**未泄漏任何非包源码文件**。
 
 ### Q9：如何回应大赛规则中的“AI 辅助编程必须可解释、可审查、可验证”？
-- **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.5.0` 的交叉审计、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
-- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（211 项）+ 5 项 `moon bench --release`、`moon coverage analyze` 分支统计（全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由 [`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获与 WACZ 1.1.1 清单。
-- **公共契约固化**：通过 `moon info` 生成并跟踪各包 `pkg.generated.mbti` 接口文件，`v0.2.1+` 已将 `WarcReader`、`WarcGzReader`、`Sha1Hasher`、`Sha256Hasher` 与 `CdxjIndex` 内部可变字段收紧至包内私有。
+- **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.6.1` 的多轮安全与协议交叉审计、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
+- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（**239 项**，覆盖全部 **13 个包**）+ **7 项** `moon bench --release`、`moon coverage analyze` 分支统计（`v0.5.1` 基线全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由 [`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`zipfile`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获、WACZ 1.1.1 清单与二进制 PKWARE `STORE` `.wacz`（`zipfile.testzip()` + 零额外 RTT Range `gzip` 切片）。
+- **公共契约固化**：通过 `moon info` 生成并跟踪各包 `pkg.generated.mbti` 接口文件，`v0.2.1+` 已将 `WarcReader`、`WarcGzReader`、`Sha1Hasher`、`Sha256Hasher` 与 `CdxjIndex` 内部可变字段收紧至包内私有（`v0.6.1` 进一步将 `ReaderState` 设为 `priv`）。
 
 ### Q10：多成员 `.warc.gz` 流式解码、Dynamic Huffman 压缩与 WACZ/爬虫对接达到了什么水平？
-- **已全面交付 `v0.5.0`**：
+- **已全面交付至 `v0.6.1`**：
   1. **零分配 Dynamic Huffman (`BTYPE=2`) 与 `InflateScratch` 复用**：`deflate_raw(level >= 6)` 采用 O(1) 查找表、自适应哈希窗口、`DeflateScratch` 双队列+Kraft 限长哈夫曼构造，在 240 条多成员 `.warc.gz` 语料上将压缩体积从 `v0.4.0` 的 `136,056 B` (`84.3%`) 压降至 **`118,906 B` (`73.7%`)**（与 CPython `gzip -6` `118,547 B` 仅差 `359 B` / `0.3%`）；同时 `scan_members_while` + `InflateScratch` 复用使全流程在腾讯云 CNB `16C32G`（`Linux x86_64`, `moonc v1.0.0-rc1`）保持 **`native 76.26 MiB/s`**、**`wasm-gc 68.42 MiB/s`**、**`js 43.76 MiB/s`**、**`wasm 31.74 MiB/s`**。
-  2. **WACZ 1.1.1、爬虫直录接口与实战示例**：内置 `build_wacz_manifests` 生成 WACZ 1.1.1 的 `datapackage.json`、`datapackage-digest.json` 与 `indexes/index.cdxj`，配套 [`examples/crawler_to_rag/`](../examples/crawler_to_rag/) 端到端示例、[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) 原生基准与离线浏览器工作台 [`docs/index.html`](https://xinorigin.github.io/moon-warc/)。
+  2. **恒定 32 KiB 可挂起流式 `InflateStream` 与 `O(M)` Member-Commit `WarcGzReader`**：`v0.6.0` 引入无栈 12 阶段 `InflateStream` / `GzipMemberStream` 驱动线性 `O(M)` 成员提交式 `WarcGzReader`；`v0.6.1` 进一步严格加固各状态下的 `max_compressed_bytes` 限流、10..15-bit EOB 零余量输出边界与 CRC/ISIZE 优先报错。
+  3. **二进制 WACZ 1.1.1、爬虫直录接口与零拷贝工作台**：内置独立 `zip/` 包与 `package_wacz` / `verify_wacz` / `build_wacz_pages_jsonl` / `build_wacz_manifests`，直接产出兼容 `ReplayWeb.page` / `wabac.js` 零额外 RTT Range 读取的 `PKWARE STORE` `.wacz` 二进制包（`v0.6.1` 严格拦截重复项、路径穿越、走私项与 LFH/CDFH 失配），配套 [`examples/crawler_to_rag/`](../examples/crawler_to_rag/) 端到端示例、**7 项** [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) 原生基准与零拷贝 `Uint8Array` 离线浏览器工作台 [`docs/index.html`](https://xinorigin.github.io/moon-warc/)。

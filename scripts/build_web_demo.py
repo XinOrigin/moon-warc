@@ -62,6 +62,7 @@ MOON_PKG = """import {
   "XinOrigin/moon_warc/http_payload",
   "XinOrigin/moon_warc/surt",
   "XinOrigin/moon_warc/zip",
+  "moonbitlang/core/buffer",
   "moonbitlang/core/encoding/utf8",
 }
 
@@ -114,6 +115,82 @@ fn error_json(msg : String) -> String {
 }
 
 ///|
+let last_pkg_error : Ref[String] = { val: "" }
+
+///|
+#export_name("lastPackageError")
+pub fn last_package_error() -> String {
+  last_pkg_error.val
+}
+
+///|
+fn set_pkg_err(msg : String) -> Bytes {
+  last_pkg_error.val = msg
+  b""
+}
+
+///|
+fn is_warc_archive_path(path : String) -> Bool {
+  let low = path.trim().to_owned().to_lower()
+  low.has_suffix(".warc.gz") || low.has_suffix(".warc")
+}
+
+///|
+fn extract_safe_basename(raw : String) -> String {
+  let mut last_seg = ""
+  for part_slash in raw.split("/") {
+    for part in part_slash.split("\\") {
+      let seg = part.trim().to_owned()
+      if !seg.is_empty() {
+        last_seg = seg
+      }
+    }
+  }
+  if last_seg.is_empty() || last_seg == "." || last_seg == ".." {
+    return ""
+  }
+  for ch in last_seg {
+    let code = ch.to_int()
+    if code < 32 || code == 127 || ch == ':' {
+      return ""
+    }
+  }
+  last_seg
+}
+
+///|
+fn sanitize_web_warc_filename(raw : String, want_gz : Bool) -> String {
+  let base = extract_safe_basename(raw)
+  if base.is_empty() {
+    return if want_gz { "archive.warc.gz" } else { "archive.warc" }
+  }
+  if !want_gz {
+    return base
+  }
+  let low = base.to_lower()
+  if low.has_suffix(".warc.gz") {
+    if base.length() > 8 { base } else { "archive.warc.gz" }
+  } else if low.has_suffix(".warc") {
+    if base.length() > 5 { base + ".gz" } else { "archive.warc.gz" }
+  } else if low.has_suffix(".wacz") {
+    let stem = if base.length() > 5 {
+      base[0:base.length() - 5].trim().to_owned()
+    } else {
+      ""
+    }
+    if stem.is_empty() || stem == "." || stem == ".." {
+      "archive.warc.gz"
+    } else {
+      stem + ".warc.gz"
+    }
+  } else if low.has_suffix(".gz") {
+    if base.length() > 3 { base } else { "archive.warc.gz" }
+  } else {
+    base + ".warc.gz"
+  }
+}
+
+///|
 #export_name("sampleWarcGzBytes")
 pub fn sample_warc_gz_bytes() -> Bytes {
   let raw = @warc.sample_archive_bytes()
@@ -134,7 +211,7 @@ pub fn sample_wacz_bytes() -> Bytes {
           recs,
           gz,
           warc_filename="sample-crawl-2026.warc.gz",
-          title="moon-warc v0.6.0 Sample WACZ",
+          title="moon-warc v0.6.1 Sample WACZ",
           main_page_url="https://example.org/index.html",
           main_page_date="2026-11-25T12:00:01Z",
         ) {
@@ -158,14 +235,97 @@ pub fn package_wacz_bytes(
   filename : String,
   title : String,
 ) -> Bytes {
+  last_pkg_error.val = ""
+  let clean_title = if title.trim().is_empty() {
+    "moon-warc WACZ 1.1.1"
+  } else {
+    title.trim().to_owned()
+  }
   if raw.length() >= 4 &&
     raw[0] == b'\x50' &&
     raw[1] == b'\x4b' &&
     raw[2] == b'\x03' &&
     raw[3] == b'\x04' {
-    match @warc.verify_wacz(raw) {
-      Ok(_) => return raw
-      Err(_) => return b""
+    let insp = match @warc.verify_wacz(raw) {
+      Ok(v) => v
+      Err(e) =>
+        return set_pkg_err(
+          "WACZ verify failed: " + Debug::to_repr(e).to_string(),
+        )
+    }
+    let archive = match @zip.ZipArchive::parse(raw) {
+      Ok(z) => z
+      Err(e) =>
+        return set_pkg_err(
+          "WACZ ZIP parse failed: " + Debug::to_repr(e).to_string(),
+        )
+    }
+    let combined = @buffer.Buffer()
+    let mut out_name = ""
+    let mut warc_count = 0
+    for apath in insp.archive_paths {
+      if !is_warc_archive_path(apath) {
+        continue
+      }
+      let part_raw = match archive.extract(apath) {
+        Ok(b) => b
+        Err(e) =>
+          return set_pkg_err(
+            "WACZ extract failed (" + apath + "): " + Debug::to_repr(e).to_string(),
+          )
+      }
+      let part_is_gz = part_raw.length() >= 2 &&
+        part_raw[0] == b'\x1f' &&
+        part_raw[1] == b'\x8b'
+      let part_gz = if part_is_gz {
+        part_raw
+      } else {
+        match @warc.parse_archive(part_raw) {
+          Ok(part_recs) => @warc.encode_archive_gz(part_recs, auto_digest=false)
+          Err(e) =>
+            return set_pkg_err(
+              "WACZ inner WARC parse failed (" +
+                apath +
+                "): " +
+                Debug::to_repr(e).to_string(),
+            )
+        }
+      }
+      combined.write_bytesview(part_gz[:])
+      if out_name.is_empty() {
+        let base = extract_safe_basename(apath)
+        if !base.is_empty() {
+          out_name = sanitize_web_warc_filename(base, true)
+        }
+      }
+      warc_count = warc_count + 1
+    }
+    if warc_count == 0 {
+      return set_pkg_err("WACZ contains no WARC archives")
+    }
+    if out_name.is_empty() {
+      out_name = sanitize_web_warc_filename(filename, true)
+    }
+    let gz_bytes = combined.to_bytes()
+    let gz_recs = match @warc.parse_archive_gz(gz_bytes) {
+      Ok(r) => r
+      Err(e) =>
+        return set_pkg_err(
+          "WACZ WARC.GZ parse failed: " + Debug::to_repr(e).to_string(),
+        )
+    }
+    match
+      @warc.package_wacz(
+        gz_recs,
+        gz_bytes,
+        warc_filename=out_name,
+        title=clean_title,
+      ) {
+      Ok(pkg) => return pkg.bytes
+      Err(e) =>
+        return set_pkg_err(
+          "WACZ package failed: " + Debug::to_repr(e).to_string(),
+        )
     }
   }
   let is_gz = raw.length() >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
@@ -173,26 +333,19 @@ pub fn package_wacz_bytes(
     raw
   } else {
     match @warc.parse_archive(raw) {
-      Ok(r) => @warc.encode_archive_gz(r)
-      Err(_) => return b""
+      Ok(r) => @warc.encode_archive_gz(r, auto_digest=false)
+      Err(e) =>
+        return set_pkg_err("WARC parse failed: " + Debug::to_repr(e).to_string())
     }
   }
   let gz_recs = match @warc.parse_archive_gz(gz_bytes) {
     Ok(r) => r
-    Err(_) => return b""
+    Err(e) =>
+      return set_pkg_err(
+        "WARC.GZ parse failed: " + Debug::to_repr(e).to_string(),
+      )
   }
-  let clean_name = if filename.trim().is_empty() {
-    "archive.warc.gz"
-  } else if filename.trim().has_suffix(".gz") {
-    filename.trim().to_owned()
-  } else {
-    filename.trim().to_owned() + ".gz"
-  }
-  let clean_title = if title.trim().is_empty() {
-    "moon-warc WACZ 1.1.1"
-  } else {
-    title.trim().to_owned()
-  }
+  let clean_name = sanitize_web_warc_filename(filename, true)
   match
     @warc.package_wacz(
       gz_recs,
@@ -201,7 +354,8 @@ pub fn package_wacz_bytes(
       title=clean_title,
     ) {
     Ok(pkg) => pkg.bytes
-    Err(_) => b""
+    Err(e) =>
+      set_pkg_err("WACZ package failed: " + Debug::to_repr(e).to_string())
   }
 }
 
@@ -229,8 +383,10 @@ pub fn inspect_archive_bytes(
   let mut wacz_dd = ""
   let mut wacz_pages = ""
   let mut wacz_range_verified = 0
-  let mut effective_fname = filename.trim().to_owned()
+  let effective_fname = filename.trim().to_owned()
   let mut records : Array[@codec.WarcRecord] = []
+  let wacz_cdxj_entries : Array[@cdxj.CdxjEntry] = []
+  let wacz_cdx11_lines : Array[String] = []
 
   if is_wacz {
     let insp = match @warc.verify_wacz(raw) {
@@ -242,35 +398,110 @@ pub fn inspect_archive_bytes(
     wacz_dd = insp.datapackage_digest_json
     wacz_pages = insp.pages_jsonl
     wacz_range_verified = insp.range_verified_records
-    format_str = "WebRecorder WACZ " + insp.wacz_version + " (PKWARE STORE)"
     let archive = match @zip.ZipArchive::parse(raw) {
       Ok(z) => z
       Err(e) =>
         return error_json("WACZ ZIP parse failed: " + Debug::to_repr(e).to_string())
     }
-    let primary_path = insp.archive_paths[0]
-    let inner_bytes = match archive.extract(primary_path) {
-      Ok(b) => b
-      Err(e) =>
-        return error_json("WACZ extract failed: " + Debug::to_repr(e).to_string())
-    }
-    is_gz = inner_bytes.length() >= 2 &&
-      inner_bytes[0] == b'\x1f' &&
-      inner_bytes[1] == b'\x8b'
-    effective_fname = primary_path
-    records = if is_gz {
-      match @warc.parse_archive_gz(inner_bytes) {
-        Ok(r) => r
-        Err(e) =>
-          return error_json("WACZ inner WARC.GZ failed: " + Debug::to_repr(e).to_string())
+    let mut has_store = false
+    let mut has_deflate = false
+    let mut has_other_zip = false
+    for entry in archive.entries() {
+      if entry.name.has_suffix("/") {
+        continue
       }
+      if entry.compression_method == 0 {
+        has_store = true
+      } else if entry.compression_method == 8 {
+        has_deflate = true
+      } else {
+        has_other_zip = true
+      }
+    }
+    let zip_mode = if has_other_zip || (has_store && has_deflate) {
+      "MIXED"
+    } else if has_deflate {
+      "DEFLATE"
     } else {
-      match @warc.parse_archive(inner_bytes) {
-        Ok(r) => r
-        Err(e) =>
-          return error_json("WACZ inner WARC failed: " + Debug::to_repr(e).to_string())
+      "PKWARE STORE"
+    }
+    format_str = "WebRecorder WACZ " + insp.wacz_version + " (" + zip_mode + ")"
+    let warc_paths : Array[String] = []
+    for apath in insp.archive_paths {
+      if is_warc_archive_path(apath) {
+        warc_paths.push(apath)
       }
     }
+    if warc_paths.is_empty() {
+      return error_json("WACZ contains no WARC archives")
+    }
+    let mut any_gz = false
+    let mut all_gz = true
+    for apath in warc_paths {
+      let inner_bytes = match archive.extract(apath) {
+        Ok(b) => b
+        Err(e) =>
+          return error_json(
+            "WACZ extract failed (" + apath + "): " + Debug::to_repr(e).to_string(),
+          )
+      }
+      let part_is_gz = inner_bytes.length() >= 2 &&
+        inner_bytes[0] == b'\x1f' &&
+        inner_bytes[1] == b'\x8b'
+      if part_is_gz {
+        any_gz = true
+      } else {
+        all_gz = false
+      }
+      let part_recs = if part_is_gz {
+        match @warc.parse_archive_gz(inner_bytes) {
+          Ok(r) => r
+          Err(e) =>
+            return error_json(
+              "WACZ inner WARC.GZ failed (" +
+                apath +
+                "): " +
+                Debug::to_repr(e).to_string(),
+            )
+        }
+      } else {
+        match @warc.parse_archive(inner_bytes) {
+          Ok(r) => r
+          Err(e) =>
+            return error_json(
+              "WACZ inner WARC failed (" +
+                apath +
+                "): " +
+                Debug::to_repr(e).to_string(),
+            )
+        }
+      }
+      let bare_raw = extract_safe_basename(apath)
+      let bare_name = if bare_raw.is_empty() {
+        if part_is_gz { "archive.warc.gz" } else { "archive.warc" }
+      } else {
+        bare_raw
+      }
+      for rec in part_recs {
+        records.push(rec)
+        match @cdxj.from_record(rec, filename=bare_name) {
+          Some(entry) => wacz_cdxj_entries.push(entry)
+          None => ()
+        }
+      }
+      let part_cdx11 = @warc.export_cdx11(
+        part_recs,
+        filename=bare_name,
+        include_header=false,
+      )
+      for lv in part_cdx11.split("\n") {
+        let line = lv.trim().to_owned()
+        if !line.is_empty() {
+          wacz_cdx11_lines.push(line)
+        }
+      }
+    }
+    is_gz = any_gz && all_gz
   } else {
     records = if is_gz {
       match @warc.parse_archive_gz(raw) {
@@ -285,17 +516,24 @@ pub fn inspect_archive_bytes(
           return error_json("WARC parse failed: " + Debug::to_repr(e).to_string())
       }
     }
-    let gz_for_wacz = if is_gz { raw } else { @warc.encode_archive_gz(records) }
+    let gz_for_wacz = if is_gz {
+      raw
+    } else {
+      @warc.encode_archive_gz(records, auto_digest=false)
+    }
     let gz_recs_for_wacz = if is_gz {
       records
     } else {
-      @warc.parse_archive_gz(gz_for_wacz).unwrap_or(records)
+      match @warc.parse_archive_gz(gz_for_wacz) {
+        Ok(r) => r
+        Err(e) =>
+          return error_json(
+            "WARC.GZ re-parse for WACZ preview failed: " +
+              Debug::to_repr(e).to_string(),
+          )
+      }
     }
-    let fname_hint = if effective_fname.is_empty() {
-      "archive.warc.gz"
-    } else {
-      effective_fname
-    }
+    let fname_hint = sanitize_web_warc_filename(effective_fname, true)
     match
       @warc.package_wacz(
         gz_recs_for_wacz,
@@ -312,14 +550,24 @@ pub fn inspect_archive_bytes(
     }
   }
 
-  let fname = if effective_fname.is_empty() {
-    if is_gz { "archive.warc.gz" } else { "archive.warc" }
-  } else {
-    effective_fname
-  }
+  let fname = sanitize_web_warc_filename(effective_fname, is_gz)
   let report = @warc.validate_archive(records)
   let revisits = @warc.resolve_revisits(records)
-  let index = @warc.build_cdxj_index(records, filename=fname)
+  let index = if is_wacz {
+    @cdxj.CdxjIndex::from_entries(wacz_cdxj_entries)
+  } else {
+    @warc.build_cdxj_index(records, filename=fname)
+  }
+  let cdx11_str = if is_wacz {
+    wacz_cdx11_lines.sort_by(fn(a, b) { a.lexical_compare(b) })
+    if wacz_cdx11_lines.is_empty() {
+      " CDX N b a m s k r M S V g"
+    } else {
+      " CDX N b a m s k r M S V g\n" + wacz_cdx11_lines.join("\n")
+    }
+  } else {
+    @warc.export_cdx11(records, filename=fname)
+  }
 
   let diags_arr : Array[Json] = []
   for d in report.diagnostics {
@@ -438,7 +686,7 @@ pub fn inspect_archive_bytes(
   out["revisits"] = Json::array(rev_arr)
   out["cdxj_entries"] = Json::array(cdxj_arr)
   out["cdxj_text"] = Json::string(index.format_all())
-  out["cdx11"] = Json::string(@warc.export_cdx11(records, filename=fname))
+  out["cdx11"] = Json::string(cdx11_str)
   out["jsonl"] = Json::string(@warc.export_jsonl(records))
 
   let cu = closest_url.trim().to_owned()
@@ -529,7 +777,28 @@ def main() -> int:
         wrapped = (
             "(function(globalScope){\n"
             + body
-            + f"\nconst api = {api_obj};\n"
+            + "\nfunction normalizeBytes(input, fnName) {\n"
+            "  if (input instanceof Uint8Array) { return input; }\n"
+            "  if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') {\n"
+            "    return new Uint8Array(input);\n"
+            "  }\n"
+            "  if (ArrayBuffer.isView(input)) {\n"
+            "    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);\n"
+            "  }\n"
+            "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n"
+            "}\n"
+            + f"const rawApi = {api_obj};\n"
+            "const api = Object.assign({}, rawApi);\n"
+            "if (typeof rawApi.inspectArchiveBytes === 'function') {\n"
+            "  api.inspectArchiveBytes = function(raw, filename, surtPrefix, closestUrl, closestTs) {\n"
+            "    return rawApi.inspectArchiveBytes(normalizeBytes(raw, 'inspectArchiveBytes'), filename, surtPrefix, closestUrl, closestTs);\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.packageWaczBytes === 'function') {\n"
+            "  api.packageWaczBytes = function(raw, filename, title) {\n"
+            "    return rawApi.packageWaczBytes(normalizeBytes(raw, 'packageWaczBytes'), filename, title);\n"
+            "  };\n"
+            "}\n"
             "if (typeof module !== 'undefined' && module.exports) { module.exports = api; }\n"
             "if (globalScope) { globalScope.MoonWarcWeb = api; }\n"
             "})(typeof window !== 'undefined' ? window : globalThis);\n"
@@ -541,26 +810,157 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(wrapped, encoding="utf-8")
 
-    # Smoke test under Node.js (zero-copy Uint8Array + subarray + binary .wacz + legacy Hex)
+    # Smoke test under Node.js (zero-copy Uint8Array + subarray + ArrayBuffer + WACZ + large header + Hex)
     node_script = (
-        f"const api = require({json.dumps(str(out_path))});"
-        "const gzU8 = api.sampleWarcGzBytes();"
-        "if (!(gzU8 instanceof Uint8Array) || gzU8.length === 0) { console.error('expected Uint8Array'); process.exit(1); }"
-        "const padded = new Uint8Array(gzU8.length + 10); padded.set(gzU8, 5);"
-        "const subView = padded.subarray(5, 5 + gzU8.length);"
-        "const res = JSON.parse(api.inspectArchiveBytes(subView, 'sample.warc.gz', 'org,example)', 'https://example.org/index.html', '20261125121000'));"
-        "if (!res.ok || res.record_count !== 6 || !res.valid || !res.is_gz || res.closest_hit.warc_type !== 'revisit') {"
-        "  console.error(res); process.exit(1);"
-        "}"
-        "const waczU8 = api.packageWaczBytes(gzU8, 'sample.warc.gz', 'Node Zero-Copy WACZ');"
-        "if (!(waczU8 instanceof Uint8Array) || waczU8[0] !== 0x50 || waczU8[1] !== 0x4b) { console.error('bad wacz'); process.exit(1); }"
-        "const wres = JSON.parse(api.inspectArchiveBytes(waczU8, 'sample.wacz', 'org,example)', 'https://example.org/index.html', '20261125121000'));"
-        "if (!wres.ok || !wres.is_wacz || wres.wacz_range_verified !== 3 || wres.record_count !== 6) {"
-        "  console.error(wres); process.exit(1);"
-        "}"
-        "const hexRes = JSON.parse(api.inspectArchiveHex(api.sampleWarcGzHex(), 'sample.warc.gz', '', '', ''));"
-        "if (!hexRes.ok || hexRes.record_count !== 6) { console.error(hexRes); process.exit(1); }"
-        "console.log('WEB_BUNDLE_OK', res.version, res.format, res.record_count, 'cdxj=' + res.cdxj_total, 'wacz_bytes=' + waczU8.length, 'range_verified=' + wres.wacz_range_verified);"
+        f"const outPath = {json.dumps(str(out_path))};\n"
+        + r"""
+const api = require(outPath);
+const gzU8 = api.sampleWarcGzBytes();
+if (!(gzU8 instanceof Uint8Array) || gzU8.length === 0) {
+  console.error('expected Uint8Array');
+  process.exit(1);
+}
+const padded = new Uint8Array(gzU8.length + 10);
+padded.set(gzU8, 5);
+const subView = padded.subarray(5, 5 + gzU8.length);
+const res = JSON.parse(
+  api.inspectArchiveBytes(subView, 'sample.warc.gz', 'org,example)', 'https://example.org/index.html', '20261125121000')
+);
+if (!res.ok || res.record_count !== 6 || !res.valid || !res.is_gz || res.closest_hit.warc_type !== 'revisit') {
+  console.error(res);
+  process.exit(1);
+}
+const waczU8 = api.packageWaczBytes(gzU8, 'sample.warc.gz', 'Node Zero-Copy WACZ');
+if (!(waczU8 instanceof Uint8Array) || waczU8[0] !== 0x50 || waczU8[1] !== 0x4b) {
+  console.error('bad wacz', api.lastPackageError());
+  process.exit(1);
+}
+const wres = JSON.parse(
+  api.inspectArchiveBytes(waczU8, 'sample.wacz', 'org,example)', 'https://example.org/index.html', '20261125121000')
+);
+if (!wres.ok || !wres.is_wacz || wres.wacz_range_verified !== 3 || wres.record_count !== 6) {
+  console.error(wres);
+  process.exit(1);
+}
+const hexRes = JSON.parse(api.inspectArchiveHex(api.sampleWarcGzHex(), 'sample.warc.gz', '', '', ''));
+if (!hexRes.ok || hexRes.record_count !== 6) {
+  console.error(hexRes);
+  process.exit(1);
+}
+
+// 1) ArrayBuffer input succeeds and returns valid record_count === 6
+const ab = gzU8.buffer.slice(gzU8.byteOffset, gzU8.byteOffset + gzU8.byteLength);
+const abRes = JSON.parse(api.inspectArchiveBytes(ab, 'sample.warc.gz', '', '', ''));
+if (!abRes.ok || abRes.record_count !== 6 || !abRes.valid) {
+  console.error('ArrayBuffer inspect failed', abRes);
+  process.exit(1);
+}
+
+// 2) Invalid input throws TypeError
+for (const bad of ['not-bytes', [1, 2, 3]]) {
+  let threwInspect = false;
+  try { api.inspectArchiveBytes(bad, 'bad.warc', '', '', ''); }
+  catch (e) { threwInspect = e instanceof TypeError; }
+  if (!threwInspect) {
+    console.error('expected TypeError in inspectArchiveBytes for', bad);
+    process.exit(1);
+  }
+  let threwPkg = false;
+  try { api.packageWaczBytes(bad, 'bad.warc', 'Bad'); }
+  catch (e) { threwPkg = e instanceof TypeError; }
+  if (!threwPkg) {
+    console.error('expected TypeError in packageWaczBytes for', bad);
+    process.exit(1);
+  }
+}
+
+// 3) Traversal filename sanitized to archive/archive.warc.gz; invalid bytes yield empty Uint8Array + lastPackageError
+const travWacz = api.packageWaczBytes(gzU8, '../', 'Traversal Safe');
+if (!(travWacz instanceof Uint8Array) || travWacz.length === 0) {
+  console.error('traversal packageWaczBytes failed', api.lastPackageError());
+  process.exit(1);
+}
+const travRes = JSON.parse(api.inspectArchiveBytes(travWacz, '../', '', '', ''));
+const travDp = JSON.parse(travRes.wacz_datapackage || '{}');
+const hasSafeArchivePath =
+  Array.isArray(travDp.resources) && travDp.resources.some((r) => r.path === 'archive/archive.warc.gz');
+if (!travRes.ok || !travRes.is_wacz || !hasSafeArchivePath) {
+  console.error('expected archive/archive.warc.gz in datapackage.json', travRes);
+  process.exit(1);
+}
+const badPkg = api.packageWaczBytes(new Uint8Array([1, 2, 3, 4]), 'broken.warc', 'Broken');
+const pkgErr = api.lastPackageError();
+if (!(badPkg instanceof Uint8Array) || badPkg.length !== 0 || typeof pkgErr !== 'string' || pkgErr.length === 0) {
+  console.error('expected empty Uint8Array + non-empty lastPackageError', badPkg.length, pkgErr);
+  process.exit(1);
+}
+
+// 4) Repackaging sampleWaczBytes honors custom title and returns a distinct buffer
+const sampleWacz = api.sampleWaczBytes();
+if (!(sampleWacz instanceof Uint8Array) || sampleWacz.length === 0) {
+  console.error('sampleWaczBytes failed');
+  process.exit(1);
+}
+const customWacz = api.packageWaczBytes(sampleWacz, 'sample.wacz', 'Custom Title');
+if (!(customWacz instanceof Uint8Array) || customWacz.length === 0 || customWacz === sampleWacz) {
+  console.error('repackage sampleWacz failed', api.lastPackageError());
+  process.exit(1);
+}
+const customRes = JSON.parse(api.inspectArchiveBytes(customWacz, 'sample.wacz', '', '', ''));
+const customDp = JSON.parse(customRes.wacz_datapackage || '{}');
+if (!customRes.ok || !customRes.is_wacz || customDp.title !== 'Custom Title') {
+  console.error('repackage custom title mismatch', customRes);
+  process.exit(1);
+}
+
+// 5) Inspected WACZ CDXJ lines do NOT contain "archive/" in the "filename" JSON field
+if (!Array.isArray(wres.cdxj_entries) || wres.cdxj_entries.length === 0) {
+  console.error('expected non-empty WACZ cdxj_entries');
+  process.exit(1);
+}
+for (const entry of wres.cdxj_entries) {
+  const sp1 = entry.line.indexOf(' ');
+  const sp2 = entry.line.indexOf(' ', sp1 + 1);
+  const meta = JSON.parse(entry.line.slice(sp2 + 1));
+  if (!meta.filename || meta.filename.includes('archive/') || meta.filename.includes('/')) {
+    console.error('WACZ CDXJ filename must not contain archive/ prefix:', entry.line);
+    process.exit(1);
+  }
+}
+
+// 6) Uncompressed WARC with ~65,400-byte header inspects & packages cleanly via auto_digest=false
+const bigBody = 'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\nhello';
+const bigWarcStr =
+  'WARC/1.1\r\n' +
+  'WARC-Type: response\r\n' +
+  'WARC-Record-ID: <urn:uuid:11111111-2222-3333-4444-555555555555>\r\n' +
+  'WARC-Date: 2026-11-25T12:00:00Z\r\n' +
+  'WARC-Target-URI: https://example.org/big-header\r\n' +
+  'Content-Type: application/http; msgtype=response\r\n' +
+  'X-Big-Pad: ' + 'x'.repeat(65180) + '\r\n' +
+  'Content-Length: ' + bigBody.length + '\r\n' +
+  '\r\n' +
+  bigBody +
+  '\r\n\r\n';
+const bigWarcBytes = new TextEncoder().encode(bigWarcStr);
+const bigInsp = JSON.parse(api.inspectArchiveBytes(bigWarcBytes, 'big-hdr.warc', '', '', ''));
+if (!bigInsp.ok || bigInsp.record_count !== 1 || bigInsp.is_gz || !bigInsp.wacz_datapackage) {
+  console.error('large-header WARC inspect failed', bigInsp);
+  process.exit(1);
+}
+const bigWacz = api.packageWaczBytes(bigWarcBytes, 'big-hdr.warc', 'Big Header WACZ');
+if (!(bigWacz instanceof Uint8Array) || bigWacz.length === 0) {
+  console.error('large-header WARC package failed', api.lastPackageError());
+  process.exit(1);
+}
+const bigWaczInsp = JSON.parse(api.inspectArchiveBytes(bigWacz, 'big-hdr.wacz', '', '', ''));
+if (!bigWaczInsp.ok || !bigWaczInsp.is_wacz || bigWaczInsp.record_count !== 1) {
+  console.error('large-header WACZ inspect failed', bigWaczInsp);
+  process.exit(1);
+}
+
+console.log('WEB_BUNDLE_OK', res.version, res.format, res.record_count, 'cdxj=' + res.cdxj_total, 'wacz_bytes=' + waczU8.length, 'range_verified=' + wres.wacz_range_verified);
+"""
     )
     node_proc = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, check=False)
     print(node_proc.stdout.strip())

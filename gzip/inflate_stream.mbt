@@ -195,17 +195,17 @@ fn InflateStream::fail(
 }
 
 ///|
-fn InflateStream::try_decode_huffman(
+/// Non-destructively peeks the next Huffman symbol and its bit length `(sym, bit_len)`
+/// across both the fast prefix table and the 10..15-bit slow path without mutating `bit_buf`.
+fn InflateStream::try_peek_huffman(
   self : InflateStream,
   table : HuffmanTable,
-) -> Result[Int32, GzipError]? {
+) -> Result[(Int32, Int32), GzipError]? {
   let entry = table.fast[(self.bit_buf & table.fast_mask.to_uint64()).to_int()]
   if entry != 0 {
     let len = entry >> 16
     if self.bit_cnt >= len {
-      self.bit_buf = self.bit_buf >> len
-      self.bit_cnt = self.bit_cnt - len
-      return Some(Ok(entry & 0xffff))
+      return Some(Ok((entry & 0xffff, len)))
     }
     return None
   }
@@ -222,15 +222,29 @@ fn InflateStream::try_decode_huffman(
     code = code | bit
     let count = table.counts[len]
     if code - count < first {
-      self.bit_buf = self.bit_buf >> len
-      self.bit_cnt = self.bit_cnt - len
-      return Some(Ok(table.symbols[index + (code - first)]))
+      return Some(Ok((table.symbols[index + (code - first)], len)))
     }
     index = index + count
     first = (first + count) << 1
     code = code << 1
   }
   Some(Err(InvalidDeflateStream("invalid Huffman code in DEFLATE stream")))
+}
+
+///|
+fn InflateStream::try_decode_huffman(
+  self : InflateStream,
+  table : HuffmanTable,
+) -> Result[Int32, GzipError]? {
+  match self.try_peek_huffman(table) {
+    None => None
+    Some(Err(e)) => Some(Err(e))
+    Some(Ok((sym, len))) => {
+      self.bit_buf = self.bit_buf >> len
+      self.bit_cnt = self.bit_cnt - len
+      Some(Ok(sym))
+    }
+  }
 }
 
 ///|
@@ -772,26 +786,35 @@ pub fn InflateStream::step(
           self.bit_cnt = self.bit_cnt + 8
           in_pos = in_pos + 1
         }
-        // Check output space before consuming a literal; note EOB (256) needs 0 output space!
-        let peek_entry = lit_fast[(self.bit_buf & lit_mask).to_int()]
+        // Check output space before consuming a literal; EOB (256) of ANY length (1..15 bits) needs 0 output space!
         if out_pos >= dst_end {
-          // Only allow EOB (256) when output buffer is full
-          if peek_entry != 0 &&
-            (peek_entry & 0xffff) == 256 &&
-            self.bit_cnt >= peek_entry >> 16 {
-            let clen = peek_entry >> 16
-            self.bit_buf = self.bit_buf >> clen
-            self.bit_cnt = self.bit_cnt - clen
-            if self.is_final {
-              return self.finish_stream(in_pos, out_pos - dst_off)
+          match self.try_peek_huffman(lit_tbl) {
+            Some(Ok((256, clen))) => {
+              self.bit_buf = self.bit_buf >> clen
+              self.bit_cnt = self.bit_cnt - clen
+              if self.is_final {
+                return self.finish_stream(in_pos, out_pos - dst_off)
+              }
+              self.phase = BlockHeader
+              continue
             }
-            self.phase = BlockHeader
-            continue
-          }
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: OutputFull,
+            Some(Err(e)) => return self.fail(e, in_pos, out_pos - dst_off)
+            None =>
+              if out_pos == dst_off {
+                return { consumed: in_pos, produced: 0, status: NeedMoreInput, }
+              } else {
+                return {
+                  consumed: in_pos,
+                  produced: out_pos - dst_off,
+                  status: OutputFull,
+                }
+              }
+            Some(Ok(_)) =>
+              return {
+                consumed: in_pos,
+                produced: out_pos - dst_off,
+                status: OutputFull,
+              }
           }
         }
         match self.try_decode_huffman(lit_tbl) {

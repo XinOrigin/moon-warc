@@ -52,6 +52,7 @@ pub struct GzipMemberStream {
   priv mut hcrc_got : Int32
   priv trailer_buf : FixedArray[Byte]
   priv mut trailer_got : Int32
+  priv mut base_offset : Int64
   priv mut stream_offset : Int64
   priv mut member_start_offset : Int64
   priv mut member_compressed_bytes : Int64
@@ -83,6 +84,7 @@ pub fn GzipMemberStream::new(
     hcrc_got: 0,
     trailer_buf: FixedArray::make(8, b'\x00'),
     trailer_got: 0,
+    base_offset,
     stream_offset: base_offset,
     member_start_offset: base_offset,
     member_compressed_bytes: 0L,
@@ -103,7 +105,7 @@ pub fn GzipMemberStream::is_idle(self : GzipMemberStream) -> Bool {
 /// Returns the cumulative number of compressed input bytes consumed across all completed
 /// and in-progress members since `base_offset`.
 pub fn GzipMemberStream::bytes_consumed(self : GzipMemberStream) -> Int64 {
-  self.stream_offset
+  self.stream_offset - self.base_offset
 }
 
 ///|
@@ -136,6 +138,7 @@ pub fn GzipMemberStream::reset(
   self.extra_rem = 0
   self.hcrc_got = 0
   self.trailer_got = 0
+  self.base_offset = base_offset
   self.stream_offset = base_offset
   self.member_start_offset = base_offset
   self.member_compressed_bytes = 0L
@@ -301,6 +304,10 @@ pub fn GzipMemberStream::step(
       HeaderFixed => {
         while self.hdr_got < 10 {
           if in_pos >= src_len {
+            match self.check_comp_limit(in_pos, out_pos - dst_off) {
+              Some(s) => return s
+              None => ()
+            }
             return {
               consumed: in_pos,
               produced: out_pos - dst_off,
@@ -351,6 +358,10 @@ pub fn GzipMemberStream::step(
       HeaderXlen => {
         while self.xlen_got < 2 {
           if in_pos >= src_len {
+            match self.check_comp_limit(in_pos, out_pos - dst_off) {
+              Some(s) => return s
+              None => ()
+            }
             return {
               consumed: in_pos,
               produced: out_pos - dst_off,
@@ -472,6 +483,10 @@ pub fn GzipMemberStream::step(
       HeaderCrc16 => {
         while self.hcrc_got < 2 {
           if in_pos >= src_len {
+            match self.check_comp_limit(in_pos, out_pos - dst_off) {
+              Some(s) => return s
+              None => ()
+            }
             return {
               consumed: in_pos,
               produced: out_pos - dst_off,
@@ -502,8 +517,21 @@ pub fn GzipMemberStream::step(
         self.start_deflate()
       }
       Deflate => {
+        match self.check_comp_limit(in_pos, out_pos - dst_off) {
+          Some(s) => return s
+          None => ()
+        }
+        let mut step_end = src_len
+        if self.max_compressed_bytes >= 0L {
+          let rem = self.max_compressed_bytes - self.member_compressed_bytes
+          let allowed = rem + 1L
+          let avail = (src_len - in_pos).to_int64()
+          if allowed < avail {
+            step_end = in_pos + allowed.to_int()
+          }
+        }
         let res = self.inflate.step(
-          src[in_pos:src_len],
+          src[in_pos:step_end],
           dst,
           out_pos,
           dst_end - out_pos,
@@ -518,19 +546,18 @@ pub fn GzipMemberStream::step(
           self.member_out_bytes = self.member_out_bytes +
             res.produced.to_int64()
         }
+        match self.check_comp_limit(in_pos, out_pos - dst_off) {
+          Some(s) => return s
+          None => ()
+        }
         match res.status {
           Failed(e) => return self.fail(e, in_pos, out_pos - dst_off)
-          NeedMoreInput => {
-            match self.check_comp_limit(in_pos, out_pos - dst_off) {
-              Some(s) => return s
-              None => ()
-            }
+          NeedMoreInput =>
             return {
               consumed: in_pos,
               produced: out_pos - dst_off,
               status: NeedMoreInput,
             }
-          }
           OutputFull =>
             return {
               consumed: in_pos,
@@ -569,8 +596,16 @@ pub fn GzipMemberStream::step(
               self.member_compressed_bytes = self.member_compressed_bytes + 1L
               self.trailer_buf[self.trailer_got] = b
               self.trailer_got = self.trailer_got + 1
+              match self.check_comp_limit(in_pos, out_pos - dst_off) {
+                Some(s) => return s
+                None => ()
+              }
             }
           }
+        }
+        match self.check_comp_limit(in_pos, out_pos - dst_off) {
+          Some(s) => return s
+          None => ()
         }
         let expected_crc = read_u32_le_fixed(self.trailer_buf, 0)
         let expected_isize = read_u32_le_fixed(self.trailer_buf, 4)
@@ -598,8 +633,10 @@ pub fn GzipMemberStream::step(
         }
         let member_offset = self.member_start_offset
         let member_len = self.member_compressed_bytes
-        // Advance cleanly to Idle for the next member (if any trailing bytes remain in inflate, wait: impossible because 8B trailer > max 7B prefetched!)
         self.phase = Idle
+        self.member_start_offset = self.stream_offset
+        self.member_compressed_bytes = 0L
+        self.member_out_bytes = 0L
         return {
           consumed: in_pos,
           produced: out_pos - dst_off,

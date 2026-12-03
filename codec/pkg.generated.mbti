@@ -64,8 +64,6 @@ pub(all) struct ReaderLimits {
 }
 pub fn ReaderLimits::default() -> Self
 
-type ReaderState
-
 pub struct WarcGzReader {
   // private fields
 }

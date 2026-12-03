@@ -35,7 +35,7 @@ pub(all) struct WarcRecord {
 }
 
 ///|
-enum ReaderState {
+priv enum ReaderState {
   SeekHeader
   ReadPayload(@header.WarcHeader, Int32, Int64, Int64)
   ReadTrailingCrlf(@header.WarcHeader, Bytes, Int64, Int64)
@@ -551,38 +551,40 @@ pub fn parse_all(
 }
 
 ///|
-fn max_member_output_for_limits(limits : ReaderLimits) -> Int32 {
+fn max_member_output_i64_for_limits(limits : ReaderLimits) -> Int64 {
   if limits.max_header_bytes >= 0 && limits.max_payload_bytes >= 0 {
-    let sum = limits.max_header_bytes.to_int64() +
-      limits.max_payload_bytes.to_int64() +
-      1024L
-    if sum > 2147483647L {
-      2147483647
-    } else {
-      sum.to_int()
-    }
+    limits.max_header_bytes.to_int64() +
+    limits.max_payload_bytes.to_int64() +
+    1024L
   } else {
-    67108864
+    -1L
   }
 }
 
 ///|
-fn max_compressed_member_for_limits(limits : ReaderLimits) -> Int32 {
+fn max_member_output_for_limits(limits : ReaderLimits) -> Int32 {
+  let cap = max_member_output_i64_for_limits(limits)
+  if cap < 0L {
+    -1
+  } else if cap > 2147483647L {
+    2147483647
+  } else {
+    cap.to_int()
+  }
+}
+
+///|
+fn max_compressed_member_for_limits(limits : ReaderLimits) -> Int64 {
   if limits.max_header_bytes >= 0 && limits.max_payload_bytes >= 0 {
-    let max_out = max_member_output_for_limits(limits).to_int64()
+    let max_out = max_member_output_i64_for_limits(limits)
     let hdr_slack = if limits.max_header_bytes > 4096 {
       limits.max_header_bytes.to_int64()
     } else {
       4096L
     }
-    let cap = max_out + max_out / 1024L + hdr_slack
-    if cap > 2147483647L {
-      2147483647
-    } else {
-      cap.to_int()
-    }
+    max_out + max_out / 1024L + hdr_slack
   } else {
-    -1
+    -1L
   }
 }
 
@@ -669,8 +671,8 @@ pub struct WarcGzReader {
 pub fn WarcGzReader::new(
   limits~ : ReaderLimits = ReaderLimits::default(),
 ) -> WarcGzReader {
-  let max_out = max_member_output_for_limits(limits).to_int64()
-  let max_comp = max_compressed_member_for_limits(limits).to_int64()
+  let max_out = max_member_output_i64_for_limits(limits)
+  let max_comp = max_compressed_member_for_limits(limits)
   {
     gz: @gzip.GzipMemberStream::new(
       base_offset=0L,
@@ -791,6 +793,23 @@ pub fn WarcGzReader::next_record(
       self.scratch_out.length(),
     )
     self.consume_input(step.consumed)
+    match step.status {
+      Failed(e) => {
+        self.member_staging = []
+        let err = match e {
+          @gzip.LimitExceeded(msg) =>
+            if msg.contains("compressed member limit") {
+              LimitExceeded(msg)
+            } else {
+              GzipError(e)
+            }
+          _ => GzipError(e)
+        }
+        self.sticky_err = Some(err)
+        return Err(err)
+      }
+      _ => ()
+    }
     if step.produced > 0 {
       let plain_chunk = self.scratch_out.unsafe_reinterpret_as_bytes()[0:step.produced]
       self.member_reader.feed(plain_chunk)
@@ -807,20 +826,7 @@ pub fn WarcGzReader::next_record(
       }
     }
     match step.status {
-      Failed(e) => {
-        self.member_staging = []
-        let err = match e {
-          @gzip.LimitExceeded(msg) =>
-            if msg.contains("compressed member limit") {
-              LimitExceeded(msg)
-            } else {
-              GzipError(e)
-            }
-          _ => GzipError(e)
-        }
-        self.sticky_err = Some(err)
-        return Err(err)
-      }
+      Failed(_) => ()
       OutputFull => self.gz_output_full = true
       NeedMoreInput => {
         self.gz_output_full = false

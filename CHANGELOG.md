@@ -5,6 +5,19 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-04
+
+### Security
+
+- **Security Hardening (4 P0)**: Eliminated DOM XSS (`innerHTML` -> DOM nodes + `BigInt` offset/range rendering) in `docs/index.html`; rejected duplicate ZIP entry names in `zip/zip.mbt`; rejected ZIP/WACZ path traversal and unlisted smuggled ZIP entries in `zip/zip.mbt` and `pipeline/wacz.mbt`.
+
+### Fixed & Hardened
+
+- **Streaming Gzip & Codec Hardening (`P1-01`..`P1-04`, `P2-02`, `P3-01`)**: Strict `max_compressed_bytes` enforcement across header/Stored/Deflate/trailer states; 10..15-bit dynamic Huffman EOB handling at zero-remaining output; prioritized Gzip CRC-32/ISIZE errors ahead of inner WARC header parsing; preserved negative unlimited `ReaderLimits`; fixed `bytes_consumed()` relative to `base_offset` and `MemberEnd -> Idle` reset; hid internal `ReaderState` (`priv`).
+- **ZIP & WACZ 1.1.1 Strictness (`P1-05`..`P1-12`)**: LFH/CDFH cross-verification, encrypted entry rejection, accurate LFH `extra_field_length` handling, strict EOCD/ZIP64 single-disk & sentinel checks, `STORE` output-limit & `DEFLATE` trailing-byte checks, and `mod_date` low-16-bit clamp; mandatory `pages/pages.jsonl` & `.cdx`/`.cdxj`/`.cdx.gz` validation, Range verification for both `STORE` & `DEFLATE` archives, strict JSON Number integer parsing, safe `index_filename` sanitization, and UTF-16-safe HTML entity decoding.
+- **Offline Web Workbench & JS FFI (`P1-13`..`P1-15`, `P2-08`, `P2-09`)**: Multi-WARC `.wacz` inspection and accurate `STORE`/`DEFLATE`/`MIXED` detection; bare CDXJ/CDX-11 filenames without `archive/` leak; `auto_digest=false` export & visible `lastPackageError()` reporting; UMD `Uint8Array`/`ArrayBuffer`/`ArrayBufferView` normalization with `TypeError` guard.
+- **Oracle & Documentation Sync (`P2-10`, `P3-03`)**: Fixed `scripts/verify_oracle.py` to pass `.warc.gz`-parsed records matching `mbt_gz_wire` into `build_wacz_manifests` (with Python `gzip.decompress` Range verification) and synchronized `v0.6.1` version, 13-package, and 7-benchmark documentation across `README.mbt.md`, `README.md`, `AI_USAGE.md`, `PROJECT_PROPOSAL.md`, and `docs/`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

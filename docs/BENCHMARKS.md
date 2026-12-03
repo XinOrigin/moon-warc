@@ -1,11 +1,11 @@
-# Multi-Target Throughput & External Baseline Benchmarks (`v0.5.0`)
+# Multi-Target Throughput & External Baseline Benchmarks (`v0.6.1`)
 
 This report records measured end-to-end throughput across all four MoonBit compilation targets (`native`, `js`, `wasm-gc`, `wasm`), native `moon bench --release` microbenchmarks, Dynamic Huffman compression ratio vs CPython `zlib`, and an honest MoonBit ecosystem feature comparison.
 
 ## Environment & Toolchain
 
 - **Cloud CI Runner (Primary `v0.5.0` Unthrottled Linux Baseline)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, `Node.js v22.20.0`, `Python 3.12.3`.
-- **Local Cross-Check**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (pass **200/200** tests across all 4 targets & **5/5** `moon bench`).
+- **Local Cross-Check (`v0.6.1` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**13 packages**, **239** tests across all 4 targets & **7/7** `moon bench` in `moon_warc_bench_test.mbt`).
 - **Harness**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (`--release`, warm min-of-3 measurement eliminating cold start latency, comparing `0`-iter spawn/build baseline vs `150`-iter full workload) and native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`).
 
 ## Workload Definition (`92.37 MiB` Verified Pipeline)
@@ -29,9 +29,9 @@ Total uncompressed/verified stream data processed per target run: **`92.37 MiB`*
 | **`moon-warc js`** (Pure MoonBit -> JS) | `2.217 s` | `0.106 s` | `2.111 s` | `92.37 MiB` | **`41.67 MiB/s`** | **`43.76 MiB/s`** | Runs natively in browsers / Node `v22` |
 | **`moon-warc wasm`** (Pure MoonBit -> Wasm32) | `2.969 s` | `0.059 s` | `2.910 s` | `92.37 MiB` | **`31.11 MiB/s`** | **`31.74 MiB/s`** | Portable linear-memory Wasm |
 
-## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, CNB `16C32G`)
+## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, 7 Total Cases)
 
-Measured directly from [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) over `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members):
+[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **7** `@bench.T` microbenchmarks over `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members). The first 5 rows show the `v0.5.0` CNB `16C32G` baseline measurements; the 2 additional `v0.6.0+` streaming and binary WACZ benchmarks are listed below:
 
 | Benchmark Case | Mean ± σ | Range (Min … Max) | Sample Size |
 | --- | ---: | ---: | ---: |
@@ -40,6 +40,8 @@ Measured directly from [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt)
 | `bench: scan_archive_gz streaming` | **`64.05 µs`** ± `146.46 ns` | `63.87 µs … 64.38 µs` | `10 × 1,566` |
 | `bench: sha256 FIPS 180-4 digest` | **`13.36 µs`** ± `6.34 ns` | `13.35 µs … 13.37 µs` | `10 × 7,468` |
 | `bench: build_cdxj_index + lookup_closest` | **`5.65 µs`** ± `9.59 ns` | `5.64 µs … 5.67 µs` | `10 × 17,785` |
+| `bench: WarcGzReader incremental 64B chunked streaming` | *Added in `v0.6.0`* | *Run `moon bench --release --target native`* | — |
+| `bench: package_wacz + verify_wacz (PKWARE STORE + Range)` | *Added in `v0.6.0`* | *Run `moon bench --release --target native`* | — |
 
 ### Dynamic Huffman (`BTYPE=2`) Compression Ratio (`v0.4.0` -> `v0.5.0`)
 
@@ -52,14 +54,14 @@ At `level >= 6`, `deflate_raw` builds length-limited canonical Huffman trees (`c
 
 ## MoonBit Ecosystem Comparison (`mooncakes.io` Baseline)
 
-| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.5.0` (this project) |
+| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.6.1` (this project) |
 | --- | --- | --- |
 | ISO 28500 WARC 1.0 & 1.1 Streaming (`Sans-IO`) | WARC/1.1 framing | WARC/1.0 & WARC/1.1, `Int64` > 2 GiB offsets, `ReaderLimits`, `scan_archive` |
-| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder, `InflateScratch` reuse, `scan_members_while`, **`WarcGzReader`** |
+| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder, constant-memory 32 KiB **`InflateStream`** / **`GzipMemberStream`**, `InflateScratch` reuse, `scan_members_while`, `O(M)` **`WarcGzReader`** |
 | Pure-MoonBit SHA-1 / SHA-256 & Base32/Hex | Deferred (not implemented) | Full FIPS 180-4 / RFC 3174 block + digest verifier & auto-digest writer |
 | HTTP/1.x Header Split & RFC 9112 Chunked Decode | Basic header parsing | Binary-safe splitter (`obs-fold`, multi-TE) + full chunked decoder for `WARC-Payload-Digest` |
-| SURT / CDXJ / WACZ 1.1.1 / §9 / JSONL | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, CDX-11, **WACZ 1.1.1 manifests**, `resolve_revisits`, §9 split/reassembly, RFC 8259 JSONL, `record_http_exchange_gz` |
-| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **200/200 tests** on all 4 targets + **5/5 `moon bench`** + `examples/crawler_to_rag` + Python oracle + browser demo |
+| SURT / CDXJ / ZIP / WACZ 1.1.1 / §9 / JSONL | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, CDX-11, standalone **`zip/` PKWARE `STORE`/ZIP64**, binary **WACZ 1.1.1 (`package_wacz` / `verify_wacz` / `build_wacz_manifests`)**, `resolve_revisits`, §9 split/reassembly, RFC 8259 JSONL, `record_http_exchange_gz` |
+| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **239 tests** across **13 packages** on all 4 targets + **7/7 `moon bench`** + `examples/crawler_to_rag` + Python oracle (`zipfile` + Range) + zero-copy `Uint8Array` browser workbench |
 
 Reproduce locally:
 

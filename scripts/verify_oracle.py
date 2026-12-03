@@ -247,7 +247,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.6.0",
+        "moon-warc v0.6.1",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -312,7 +312,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.6.0 Example:",
+        "moon-warc v0.6.1 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -903,8 +903,9 @@ fn main {{
     Err(_) => println("EX_GZ_ERR")
   }}
 
+  let mbt_gz_recs_a = @warc.parse_archive_gz(mbt_gz_wire).unwrap()
   let wacz = @warc.build_wacz_manifests(
-    recs_a,
+    mbt_gz_recs_a,
     mbt_gz_wire,
     warc_filename="oracle-a.warc.gz",
     title="Oracle WACZ",
@@ -1138,6 +1139,15 @@ fn main {{
     assert dp["resources"][1]["hash"] == "sha256:" + hashlib.sha256(wacz_cdx_bytes).hexdigest()
     assert dd["path"] == "datapackage.json"
     assert dd["hash"] == "sha256:" + hashlib.sha256(wacz_dp_raw.encode("utf-8")).hexdigest()
+    wacz_cdx_lines = [l for l in wacz_cdx_bytes.decode("utf-8").splitlines() if l.strip()]
+    assert len(wacz_cdx_lines) == 4
+    for cl in wacz_cdx_lines:
+        _, _, jp = cl.split(" ", 2)
+        co = json.loads(jp)
+        assert co["filename"] == "oracle-a.warc.gz"
+        off = int(co["offset"])
+        length = int(co["length"])
+        assert gzip.decompress(mbt_gz_bytes[off : off + length]).startswith(b"WARC/1.1\r\n")
 
     # Verify v0.6.0 binary PKWARE STORE .wacz against Python zipfile + zero-RTT HTTP Range gzip slicing
     assert by_prefix["WACZ_BIN_INFO"] == ["WACZ_BIN_INFO|5|3|1|3"]
@@ -1194,7 +1204,7 @@ def main() -> int:
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "
         "WACZ 1.1.1 manifests + binary PKWARE STORE .wacz (zipfile.testzip + zero-RTT Range), "
-        "and v0.6.0 segmentation/subset/CDX-11/JSONL verified."
+        "and v0.6.1 segmentation/subset/CDX-11/JSONL verified."
     )
     return 0
 
