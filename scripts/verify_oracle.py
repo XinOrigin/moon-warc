@@ -15,6 +15,7 @@ import pwd
 import shutil
 import subprocess
 import sys
+import zipfile
 import zlib
 from typing import Dict, List, Optional, Tuple
 
@@ -246,7 +247,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.5.2",
+        "moon-warc v0.6.0",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -311,9 +312,11 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.5.2 Example:",
+        "moon-warc v0.6.0 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
+        "WACZ binary .wacz: bytes=",
+        "range_verified=2",
         "cdxj_entries=2",
         '"text":"<html><body>MoonBit WARC</body></html>"',
         '"text":"<html><body>MoonBit WARC v2</body></html>"',
@@ -911,6 +914,20 @@ fn main {{
   println("WACZ_DP|" + wacz.datapackage_json)
   println("WACZ_DD|" + wacz.datapackage_digest_json)
   println("WACZ_CDX_HEX|" + @digest.hex_encode(@utf8.encode(wacz.cdxj_text)))
+
+  let sample_gz_recs = @warc.parse_archive_gz(@warc.encode_archive_gz(@warc.parse_archive(@warc.sample_archive_bytes()).unwrap())).unwrap()
+  let sample_gz_wire = @warc.encode_archive_gz(@warc.parse_archive(@warc.sample_archive_bytes()).unwrap())
+  let wacz_pkg = @warc.package_wacz(
+    sample_gz_recs,
+    sample_gz_wire,
+    warc_filename="sample-oracle.warc.gz",
+    title="Oracle Binary WACZ",
+    main_page_url="https://example.org/index.html",
+    main_page_date="2026-11-25T12:00:01Z",
+  ).unwrap()
+  let wacz_insp = @warc.verify_wacz(wacz_pkg.bytes).unwrap()
+  println("WACZ_BIN_INFO|" + wacz_insp.entry_count.to_string() + "|" + wacz_insp.resource_count.to_string() + "|" + wacz_insp.page_count.to_string() + "|" + wacz_insp.range_verified_records.to_string())
+  println("WACZ_BIN_HEX|" + @digest.hex_encode(wacz_pkg.bytes))
 }}
 '''
         (probe_dir / "main.mbt").write_text(main_mbt, encoding="utf-8")
@@ -1122,6 +1139,51 @@ fn main {{
     assert dd["path"] == "datapackage.json"
     assert dd["hash"] == "sha256:" + hashlib.sha256(wacz_dp_raw.encode("utf-8")).hexdigest()
 
+    # Verify v0.6.0 binary PKWARE STORE .wacz against Python zipfile + zero-RTT HTTP Range gzip slicing
+    assert by_prefix["WACZ_BIN_INFO"] == ["WACZ_BIN_INFO|5|3|1|3"]
+    wacz_bin = bytes.fromhex(by_prefix["WACZ_BIN_HEX"][0].split("|", 1)[1])
+    with zipfile.ZipFile(io.BytesIO(wacz_bin), "r") as zf:
+        bad_member = zf.testzip()
+        assert bad_member is None, f"zipfile.testzip() failed on member: {bad_member}"
+        names = zf.namelist()
+        assert names == [
+            "archive/sample-oracle.warc.gz",
+            "indexes/index.cdx",
+            "pages/pages.jsonl",
+            "datapackage.json",
+            "datapackage-digest.json",
+        ], f"Unexpected WACZ entry layout: {names}"
+        for zinfo in zf.infolist():
+            assert zinfo.compress_type == zipfile.ZIP_STORED, f"Expected STORE for {zinfo.filename}"
+            assert zinfo.flag_bits == 0x0800, f"Expected UTF-8 GPFlag 0x0800 for {zinfo.filename}"
+            assert zinfo.extra == b"", f"Expected zero extra field for wabac.js fast path: {zinfo.filename}"
+        bin_dp_bytes = zf.read("datapackage.json")
+        bin_dd = json.loads(zf.read("datapackage-digest.json").decode("utf-8"))
+        assert bin_dd["hash"] == "sha256:" + hashlib.sha256(bin_dp_bytes).hexdigest()
+        bin_dp = json.loads(bin_dp_bytes.decode("utf-8"))
+        assert len(bin_dp["resources"]) == 3
+        for res in bin_dp["resources"]:
+            r_bytes = zf.read(res["path"])
+            assert len(r_bytes) == res["bytes"]
+            assert res["hash"] == "sha256:" + hashlib.sha256(r_bytes).hexdigest()
+        pages_lines = [l for l in zf.read("pages/pages.jsonl").decode("utf-8").splitlines() if l.strip()]
+        assert json.loads(pages_lines[0])["format"] == "json-pages-1.0"
+        assert json.loads(pages_lines[1])["url"] == "https://example.org/index.html"
+        # Verify wabac.js zero-RTT formula: data_offset = header_offset + 30 + len(filename_utf8)
+        warc_zinfo = zf.getinfo("archive/sample-oracle.warc.gz")
+        warc_data_off = warc_zinfo.header_offset + 30 + len(warc_zinfo.filename.encode("utf-8"))
+        cdx_lines = [l for l in zf.read("indexes/index.cdx").decode("utf-8").splitlines() if l.strip()]
+        assert len(cdx_lines) == 3
+        for cl in cdx_lines:
+            _, _, jp = cl.split(" ", 2)
+            co = json.loads(jp)
+            assert "/" not in co["filename"] and co["filename"] == "sample-oracle.warc.gz"
+            off = int(co["offset"])
+            length = int(co["length"])
+            raw_slice = wacz_bin[warc_data_off + off : warc_data_off + off + length]
+            plain_rec = gzip.decompress(raw_slice)
+            assert plain_rec.startswith(b"WARC/1.1\r\n")
+
 
 def main() -> int:
     verify_cli_outputs()
@@ -1131,7 +1193,8 @@ def main() -> int:
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "
-        "WACZ 1.1.1 manifests, and v0.5.0 segmentation/subset/CDX-11/JSONL verified."
+        "WACZ 1.1.1 manifests + binary PKWARE STORE .wacz (zipfile.testzip + zero-RTT Range), "
+        "and v0.6.0 segmentation/subset/CDX-11/JSONL verified."
     )
     return 0
 

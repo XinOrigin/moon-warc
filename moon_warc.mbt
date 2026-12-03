@@ -1,7 +1,7 @@
 ///|
 /// Returns the library version string.
 pub fn library_version() -> String {
-  "0.5.2"
+  "0.6.0"
 }
 
 ///|
@@ -246,6 +246,44 @@ pub fn build_wacz_manifests(
     main_page_url?,
     main_page_date?,
   )
+}
+
+///|
+/// Builds a WACZ 1.1.1 `pages/pages.jsonl` (`json-pages-1.0`) listing from HTTP 200 HTML response records.
+pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
+  @pipeline.build_wacz_pages_jsonl(records)
+}
+
+///|
+/// Packages `records` and `.warc.gz` bytes into a complete WebRecorder WACZ 1.1.1 binary `.wacz`
+/// PKWARE ZIP (`Method=0` `STORE`, `GPFlag=0x0800`, `extra_field_length=0`) directly playable in `ReplayWeb.page`.
+pub fn package_wacz(
+  records : Array[@codec.WarcRecord],
+  warc_gz_bytes : BytesView,
+  warc_filename~ : String = "data.warc.gz",
+  index_filename~ : String = "index.cdx",
+  title~ : String = "moon-warc archive",
+  main_page_url? : String,
+  main_page_date? : String,
+) -> Result[@pipeline.WaczPackage, @pipeline.PipelineError] {
+  @pipeline.package_wacz(
+    records,
+    warc_gz_bytes,
+    warc_filename~,
+    index_filename~,
+    title~,
+    main_page_url?,
+    main_page_date?,
+  )
+}
+
+///|
+/// Verifies a binary WebRecorder WACZ 1.1.1 `.wacz` archive in memory (ZIP CRC-32,
+/// `datapackage-digest.json` SHA-256, resource digests, `json-pages-1.0`, and simulated Range reads).
+pub fn verify_wacz(
+  raw : BytesView,
+) -> Result[@pipeline.WaczInspection, @pipeline.PipelineError] {
+  @pipeline.verify_wacz(raw)
 }
 
 ///|

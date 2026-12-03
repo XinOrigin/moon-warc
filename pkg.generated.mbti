@@ -14,6 +14,8 @@ pub fn build_cdxj_index(Array[@codec.WarcRecord], filename? : String) -> @cdxj.C
 
 pub fn build_wacz_manifests(Array[@codec.WarcRecord], BytesView, warc_filename? : String, title? : String, main_page_url? : String, main_page_date? : String) -> @pipeline.WaczManifests
 
+pub fn build_wacz_pages_jsonl(Array[@codec.WarcRecord]) -> String
+
 pub fn encode_archive(Array[@codec.WarcRecord], auto_digest? : Bool) -> Bytes
 
 pub fn encode_archive_gz(Array[@codec.WarcRecord], auto_digest? : Bool, level? : Int32) -> Bytes
@@ -33,6 +35,8 @@ pub fn library_version() -> String
 pub fn new_gz_reader(limits? : @codec.ReaderLimits) -> @codec.WarcGzReader
 
 pub fn new_reader(limits? : @codec.ReaderLimits) -> @codec.WarcReader
+
+pub fn package_wacz(Array[@codec.WarcRecord], BytesView, warc_filename? : String, index_filename? : String, title? : String, main_page_url? : String, main_page_date? : String) -> Result[@pipeline.WaczPackage, @pipeline.PipelineError]
 
 pub fn parse_archive(BytesView, limits? : @codec.ReaderLimits) -> Result[Array[@codec.WarcRecord], @codec.CodecError]
 
@@ -55,6 +59,8 @@ pub fn scan_archive_gz(BytesView, limits? : @codec.ReaderLimits, (@codec.WarcRec
 pub fn segment_record(@codec.WarcRecord, max_segment_bytes~ : Int32) -> Result[Array[@codec.WarcRecord], @pipeline.PipelineError]
 
 pub fn validate_archive(Array[@codec.WarcRecord]) -> @validate.ValidationReport
+
+pub fn verify_wacz(BytesView) -> Result[@pipeline.WaczInspection, @pipeline.PipelineError]
 
 // Errors
 

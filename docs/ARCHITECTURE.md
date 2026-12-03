@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.5.2`)
+# moon-warc Architecture Guide (`v0.6.0`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **Dynamic-Huffman RFC 1951/1952 multi-member `.warc.gz`**, and **WebRecorder WACZ 1.1.1** manifests, built as a layered **Sans-IO** protocol engine across 12 workspace packages (`moon.mod` version `0.5.2`, 40 `.mbt` files, **211/211 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **5/5** `moon bench` native benchmarks).
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, and **binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`)**, built as a layered **Sans-IO** protocol engine across 13 workspace packages (`moon.mod` version `0.6.0`, **222/222 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **7/7** `moon bench` native benchmarks).
 
 ---
 

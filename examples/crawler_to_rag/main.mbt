@@ -60,6 +60,15 @@ fn main {
     main_page_url="https://docs.example.org/moonbit/warc.html",
     main_page_date="2026-11-28T01:05:00Z",
   )
+  let wacz_pkg = @warc.package_wacz(
+    records,
+    archive_gz,
+    warc_filename="crawl-session.warc.gz",
+    title="MoonBit Crawl Session",
+    main_page_url="https://docs.example.org/moonbit/warc.html",
+    main_page_date="2026-11-28T01:05:00Z",
+  ).unwrap()
+  let wacz_verified = @warc.verify_wacz(wacz_pkg.bytes).unwrap()
   let cdx = @warc.build_cdxj_index(records, filename="crawl-session.warc.gz")
   let closest = cdx.lookup_closest(
     "https://docs.example.org/moonbit/warc.html", "20261128010400",
@@ -83,6 +92,9 @@ fn main {
     "WACZ 1.1.1 datapackage bytes=\{wacz.datapackage_json.length().to_string()} cdxj_entries=\{cdx.length().to_string()}",
   )
   println("WACZ digest: \{wacz.datapackage_digest_json}")
+  println(
+    "WACZ binary .wacz: bytes=\{wacz_pkg.bytes.length().to_string()} entries=\{wacz_verified.entry_count.to_string()} pages=\{wacz_verified.page_count.to_string()} range_verified=\{wacz_verified.range_verified_records.to_string()}",
+  )
   match closest {
     Some(hit) =>
       println(

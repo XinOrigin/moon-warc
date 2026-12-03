@@ -42,3 +42,42 @@ test "bench: build_cdxj_index + lookup_closest" (b : @bench.T) {
     )
   })
 }
+
+///|
+test "bench: WarcGzReader incremental 64B chunked streaming" (b : @bench.T) {
+  let recs = @moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()
+  let gz = @moon_warc.encode_archive_gz(recs)
+  b.bench(fn() {
+    let r = @moon_warc.new_gz_reader()
+    let mut count = 0
+    let mut pos = 0
+    while pos < gz.length() {
+      let end = if pos + 64 > gz.length() { gz.length() } else { pos + 64 }
+      r.feed(gz[pos:end])
+      while true {
+        match r.next_record() {
+          Ok(Some(_)) => count = count + 1
+          _ => break
+        }
+      }
+      pos = end
+    }
+    ignore(r.finish())
+    b.keep(count)
+  })
+}
+
+///|
+test "bench: package_wacz + verify_wacz (PKWARE STORE + Range)" (b : @bench.T) {
+  let recs = @moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()
+  let gz = @moon_warc.encode_archive_gz(recs)
+  let gz_recs = @moon_warc.parse_archive_gz(gz).unwrap()
+  b.bench(fn() {
+    let pkg = @moon_warc.package_wacz(
+      gz_recs,
+      gz,
+      warc_filename="bench.warc.gz",
+    ).unwrap()
+    b.keep(@moon_warc.verify_wacz(pkg.bytes))
+  })
+}

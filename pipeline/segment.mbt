@@ -8,6 +8,7 @@ pub(all) enum PipelineError {
   OutOfOrderSegment(String)
   TotalLengthMismatch(String)
   PayloadDigestMismatch(String)
+  WaczError(String)
 }
 
 ///|

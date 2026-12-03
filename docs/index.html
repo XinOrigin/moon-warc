@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>moon-warc v0.5.2 — 浏览器离线 WARC / .warc.gz 归档分析台</title>
+  <title>moon-warc v0.6.0 — 浏览器离线 WARC / .warc.gz / .wacz 归档分析台</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -123,24 +123,25 @@
   <div class="container">
     <header>
       <div>
-        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.5.2</span></h1>
-        <p class="subtitle">纯 MoonBit 编写的离线 ISO 28500 WARC 1.0/1.1 &amp; 多成员 RFC 1952 <code>.warc.gz</code> 巡检工作台</p>
+        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.6.0</span></h1>
+        <p class="subtitle">纯 MoonBit 编写的离线 ISO 28500 WARC 1.0/1.1 · 多成员 <code>.warc.gz</code> · WebRecorder <code>.wacz</code> 巡检与打包工作台</p>
         <div class="badges">
-          <span class="badge ok">100% 本地浏览器执行 · 零服务器上传</span>
-          <span class="badge">纯 MoonBit SHA-1/SHA-256 + RFC 9112 Chunked 解码</span>
-          <span class="badge">纯 MoonBit DEFLATE + 多成员 Gzip 偏移索引</span>
+          <span class="badge ok">Uint8Array 零拷贝直传 · 零服务器上传</span>
+          <span class="badge">纯 MoonBit 32 KiB 流式 Inflate + SHA-1/256</span>
+          <span class="badge">PKWARE STORE .wacz (ReplayWeb.page 零额外 RTT)</span>
         </div>
       </div>
       <div class="actions">
-        <button id="btn-sample">加载内置 .warc.gz 样例</button>
-        <label class="btn secondary" for="file-input">选择本地 .warc / .warc.gz</label>
-        <input id="file-input" type="file" accept=".warc,.gz,.warc.gz" />
-        <button id="btn-download" class="secondary">下载样例 .warc.gz</button>
+        <button id="btn-sample">加载样例 .warc.gz</button>
+        <button id="btn-sample-wacz" class="secondary">加载样例 .wacz</button>
+        <label class="btn secondary" for="file-input">选择 .warc / .warc.gz / .wacz</label>
+        <input id="file-input" type="file" accept=".warc,.gz,.warc.gz,.wacz,.zip" />
+        <button id="btn-export-wacz">一键导出 .wacz</button>
       </div>
     </header>
 
     <div id="dropzone" class="dropzone">
-      <div id="drop-status" class="mono" style="font-size: 0.84rem;">拖拽任意 <code>.warc</code> 或 <code>.warc.gz</code> 文件到此处，完全在浏览器内存中解析与验真。</div>
+      <div id="drop-status" class="mono" style="font-size: 0.84rem;">拖拽任意 <code>.warc</code>、<code>.warc.gz</code> 或 <code>.wacz</code> 文件到此处，通过 <code>Uint8Array</code> 零拷贝在浏览器本地解析与验真。</div>
       <div class="mono" style="font-size: 0.78rem; color: var(--muted);">Engine: <span id="engine-ver">loading...</span></div>
     </div>
 
@@ -203,12 +204,14 @@
     <div class="panel">
       <div class="tabs">
         <button class="tab-btn active" data-tab="cdxj">CDXJ 索引</button>
+        <button class="tab-btn" data-tab="wacz">WACZ 1.1.1 清单 &amp; pages.jsonl</button>
         <button class="tab-btn" data-tab="cdx11">11 列 CDX</button>
         <button class="tab-btn" data-tab="jsonl">LLM JSONL 语料</button>
         <button class="tab-btn" data-tab="diag">ISO 28500 诊断与 Revisit</button>
         <button id="btn-copy-tab" class="secondary" style="margin-left: auto; padding: 5px 10px; font-size: 0.78rem;">复制当前视图</button>
       </div>
       <pre id="tab-cdxj"></pre>
+      <pre id="tab-wacz" class="hidden"></pre>
       <pre id="tab-cdx11" class="hidden"></pre>
       <pre id="tab-jsonl" class="hidden"></pre>
       <pre id="tab-diag" class="hidden"></pre>
@@ -224,27 +227,10 @@
   <script>
     (function () {
       const api = window.MoonWarcWeb;
-      let currentHex = "";
+      let currentBytes = null;
       let currentFilename = "sample-crawl-2026.warc.gz";
       let lastResult = null;
       let activeTab = "cdxj";
-
-      function bytesToHex(u8) {
-        const hex = new Array(u8.length);
-        for (let i = 0; i < u8.length; i++) {
-          hex[i] = u8[i].toString(16).padStart(2, "0");
-        }
-        return hex.join("");
-      }
-
-      function hexToBytes(hexStr) {
-        const clean = hexStr.trim();
-        const out = new Uint8Array(clean.length / 2);
-        for (let i = 0; i < out.length; i++) {
-          out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-        }
-        return out;
-      }
 
       function selectRecord(idx) {
         if (!lastResult || !lastResult.records[idx]) return;
@@ -261,11 +247,11 @@
       }
 
       function runInspect() {
-        if (!api || !currentHex) return;
+        if (!api || !currentBytes) return;
         const prefix = document.getElementById("inp-prefix").value || "";
         const cu = document.getElementById("inp-closest-url").value || "";
         const ct = document.getElementById("inp-closest-ts").value || "";
-        const rawJson = api.inspectArchiveHex(currentHex, currentFilename, prefix, cu, ct);
+        const rawJson = api.inspectArchiveBytes(currentBytes, currentFilename, prefix, cu, ct);
         const res = JSON.parse(rawJson);
         if (!res.ok) {
           document.getElementById("drop-status").textContent = "解析错误: " + res.error;
@@ -274,8 +260,9 @@
           return;
         }
         lastResult = res;
-        document.getElementById("engine-ver").textContent = "moon-warc v" + res.version;
-        document.getElementById("drop-status").textContent = `当前文件: ${currentFilename} (${res.input_bytes} bytes) — 本地解析与验真完成`;
+        document.getElementById("engine-ver").textContent = "moon-warc v" + res.version + " (Uint8Array zero-copy)";
+        const waczNote = res.is_wacz ? ` · WACZ Range 验真 ${res.wacz_range_verified} 条` : "";
+        document.getElementById("drop-status").textContent = `当前文件: ${currentFilename} (${res.input_bytes} bytes)${waczNote} — 本地零拷贝解析与验真完成`;
         document.getElementById("st-format").textContent = res.format;
         document.getElementById("st-size").textContent = `${res.input_bytes} B`;
         document.getElementById("st-count").textContent = `${res.record_count} 条`;
@@ -319,6 +306,10 @@
         document.getElementById("tab-cdxj").textContent =
           `# Matched by prefix (${res.cdxj_entries.length}/${res.cdxj_total} entries)\n` +
           (filteredLines || "(no entries match current SURT prefix)");
+        document.getElementById("tab-wacz").textContent =
+          "=== datapackage.json ===\n" + (res.wacz_datapackage || "(none)") + "\n\n" +
+          "=== datapackage-digest.json ===\n" + (res.wacz_digest || "(none)") + "\n\n" +
+          "=== pages/pages.jsonl ===\n" + (res.wacz_pages || "(none)");
         document.getElementById("tab-cdx11").textContent = res.cdx11 || "";
         document.getElementById("tab-jsonl").textContent = res.jsonl || "";
 
@@ -343,7 +334,7 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          currentHex = bytesToHex(new Uint8Array(reader.result));
+          currentBytes = new Uint8Array(reader.result);
           currentFilename = file.name || "uploaded.warc";
           runInspect();
         };
@@ -351,21 +342,31 @@
       }
 
       document.getElementById("btn-sample").addEventListener("click", () => {
-        currentHex = api.sampleWarcGzHex();
+        currentBytes = api.sampleWarcGzBytes();
         currentFilename = "sample-crawl-2026.warc.gz";
+        runInspect();
+      });
+
+      document.getElementById("btn-sample-wacz").addEventListener("click", () => {
+        currentBytes = api.sampleWaczBytes();
+        currentFilename = "sample-crawl-2026.wacz";
         runInspect();
       });
 
       document.getElementById("btn-query").addEventListener("click", runInspect);
       document.getElementById("file-input").addEventListener("change", (e) => loadFile(e.target.files[0]));
 
-      document.getElementById("btn-download").addEventListener("click", () => {
-        const bytes = hexToBytes(api.sampleWarcGzHex());
-        const blob = new Blob([bytes], { type: "application/gzip" });
+      document.getElementById("btn-export-wacz").addEventListener("click", () => {
+        if (!api || !currentBytes) return;
+        const waczBytes = api.packageWaczBytes(currentBytes, currentFilename, "moon-warc Exported WACZ");
+        if (!waczBytes || waczBytes.length === 0) return;
+        const blob = new Blob([waczBytes], { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "sample-crawl-2026.warc.gz";
+        a.href = url;
+        a.download = currentFilename.replace(/\.(warc\.gz|warc|wacz)$/i, "") + ".wacz";
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
       });
 
       const dz = document.getElementById("dropzone");
@@ -381,7 +382,7 @@
         btn.addEventListener("click", () => {
           activeTab = btn.dataset.tab;
           document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-          ["cdxj", "cdx11", "jsonl", "diag"].forEach((id) => {
+          ["cdxj", "wacz", "cdx11", "jsonl", "diag"].forEach((id) => {
             document.getElementById("tab-" + id).classList.toggle("hidden", id !== activeTab);
           });
         });
@@ -392,8 +393,8 @@
         navigator.clipboard?.writeText(txt);
       });
 
-      // Boot immediately with built-in multi-member .warc.gz sample
-      currentHex = api.sampleWarcGzHex();
+      // Boot immediately with built-in multi-member .warc.gz sample via zero-copy Uint8Array
+      currentBytes = api.sampleWarcGzBytes();
       runInspect();
     })();
   </script>

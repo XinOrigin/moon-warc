@@ -1,0 +1,5 @@
+import {
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
+  "XinOrigin/moon_warc/gzip",
+}

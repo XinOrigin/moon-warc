@@ -42,6 +42,35 @@ pub fn Crc32Hasher::update(self : Crc32Hasher, data : BytesView) -> Unit {
 }
 
 ///|
+/// Resets the CRC-32 hasher to its initial state for zero-allocation reuse.
+pub fn Crc32Hasher::reset(self : Crc32Hasher) -> Unit {
+  self.state = 0xffffffffU
+}
+
+///|
+/// Feeds a single byte into the CRC-32 state.
+pub fn Crc32Hasher::update_byte(self : Crc32Hasher, b : Byte) -> Unit {
+  let idx = ((self.state ^ b.to_uint()) & 0xffU).reinterpret_as_int()
+  self.state = crc32_table[idx] ^ (self.state >> 8)
+}
+
+///|
+/// Feeds `len` bytes starting at `start` from `data` into the CRC-32 state.
+pub fn Crc32Hasher::update_fixed_array(
+  self : Crc32Hasher,
+  data : FixedArray[Byte],
+  start : Int32,
+  len : Int32,
+) -> Unit {
+  let mut crc = self.state
+  for i in 0..<len {
+    let idx = ((crc ^ data[start + i].to_uint()) & 0xffU).reinterpret_as_int()
+    crc = crc32_table[idx] ^ (crc >> 8)
+  }
+  self.state = crc
+}
+
+///|
 /// Returns the finalized 32-bit CRC-32 digest.
 pub fn Crc32Hasher::finalize(self : Crc32Hasher) -> UInt32 {
   self.state ^ 0xffffffffU

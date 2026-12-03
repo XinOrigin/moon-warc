@@ -10,6 +10,8 @@ import {
 // Values
 pub fn build_wacz_manifests(Array[@codec.WarcRecord], BytesView, warc_filename? : String, title? : String, main_page_url? : String, main_page_date? : String) -> WaczManifests
 
+pub fn build_wacz_pages_jsonl(Array[@codec.WarcRecord]) -> String
+
 pub fn export_cdx11(Array[@codec.WarcRecord], filename? : String, include_header? : Bool) -> String
 
 pub fn export_jsonl(Array[@codec.WarcRecord], options? : JsonlOptions) -> String
@@ -20,9 +22,13 @@ pub fn filter_records(Array[@codec.WarcRecord], ArchiveFilter, include_warcinfo?
 
 pub fn matches_filter(@codec.WarcRecord, ArchiveFilter) -> Bool
 
+pub fn package_wacz(Array[@codec.WarcRecord], BytesView, warc_filename? : String, index_filename? : String, title? : String, main_page_url? : String, main_page_date? : String) -> Result[WaczPackage, PipelineError]
+
 pub fn reassemble_segments(Array[@codec.WarcRecord]) -> Result[Array[@codec.WarcRecord], PipelineError]
 
 pub fn segment_record(@codec.WarcRecord, max_segment_bytes~ : Int32) -> Result[Array[@codec.WarcRecord], PipelineError]
+
+pub fn verify_wacz(BytesView) -> Result[WaczInspection, PipelineError]
 
 // Errors
 
@@ -55,6 +61,24 @@ pub(all) enum PipelineError {
   OutOfOrderSegment(String)
   TotalLengthMismatch(String)
   PayloadDigestMismatch(String)
+  WaczError(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaczInspection {
+  wacz_version : String
+  title : String?
+  entry_count : Int32
+  resource_count : Int32
+  archive_paths : Array[String]
+  index_paths : Array[String]
+  page_count : Int32
+  cdxj_entry_count : Int32
+  range_verified_records : Int32
+  datapackage_json : String
+  datapackage_digest_json : String
+  pages_jsonl : String
+  cdxj_text : String
 }
 
 #derive(Eq, @debug.Debug)
@@ -62,6 +86,18 @@ pub(all) struct WaczManifests {
   datapackage_json : String
   datapackage_digest_json : String
   cdxj_text : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaczPackage {
+  bytes : Bytes
+  datapackage_json : String
+  datapackage_digest_json : String
+  cdxj_text : String
+  pages_jsonl : String
+  warc_entry_path : String
+  index_entry_path : String
+  pages_entry_path : String
 }
 
 // Type aliases

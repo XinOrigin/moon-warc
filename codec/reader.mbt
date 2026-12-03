@@ -646,16 +646,22 @@ pub fn parse_all_gz(
 
 ///|
 /// Chunk-incremental Sans-IO streaming reader for single- and multi-member RFC 1952 `.warc.gz` archives.
-/// Buffers only the currently incomplete compressed Gzip member across `feed()` calls and frees
-/// compressed & uncompressed member buffers immediately after each member completes.
+/// Uses `GzipMemberStream` (32 KiB sliding ring window) to decompress chunks in strict `O(M)` linear time
+/// and commits records per member only after RFC 1952 `CRC-32` and `ISIZE` trailer verification passes.
 pub struct WarcGzReader {
-  priv mut buf : FixedArray[Byte]
-  priv mut buf_len : Int32
+  priv gz : @gzip.GzipMemberStream
+  priv mut in_buf : FixedArray[Byte]
+  priv mut in_cursor : Int32
+  priv mut in_len : Int32
+  priv scratch_out : FixedArray[Byte]
+  priv mut member_reader : WarcReader
+  priv mut member_staging : Array[WarcRecord]
+  priv mut ready : Array[WarcRecord]
+  priv mut ready_idx : Int32
   priv mut compressed_consumed : Int64
   priv limits : ReaderLimits
-  priv mut pending : Array[WarcRecord]
-  priv mut pending_idx : Int32
-  priv mut last_need_more_len : Int32
+  priv mut gz_output_full : Bool
+  priv mut sticky_err : CodecError?
 }
 
 ///|
@@ -663,14 +669,26 @@ pub struct WarcGzReader {
 pub fn WarcGzReader::new(
   limits~ : ReaderLimits = ReaderLimits::default(),
 ) -> WarcGzReader {
+  let max_out = max_member_output_for_limits(limits).to_int64()
+  let max_comp = max_compressed_member_for_limits(limits).to_int64()
   {
-    buf: FixedArray::make(0, b'\x00'),
-    buf_len: 0,
+    gz: @gzip.GzipMemberStream::new(
+      base_offset=0L,
+      max_member_output_bytes=max_out,
+      max_compressed_bytes=max_comp,
+    ),
+    in_buf: FixedArray::make(0, b'\x00'),
+    in_cursor: 0,
+    in_len: 0,
+    scratch_out: FixedArray::make(32768, b'\x00'),
+    member_reader: WarcReader::new(limits~),
+    member_staging: [],
+    ready: [],
+    ready_idx: 0,
     compressed_consumed: 0L,
     limits,
-    pending: [],
-    pending_idx: 0,
-    last_need_more_len: -1,
+    gz_output_full: false,
+    sticky_err: None,
   }
 }
 
@@ -687,47 +705,55 @@ pub fn WarcGzReader::feed(self : WarcGzReader, chunk : BytesView) -> Unit {
   if n == 0 {
     return
   }
-  if n > 2147483647 - self.buf_len {
+  if self.in_cursor == self.in_len {
+    self.in_cursor = 0
+    self.in_len = 0
+  } else if n > self.in_buf.length() - self.in_len && self.in_cursor > 0 {
+    let rem = self.in_len - self.in_cursor
+    for i in 0..<rem {
+      self.in_buf[i] = self.in_buf[self.in_cursor + i]
+    }
+    self.in_cursor = 0
+    self.in_len = rem
+  }
+  if n > 2147483647 - self.in_len {
     abort("WarcGzReader buffer overflow")
   }
-  let needed = self.buf_len + n
-  if needed > self.buf.length() {
-    let doubled = if self.buf.length() > 1073741823 {
+  let needed = self.in_len + n
+  if needed > self.in_buf.length() {
+    let doubled = if self.in_buf.length() > 1073741823 {
       2147483647
     } else {
-      self.buf.length() * 2
+      self.in_buf.length() * 2
     }
     let cap0 = if doubled < 256 { 256 } else { doubled }
     let new_cap = if cap0 < needed { needed } else { cap0 }
     let next = FixedArray::make(new_cap, b'\x00')
-    for i in 0..<self.buf_len {
-      next[i] = self.buf[i]
+    for i in 0..<self.in_len {
+      next[i] = self.in_buf[i]
     }
-    self.buf = next
+    self.in_buf = next
   }
-  let base = self.buf_len
+  let base = self.in_len
   for i in 0..<n {
-    self.buf[base + i] = chunk[i]
+    self.in_buf[base + i] = chunk[i]
   }
-  self.buf_len = needed
-  self.last_need_more_len = -1
+  self.in_len = needed
 }
 
 ///|
-fn WarcGzReader::shift_left(self : WarcGzReader, n : Int32) -> Unit {
-  let rem = self.buf_len - n
-  if rem <= 0 {
-    self.buf_len = 0
-    if self.buf.length() > 65536 {
-      self.buf = FixedArray::make(0, b'\x00')
-    }
-  } else {
-    for i in 0..<rem {
-      self.buf[i] = self.buf[n + i]
-    }
-    self.buf_len = rem
+fn WarcGzReader::consume_input(self : WarcGzReader, n : Int32) -> Unit {
+  if n <= 0 {
+    return
   }
-  self.last_need_more_len = -1
+  self.in_cursor = self.in_cursor + n
+  if self.in_cursor >= self.in_len {
+    self.in_cursor = 0
+    self.in_len = 0
+    if self.in_buf.length() > 65536 {
+      self.in_buf = FixedArray::make(0, b'\x00')
+    }
+  }
 }
 
 ///|
@@ -736,68 +762,106 @@ pub fn WarcGzReader::next_record(
   self : WarcGzReader,
 ) -> Result[WarcRecord?, CodecError] {
   while true {
-    if self.pending_idx < self.pending.length() {
-      let rec = self.pending[self.pending_idx]
-      self.pending_idx = self.pending_idx + 1
-      if self.pending_idx >= self.pending.length() {
-        self.pending = []
-        self.pending_idx = 0
+    if self.ready_idx < self.ready.length() {
+      let rec = self.ready[self.ready_idx]
+      self.ready_idx = self.ready_idx + 1
+      if self.ready_idx >= self.ready.length() {
+        self.ready = []
+        self.ready_idx = 0
       }
       return Ok(Some(rec))
     }
-    if self.buf_len == 0 || self.buf_len == self.last_need_more_len {
+    match self.sticky_err {
+      Some(e) => return Err(e)
+      None => ()
+    }
+    let rem_in = self.in_len - self.in_cursor
+    if rem_in == 0 && !self.gz_output_full {
       return Ok(None)
     }
-    let view = self.buf.unsafe_reinterpret_as_bytes()[0:self.buf_len]
-    let max_member_out = max_member_output_for_limits(self.limits)
-    match
-      @gzip.try_decompress_member(
-        view,
-        base_offset=self.compressed_consumed,
-        max_member_output_bytes=max_member_out,
-      ) {
-      NeedMoreInput => {
-        let max_comp = max_compressed_member_for_limits(self.limits)
-        if max_comp >= 0 && self.buf_len > max_comp {
-          return Err(
-            LimitExceeded(
-              "incomplete RFC 1952 Gzip member (\{self.buf_len.to_string()} bytes) exceeds compressed member limit (\{max_comp.to_string()})",
-            ),
-          )
+    let view = if rem_in > 0 {
+      self.in_buf.unsafe_reinterpret_as_bytes()[self.in_cursor:self.in_len]
+    } else {
+      b""[:]
+    }
+    let step = self.gz.step(
+      view,
+      self.scratch_out,
+      0,
+      self.scratch_out.length(),
+    )
+    self.consume_input(step.consumed)
+    if step.produced > 0 {
+      let plain_chunk = self.scratch_out.unsafe_reinterpret_as_bytes()[0:step.produced]
+      self.member_reader.feed(plain_chunk)
+      while true {
+        match self.member_reader.next_record() {
+          Ok(Some(rec)) => self.member_staging.push(rec)
+          Ok(None) => break
+          Err(e) => {
+            self.member_staging = []
+            self.sticky_err = Some(e)
+            return Err(e)
+          }
         }
-        self.last_need_more_len = self.buf_len
+      }
+    }
+    match step.status {
+      Failed(e) => {
+        self.member_staging = []
+        let err = match e {
+          @gzip.LimitExceeded(msg) =>
+            if msg.contains("compressed member limit") {
+              LimitExceeded(msg)
+            } else {
+              GzipError(e)
+            }
+          _ => GzipError(e)
+        }
+        self.sticky_err = Some(err)
+        return Err(err)
+      }
+      OutputFull => self.gz_output_full = true
+      NeedMoreInput => {
+        self.gz_output_full = false
         return Ok(None)
       }
-      Failed(e) => return Err(GzipError(e))
-      Parsed(m, consumed_i32) => {
+      MemberEnd(m_offset, m_len, _crc) => {
+        self.gz_output_full = false
+        match self.member_reader.finish() {
+          Ok(_) => ()
+          Err(e) => {
+            self.member_staging = []
+            self.sticky_err = Some(e)
+            return Err(e)
+          }
+        }
         let next_consumed = match
-          checked_add_i64(self.compressed_consumed, m.compressed_length) {
+          checked_add_i64(self.compressed_consumed, m_len) {
           Some(v) => v
-          None =>
-            return Err(
-              InvalidContentLength(
-                "WARC compressed stream byte offset exceeds Int64 range",
-              ),
+          None => {
+            let err = InvalidContentLength(
+              "WARC compressed stream byte offset exceeds Int64 range",
             )
+            self.sticky_err = Some(err)
+            return Err(err)
+          }
         }
         self.compressed_consumed = next_consumed
-        self.shift_left(consumed_i32)
-        let recs : Array[WarcRecord] = []
-        match
-          scan_all(m.uncompressed, limits=self.limits, fn(rec) {
-            recs.push({
-              header: rec.header,
-              payload: rec.payload,
-              offset: m.compressed_offset,
-              record_length: m.compressed_length,
-            })
-          }) {
-          Ok(_) => ()
-          Err(e) => return Err(e)
+        let committed : Array[WarcRecord] = []
+        for rec in self.member_staging {
+          committed.push({
+            header: rec.header,
+            payload: rec.payload,
+            offset: m_offset,
+            record_length: m_len,
+          })
         }
-        if !recs.is_empty() {
-          self.pending = recs
-          self.pending_idx = 0
+        self.member_staging = []
+        self.member_reader = WarcReader::new(limits=self.limits)
+        if !committed.is_empty() {
+          self.ready = committed
+          self.ready_idx = 0
         }
       }
     }
@@ -808,16 +872,22 @@ pub fn WarcGzReader::next_record(
 ///|
 /// Checks that no unconsumed or truncated trailing Gzip member bytes remain at EOF.
 pub fn WarcGzReader::finish(self : WarcGzReader) -> Result[Unit, CodecError] {
-  if self.pending_idx < self.pending.length() {
+  if self.ready_idx < self.ready.length() {
     return Err(
       UnexpectedEof("unconsumed buffered records remaining at end of .warc.gz"),
     )
   }
-  if self.buf_len > 0 {
+  match self.sticky_err {
+    Some(e) => return Err(e)
+    None => ()
+  }
+  let rem_in = self.in_len - self.in_cursor
+  if rem_in > 0 || !self.gz.is_idle() || self.gz_output_full {
+    let pending_bytes = self.gz.current_member_bytes() + rem_in.to_int64()
     return Err(
       GzipError(
         @gzip.UnexpectedEof(
-          "truncated trailing RFC 1952 Gzip member (\{self.buf_len.to_string()} bytes) at offset \{self.compressed_consumed.to_string()}",
+          "truncated trailing RFC 1952 Gzip member (\{pending_bytes.to_string()} bytes) at offset \{self.compressed_consumed.to_string()}",
         ),
       ),
     )

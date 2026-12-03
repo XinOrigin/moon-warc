@@ -5,6 +5,24 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-04
+
+### Added
+
+- **Constant-Memory Resumable `InflateStream` & `GzipMemberStream` (`gzip/inflate_stream.mbt`, `gzip/gzip_stream.mbt`)**:
+  - Implemented a stackless 12-phase RFC 1951 DEFLATE streaming decompressor with a 64-bit `UInt64` bit accumulator, fixed `32,768 B` sliding ring window (`0x7fff` wraparound + `reset()` cross-member isolation), `avail_in >= 6 && avail_out >= 258` fast inner loop, non-destructive 10..15-bit Huffman slow path, exact `take_trailing_byte()` prefetched-byte draining, and immediate `max_output_bytes` compression-bomb cutoff.
+  - Implemented `GzipMemberStream` handling RFC 1952 `FEXTRA`, `FNAME`, `FCOMMENT`, `FHCRC16`, incremental `Crc32Hasher`, and `ISIZE (mod 2^32)` verification without whole-member buffering.
+- **Zero-Dependency PKWARE ZIP `STORE`/ZIP64 Package (`zip/zip.mbt`)**:
+  - Added standalone `XinOrigin/moon_warc/zip` implementing deterministic `Method=0` (`STORE`), `GPFlag=0x0800` (UTF-8, Bit 3 Data Descriptor cleared), `extra_field_length=0` (activating `wabac.js` / `ReplayWeb.page` zero-extra-RTT HTTP Range offset formula), legal DOS date clamping (`>= 0x0021`), path-traversal rejection, `ZipArchive::parse` (including ZIP64 EOCD/extra fields and `DEFLATE` extraction), and direct `read_range`.
+- **Full Binary WebRecorder WACZ 1.1.1 Packager & Verifier (`pipeline/wacz.mbt`, `moon_warc.mbt`)**:
+  - Added `build_wacz_pages_jsonl` (`json-pages-1.0` + RFC 3339 `ts` + case-insensitive `<title>` extraction), `package_wacz` (producing `archive/<warc>`, `indexes/index.cdx`, `pages/pages.jsonl`, `datapackage.json`, `datapackage-digest.json`), and `verify_wacz` (ZIP CRC-32, dual-layer SHA-256 manifest digests, `json-pages-1.0` validation, and simulated HTTP Range `gzip` slice verification).
+- **Zero-Copy `Uint8Array` Browser Workbench & Python `zipfile` Differential Oracle (`scripts/build_web_demo.py`, `docs/index.html`, `scripts/verify_oracle.py`)**:
+  - Exported `sampleWarcGzBytes`, `sampleWaczBytes`, `inspectArchiveBytes` (auto-detecting `.warc` / `.warc.gz` / `.wacz`), and `packageWaczBytes` over native MoonBit JS `Bytes === Uint8Array` (eliminating 6×–12× Hex memory amplification), added one-click `.wacz` download and WACZ manifest preview tab in `docs/index.html`, extended `moon_warc_bench_test.mbt` to 7 benchmarks, and locked `.wacz` binary format against Python `zipfile.ZipFile.testzip()` + `wabac.js` zero-RTT Range `gzip.decompress`.
+
+### Changed
+
+- **Linear `O(M)` Member-Commit `WarcGzReader` (`codec/reader.mbt`)**: Replaced quadratic whole-member re-decompression (`try_decompress_member`) with `GzipMemberStream` streaming into an incremental `WarcReader` + `member_staging` commit queue, guaranteeing zero dirty-record leaks on corrupted trailers while preserving exact `(offset, record_length)` and 100% API compatibility.
+
 ## [0.5.2] - 2026-11-28
 
 ### Added
