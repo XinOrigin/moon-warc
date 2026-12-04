@@ -256,7 +256,8 @@ pub fn WarcReader::next_record(
         match self.find_crlfcrlf() {
           None => {
             if self.limits.max_header_bytes >= 0 &&
-              self.available() > self.limits.max_header_bytes {
+              self.available().to_int64() >
+              self.limits.max_header_bytes.to_int64() + 3L {
               return self.latch_error(
                 LimitExceeded(
                   "unterminated WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",

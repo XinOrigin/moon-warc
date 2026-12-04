@@ -24690,7 +24690,7 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
         }
         const _bind$5 = _M0MP39XinOrigin10moon__warc5codec10WarcReader14find__crlfcrlf(self);
         if (_bind$5 === undefined) {
-          if (self.limits.max_header_bytes >= 0 && (self.buf_len - self.cursor | 0) > self.limits.max_header_bytes) {
+          if (self.limits.max_header_bytes >= 0 && BigInt.asIntN(64, BigInt.asUintN(64, BigInt(self.buf_len - self.cursor | 0))) > BigInt.asIntN(64, BigInt.asUintN(64, BigInt.asUintN(64, BigInt(self.limits.max_header_bytes)) + 3n))) {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
             const _p = "unterminated WARC header exceeds max_header_bytes (";
             _string_builder.val = `${_string_builder.val}${_p}`;

@@ -1896,7 +1896,11 @@ pub fn arena_input_begin(byte_len : Int32) -> Int32 {
   if byte_len < 0 || byte_len > 33554432 {
     return -1
   }
-  arena_in_buf.val = FixedArray::make(byte_len, b'\x00')
+  // Release any previous buffer before allocating a new one to avoid 2x peak memory spikes
+  arena_in_buf.val = FixedArray::make(0, b'\x00')
+  if byte_len > 0 {
+    arena_in_buf.val = FixedArray::make(byte_len, b'\x00')
+  }
   arena_in_len.val = byte_len
   arena_in_pos.val = 0
   arena_loaded_len.val = byte_len

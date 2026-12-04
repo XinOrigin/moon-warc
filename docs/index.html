@@ -1595,7 +1595,17 @@
         if (!resp.ok) {
           return { ok: false, fetchBlocked: false, bytes: 0, error: `HTTP ${resp.status}` };
         }
-        const buf = await resp.arrayBuffer();
+        let buf;
+        try {
+          buf = await resp.arrayBuffer();
+        } catch (readErr) {
+          return {
+            ok: false,
+            fetchBlocked: false,
+            bytes: 0,
+            error: "响应流读取失败: " + (readErr && readErr.message ? readErr.message : String(readErr)),
+          };
+        }
         const byteLen = buf.byteLength;
         const magic = byteLen >= 4 ? new Uint8Array(buf, 0, 4) : null;
         const hasWasmMagic = Boolean(
@@ -1872,6 +1882,10 @@
 
           let comparedCount = 0;
           let parityPassCount = 0;
+          let parityFailCount = 0;
+          let failedCount = 0;
+          let singleCount = 0;
+          let lastSingleName = "JS";
 
           for (let qIdx = 0; qIdx < queue.length; qIdx++) {
             const w = queue[qIdx];
@@ -1963,6 +1977,7 @@
                 parityClass = "parity-ok";
                 parityShort = "BIT-EXACT";
               } else {
+                parityFailCount += 1;
                 const details = okRows
                   .map((r) => `${r.name}:${r.result.ret}/${formatHex32(r.result.checksum)}`)
                   .join(" vs ");
@@ -1971,10 +1986,14 @@
                 parityShort = "MISMATCH";
               }
             } else if (okRows.length === 1) {
+              singleCount += 1;
+              lastSingleName = okRows[0].name;
               checksumDisp = formatHex32(okRows[0].result.checksum);
               parityLabel = `单后端 (${okRows[0].name} · checksum=${checksumDisp})`;
               parityClass = "parity-warn";
-              parityShort = "JS-ONLY";
+              parityShort = okRows[0].key.toUpperCase() + "-ONLY";
+            } else {
+              failedCount += 1;
             }
 
             renderArenaWorkloadCard(resultsEl, {
@@ -1999,29 +2018,48 @@
 
           lastArenaReportText = reportLines.join("\n");
 
-          if (comparedCount > 0 && parityPassCount === comparedCount) {
+          if (failedCount === queue.length) {
+            parityEl.textContent = `全部失败 (0/${queue.length})`;
+            parityEl.className = "v err mono";
+            statusEl.textContent = `竞技失败：所选 ${queue.length} 项负载在所有后端均执行失败（请确认输入文件为合法 .warc / .warc.gz / .wacz）。`;
+            statusEl.className = "status-line mono err";
+          } else if (parityFailCount > 0) {
+            parityEl.textContent = `校验不一致 (${parityPassCount}/${comparedCount})`;
+            parityEl.className = "v err mono";
+            statusEl.textContent = `警告：部分工作负载跨后端校验结果不一致 (${parityPassCount}/${comparedCount})，请检查下方明细。`;
+            statusEl.className = "status-line mono err";
+          } else if (comparedCount === queue.length && parityPassCount === queue.length) {
             parityEl.textContent = `100% 比特一致 (${parityPassCount}/${comparedCount})`;
             parityEl.className = "v ok mono";
             statusEl.textContent =
               `竞技完成：共 ${queue.length} 项基准（每项 ${iters}× 迭代），全部通过多后端 Bit-Exact 校验！点击右上角“复制当前视图”可导出完整 Markdown 成绩单。`;
             statusEl.className = "status-line mono ok";
-          } else if (comparedCount === 0) {
-            parityEl.textContent = `仅 JS 运行 (${queue.length} 项)`;
+          } else if (failedCount > 0) {
+            parityEl.textContent = `部分失败 (${queue.length - failedCount}/${queue.length})`;
+            parityEl.className = "v err mono";
+            statusEl.textContent = `部分完成：${failedCount}/${queue.length} 项负载执行失败（通过跨后端校验 ${parityPassCount}/${comparedCount} 项），请检查下方明细。`;
+            statusEl.className = "status-line mono err";
+          } else if (comparedCount === 0 && singleCount > 0) {
+            parityEl.textContent = `单后端运行 (${singleCount} 项)`;
             parityEl.className = "v warn mono";
             statusEl.textContent = arenaState.fileProtocolBlocked
               ? "本地 file:// 无法 fetch .wasm，请在 GitHub Pages 或本地 HTTP 服务打开以体验 WasmGC/Wasm 1.0，当前已完成 JS 后端测速。"
-              : `已完成 JS 后端 ${queue.length} 项测速（Wasm 后端当前不可用）。`;
+              : `已完成单后端 (${lastSingleName}) ${singleCount} 项测速（其余后端当前不可用）。`;
             statusEl.className = "status-line mono";
           } else {
-            parityEl.textContent = `校验不一致 (${parityPassCount}/${comparedCount})`;
-            parityEl.className = "v err mono";
-            statusEl.textContent = `警告：部分工作负载跨后端校验结果不一致 (${parityPassCount}/${comparedCount})，请检查下方明细。`;
-            statusEl.className = "status-line mono err";
+            parityEl.textContent = `校验通过 (${parityPassCount}/${comparedCount} 对比)`;
+            parityEl.className = "v ok mono";
+            statusEl.textContent = `竞技完成：${parityPassCount}/${comparedCount} 项多后端 Bit-Exact 校验通过，另有 ${singleCount} 项单后端完成。`;
+            statusEl.className = "status-line mono ok";
           }
         } catch (err) {
           statusEl.textContent = "三后端竞技场运行异常: " + (err && err.message ? err.message : String(err));
           statusEl.className = "status-line mono err";
         } finally {
+          if (customSnapshot !== null) {
+            try { arenaState.gc?.arena_input_begin(0); } catch (_e) {}
+            try { arenaState.wasm?.arena_input_begin(0); } catch (_e) {}
+          }
           arenaState.running = false;
           runBtn.disabled = false;
         }

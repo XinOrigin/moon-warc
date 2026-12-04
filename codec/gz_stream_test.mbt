@@ -572,3 +572,42 @@ test "WarcGzReader streams 20 consecutive .warc.gz members in 19-byte chunks reu
     assert_eq(got[i].payload, expected_payloads[i])
   }
 }
+
+///|
+test "WarcReader accepts 1-byte chunked header at exact max_header_bytes across split CRLFCRLF" {
+  let rec = @codec.build_resource(
+    record_id="<urn:uuid:exact-hdr-limit>",
+    date="2026-12-04T06:00:00Z",
+    target_uri="https://example.org/exact-header",
+    content_type="text/plain",
+    b"ok",
+  )
+  let wire = @codec.encode_record(rec, auto_digest=false)
+  let hdr_wire = rec.header.serialize()
+  // serialize() ends with "\r\n\r\n" (4 bytes), so hdr_body_len == hdr_wire.length() - 4
+  let exact_limit = hdr_wire.length() - 4
+  let reader = @codec.WarcReader::new(limits={
+    max_header_bytes: exact_limit,
+    max_payload_bytes: 1024,
+  })
+  let mut parsed : @codec.WarcRecord? = None
+  for i in 0..<wire.length() {
+    reader.feed(wire[i:i + 1])
+    match reader.next_record() {
+      Ok(Some(r)) => parsed = Some(r)
+      Ok(None) => ()
+      Err(e) =>
+        fail(
+          "1-byte chunked exact max_header_bytes failed at byte \{i.to_string()}: \{Debug::to_repr(e).to_string()}",
+        )
+    }
+  }
+  match parsed {
+    Some(r) => {
+      assert_eq(r.header.record_id(), Some("<urn:uuid:exact-hdr-limit>"))
+      assert_eq(r.payload, b"ok")
+    }
+    None => fail("expected exact-limit record to parse")
+  }
+  assert_eq(reader.finish(), Ok(()))
+}
