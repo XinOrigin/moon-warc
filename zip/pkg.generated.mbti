@@ -46,9 +46,11 @@ pub struct ZipArchive {
 }
 pub fn ZipArchive::entries(Self) -> Array[ZipEntryMeta]
 pub fn ZipArchive::extract(Self, String, max_output_bytes? : Int32) -> Result[Bytes, ZipError]
+pub fn ZipArchive::extract_view(Self, String, max_output_bytes? : Int32) -> Result[BytesView, ZipError]
 pub fn ZipArchive::find(Self, String) -> ZipEntryMeta?
 pub fn ZipArchive::parse(BytesView) -> Result[Self, ZipError]
 pub fn ZipArchive::read_range(Self, String, Int64, Int64) -> Result[Bytes, ZipError]
+pub fn ZipArchive::read_range_view(Self, String, Int64, Int64) -> Result[BytesView, ZipError]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ZipEntryMeta {

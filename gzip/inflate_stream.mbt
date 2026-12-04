@@ -201,6 +201,11 @@ fn InflateStream::try_peek_huffman(
   self : InflateStream,
   table : HuffmanTable,
 ) -> Result[(Int32, Int32), GzipError]? {
+  if table.total_syms == 0 {
+    return Some(
+      Err(InvalidDeflateStream("cannot decode symbol from empty Huffman tree")),
+    )
+  }
   let entry = table.fast[(self.bit_buf & table.fast_mask.to_uint64()).to_int()]
   if entry != 0 {
     let len = entry >> 16
@@ -213,7 +218,7 @@ fn InflateStream::try_peek_huffman(
   let mut code = 0
   let mut first = 0
   let mut index = 0
-  for len in 1..<=max_huff_bits {
+  for len in 1..<=table.max_bits {
     if len > self.bit_cnt {
       return None
     }
@@ -543,6 +548,7 @@ pub fn InflateStream::step(
             self.cl_tbl,
             self.offsets,
             self.bl_code,
+            allow_empty=false,
           ) {
           Ok(_) => ()
           Err(e) => return self.fail(e, in_pos, out_pos - dst_off)
@@ -635,6 +641,7 @@ pub fn InflateStream::step(
             self.lit_tbl,
             self.offsets,
             self.bl_code,
+            allow_empty=false,
           ) {
           Ok(_) => ()
           Err(e) => return self.fail(e, in_pos, out_pos - dst_off)
@@ -647,6 +654,7 @@ pub fn InflateStream::step(
             self.dist_tbl,
             self.offsets,
             self.bl_code,
+            allow_empty=true,
           ) {
           Ok(_) => ()
           Err(e) => return self.fail(e, in_pos, out_pos - dst_off)

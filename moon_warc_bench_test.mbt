@@ -129,3 +129,12 @@ test "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)" (
     )
   })
 }
+
+///|
+test "bench: export_cdx11 + export_jsonl (single-pass)" (b : @bench.T) {
+  let recs = @moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()
+  b.bench(fn() {
+    b.keep(@moon_warc.export_cdx11(recs, filename="bench.warc"))
+    b.keep(@moon_warc.export_jsonl(recs))
+  })
+}

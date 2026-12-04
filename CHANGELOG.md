@@ -5,6 +5,25 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-04
+
+### Added
+
+- **Browser 3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)**:
+  - Compiled zero-import `docs/moon_warc_arena_gc.wasm` (`--target wasm-gc --release`) and `docs/moon_warc_arena_wasm.wasm` (`--target wasm --release`) running head-to-head alongside `docs/moon_warc_web.js` inside `docs/index.html` Tab 8 across 5 canonical workloads plus custom dragged files, featuring binary size comparison, live `µs/iter` & `MiB/s` bars, and 100% bit-exact checksum verification (preserving zero `innerHTML`).
+- **10th Native `@bench.T` Microbenchmark (`moon_warc_bench_test.mbt`)**:
+  - Added `bench: export_cdx11 + export_jsonl (single-pass)` benchmarking the optimized single-pass `export_cdx11` and single-HTTP-parse `export_jsonl` over `sample_archive_bytes()` (expanding the native benchmark suite from `9` to `10` cases).
+
+### Fixed & Optimized
+
+- **Core `P2`/`P3` Robustness & Zero-Redundant-Copy Optimizations**:
+  - **RFC 1951 §3.2.2 Complete/Empty Dynamic Huffman Validation (`P2-01`, `gzip/inflate.mbt`, `gzip/inflate_stream.mbt`)**: Added complete/empty dynamic Huffman tree validation (`allow_empty` for distance tables, single-symbol len-1 support) and immediate zero-hang rejection when decoding from empty distance tables.
+  - **CRC-32 Bounds & Overflow Guards (`P2-04`, `gzip/crc32.mbt`)**: Added bounds and `Int32` overflow guards on `Crc32Hasher::update_fixed_array`.
+  - **Per-Reset Gzip Stream Limit Overrides (`P3-02`, `gzip/gzip_stream.mbt`)**: Added optional `max_member_output_bytes?` and `max_compressed_bytes?` overrides on `GzipMemberStream::reset`.
+  - **2 GiB Overflow Hardening & Buffer Reuse (`P2-03`, `P2-07`, `codec/reader.mbt`)**: Eliminated `abort()` on 2 GiB buffer overflow in `WarcReader::feed` / `WarcGzReader::feed` by latching `LimitExceeded` into `sticky_err` and halting buffer growth after errors; added `WarcReader::reset(base_offset~)` reusing buffers across `.warc.gz` members in `WarcGzReader`.
+  - **Zero-Copy ZIP/WACZ Views (`P2-06`, `zip/zip.mbt`, `pipeline/wacz.mbt`)**: Switched `ZipArchive` to zero-copy `BytesView` storage, added `ZipArchive::extract_view` and `ZipArchive::read_range_view`, and updated `verify_wacz` to use zero-copy views for `STORE` archives (reducing peak RAM from 2×–4× to ~1×).
+  - **Single-Pass CDX-11 & JSONL Exporters (`P2-07`, `pipeline/export.mbt`)**: Rewrote `export_cdx11` as single-pass and `export_jsonl` as single-HTTP-parse single-`StringBuilder` with byte-identical output.
+
 ## [0.7.1] - 2026-12-04
 
 ### Security

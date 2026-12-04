@@ -88,7 +88,7 @@ pub(all) struct ZipEntryMeta {
 /// Parsed in-memory PKWARE ZIP archive supporting `STORE` (`method=0`) and `DEFLATE` (`method=8`)
 /// extraction as well as direct byte-range slicing over `STORE` entries.
 pub struct ZipArchive {
-  priv raw : Bytes
+  priv raw : BytesView
   priv entries : Array[ZipEntryMeta]
 }
 
@@ -858,7 +858,7 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
       ),
     )
   }
-  Ok({ raw: raw.to_owned(), entries, })
+  Ok({ raw, entries, })
 }
 
 ///|
@@ -879,13 +879,11 @@ pub fn ZipArchive::find(self : ZipArchive, name : String) -> ZipEntryMeta? {
 }
 
 ///|
-/// Extracts and CRC-32 verifies an entry by path, supporting `STORE` (`method=0`)
-/// and `DEFLATE` (`method=8`).
-pub fn ZipArchive::extract(
+fn ZipArchive::extract_impl(
   self : ZipArchive,
   name : String,
-  max_output_bytes~ : Int32 = 67108864,
-) -> Result[Bytes, ZipError] {
+  max_output_bytes : Int32,
+) -> Result[(Bytes?, BytesView), ZipError] {
   let meta = match self.find(name) {
     Some(m) => m
     None => return Err(InvalidPath("ZIP entry not found: \{name}"))
@@ -893,7 +891,7 @@ pub fn ZipArchive::extract(
   let start = meta.data_offset.to_int()
   let comp_len = meta.compressed_size.to_int()
   let slice = self.raw[start:start + comp_len]
-  let plain = if meta.compression_method == 0 {
+  let (owned, view) : (Bytes?, BytesView) = if meta.compression_method == 0 {
     if max_output_bytes >= 0 &&
       meta.compressed_size > max_output_bytes.to_int64() {
       return Err(
@@ -904,7 +902,7 @@ pub fn ZipArchive::extract(
         ),
       )
     }
-    slice.to_owned()
+    (None, slice)
   } else if meta.compression_method == 8 {
     match @gzip.inflate_raw(slice, start=0, max_output_bytes~) {
       Ok((b, consumed)) => {
@@ -915,36 +913,66 @@ pub fn ZipArchive::extract(
             ),
           )
         }
-        b
+        (Some(b), b[:])
       }
       Err(e) => return Err(DecompressError(e))
     }
   } else {
     return Err(UnsupportedMethod(meta.compression_method))
   }
-  if plain.length().to_int64() != meta.uncompressed_size {
+  if view.length().to_int64() != meta.uncompressed_size {
     return Err(
       TruncatedEntry(
-        "ZIP entry uncompressed size mismatch for \{name}: expected \{meta.uncompressed_size.to_string()}, got \{plain.length().to_string()}",
+        "ZIP entry uncompressed size mismatch for \{name}: expected \{meta.uncompressed_size.to_string()}, got \{view.length().to_string()}",
       ),
     )
   }
-  let actual_crc = @gzip.crc32(plain)
+  let actual_crc = @gzip.crc32(view)
   if actual_crc != meta.crc32 {
     return Err(ChecksumMismatch("ZIP entry CRC-32 mismatch for \{name}"))
   }
-  Ok(plain)
+  Ok((owned, view))
 }
 
 ///|
-/// Performs a direct byte-range slice into an uncompressed `STORE` (`method=0`) entry,
-/// mirroring `wabac.js` / `ReplayWeb.page` HTTP `206` Range requests without decompressing the ZIP.
-pub fn ZipArchive::read_range(
+/// Extracts and CRC-32 verifies an entry by path as a `BytesView`, supporting
+/// `STORE` (`method=0`, zero-copy slice into the archive) and `DEFLATE` (`method=8`).
+pub fn ZipArchive::extract_view(
+  self : ZipArchive,
+  name : String,
+  max_output_bytes~ : Int32 = 67108864,
+) -> Result[BytesView, ZipError] {
+  match self.extract_impl(name, max_output_bytes) {
+    Ok((_, view)) => Ok(view)
+    Err(e) => Err(e)
+  }
+}
+
+///|
+/// Extracts and CRC-32 verifies an entry by path, supporting `STORE` (`method=0`)
+/// and `DEFLATE` (`method=8`).
+pub fn ZipArchive::extract(
+  self : ZipArchive,
+  name : String,
+  max_output_bytes~ : Int32 = 67108864,
+) -> Result[Bytes, ZipError] {
+  match self.extract_impl(name, max_output_bytes) {
+    Ok((Some(owned), _)) => Ok(owned)
+    Ok((None, view)) => Ok(view.to_owned())
+    Err(e) => Err(e)
+  }
+}
+
+///|
+/// Performs a zero-copy direct byte-range slice into an uncompressed `STORE` (`method=0`)
+/// entry, mirroring `wabac.js` / `ReplayWeb.page` HTTP `206` Range requests without copying
+/// or decompressing the ZIP.
+pub fn ZipArchive::read_range_view(
   self : ZipArchive,
   name : String,
   offset : Int64,
   length : Int64,
-) -> Result[Bytes, ZipError] {
+) -> Result[BytesView, ZipError] {
   let meta = match self.find(name) {
     Some(m) => m
     None => return Err(InvalidPath("ZIP entry not found: \{name}"))
@@ -957,5 +985,20 @@ pub fn ZipArchive::read_range(
   }
   let start = (meta.data_offset + offset).to_int()
   let end = start + length.to_int()
-  Ok(self.raw[start:end].to_owned())
+  Ok(self.raw[start:end])
+}
+
+///|
+/// Performs a direct byte-range slice into an uncompressed `STORE` (`method=0`) entry,
+/// mirroring `wabac.js` / `ReplayWeb.page` HTTP `206` Range requests without decompressing the ZIP.
+pub fn ZipArchive::read_range(
+  self : ZipArchive,
+  name : String,
+  offset : Int64,
+  length : Int64,
+) -> Result[Bytes, ZipError] {
+  match self.read_range_view(name, offset, length) {
+    Ok(v) => Ok(v.to_owned())
+    Err(e) => Err(e)
+  }
 }

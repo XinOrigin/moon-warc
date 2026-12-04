@@ -228,6 +228,8 @@ priv struct HuffmanTable {
   fast : FixedArray[Int32]
   fast_bits : Int32
   fast_mask : UInt32
+  mut total_syms : Int32
+  mut max_bits : Int32
 }
 
 ///|
@@ -242,6 +244,8 @@ fn HuffmanTable::new_empty(max_syms : Int32, fast_bits : Int32) -> HuffmanTable 
     fast: FixedArray::make(fast_size, 0),
     fast_bits,
     fast_mask: (fast_size - 1).reinterpret_as_uint(),
+    total_syms: 0,
+    max_bits: 0,
   }
 }
 
@@ -253,6 +257,7 @@ fn build_huffman_into(
   tbl : HuffmanTable,
   offsets : FixedArray[Int32],
   bl_code : FixedArray[Int32],
+  allow_empty~ : Bool = false,
 ) -> Result[Unit, GzipError] {
   let counts = tbl.counts
   for i in 0..<=max_huff_bits {
@@ -260,6 +265,10 @@ fn build_huffman_into(
     offsets[i] = 0
     bl_code[i] = 0
   }
+  tbl.total_syms = 0
+  tbl.max_bits = 0
+  let mut total_syms = 0
+  let mut max_len = 0
   for i in 0..<num_syms {
     let l = lengths[offset + i]
     if l < 0 || l > max_huff_bits {
@@ -267,7 +276,21 @@ fn build_huffman_into(
     }
     if l > 0 {
       counts[l] = counts[l] + 1
+      total_syms = total_syms + 1
+      if l > max_len {
+        max_len = l
+      }
     }
+  }
+  if total_syms == 0 {
+    if allow_empty {
+      let fast = tbl.fast
+      for i in 0..<fast.length() {
+        fast[i] = 0
+      }
+      return Ok(())
+    }
+    return Err(InvalidDeflateStream("empty Huffman code tree"))
   }
   let mut left = 1
   for len in 1..<=max_huff_bits {
@@ -276,6 +299,11 @@ fn build_huffman_into(
       return Err(InvalidDeflateStream("oversubscribed Huffman code tree"))
     }
   }
+  if left > 0 && !(total_syms == 1 && counts[1] == 1) {
+    return Err(InvalidDeflateStream("incomplete Huffman code tree"))
+  }
+  tbl.total_syms = total_syms
+  tbl.max_bits = max_len
   let mut c = 0
   for len in 1..<max_huff_bits {
     offsets[len + 1] = offsets[len] + counts[len]
@@ -321,6 +349,11 @@ fn decode_huffman(
   br : BitReader,
   table : HuffmanTable,
 ) -> Result[Int32, GzipError] {
+  if table.total_syms == 0 {
+    return Err(
+      InvalidDeflateStream("cannot decode symbol from empty Huffman tree"),
+    )
+  }
   let data_len = br.data.length()
   while br.bit_cnt <= 23 && br.byte_pos < data_len {
     let b = br.data[br.byte_pos].to_uint()
@@ -340,7 +373,7 @@ fn decode_huffman(
   let mut code = 0
   let mut first = 0
   let mut index = 0
-  for len in 1..<=max_huff_bits {
+  for len in 1..<=table.max_bits {
     let bit = match br.read_bits(1) {
       Ok(b) => b
       Err(e) => return Err(e)
@@ -498,7 +531,16 @@ fn read_dynamic_tables(
     }
     cl_lens[codelen_order[i]] = v
   }
-  match build_huffman_into(cl_lens, 0, 19, sc.cl_tbl, sc.offsets, sc.bl_code) {
+  match
+    build_huffman_into(
+      cl_lens,
+      0,
+      19,
+      sc.cl_tbl,
+      sc.offsets,
+      sc.bl_code,
+      allow_empty=false,
+    ) {
     Ok(_) => ()
     Err(e) => return Err(e)
   }
@@ -554,7 +596,15 @@ fn read_dynamic_tables(
     return Err(InvalidDeflateStream("missing end-of-block symbol 256"))
   }
   match
-    build_huffman_into(all_lens, 0, hlit, sc.lit_tbl, sc.offsets, sc.bl_code) {
+    build_huffman_into(
+      all_lens,
+      0,
+      hlit,
+      sc.lit_tbl,
+      sc.offsets,
+      sc.bl_code,
+      allow_empty=false,
+    ) {
     Ok(_) => ()
     Err(e) => return Err(e)
   }
@@ -566,6 +616,7 @@ fn read_dynamic_tables(
       sc.dist_tbl,
       sc.offsets,
       sc.bl_code,
+      allow_empty=true,
     ) {
     Ok(_) => ()
     Err(e) => return Err(e)

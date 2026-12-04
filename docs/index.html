@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>moon-warc v0.7.1 — 浏览器离线 WARC / FineWeb AI 语料清洗 / HTTP 206 远程 .wacz 时光机</title>
+  <title>moon-warc v0.8.0 — 浏览器离线 WARC / FineWeb AI 语料清洗 / HTTP 206 远程 .wacz 时光机 / 三后端性能竞技场</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -146,6 +146,37 @@
       background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.35);
       border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 0.84rem;
     }
+    .arena-grid { display: flex; flex-direction: column; gap: 12px; }
+    .arena-item {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
+    }
+    .arena-item-head {
+      padding: 9px 13px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 0.85rem; font-weight: 600;
+    }
+    .arena-item-body { padding: 11px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .arena-row {
+      display: grid; grid-template-columns: 128px 1fr 290px; gap: 10px; align-items: center; font-size: 0.8rem;
+    }
+    @media (max-width: 860px) { .arena-row { grid-template-columns: 1fr; gap: 4px; } }
+    .arena-label { font-weight: 600; color: var(--text); }
+    .arena-track {
+      height: 16px; background: #090e1c; border: 1px solid var(--border); border-radius: 999px;
+      overflow: hidden; position: relative;
+    }
+    .arena-bar {
+      height: 100%; border-radius: 999px; min-width: 3px; transition: width 0.25s ease;
+    }
+    .arena-bar.gc { background: linear-gradient(90deg, #059669, #34d399); }
+    .arena-bar.wasm { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+    .arena-bar.js { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .arena-bar.na { background: #334155; }
+    .arena-metrics { text-align: right; color: var(--muted); white-space: nowrap; }
+    @media (max-width: 860px) { .arena-metrics { text-align: left; white-space: normal; } }
+    .pill.parity-ok { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.45); }
+    .pill.parity-warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.45); }
+    .pill.parity-err { color: var(--err); border-color: rgba(248, 113, 113, 0.45); }
     footer { margin-top: 24px; text-align: center; color: var(--muted); font-size: 0.82rem; }
     footer a { color: var(--accent); }
   </style>
@@ -154,10 +185,11 @@
   <div class="container">
     <header>
       <div>
-        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.7.1</span></h1>
-        <p class="subtitle">纯 MoonBit 编写的 ISO 28500 WARC / 多成员 <code>.warc.gz</code> / <code>.wacz</code> 巡检、FineWeb 级 AI 语料清洗去重与 HTTP <code>206 Range</code> 远程时光机工作台</p>
+        <h1>moon-warc <span class="mono" style="color: var(--accent)">v0.8.0</span></h1>
+        <p class="subtitle">纯 MoonBit 编写的 ISO 28500 WARC / 多成员 <code>.warc.gz</code> / <code>.wacz</code> 巡检、FineWeb 级 AI 语料清洗去重、HTTP <code>206 Range</code> 远程时光机与三后端浏览器性能竞技场</p>
         <div class="badges">
           <span class="badge ok">Uint8Array 零拷贝直传 · 零服务器上传</span>
+          <span class="badge ok">WasmGC / Wasm 1.0 / JS 三后端同场竞技</span>
           <span class="badge">FineWeb 级 AI 语料清洗 · SimHash + MinHash LSH 去重</span>
           <span class="badge warn">HTTP 206 Range 远程 .wacz 时光机 (跳过大资产)</span>
           <span class="badge">纯 MoonBit 32 KiB 流式 Inflate + PKWARE STORE .wacz</span>
@@ -167,6 +199,7 @@
         <button id="btn-sample">加载样例 .warc.gz</button>
         <button id="btn-sample-corpus" class="secondary">加载 AI 语料样例 .warc.gz</button>
         <button id="btn-sample-wacz" class="secondary">加载样例 .wacz</button>
+        <button id="btn-open-arena" class="secondary">三后端性能竞技场</button>
         <label class="btn secondary" for="file-input">选择 .warc / .warc.gz / .wacz</label>
         <input id="file-input" type="file" accept=".warc,.gz,.warc.gz,.wacz,.zip" />
         <button id="btn-export-wacz">一键导出 .wacz</button>
@@ -243,6 +276,7 @@
         <button class="tab-btn" data-tab="diag">ISO 28500 诊断与 Revisit</button>
         <button class="tab-btn" data-tab="corpus">AI 语料清洗与去重 (FineWeb)</button>
         <button class="tab-btn" data-tab="remote206">HTTP 206 远程 .wacz 时光机</button>
+        <button class="tab-btn" data-tab="arena">三后端性能竞技场 (WasmGC vs Wasm vs JS)</button>
         <button id="btn-copy-tab" class="secondary" style="margin-left: auto; padding: 5px 10px; font-size: 0.78rem;">复制当前视图</button>
       </div>
       <pre id="tab-cdxj"></pre>
@@ -394,11 +428,48 @@
           <pre id="tm-trace" style="max-height: 220px;"></pre>
         </div>
       </div>
+
+      <div id="tab-arena" class="subpanel hidden">
+        <div class="mini-stats">
+          <div class="card"><div class="k">WasmGC (--target wasm-gc)</div><div class="v mono" id="arena-st-gc">待加载</div></div>
+          <div class="card"><div class="k">Wasm 1.0 (--target wasm)</div><div class="v mono" id="arena-st-wasm">待加载</div></div>
+          <div class="card"><div class="k">JS (--target js)</div><div class="v ok mono" id="arena-st-js">零拷贝 Uint8Array 就绪</div></div>
+          <div class="card"><div class="k">一致性校验 (Bit-Exact)</div><div class="v mono" id="arena-st-parity">待测</div></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="field wide">
+            <label for="arena-workload">基准工作负载 (Workload)</label>
+            <select id="arena-workload">
+              <option value="all" selected>全部 5 项基准连测</option>
+              <option value="0">0 · WARC/1.1 解析</option>
+              <option value="1">1 · .warc.gz Dynamic Huffman 解压</option>
+              <option value="2">2 · 64B 分片流式 WarcGzReader</option>
+              <option value="3">3 · PKWARE STORE .wacz 打包+零拷贝验真</option>
+              <option value="4">4 · FineWeb AI 语料+SimHash/MinHash</option>
+              <option value="custom">当前已加载文件实时对拍</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="arena-iters">每项迭代次数 (Iterations)</label>
+            <select id="arena-iters">
+              <option value="50">快速 50×</option>
+              <option value="200" selected>标准 200×</option>
+              <option value="500">压测 500×</option>
+            </select>
+          </div>
+          <button id="btn-run-arena">开始三后端同场竞技</button>
+        </div>
+
+        <div id="arena-status" class="status-line mono">就绪：同源 MoonBit 代码同时编译为 WasmGC、Wasm 1.0 与 JS 三个零依赖产物，点击“开始三后端同场竞技”在当前浏览器实时测速并校验 Bit-Exact 一致性。</div>
+
+        <div id="arena-results" class="arena-grid"></div>
+      </div>
     </div>
 
     <footer>
       <a href="https://github.com/XinOrigin/moon-warc" target="_blank" rel="noopener">GitHub: XinOrigin/moon-warc</a>
-      · Apache-2.0 Open Source · Compiled with MoonBit JS Backend (`--release`)
+      · Apache-2.0 Open Source · Compiled with MoonBit JS + WasmGC + Wasm 1.0 Backends (`--release`)
     </footer>
   </div>
 
@@ -416,15 +487,30 @@
         return;
       }
 
-      const ALL_TABS = ["cdxj", "wacz", "cdx11", "jsonl", "diag", "corpus", "remote206"];
+      const ALL_TABS = ["cdxj", "wacz", "cdx11", "jsonl", "diag", "corpus", "remote206", "arena"];
       const PRE_TABS = ["cdxj", "wacz", "cdx11", "jsonl", "diag"];
 
       let currentBytes = null;
       let currentFilename = "sample-crawl-2026.warc.gz";
       let lastResult = null;
       let lastCorpusResult = null;
+      let lastArenaReportText = "";
       let activeTab = "cdxj";
       let fileLoadSeq = 0;
+
+      const arenaState = {
+        loaded: false,
+        loadingPromise: null,
+        gc: null,
+        wasm: null,
+        gcBytes: 0,
+        wasmBytes: 0,
+        jsBytes: 0,
+        gcNote: "待加载",
+        wasmNote: "待加载",
+        fileProtocolBlocked: false,
+        running: false,
+      };
 
       let remoteSessionId = null;
       let remoteMode = null; // "live" | "sim"
@@ -498,6 +584,9 @@
         });
         if (activeTab === "corpus" && currentBytes && !lastCorpusResult) {
           runCorpusClean();
+        }
+        if (activeTab === "arena") {
+          ensureArenaLoaded();
         }
       }
 
@@ -1380,6 +1469,564 @@
         }
       }
 
+      // === Tab 8: Live 3-Backend Browser Performance Arena (WasmGC vs Wasm 1.0 vs JS) ===
+      const ARENA_WORKLOADS = [
+        {
+          id: 0,
+          label: "WARC/1.1 解析",
+          wasmFn: "arena_bench_parse_warc",
+          jsFn: "arenaBenchParseWarc",
+        },
+        {
+          id: 1,
+          label: ".warc.gz Dynamic Huffman 解压",
+          wasmFn: "arena_bench_parse_gz",
+          jsFn: "arenaBenchParseGz",
+        },
+        {
+          id: 2,
+          label: "64B 分片流式 WarcGzReader",
+          wasmFn: "arena_bench_stream_gz_64b",
+          jsFn: "arenaBenchStreamGz64b",
+        },
+        {
+          id: 3,
+          label: "PKWARE STORE .wacz 打包+零拷贝验真",
+          wasmFn: "arena_bench_wacz_roundtrip",
+          jsFn: "arenaBenchWaczRoundtrip",
+        },
+        {
+          id: 4,
+          label: "FineWeb AI 语料+SimHash/MinHash",
+          wasmFn: "arena_bench_corpus_fineweb",
+          jsFn: "arenaBenchCorpusFineweb",
+        },
+      ];
+
+      function formatKb(byteLen) {
+        if (!Number.isFinite(byteLen) || byteLen <= 0) return "";
+        return (byteLen / 1024).toFixed(1) + " KB";
+      }
+
+      function formatHex32(val) {
+        return "0x" + ((val | 0) >>> 0).toString(16).padStart(8, "0");
+      }
+
+      function pushBytesToWasmArena(exports, u8) {
+        const len = u8.length;
+        if (exports.arena_input_begin(len) !== len) {
+          throw new Error("arena_input_begin failed (len=" + len + ")");
+        }
+        const aligned = len & ~3;
+        let i = 0;
+        for (; i < aligned; i += 4) {
+          const word =
+            (u8[i] |
+              (u8[i + 1] << 8) |
+              (u8[i + 2] << 16) |
+              (u8[i + 3] << 24)) | 0;
+          if (exports.arena_input_push_u32(word) !== i + 4) {
+            throw new Error("arena_input_push_u32 failed at " + i);
+          }
+        }
+        for (; i < len; i += 1) {
+          if (exports.arena_input_push_byte(u8[i]) !== i + 1) {
+            throw new Error("arena_input_push_byte failed at " + i);
+          }
+        }
+      }
+
+      function updateArenaStatusCards() {
+        const gcEl = document.getElementById("arena-st-gc");
+        const wasmEl = document.getElementById("arena-st-wasm");
+        const jsEl = document.getElementById("arena-st-js");
+
+        if (arenaState.gc) {
+          gcEl.textContent = `${formatKb(arenaState.gcBytes)} · 零导入 · 就绪`;
+          gcEl.className = "v ok mono";
+        } else {
+          gcEl.textContent = arenaState.gcNote;
+          gcEl.className = "v warn mono";
+        }
+
+        if (arenaState.wasm) {
+          wasmEl.textContent = `${formatKb(arenaState.wasmBytes)} · 零导入 · 线性内存就绪`;
+          wasmEl.className = "v ok mono";
+        } else {
+          wasmEl.textContent = arenaState.wasmNote;
+          wasmEl.className = "v warn mono";
+        }
+
+        const jsKb = formatKb(arenaState.jsBytes);
+        jsEl.textContent = jsKb ? `${jsKb} · 零拷贝 Uint8Array 就绪` : "零拷贝 Uint8Array 就绪";
+        jsEl.className = "v ok mono";
+      }
+
+      async function probeJsBundleBytes() {
+        try {
+          if (typeof performance !== "undefined" && typeof performance.getEntriesByType === "function") {
+            const entries = performance.getEntriesByType("resource") || [];
+            for (const ent of entries) {
+              if (ent && typeof ent.name === "string" && ent.name.includes("moon_warc_web.js")) {
+                const sz = ent.decodedBodySize || ent.transferSize || 0;
+                if (sz > 0) return sz;
+              }
+            }
+          }
+        } catch (_e) {}
+        if (window.location.protocol === "file:") return 0;
+        try {
+          const resp = await fetch("./moon_warc_web.js", { method: "HEAD", cache: "no-store" });
+          if (resp.ok) {
+            const cl = Number.parseInt(resp.headers.get("Content-Length") || "", 10);
+            if (Number.isFinite(cl) && cl > 0) return cl;
+          }
+        } catch (_e) {}
+        return 0;
+      }
+
+      async function loadOneWasmArena(url, isGc) {
+        let resp;
+        try {
+          resp = await fetch(url, { cache: "no-store" });
+        } catch (fetchErr) {
+          return { ok: false, fetchBlocked: true, bytes: 0, error: fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr) };
+        }
+        if (!resp.ok) {
+          return { ok: false, fetchBlocked: false, bytes: 0, error: `HTTP ${resp.status}` };
+        }
+        const buf = await resp.arrayBuffer();
+        const byteLen = buf.byteLength;
+        const magic = byteLen >= 4 ? new Uint8Array(buf, 0, 4) : null;
+        const hasWasmMagic = Boolean(
+          magic && magic[0] === 0x00 && magic[1] === 0x61 && magic[2] === 0x73 && magic[3] === 0x6d
+        );
+        if (!hasWasmMagic) {
+          return { ok: false, fetchBlocked: false, bytes: byteLen, error: "invalid wasm magic" };
+        }
+        try {
+          const mod = await WebAssembly.compile(buf);
+          const imports = WebAssembly.Module.imports(mod);
+          if (imports.length !== 0) {
+            return { ok: false, fetchBlocked: false, bytes: byteLen, error: `unexpected imports (${imports.length})` };
+          }
+          const inst = await WebAssembly.instantiate(mod, {});
+          return { ok: true, fetchBlocked: false, bytes: byteLen, exports: inst.exports };
+        } catch (wasmErr) {
+          return {
+            ok: false,
+            fetchBlocked: false,
+            unsupportedGc: isGc,
+            bytes: byteLen,
+            error: wasmErr && wasmErr.message ? wasmErr.message : String(wasmErr),
+          };
+        }
+      }
+
+      async function ensureArenaLoaded() {
+        if (arenaState.loaded) {
+          updateArenaStatusCards();
+          return arenaState;
+        }
+        if (arenaState.loadingPromise) {
+          return arenaState.loadingPromise;
+        }
+        const statusEl = document.getElementById("arena-status");
+        const gcEl = document.getElementById("arena-st-gc");
+        const wasmEl = document.getElementById("arena-st-wasm");
+        gcEl.textContent = "加载中...";
+        wasmEl.textContent = "加载中...";
+
+        arenaState.loadingPromise = (async () => {
+          const [gcRes, wasmRes, jsBytes] = await Promise.all([
+            loadOneWasmArena("./moon_warc_arena_gc.wasm", true),
+            loadOneWasmArena("./moon_warc_arena_wasm.wasm", false),
+            probeJsBundleBytes(),
+          ]);
+          arenaState.jsBytes = jsBytes;
+          arenaState.gcBytes = gcRes.bytes || 0;
+          arenaState.wasmBytes = wasmRes.bytes || 0;
+
+          if (gcRes.ok) {
+            arenaState.gc = gcRes.exports;
+            arenaState.gcNote = `${formatKb(gcRes.bytes)} · 零导入 · 就绪`;
+          } else if (gcRes.unsupportedGc) {
+            arenaState.gc = null;
+            arenaState.gcNote = `${formatKb(gcRes.bytes)} · 当前浏览器不支持 WasmGC`;
+          } else if (gcRes.fetchBlocked && window.location.protocol === "file:") {
+            arenaState.gc = null;
+            arenaState.gcNote = "file:// 无法 fetch .wasm";
+          } else {
+            arenaState.gc = null;
+            arenaState.gcNote = `加载失败 (${gcRes.error})`;
+          }
+
+          if (wasmRes.ok) {
+            arenaState.wasm = wasmRes.exports;
+            arenaState.wasmNote = `${formatKb(wasmRes.bytes)} · 零导入 · 线性内存就绪`;
+          } else if (wasmRes.fetchBlocked && window.location.protocol === "file:") {
+            arenaState.wasm = null;
+            arenaState.wasmNote = "file:// 无法 fetch .wasm";
+          } else {
+            arenaState.wasm = null;
+            arenaState.wasmNote = `加载失败 (${wasmRes.error})`;
+          }
+
+          arenaState.fileProtocolBlocked =
+            window.location.protocol === "file:" && (!gcRes.ok || !wasmRes.ok);
+          arenaState.loaded =
+            Boolean((arenaState.gc || gcRes.unsupportedGc) && arenaState.wasm) ||
+            arenaState.fileProtocolBlocked;
+          updateArenaStatusCards();
+
+          if (arenaState.fileProtocolBlocked) {
+            statusEl.textContent =
+              "本地 file:// 无法 fetch .wasm，请在 GitHub Pages 或本地 HTTP 服务打开以体验 WasmGC/Wasm 1.0，当前仍可运行 JS 后端";
+            statusEl.className = "status-line mono";
+          } else if (arenaState.gc && arenaState.wasm) {
+            statusEl.textContent =
+              `三后端全部就绪：WasmGC (${formatKb(arenaState.gcBytes)}) + Wasm 1.0 (${formatKb(arenaState.wasmBytes)}) + JS (${formatKb(arenaState.jsBytes) || "loaded"})，零外部导入，点击“开始三后端同场竞技”即可开测。`;
+            statusEl.className = "status-line mono ok";
+          } else if (arenaState.wasm && !arenaState.gc) {
+            statusEl.textContent =
+              `Wasm 1.0 与 JS 已就绪（当前浏览器不支持 WasmGC 或加载跳过），点击“开始三后端同场竞技”即可进行同场对拍。`;
+            statusEl.className = "status-line mono";
+          } else {
+            statusEl.textContent =
+              `Wasm 二进制未能加载（${arenaState.gcNote} / ${arenaState.wasmNote}），当前仍可运行 JS 后端基准测试。`;
+            statusEl.className = "status-line mono";
+          }
+          return arenaState;
+        })().finally(() => {
+          arenaState.loadingPromise = null;
+        });
+        return arenaState.loadingPromise;
+      }
+
+      function measureBackendRun(fn, getChecksum, iters, warmupIters, bytesPerIter) {
+        const warmRet = fn(warmupIters);
+        if (typeof warmRet !== "number" || warmRet < 0) {
+          throw new Error("warmup failed (code=" + warmRet + ")");
+        }
+        const t0 = performance.now();
+        const ret = fn(iters);
+        const dtMs = Math.max(0.001, performance.now() - t0);
+        if (typeof ret !== "number" || ret < 0) {
+          throw new Error("benchmark failed (code=" + ret + ")");
+        }
+        const checksum = getChecksum() | 0;
+        const usPerIter = (dtMs * 1000) / iters;
+        const totalBytes = bytesPerIter * iters;
+        const mibs = totalBytes > 0 ? (totalBytes / (1024 * 1024)) / (dtMs / 1000) : 0;
+        return { ret, checksum, dtMs, usPerIter, mibs };
+      }
+
+      function renderArenaWorkloadCard(container, item) {
+        const card = document.createElement("div");
+        card.className = "arena-item";
+
+        const head = document.createElement("div");
+        head.className = "arena-item-head";
+
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = `${item.title} (${formatBytes(item.bytesPerIter)}/iter × ${item.iters})`;
+
+        const badge = document.createElement("span");
+        badge.className = "pill mono " + item.parityClass;
+        badge.textContent = item.parityLabel;
+
+        head.append(titleSpan, badge);
+
+        const body = document.createElement("div");
+        body.className = "arena-item-body";
+
+        let maxMibs = 0;
+        for (const row of item.rows) {
+          if (row.result && row.result.mibs > maxMibs) {
+            maxMibs = row.result.mibs;
+          }
+        }
+        const jsRow = item.rows.find((r) => r.key === "js");
+        const jsDtMs = jsRow && jsRow.result ? jsRow.result.dtMs : 0;
+
+        for (const row of item.rows) {
+          const rowEl = document.createElement("div");
+          rowEl.className = "arena-row";
+
+          const labelEl = document.createElement("div");
+          labelEl.className = "arena-label mono";
+          labelEl.textContent = row.name;
+
+          const trackEl = document.createElement("div");
+          trackEl.className = "arena-track";
+          const barEl = document.createElement("div");
+          if (row.result) {
+            const pct = maxMibs > 0 ? Math.max(4, Math.min(100, (row.result.mibs / maxMibs) * 100)) : 100;
+            barEl.className = "arena-bar " + row.key;
+            barEl.style.width = pct.toFixed(1) + "%";
+          } else {
+            barEl.className = "arena-bar na";
+            barEl.style.width = "0%";
+          }
+          trackEl.appendChild(barEl);
+
+          const metricsEl = document.createElement("div");
+          metricsEl.className = "arena-metrics mono";
+          if (row.result) {
+            let speedStr = "";
+            if (row.key === "js") {
+              speedStr = "1.00× (基准)";
+            } else if (jsDtMs > 0) {
+              speedStr = `${(jsDtMs / row.result.dtMs).toFixed(2)}× vs JS`;
+            }
+            metricsEl.textContent =
+              `${row.result.usPerIter.toFixed(1)} µs/it · ${row.result.mibs.toFixed(1)} MiB/s · ${row.result.dtMs.toFixed(1)} ms` +
+              (speedStr ? ` · ${speedStr}` : "");
+          } else {
+            metricsEl.textContent = row.skipReason || "不可用";
+          }
+
+          rowEl.append(labelEl, trackEl, metricsEl);
+          body.appendChild(rowEl);
+        }
+
+        card.append(head, body);
+        container.appendChild(card);
+      }
+
+      async function runArenaBenchmark() {
+        if (arenaState.running) return;
+        const statusEl = document.getElementById("arena-status");
+        const parityEl = document.getElementById("arena-st-parity");
+        const resultsEl = document.getElementById("arena-results");
+        const runBtn = document.getElementById("btn-run-arena");
+
+        if (!api || typeof api.arenaBenchParseWarc !== "function") {
+          statusEl.textContent = "错误: 当前 moon_warc_web.js 未导出三后端竞技场 JS 基准接口。";
+          statusEl.className = "status-line mono err";
+          return;
+        }
+
+        arenaState.running = true;
+        runBtn.disabled = true;
+        try {
+          await ensureArenaLoaded();
+
+          const selWorkload = document.getElementById("arena-workload").value || "all";
+          const itersRaw = Number.parseInt(document.getElementById("arena-iters").value, 10);
+          const iters = Number.isFinite(itersRaw) && itersRaw >= 1 ? itersRaw : 200;
+          const warmupIters = Math.min(10, iters);
+
+          const queue = [];
+          let customSnapshot = null;
+          if (selWorkload === "custom") {
+            if (!currentBytes || currentBytes.length === 0) {
+              statusEl.textContent = "当前尚未加载文件：请先点击顶部样例按钮或拖入 .warc / .warc.gz / .wacz 文件后再执行自定义对拍。";
+              statusEl.className = "status-line mono err";
+              return;
+            }
+            if (currentBytes.length > 33554432) {
+              statusEl.textContent = `当前文件体积 (${formatBytes(currentBytes.length)}) 超过 Wasm 竞技场 32 MiB 单次缓冲上限。`;
+              statusEl.className = "status-line mono err";
+              return;
+            }
+            customSnapshot = currentBytes;
+            const customName = currentFilename;
+            if (arenaState.gc) {
+              pushBytesToWasmArena(arenaState.gc, customSnapshot);
+            }
+            if (arenaState.wasm) {
+              pushBytesToWasmArena(arenaState.wasm, customSnapshot);
+            }
+            queue.push({
+              id: -1,
+              isCustom: true,
+              label: `当前已加载文件 (${customName})`,
+            });
+          } else if (selWorkload === "all") {
+            for (const w of ARENA_WORKLOADS) queue.push(w);
+          } else {
+            const idx = Number.parseInt(selWorkload, 10);
+            const found = ARENA_WORKLOADS.find((w) => w.id === idx);
+            if (found) queue.push(found);
+          }
+
+          resultsEl.replaceChildren();
+          parityEl.textContent = "测速中...";
+          parityEl.className = "v mono";
+
+          const reportLines = [];
+          reportLines.push(`# moon-warc v0.8.0 Live 3-Backend Browser Arena (iters=${iters}, warmup=${warmupIters})`);
+          reportLines.push(
+            `- WasmGC: ${arenaState.gc ? formatKb(arenaState.gcBytes) + " (0 imports)" : arenaState.gcNote}`
+          );
+          reportLines.push(
+            `- Wasm 1.0: ${arenaState.wasm ? formatKb(arenaState.wasmBytes) + " (0 imports)" : arenaState.wasmNote}`
+          );
+          reportLines.push(
+            `- JS: ${arenaState.jsBytes > 0 ? formatKb(arenaState.jsBytes) : "loaded"} (zero-copy Uint8Array)`
+          );
+          reportLines.push("");
+          reportLines.push("| Workload | Bytes/iter | WasmGC | Wasm 1.0 | JS | Checksum | Parity |");
+          reportLines.push("| :--- | ---: | :--- | :--- | :--- | :--- | :--- |");
+
+          let comparedCount = 0;
+          let parityPassCount = 0;
+
+          for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+            const w = queue[qIdx];
+            statusEl.textContent = `正在运行 (${qIdx + 1}/${queue.length}): ${w.label} (${iters}× 迭代)...`;
+            statusEl.className = "status-line mono";
+            await new Promise((r) => setTimeout(r, 16));
+
+            const bytesPerIter = w.isCustom
+              ? customSnapshot.length
+              : api.arenaBytesPerIter(w.id);
+
+            const rows = [];
+
+            // 1) WasmGC
+            if (arenaState.gc) {
+              try {
+                const gcFn = w.isCustom
+                  ? (n) => arenaState.gc.arena_bench_loaded(n)
+                  : (n) => arenaState.gc[w.wasmFn](n);
+                const r = measureBackendRun(
+                  gcFn,
+                  () => arenaState.gc.arena_last_checksum(),
+                  iters,
+                  warmupIters,
+                  bytesPerIter
+                );
+                rows.push({ key: "gc", name: "WasmGC", result: r });
+              } catch (e) {
+                rows.push({ key: "gc", name: "WasmGC", result: null, skipReason: "执行失败: " + (e.message || e) });
+              }
+            } else {
+              rows.push({ key: "gc", name: "WasmGC", result: null, skipReason: arenaState.gcNote });
+            }
+
+            // 2) Wasm 1.0
+            if (arenaState.wasm) {
+              try {
+                const w1Fn = w.isCustom
+                  ? (n) => arenaState.wasm.arena_bench_loaded(n)
+                  : (n) => arenaState.wasm[w.wasmFn](n);
+                const r = measureBackendRun(
+                  w1Fn,
+                  () => arenaState.wasm.arena_last_checksum(),
+                  iters,
+                  warmupIters,
+                  bytesPerIter
+                );
+                rows.push({ key: "wasm", name: "Wasm 1.0", result: r });
+              } catch (e) {
+                rows.push({ key: "wasm", name: "Wasm 1.0", result: null, skipReason: "执行失败: " + (e.message || e) });
+              }
+            } else {
+              rows.push({ key: "wasm", name: "Wasm 1.0", result: null, skipReason: arenaState.wasmNote });
+            }
+
+            // 3) JS
+            try {
+              const jsFn = w.isCustom
+                ? (n) => api.arenaBenchCustomBytes(customSnapshot, n)
+                : (n) => api[w.jsFn](n);
+              const r = measureBackendRun(
+                jsFn,
+                () => api.arenaLastChecksum(),
+                iters,
+                warmupIters,
+                bytesPerIter
+              );
+              rows.push({ key: "js", name: "JS (V8/JSC)", result: r });
+            } catch (e) {
+              rows.push({ key: "js", name: "JS (V8/JSC)", result: null, skipReason: "执行失败: " + (e.message || e) });
+            }
+
+            const okRows = rows.filter((r) => r.result !== null);
+            let parityLabel = "FAILED";
+            let parityClass = "parity-err";
+            let checksumDisp = "-";
+            let parityShort = "FAIL";
+
+            if (okRows.length >= 2) {
+              comparedCount += 1;
+              const ref = okRows[0].result;
+              checksumDisp = formatHex32(ref.checksum);
+              const allMatch = okRows.every(
+                (r) => r.result.ret === ref.ret && r.result.checksum === ref.checksum
+              );
+              if (allMatch) {
+                parityPassCount += 1;
+                parityLabel = `BIT-EXACT ✅ (checksum=${checksumDisp})`;
+                parityClass = "parity-ok";
+                parityShort = "BIT-EXACT";
+              } else {
+                const details = okRows
+                  .map((r) => `${r.name}:${r.result.ret}/${formatHex32(r.result.checksum)}`)
+                  .join(" vs ");
+                parityLabel = `MISMATCH ❌ (${details})`;
+                parityClass = "parity-err";
+                parityShort = "MISMATCH";
+              }
+            } else if (okRows.length === 1) {
+              checksumDisp = formatHex32(okRows[0].result.checksum);
+              parityLabel = `单后端 (${okRows[0].name} · checksum=${checksumDisp})`;
+              parityClass = "parity-warn";
+              parityShort = "JS-ONLY";
+            }
+
+            renderArenaWorkloadCard(resultsEl, {
+              title: w.label,
+              bytesPerIter,
+              iters,
+              rows,
+              parityLabel,
+              parityClass,
+            });
+
+            const jsRes = rows[2].result;
+            const fmtCell = (r, isJs) => {
+              if (!r.result) return "N/A";
+              const spd = !isJs && jsRes ? ` (${(jsRes.dtMs / r.result.dtMs).toFixed(2)}x)` : "";
+              return `${r.result.usPerIter.toFixed(1)} us/it / ${r.result.mibs.toFixed(1)} MiB/s${spd}`;
+            };
+            reportLines.push(
+              `| ${w.label} | ${bytesPerIter} B | ${fmtCell(rows[0], false)} | ${fmtCell(rows[1], false)} | ${fmtCell(rows[2], true)} | ${checksumDisp} | ${parityShort} |`
+            );
+          }
+
+          lastArenaReportText = reportLines.join("\n");
+
+          if (comparedCount > 0 && parityPassCount === comparedCount) {
+            parityEl.textContent = `100% 比特一致 (${parityPassCount}/${comparedCount})`;
+            parityEl.className = "v ok mono";
+            statusEl.textContent =
+              `竞技完成：共 ${queue.length} 项基准（每项 ${iters}× 迭代），全部通过多后端 Bit-Exact 校验！点击右上角“复制当前视图”可导出完整 Markdown 成绩单。`;
+            statusEl.className = "status-line mono ok";
+          } else if (comparedCount === 0) {
+            parityEl.textContent = `仅 JS 运行 (${queue.length} 项)`;
+            parityEl.className = "v warn mono";
+            statusEl.textContent = arenaState.fileProtocolBlocked
+              ? "本地 file:// 无法 fetch .wasm，请在 GitHub Pages 或本地 HTTP 服务打开以体验 WasmGC/Wasm 1.0，当前已完成 JS 后端测速。"
+              : `已完成 JS 后端 ${queue.length} 项测速（Wasm 后端当前不可用）。`;
+            statusEl.className = "status-line mono";
+          } else {
+            parityEl.textContent = `校验不一致 (${parityPassCount}/${comparedCount})`;
+            parityEl.className = "v err mono";
+            statusEl.textContent = `警告：部分工作负载跨后端校验结果不一致 (${parityPassCount}/${comparedCount})，请检查下方明细。`;
+            statusEl.className = "status-line mono err";
+          }
+        } catch (err) {
+          statusEl.textContent = "三后端竞技场运行异常: " + (err && err.message ? err.message : String(err));
+          statusEl.className = "status-line mono err";
+        } finally {
+          arenaState.running = false;
+          runBtn.disabled = false;
+        }
+      }
+
       function loadFile(file) {
         if (!file) return;
         const seq = ++fileLoadSeq;
@@ -1439,6 +2086,16 @@
         document.getElementById("inp-closest-ts").value = "20261125121000";
         runInspect();
       });
+
+      document.getElementById("btn-open-arena").addEventListener("click", () => {
+        activateTab("arena");
+        const panel = document.getElementById("tab-arena");
+        if (panel && typeof panel.scrollIntoView === "function") {
+          panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+
+      document.getElementById("btn-run-arena").addEventListener("click", runArenaBenchmark);
 
       document.getElementById("btn-query").addEventListener("click", runInspect);
       document.getElementById("file-input").addEventListener("change", (e) => loadFile(e.target.files[0]));
@@ -1521,6 +2178,8 @@
           txt = (lastCorpusResult && lastCorpusResult.jsonl) || document.getElementById("cp-jsonl-preview").textContent || "";
         } else if (activeTab === "remote206") {
           txt = remoteTraceLines.join("\n");
+        } else if (activeTab === "arena") {
+          txt = lastArenaReportText || document.getElementById("arena-status").textContent || "";
         } else {
           txt = document.getElementById("tab-" + activeTab).textContent || "";
         }

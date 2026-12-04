@@ -55,15 +55,23 @@ pub fn Crc32Hasher::update_byte(self : Crc32Hasher, b : Byte) -> Unit {
 }
 
 ///|
-/// Feeds `len` bytes starting at `start` from `data` into the CRC-32 state.
+/// Feeds up to `len` bytes starting at `start` from `data` into the CRC-32 state.
+/// Out-of-range offsets or non-positive lengths are ignored, and lengths past
+/// the end of `data` are safely clamped without integer overflow.
 pub fn Crc32Hasher::update_fixed_array(
   self : Crc32Hasher,
   data : FixedArray[Byte],
   start : Int32,
   len : Int32,
 ) -> Unit {
+  let total = data.length()
+  if len <= 0 || start < 0 || start >= total {
+    return
+  }
+  let max_len = total - start
+  let safe_len = if len > max_len { max_len } else { len }
   let mut crc = self.state
-  for i in 0..<len {
+  for i in 0..<safe_len {
     let idx = ((crc ^ data[start + i].to_uint()) & 0xffU).reinterpret_as_int()
     crc = crc32_table[idx] ^ (crc >> 8)
   }

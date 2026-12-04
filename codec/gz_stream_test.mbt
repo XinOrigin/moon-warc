@@ -271,3 +271,304 @@ test "WarcGzReader and parse_all_gz treat negative ReaderLimits as unlimited acr
   r_cap_header.feed(wire[:])
   assert_true(r_cap_header.next_record() is Err(@codec.LimitExceeded(_)))
 }
+
+///|
+test "WarcGzReader ignores further feed chunks after sticky error without advancing" {
+  let valid_rec = @codec.build_resource(
+    record_id="<urn:uuid:sticky-gz-1>",
+    date="2026-12-04T00:03:01Z",
+    target_uri="https://example.org/sticky-gz-1",
+    content_type="text/plain",
+    b"valid first member",
+  )
+  let m1 = @codec.encode_record_gz(valid_rec)
+  let corrupt_m2 = b"\x1f\x8b\x09\x00\x00\x00\x00\x00\x00\x03\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+
+  let reader = @codec.WarcGzReader::new()
+  reader.feed(m1[:])
+  match reader.next_record() {
+    Ok(Some(got)) => {
+      assert_eq(got.header.record_id(), Some("<urn:uuid:sticky-gz-1>"))
+      assert_eq(got.payload, b"valid first member")
+    }
+    other =>
+      fail(
+        "expected first valid record, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  let consumed_before = reader.bytes_consumed()
+  assert_eq(consumed_before, m1.length().to_int64())
+
+  reader.feed(corrupt_m2[:])
+  let first_err = match reader.next_record() {
+    Err(e) => {
+      assert_true(e is @codec.GzipError(_))
+      e
+    }
+    other =>
+      fail(
+        "expected GzipError on corrupt member 2, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+
+  let chunk64k = Bytes::make(65536, b'Z')
+  for _ in 0..<8 {
+    reader.feed(chunk64k[:])
+  }
+  assert_eq(reader.bytes_consumed(), consumed_before)
+  assert_eq(reader.next_record(), Err(first_err))
+  assert_eq(reader.finish(), Err(first_err))
+  assert_eq(reader.bytes_consumed(), consumed_before)
+}
+
+///|
+test "WarcReader latches HeaderError as sticky and ignores further feed chunks" {
+  let valid_rec = @codec.build_resource(
+    record_id="<urn:uuid:sticky-plain-1>",
+    date="2026-12-04T00:03:02Z",
+    target_uri="https://example.org/sticky-plain-1",
+    content_type="text/plain",
+    b"ok-body",
+  )
+  let valid_wire = @codec.encode_record(valid_rec)
+  let bad_header = b"NOT-WARC/1.1\r\nWARC-Type: resource\r\nContent-Length: 0\r\n\r\n"
+
+  let reader = @codec.WarcReader::new()
+  reader.feed(valid_wire[:])
+  match reader.next_record() {
+    Ok(Some(got)) => {
+      assert_eq(got.header.record_id(), Some("<urn:uuid:sticky-plain-1>"))
+      assert_eq(got.payload, b"ok-body")
+    }
+    other =>
+      fail(
+        "expected first valid record, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  let consumed_before = reader.bytes_consumed()
+  assert_eq(consumed_before, valid_wire.length().to_int64())
+
+  reader.feed(bad_header[:])
+  let first_err = match reader.next_record() {
+    Err(e) => {
+      assert_true(e is @codec.HeaderError(_))
+      e
+    }
+    other =>
+      fail(
+        "expected HeaderError on malformed header, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+
+  let chunk64k = Bytes::make(65536, b'Q')
+  for _ in 0..<8 {
+    reader.feed(chunk64k[:])
+  }
+  reader.feed(valid_wire[:])
+  assert_eq(reader.bytes_consumed(), consumed_before)
+  assert_eq(reader.next_record(), Err(first_err))
+  assert_eq(reader.finish(), Err(first_err))
+  assert_eq(reader.bytes_consumed(), consumed_before)
+}
+
+///|
+test "WarcReader::reset reuses buffer with custom base_offset and recovers from sticky error" {
+  let a1 = @codec.build_resource(
+    record_id="<urn:uuid:reset-a1>",
+    date="2026-12-04T00:04:01Z",
+    target_uri="https://example.org/reset/a1",
+    content_type="text/plain",
+    b"archive-one-payload",
+  )
+  let wire1 = @codec.encode_record(a1)
+
+  let b1 = @codec.build_resource(
+    record_id="<urn:uuid:reset-b1>",
+    date="2026-12-04T00:04:02Z",
+    target_uri="https://example.org/reset/b1",
+    content_type="text/plain",
+    b"archive-two-first",
+  )
+  let b2 = @codec.build_resource(
+    record_id="<urn:uuid:reset-b2>",
+    date="2026-12-04T00:04:03Z",
+    target_uri="https://example.org/reset/b2",
+    content_type="text/plain",
+    b"archive-two-second",
+  )
+  let wire2_r1 = @codec.encode_record(b1)
+  let wire2_r2 = @codec.encode_record(b2)
+  let wire2 = wire2_r1 + wire2_r2
+
+  let reader = @codec.WarcReader::new()
+  reader.feed(wire1[:])
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.offset, 0L)
+      assert_eq(rec.record_length, wire1.length().to_int64())
+      assert_eq(rec.payload, b"archive-one-payload")
+    }
+    other =>
+      fail(
+        "expected archive 1 record, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  assert_eq(reader.next_record(), Ok(None))
+  assert_eq(reader.finish(), Ok(()))
+
+  // Reset with custom base_offset=128L and parse archive 2
+  reader.reset(base_offset=128L)
+  assert_eq(reader.bytes_consumed(), 128L)
+  reader.feed(wire2[:])
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.header.record_id(), Some("<urn:uuid:reset-b1>"))
+      assert_eq(rec.offset, 128L)
+      assert_eq(rec.record_length, wire2_r1.length().to_int64())
+      assert_eq(rec.payload, b"archive-two-first")
+    }
+    other =>
+      fail(
+        "expected archive 2 record 1, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.header.record_id(), Some("<urn:uuid:reset-b2>"))
+      assert_eq(rec.offset, 128L + wire2_r1.length().to_int64())
+      assert_eq(rec.record_length, wire2_r2.length().to_int64())
+      assert_eq(rec.payload, b"archive-two-second")
+    }
+    other =>
+      fail(
+        "expected archive 2 record 2, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  assert_eq(reader.next_record(), Ok(None))
+  assert_eq(reader.finish(), Ok(()))
+  assert_eq(reader.bytes_consumed(), 128L + wire2.length().to_int64())
+
+  // Trigger a sticky HeaderError, then verify reset() recovers cleanly
+  reader.feed(b"CORRUPT-HEADER\r\n\r\n"[:])
+  assert_true(reader.next_record() is Err(@codec.HeaderError(_)))
+  assert_true(reader.finish() is Err(@codec.HeaderError(_)))
+
+  reader.reset()
+  assert_eq(reader.bytes_consumed(), 0L)
+  reader.feed(wire1[:])
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.header.record_id(), Some("<urn:uuid:reset-a1>"))
+      assert_eq(rec.offset, 0L)
+      assert_eq(rec.record_length, wire1.length().to_int64())
+      assert_eq(rec.payload, b"archive-one-payload")
+    }
+    other =>
+      fail(
+        "expected clean recovery after reset(), got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  assert_eq(reader.next_record(), Ok(None))
+  assert_eq(reader.finish(), Ok(()))
+
+  // Verify oversized >1 MiB buffer shrinks and parses cleanly after reset()
+  let huge_payload = Bytes::make(1100000, b'M')
+  let huge_rec = @codec.build_resource(
+    record_id="<urn:uuid:reset-huge>",
+    date="2026-12-04T00:04:04Z",
+    target_uri="https://example.org/reset/huge",
+    content_type="application/octet-stream",
+    huge_payload,
+  )
+  let huge_wire = @codec.encode_record(huge_rec, auto_digest=false)
+  reader.reset(base_offset=-42L)
+  assert_eq(reader.bytes_consumed(), 0L)
+  reader.feed(huge_wire[:])
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.payload.length(), 1100000)
+      assert_eq(rec.offset, 0L)
+    }
+    other =>
+      fail(
+        "expected oversized record parse, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  assert_eq(reader.finish(), Ok(()))
+  reader.reset()
+  reader.feed(wire1[:])
+  match reader.next_record() {
+    Ok(Some(rec)) => {
+      assert_eq(rec.header.record_id(), Some("<urn:uuid:reset-a1>"))
+      assert_eq(rec.offset, 0L)
+    }
+    other =>
+      fail(
+        "expected post-shrink parse, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  assert_eq(reader.finish(), Ok(()))
+}
+
+///|
+test "WarcGzReader streams 20 consecutive .warc.gz members in 19-byte chunks reusing member_reader" {
+  let expected_payloads : Array[Bytes] = []
+  let expected_offsets : Array[Int64] = []
+  let expected_lengths : Array[Int64] = []
+  let combined = @buffer.Buffer()
+  let mut running_offset = 0L
+
+  for i in 0..<20 {
+    let payload = Bytes::makei(40 + i * 13, j => (65 + (i + j) % 26).to_byte())
+    let sec_str = if i < 10 { "0" + i.to_string() } else { i.to_string() }
+    let rec = @codec.build_resource(
+      record_id="<urn:uuid:reuse-member-\{i.to_string()}>",
+      date="2026-12-04T00:05:\{sec_str}Z",
+      target_uri="https://example.org/member/\{i.to_string()}",
+      content_type="text/plain",
+      payload,
+    )
+    let member_gz = @codec.encode_record_gz(rec)
+    let m_len = member_gz.length().to_int64()
+    expected_payloads.push(payload)
+    expected_offsets.push(running_offset)
+    expected_lengths.push(m_len)
+    combined.write_bytesview(member_gz[:])
+    running_offset = running_offset + m_len
+  }
+
+  let wire = combined.to_bytes()
+  assert_eq(running_offset, wire.length().to_int64())
+
+  let reader = @codec.WarcGzReader::new()
+  let got : Array[@codec.WarcRecord] = []
+  let mut pos = 0
+  while pos < wire.length() {
+    let end = if pos + 19 > wire.length() { wire.length() } else { pos + 19 }
+    reader.feed(wire[pos:end])
+    while true {
+      match reader.next_record() {
+        Ok(Some(rec)) => got.push(rec)
+        Ok(None) => break
+        Err(e) =>
+          fail(
+            "WarcGzReader 20-member stream failed: \{Debug::to_repr(e).to_string()}",
+          )
+      }
+    }
+    pos = end
+  }
+
+  assert_eq(reader.finish(), Ok(()))
+  assert_eq(reader.bytes_consumed(), wire.length().to_int64())
+  assert_eq(got.length(), 20)
+  for i in 0..<20 {
+    assert_eq(
+      got[i].header.record_id(),
+      Some("<urn:uuid:reuse-member-\{i.to_string()}>"),
+    )
+    assert_eq(got[i].offset, expected_offsets[i])
+    assert_eq(got[i].record_length, expected_lengths[i])
+    assert_eq(got[i].payload, expected_payloads[i])
+  }
+}

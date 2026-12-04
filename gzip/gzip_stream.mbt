@@ -57,8 +57,8 @@ pub struct GzipMemberStream {
   priv mut member_start_offset : Int64
   priv mut member_compressed_bytes : Int64
   priv mut member_out_bytes : Int64
-  priv max_member_output_bytes : Int64
-  priv max_compressed_bytes : Int64
+  priv mut max_member_output_bytes : Int64
+  priv mut max_compressed_bytes : Int64
   priv mut failed_err : GzipError?
 }
 
@@ -123,11 +123,22 @@ pub fn GzipMemberStream::current_member_bytes(self : GzipMemberStream) -> Int64 
 }
 
 ///|
-/// Resets the decoder to a clean member boundary at `base_offset`.
+/// Resets the decoder to a clean member boundary at `base_offset`, optionally
+/// updating `max_member_output_bytes` and/or `max_compressed_bytes`.
 pub fn GzipMemberStream::reset(
   self : GzipMemberStream,
   base_offset~ : Int64 = 0L,
+  max_member_output_bytes? : Int64,
+  max_compressed_bytes? : Int64,
 ) -> Unit {
+  match max_member_output_bytes {
+    Some(v) => self.max_member_output_bytes = v
+    None => ()
+  }
+  match max_compressed_bytes {
+    Some(v) => self.max_compressed_bytes = v
+    None => ()
+  }
   self.inflate.reset(max_output_bytes=self.max_member_output_bytes)
   self.crc.reset()
   self.header_crc.reset()

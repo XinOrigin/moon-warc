@@ -1000,3 +1000,153 @@ test "build_wacz_manifests computes exact SHA-256 digests, byte sizes, metadata 
     ),
   )
 }
+
+///|
+test "P2-07: export_cdx11 single-pass populates HTTP 302 Location column and preserves CdxjIndex sorting parity" {
+  let wi = @codec.build_warcinfo(
+    record_id="<urn:uuid:p207-wi>",
+    date="2026-12-04T00:00:00Z",
+    filename="p207.warc",
+    b"software: moon-warc/0.8.0\r\n",
+  )
+  let resp_z = @codec.build_response(
+    record_id="<urn:uuid:p207-z>",
+    date="2026-12-04T00:01:00Z",
+    target_uri="https://z.example.org/page",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>Z</p>",
+  )
+  let resp_redir = @codec.build_response(
+    record_id="<urn:uuid:p207-redir>",
+    date="2026-12-04T00:02:00Z",
+    target_uri="https://m.example.org/old",
+    b"HTTP/1.1 302 Found\r\nLocation: https://example.org/new\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n",
+  )
+  let resp_a = @codec.build_response(
+    record_id="<urn:uuid:p207-a>",
+    date="2026-12-04T00:03:00Z",
+    target_uri="https://a.example.org/home",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nhome",
+  )
+  let res_b = @codec.build_resource(
+    record_id="<urn:uuid:p207-b>",
+    date="2026-12-04T00:04:00Z",
+    target_uri="https://b.example.org/data.bin",
+    content_type="application/octet-stream",
+    b"\x01\x02\x03\x04",
+  )
+  let recs = @codec.parse_all(
+    @codec.encode_all([wi, resp_z, resp_redir, resp_a, res_b]),
+  ).unwrap()
+  let cdx = @pipeline.export_cdx11(recs, filename="p207.warc")
+  let expected_entries = @cdxj.CdxjIndex::build(recs, filename="p207.warc").entries()
+  let lines : Array[String] = []
+  for lv in cdx.split("\n") {
+    lines.push(lv.to_owned())
+  }
+  assert_eq(lines.length(), 5)
+  assert_eq(lines[0], " CDX N b a m s k r M S V g")
+  assert_eq(expected_entries.length(), 4)
+  for i in 0..<expected_entries.length() {
+    let e = expected_entries[i]
+    let cols : Array[String] = []
+    for c in lines[i + 1].split(" ") {
+      cols.push(c.to_owned())
+    }
+    assert_eq(cols.length(), 11)
+    assert_eq(cols[0], e.surt)
+    assert_eq(cols[1], e.timestamp)
+    assert_eq(cols[2], e.url)
+    assert_eq(cols[7], "-")
+    assert_eq(cols[8], e.length.to_string())
+    assert_eq(cols[9], e.offset.to_string())
+    assert_eq(cols[10], "p207.warc")
+    if e.url == "https://m.example.org/old" {
+      assert_eq(cols[4], "302")
+      assert_eq(cols[6], "https://example.org/new")
+    } else {
+      assert_eq(cols[6], "-")
+    }
+  }
+}
+
+///|
+test "P2-07: export_jsonl single-HTTP-parse handles include_body_text true and false on HTTP responses and binary resources" {
+  let resp_html = @codec.build_response(
+    record_id="<urn:uuid:p207-j1>",
+    date="2026-12-04T01:00:00Z",
+    target_uri="https://example.org/index.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<h1>Hello</h1>",
+  )
+  let resp_chunked = @codec.build_response(
+    record_id="<urn:uuid:p207-j2>",
+    date="2026-12-04T01:01:00Z",
+    target_uri="https://example.org/api.json",
+    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\nb\r\n{\"ok\":true}\r\n0\r\n\r\n",
+  )
+  let resp_bin = @codec.build_response(
+    record_id="<urn:uuid:p207-j3>",
+    date="2026-12-04T01:02:00Z",
+    target_uri="https://example.org/logo.png",
+    b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\r\n\x89PNG\r\n\x1a\n\x00\xff",
+  )
+  let res_bin = @codec.build_resource(
+    record_id="<urn:uuid:p207-j4>",
+    date="2026-12-04T01:03:00Z",
+    target_uri="https://example.org/blob.bin",
+    content_type="application/octet-stream",
+    b"\x00\x01\x02\xff",
+  )
+  let res_txt = @codec.build_resource(
+    record_id="<urn:uuid:p207-j5>",
+    date="2026-12-04T01:04:00Z",
+    target_uri="https://example.org/readme.txt",
+    content_type="text/plain",
+    b"plain-resource-body",
+  )
+  let recs = @codec.parse_all(
+    @codec.encode_all([resp_html, resp_chunked, resp_bin, res_bin, res_txt]),
+  ).unwrap()
+
+  let jsonl_with = @pipeline.export_jsonl(recs, options={
+    include_body_text: true,
+    max_body_chars: 4096,
+  })
+  assert_false(jsonl_with.has_suffix("\n"))
+  let lines_with : Array[String] = []
+  for lv in jsonl_with.split("\n") {
+    lines_with.push(lv.to_owned())
+  }
+  assert_eq(lines_with.length(), 5)
+  assert_true(lines_with[0].contains("\"status\":200"))
+  assert_true(lines_with[0].contains("\"mime\":\"text/html\""))
+  assert_true(lines_with[0].contains("\"text\":\"<h1>Hello</h1>\""))
+  assert_true(lines_with[1].contains("\"status\":200"))
+  assert_true(lines_with[1].contains("\"mime\":\"application/json\""))
+  assert_true(lines_with[1].contains("\"text\":\"{\\\"ok\\\":true}\""))
+  assert_true(lines_with[2].contains("\"status\":200"))
+  assert_true(lines_with[2].contains("\"mime\":\"image/png\""))
+  assert_false(lines_with[2].contains("\"text\":"))
+  assert_true(lines_with[3].contains("\"mime\":\"application/octet-stream\""))
+  assert_false(lines_with[3].contains("\"status\":"))
+  assert_false(lines_with[3].contains("\"text\":"))
+  assert_true(lines_with[4].contains("\"mime\":\"text/plain\""))
+  assert_true(lines_with[4].contains("\"text\":\"plain-resource-body\""))
+
+  let jsonl_without = @pipeline.export_jsonl(recs, options={
+    include_body_text: false,
+    max_body_chars: 4096,
+  })
+  assert_false(jsonl_without.has_suffix("\n"))
+  assert_false(jsonl_without.contains("\"text\":"))
+  let lines_without : Array[String] = []
+  for lv in jsonl_without.split("\n") {
+    lines_without.push(lv.to_owned())
+  }
+  assert_eq(lines_without.length(), 5)
+  assert_true(lines_without[0].contains("\"status\":200"))
+  assert_true(lines_without[0].contains("\"mime\":\"text/html\""))
+  assert_true(lines_without[1].contains("\"status\":200"))
+  assert_true(lines_without[1].contains("\"mime\":\"application/json\""))
+  assert_eq(lines_with[2], lines_without[2])
+  assert_eq(lines_with[3], lines_without[3])
+}

@@ -478,3 +478,166 @@ test "P1-07: ZipArchive enforces STORE max_output_bytes, DEFLATE trailing bytes,
   assert_eq(raw_struct_meta.mod_date, 0x0021U)
   assert_eq(raw_struct_meta.mod_time, 0x0002U)
 }
+
+///|
+test "P2-06: ZipArchive::extract_view supports STORE and DEFLATE, max_output_bytes, and CRC checks" {
+  let store_payload = b"zero-copy store payload 0123456789"
+  let store_raw = @zip.encode_store_zip([
+    @zip.ZipInputEntry::new("hello.txt", store_payload),
+    @zip.ZipInputEntry::new("empty.txt", b""),
+  ]).unwrap()
+  let store_z = @zip.ZipArchive::parse(store_raw).unwrap()
+  let store_view = store_z.extract_view("hello.txt").unwrap()
+  assert_eq(store_view.length(), store_payload.length())
+  assert_eq(store_view.to_owned(), store_payload)
+  assert_eq(store_z.extract("hello.txt"), Ok(store_payload))
+  assert_eq(store_z.extract_view("empty.txt").unwrap().to_owned(), b"")
+  assert_true(
+    store_z.extract_view("hello.txt", max_output_bytes=8)
+    is Err(@zip.DecompressError(@gzip.LimitExceeded(_))),
+  )
+  assert_eq(
+    store_z
+    .extract_view("hello.txt", max_output_bytes=store_payload.length())
+    .unwrap()
+    .to_owned(),
+    store_payload,
+  )
+  assert_true(store_z.extract_view("missing.txt") is Err(@zip.InvalidPath(_)))
+
+  // Sub-slice BytesView parsing (non-zero base offset) preserves zero-copy extraction
+  let padded = @buffer.Buffer(capacity=store_raw.length() + 8)
+  padded.write_bytesview(b"HEAD"[:])
+  padded.write_bytesview(store_raw[:])
+  padded.write_bytesview(b"TAIL"[:])
+  let padded_bytes = padded.to_bytes()
+  let sub_z = @zip.ZipArchive::parse(padded_bytes[4:4 + store_raw.length()]).unwrap()
+  assert_eq(sub_z.extract_view("hello.txt").unwrap().to_owned(), store_payload)
+
+  // CRC-32 mismatch rejection on STORE extract_view
+  let meta = store_z.find("hello.txt").unwrap()
+  let flip_idx = meta.data_offset.to_int()
+  let bad_store_raw = Bytes::makei(store_raw.length(), i => {
+    if i == flip_idx {
+      (store_raw[i].to_int() ^ 0xff).to_byte()
+    } else {
+      store_raw[i]
+    }
+  })
+  let bad_store_z = @zip.ZipArchive::parse(bad_store_raw).unwrap()
+  assert_true(
+    bad_store_z.extract_view("hello.txt") is Err(@zip.ChecksumMismatch(_)),
+  )
+
+  // DEFLATE extract_view exact bytes, max_output_bytes, and CRC-32 mismatch
+  let def_plain = b"deflated payload for zero-copy extract_view verification"
+  let deflated = @gzip.deflate_raw(def_plain, level=6)
+  let def_crc = @gzip.crc32(def_plain)
+  let def_raw = zip_test_build_single_zip(
+    "d.txt",
+    "d.txt",
+    deflated,
+    def_crc,
+    lfh_method=8,
+    cd_method=8,
+    lfh_comp_size=deflated.length().reinterpret_as_uint(),
+    cd_comp_size=deflated.length().reinterpret_as_uint(),
+    lfh_uncomp_size=def_plain.length().reinterpret_as_uint(),
+    cd_uncomp_size=def_plain.length().reinterpret_as_uint(),
+    use_explicit_sizes=true,
+  )
+  let def_z = @zip.ZipArchive::parse(def_raw).unwrap()
+  assert_eq(def_z.extract_view("d.txt").unwrap().to_owned(), def_plain)
+  assert_eq(def_z.extract("d.txt"), Ok(def_plain))
+  assert_true(
+    def_z.extract_view("d.txt", max_output_bytes=8)
+    is Err(@zip.DecompressError(@gzip.LimitExceeded(_))),
+  )
+
+  let bad_crc_def_raw = zip_test_build_single_zip(
+    "d.txt",
+    "d.txt",
+    deflated,
+    def_crc ^ 1U,
+    lfh_method=8,
+    cd_method=8,
+    lfh_comp_size=deflated.length().reinterpret_as_uint(),
+    cd_comp_size=deflated.length().reinterpret_as_uint(),
+    lfh_uncomp_size=def_plain.length().reinterpret_as_uint(),
+    cd_uncomp_size=def_plain.length().reinterpret_as_uint(),
+    use_explicit_sizes=true,
+  )
+  let bad_crc_def_z = @zip.ZipArchive::parse(bad_crc_def_raw).unwrap()
+  assert_true(
+    bad_crc_def_z.extract_view("d.txt") is Err(@zip.ChecksumMismatch(_)),
+  )
+}
+
+///|
+test "P2-06: ZipArchive::read_range_view slices STORE entries zero-copy and rejects OOB or DEFLATE" {
+  let payload = b"0123456789abcdef"
+  let store_raw = @zip.encode_store_zip([
+    @zip.ZipInputEntry::new("archive/data.bin", payload),
+  ]).unwrap()
+  let store_z = @zip.ZipArchive::parse(store_raw).unwrap()
+
+  let mid = store_z.read_range_view("archive/data.bin", 4L, 6L).unwrap()
+  assert_eq(mid.length(), 6)
+  assert_eq(mid.to_owned(), b"456789")
+  assert_eq(store_z.read_range("archive/data.bin", 4L, 6L), Ok(b"456789"))
+  assert_eq(
+    store_z.read_range_view("archive/data.bin", 0L, 16L).unwrap().to_owned(),
+    payload,
+  )
+  assert_eq(
+    store_z.read_range_view("archive/data.bin", 16L, 0L).unwrap().to_owned(),
+    b"",
+  )
+
+  // Out-of-bounds and missing entry rejections
+  assert_true(
+    store_z.read_range_view("archive/data.bin", -1L, 4L)
+    is Err(@zip.TruncatedEntry(_)),
+  )
+  assert_true(
+    store_z.read_range_view("archive/data.bin", 0L, -1L)
+    is Err(@zip.TruncatedEntry(_)),
+  )
+  assert_true(
+    store_z.read_range_view("archive/data.bin", 12L, 5L)
+    is Err(@zip.TruncatedEntry(_)),
+  )
+  assert_true(
+    store_z.read_range_view("archive/data.bin", 17L, 0L)
+    is Err(@zip.TruncatedEntry(_)),
+  )
+  assert_true(
+    store_z.read_range_view("missing.bin", 0L, 1L) is Err(@zip.InvalidPath(_)),
+  )
+
+  // DEFLATE entry rejected with UnsupportedMethod(8)
+  let plain = b"compressed-entry-for-range-check"
+  let deflated = @gzip.deflate_raw(plain, level=6)
+  let def_raw = zip_test_build_single_zip(
+    "archive/def.bin",
+    "archive/def.bin",
+    deflated,
+    @gzip.crc32(plain),
+    lfh_method=8,
+    cd_method=8,
+    lfh_comp_size=deflated.length().reinterpret_as_uint(),
+    cd_comp_size=deflated.length().reinterpret_as_uint(),
+    lfh_uncomp_size=plain.length().reinterpret_as_uint(),
+    cd_uncomp_size=plain.length().reinterpret_as_uint(),
+    use_explicit_sizes=true,
+  )
+  let def_z = @zip.ZipArchive::parse(def_raw).unwrap()
+  assert_true(
+    def_z.read_range_view("archive/def.bin", 0L, 4L)
+    is Err(@zip.UnsupportedMethod(8)),
+  )
+  assert_true(
+    def_z.read_range("archive/def.bin", 0L, 4L)
+    is Err(@zip.UnsupportedMethod(8)),
+  )
+}

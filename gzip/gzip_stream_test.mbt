@@ -632,3 +632,392 @@ test "GzipMemberStream reports base_offset-relative bytes_consumed and resets co
   assert_eq(st.current_member_offset(), 250L)
   assert_eq(st.current_member_bytes(), 0L)
 }
+
+///|
+fn build_incomplete_lit_dynamic_deflate() -> Bytes {
+  let out = @buffer.Buffer()
+  let mut bit_buf = 0U
+  let mut bit_cnt = 0
+  let write_bits = fn(val : Int32, nbits : Int32) {
+    bit_buf = bit_buf | (val.reinterpret_as_uint() << bit_cnt)
+    bit_cnt = bit_cnt + nbits
+    while bit_cnt >= 8 {
+      out.write_byte((bit_buf & 0xffU).to_byte())
+      bit_buf = bit_buf >> 8
+      bit_cnt = bit_cnt - 8
+    }
+  }
+  let write_huff = fn(msb_code : Int32, nbits : Int32) {
+    write_bits(reverse_test_bits(msb_code, nbits), nbits)
+  }
+  // BFINAL=1, BTYPE=2 Dynamic Huffman
+  write_bits(1, 1)
+  write_bits(2, 2)
+  // HLIT=257 (0), HDIST=1 (0), HCLEN=19 (15)
+  write_bits(0, 5)
+  write_bits(0, 5)
+  write_bits(15, 4)
+  // Complete 4-symbol code-length tree: syms {0, 1, 2, 18} all length 2 (Kraft sum = 1.0).
+  // Canonical 2-bit MSB codes: 0->0, 1->1, 2->2, 18->3.
+  let cl_order : FixedArray[Int32] = [
+    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+  ]
+  for i in 0..<19 {
+    let sym = cl_order[i]
+    let len = if sym == 0 || sym == 1 || sym == 2 || sym == 18 { 2 } else { 0 }
+    write_bits(len, 3)
+  }
+  // Emit 257 lit/len lengths + 1 dist length:
+  // Only sym 65 ('A') and sym 256 (EOB) have length 2 => Kraft sum = 0.5 < 1.0 (incomplete!)
+  write_huff(3, 2)
+  write_bits(54, 7) // 65 zeros (0..64)
+  write_huff(2, 2) // sym 65 -> len 2
+  write_huff(3, 2)
+  write_bits(127, 7) // 138 zeros (66..203)
+  write_huff(3, 2)
+  write_bits(41, 7) // 52 zeros (204..255)
+  write_huff(2, 2) // sym 256 (EOB) -> len 2
+  write_huff(0, 2) // dist 0 -> len 0
+  // Emit dummy 2-bit EOB code so stream isn't truncated
+  write_huff(1, 2)
+  if bit_cnt > 0 {
+    out.write_byte((bit_buf & 0xffU).to_byte())
+  }
+  out.to_bytes()
+}
+
+///|
+fn build_empty_dist_literals_dynamic_deflate() -> Bytes {
+  let out = @buffer.Buffer()
+  let mut bit_buf = 0U
+  let mut bit_cnt = 0
+  let write_bits = fn(val : Int32, nbits : Int32) {
+    bit_buf = bit_buf | (val.reinterpret_as_uint() << bit_cnt)
+    bit_cnt = bit_cnt + nbits
+    while bit_cnt >= 8 {
+      out.write_byte((bit_buf & 0xffU).to_byte())
+      bit_buf = bit_buf >> 8
+      bit_cnt = bit_cnt - 8
+    }
+  }
+  let write_huff = fn(msb_code : Int32, nbits : Int32) {
+    write_bits(reverse_test_bits(msb_code, nbits), nbits)
+  }
+  // BFINAL=1, BTYPE=2 Dynamic Huffman
+  write_bits(1, 1)
+  write_bits(2, 2)
+  // HLIT=257 (0), HDIST=1 (0), HCLEN=19 (15)
+  write_bits(0, 5)
+  write_bits(0, 5)
+  write_bits(15, 4)
+  let cl_order : FixedArray[Int32] = [
+    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+  ]
+  for i in 0..<19 {
+    let sym = cl_order[i]
+    let len = if sym == 0 || sym == 1 || sym == 2 || sym == 18 { 2 } else { 0 }
+    write_bits(len, 3)
+  }
+  // Complete lit/len tree: sym 65 ('A') -> len 1 (code 0), sym 256 (EOB) -> len 1 (code 1).
+  // Empty distance tree: HDIST=1, dist[0]=0 (RFC 1951 legal for literal-only blocks).
+  write_huff(3, 2)
+  write_bits(54, 7) // 65 zeros (0..64)
+  write_huff(1, 2) // sym 65 -> len 1
+  write_huff(3, 2)
+  write_bits(127, 7) // 138 zeros (66..203)
+  write_huff(3, 2)
+  write_bits(41, 7) // 52 zeros (204..255)
+  write_huff(1, 2) // sym 256 (EOB) -> len 1
+  write_huff(0, 2) // dist 0 -> len 0 (empty distance tree)
+  // Payload: five 'A' literals (bit 0) + EOB (bit 1)
+  for _ in 0..<5 {
+    write_bits(0, 1)
+  }
+  write_bits(1, 1)
+  if bit_cnt > 0 {
+    out.write_byte((bit_buf & 0xffU).to_byte())
+  }
+  out.to_bytes()
+}
+
+///|
+fn build_empty_dist_backref_dynamic_deflate(
+  dist0_len : Int32,
+  pad_zero_bytes : Int32,
+) -> Bytes {
+  let out = @buffer.Buffer()
+  let mut bit_buf = 0U
+  let mut bit_cnt = 0
+  let write_bits = fn(val : Int32, nbits : Int32) {
+    bit_buf = bit_buf | (val.reinterpret_as_uint() << bit_cnt)
+    bit_cnt = bit_cnt + nbits
+    while bit_cnt >= 8 {
+      out.write_byte((bit_buf & 0xffU).to_byte())
+      bit_buf = bit_buf >> 8
+      bit_cnt = bit_cnt - 8
+    }
+  }
+  let write_huff = fn(msb_code : Int32, nbits : Int32) {
+    write_bits(reverse_test_bits(msb_code, nbits), nbits)
+  }
+  // BFINAL=1, BTYPE=2 Dynamic Huffman
+  write_bits(1, 1)
+  write_bits(2, 2)
+  // HLIT=258 (1), HDIST=1 (0), HCLEN=19 (15)
+  write_bits(1, 5)
+  write_bits(0, 5)
+  write_bits(15, 4)
+  let cl_order : FixedArray[Int32] = [
+    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+  ]
+  for i in 0..<19 {
+    let sym = cl_order[i]
+    let len = if sym == 0 || sym == 1 || sym == 2 || sym == 18 { 2 } else { 0 }
+    write_bits(len, 3)
+  }
+  // Complete lit/len tree:
+  // - sym 65 ('A') -> len 1 (MSB 0)
+  // - sym 256 (EOB) -> len 2 (MSB 10 = 2)
+  // - sym 257 (len=3, 0 extra bits) -> len 2 (MSB 11 = 3)
+  write_huff(3, 2)
+  write_bits(54, 7) // 65 zeros (0..64)
+  write_huff(1, 2) // sym 65 -> len 1
+  write_huff(3, 2)
+  write_bits(127, 7) // 138 zeros (66..203)
+  write_huff(3, 2)
+  write_bits(41, 7) // 52 zeros (204..255)
+  write_huff(2, 2) // sym 256 -> len 2
+  write_huff(2, 2) // sym 257 -> len 2
+  write_huff(dist0_len, 2) // dist 0 -> 0 (empty) or 1 (single-symbol len 1)
+  // Payload: literal 'A' (bit 0) + length sym 257 (2-bit code 11)
+  write_bits(0, 1)
+  write_huff(3, 2)
+  if dist0_len == 1 {
+    // Valid single-symbol dist 0 (bit 0 -> dist=1, copies 'A' x 3) + EOB 256 (MSB 10)
+    write_bits(0, 1)
+    write_huff(2, 2)
+  }
+  if bit_cnt > 0 {
+    out.write_byte((bit_buf & 0xffU).to_byte())
+  }
+  for _ in 0..<pad_zero_bytes {
+    out.write_byte(b'\x00')
+  }
+  out.to_bytes()
+}
+
+///|
+test "P2-01 validates complete and empty dynamic Huffman trees with zero-hang decoding" {
+  // (a) Incomplete lit/len tree (Kraft sum = 0.5 < 1.0) must be rejected by both decoders
+  let incomplete = build_incomplete_lit_dynamic_deflate()
+  match @gzip.inflate_raw(incomplete[:]) {
+    Err(@gzip.InvalidDeflateStream(msg)) =>
+      assert_true(msg.contains("incomplete"))
+    other =>
+      fail(
+        "expected inflate_raw incomplete tree error, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+  match stream_inflate_chunked(incomplete[:], 1, 16) {
+    Err(@gzip.InvalidDeflateStream(msg)) =>
+      assert_true(msg.contains("incomplete"))
+    other =>
+      fail(
+        "expected InflateStream incomplete tree error, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+
+  // (b) Empty distance tree (HDIST=1, dist[0]=0) with only literals + EOB must succeed
+  let empty_dist_ok = build_empty_dist_literals_dynamic_deflate()
+  match @gzip.inflate_raw(empty_dist_ok[:]) {
+    Ok((decoded, consumed)) => {
+      assert_eq(decoded, b"AAAAA")
+      assert_eq(consumed, empty_dist_ok.length())
+    }
+    Err(e) =>
+      fail(
+        "inflate_raw rejected legal empty-distance literal block: \{Debug::to_repr(e).to_string()}",
+      )
+  }
+  for in_sz in [1, 7, 64] {
+    match stream_inflate_chunked(empty_dist_ok[:], in_sz, 2) {
+      Ok((decoded, consumed)) => {
+        assert_eq(decoded, b"AAAAA")
+        assert_eq(consumed, empty_dist_ok.length())
+      }
+      Err(e) =>
+        fail(
+          "InflateStream rejected legal empty-distance literal block (in=\{in_sz}): \{Debug::to_repr(e).to_string()}",
+        )
+    }
+  }
+
+  // (c) Empty distance tree with a backreference (sym 257) must fail immediately (NO NeedMoreInput hang)
+  for pad in [0, 8] {
+    let empty_dist_bad = build_empty_dist_backref_dynamic_deflate(0, pad)
+    match @gzip.inflate_raw(empty_dist_bad[:]) {
+      Err(@gzip.InvalidDeflateStream(_)) => ()
+      other =>
+        fail(
+          "expected inflate_raw InvalidDeflateStream on empty dist backref (pad=\{pad}), got \{Debug::to_repr(other).to_string()}",
+        )
+    }
+    let st = @gzip.InflateStream::new()
+    let dst = FixedArray::make(512, b'\x00')
+    let step = st.step(empty_dist_bad[:], dst, 0, dst.length())
+    match step.status {
+      @gzip.Failed(@gzip.InvalidDeflateStream(_)) => ()
+      other =>
+        fail(
+          "expected InflateStream immediate Failed(InvalidDeflateStream) on empty dist backref (pad=\{pad}), got \{Debug::to_repr(other).to_string()}",
+        )
+    }
+    match stream_inflate_chunked(empty_dist_bad[:], 1, 16) {
+      Err(@gzip.InvalidDeflateStream(_)) => ()
+      other =>
+        fail(
+          "expected 1B-chunked InflateStream InvalidDeflateStream on empty dist backref (pad=\{pad}), got \{Debug::to_repr(other).to_string()}",
+        )
+    }
+  }
+
+  // (d) Single-symbol length-1 distance tree (RFC 1951 legal incomplete tree) must still succeed
+  let single_dist_ok = build_empty_dist_backref_dynamic_deflate(1, 0)
+  match @gzip.inflate_raw(single_dist_ok[:]) {
+    Ok((decoded, consumed)) => {
+      assert_eq(decoded, b"AAAA")
+      assert_eq(consumed, single_dist_ok.length())
+    }
+    Err(e) =>
+      fail(
+        "inflate_raw rejected legal single-symbol distance tree: \{Debug::to_repr(e).to_string()}",
+      )
+  }
+  match stream_inflate_chunked(single_dist_ok[:], 1, 4) {
+    Ok((decoded, consumed)) => {
+      assert_eq(decoded, b"AAAA")
+      assert_eq(consumed, single_dist_ok.length())
+    }
+    Err(e) =>
+      fail(
+        "InflateStream rejected legal single-symbol distance tree: \{Debug::to_repr(e).to_string()}",
+      )
+  }
+}
+
+///|
+test "P2-04 Crc32Hasher::update_fixed_array guards bounds and Int32 overflow cleanly" {
+  let data : FixedArray[Byte] = [
+    b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9',
+  ]
+  let h = @gzip.Crc32Hasher::new()
+  // Negative start, non-positive len, and start >= data.length() must be safe no-ops
+  h.update_fixed_array(data, -1, 4)
+  h.update_fixed_array(data, -100, 2147483647)
+  h.update_fixed_array(data, 0, 0)
+  h.update_fixed_array(data, 0, -5)
+  h.update_fixed_array(data, 3, -2147483647 - 1)
+  h.update_fixed_array(data, 9, 1)
+  h.update_fixed_array(data, 100, 10)
+  h.update_fixed_array(data, 2147483647, 1)
+  assert_eq(h.finalize(), 0x00000000U)
+
+  // Empty array with positive or overflow len must not panic
+  let empty = FixedArray::make(0, b'\x00')
+  h.update_fixed_array(empty, 0, 10)
+  h.update_fixed_array(empty, 0, 2147483647)
+  assert_eq(h.finalize(), 0x00000000U)
+
+  // Valid prefix + overflow-clamped tail (start=4, len=Int32::max_value) must match IEEE 802.3 CRC-32
+  h.update_fixed_array(data, 0, 4)
+  h.update_fixed_array(data, 4, 2147483647)
+  assert_eq(h.finalize(), 0xcbf43926U)
+
+  // Full clamp from start=0 with Int32::max_value
+  h.reset()
+  h.update_fixed_array(data, 0, 2147483647)
+  assert_eq(h.finalize(), @gzip.crc32(b"123456789"))
+}
+
+///|
+test "P3-02 GzipMemberStream::reset supports optional limit overrides and preserves omitted limits" {
+  let m_big_raw = Bytes::make(32, b'A')
+  let m_big = @gzip.compress(m_big_raw, level=6)
+  assert_true(m_big.length() <= 64)
+  let m_small_raw = b"0123456789abcdef"
+  let m_small = @gzip.compress(m_small_raw, level=6)
+  assert_true(m_small.length() <= 64)
+  let m_large_comp = build_empty_stored_gzip_member(15)
+  assert_true(m_large_comp.length() > 64)
+
+  let dst = FixedArray::make(256, b'\x00')
+  let st = @gzip.GzipMemberStream::new()
+  // Initially default limits permit 32-byte member
+  let r0 = st.step(m_big[:], dst, 0, dst.length())
+  assert_eq(
+    r0.status,
+    @gzip.MemberEnd(0L, m_big.length().to_int64(), @gzip.crc32(m_big_raw)),
+  )
+
+  // Reset with tighter max_member_output_bytes=16L and max_compressed_bytes=64L at base_offset=50L
+  st.reset(
+    base_offset=50L,
+    max_member_output_bytes=16L,
+    max_compressed_bytes=64L,
+  )
+  assert_true(st.is_idle())
+  assert_eq(st.bytes_consumed(), 0L)
+  assert_eq(st.current_member_offset(), 50L)
+
+  // Exact 16-byte payload within 64-byte compressed cap succeeds at offset 50L
+  let r_ok = st.step(m_small[:], dst, 0, dst.length())
+  assert_eq(
+    r_ok.status,
+    @gzip.MemberEnd(50L, m_small.length().to_int64(), @gzip.crc32(m_small_raw)),
+  )
+  assert_eq(Bytes::makei(r_ok.produced, i => dst[i]), m_small_raw)
+
+  // 32-byte output exceeds updated max_member_output_bytes=16L
+  let r_out_cap = st.step(m_big[:], dst, 0, dst.length())
+  match r_out_cap.status {
+    @gzip.Failed(@gzip.LimitExceeded(_)) => ()
+    other =>
+      fail(
+        "expected output LimitExceeded after reset override, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+
+  // Omitting limit overrides in reset() preserves previously configured limits (16L / 64L)
+  st.reset(base_offset=75L)
+  assert_eq(st.current_member_offset(), 75L)
+  let r_comp_cap = st.step(m_large_comp[:], dst, 0, dst.length())
+  match r_comp_cap.status {
+    @gzip.Failed(@gzip.LimitExceeded(msg)) =>
+      assert_true(msg.contains("compressed member limit"))
+    other =>
+      fail(
+        "expected compressed LimitExceeded with preserved 64L cap, got \{Debug::to_repr(other).to_string()}",
+      )
+  }
+
+  // Relaxing limits via reset() allows both members to decode cleanly
+  st.reset(
+    base_offset=120L,
+    max_member_output_bytes=1024L,
+    max_compressed_bytes=-1L,
+  )
+  let r_relax1 = st.step(m_big[:], dst, 0, dst.length())
+  assert_eq(
+    r_relax1.status,
+    @gzip.MemberEnd(120L, m_big.length().to_int64(), @gzip.crc32(m_big_raw)),
+  )
+  let r_relax2 = st.step(m_large_comp[:], dst, 0, dst.length())
+  assert_eq(
+    r_relax2.status,
+    @gzip.MemberEnd(
+      120L + m_big.length().to_int64(),
+      m_large_comp.length().to_int64(),
+      @gzip.crc32(b""),
+    ),
+  )
+}

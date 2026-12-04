@@ -17,6 +17,17 @@ fn sanitize_cdx_field(s : String) -> String {
   if s.is_empty() {
     return "-"
   }
+  let mut needs_escape = false
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if c == 32 || c == 9 || c == 13 || c == 10 {
+      needs_escape = true
+      break
+    }
+  }
+  if !needs_escape {
+    return s
+  }
   let sb = StringBuilder()
   for ch in s {
     if ch == ' ' {
@@ -35,6 +46,98 @@ fn sanitize_cdx_field(s : String) -> String {
 }
 
 ///|
+fn find_http_header_split(raw : BytesView) -> (Int32, Int32)? {
+  match (raw.find(b"\r\n\r\n"), raw.find(b"\n\n")) {
+    (Some(a), Some(b)) =>
+      if a <= b {
+        Some((a, a + 4))
+      } else {
+        Some((b, b + 2))
+      }
+    (Some(a), None) => Some((a, a + 4))
+    (None, Some(b)) => Some((b, b + 2))
+    (None, None) => None
+  }
+}
+
+///|
+fn ascii_lower_byte(b : Byte) -> Byte {
+  let v = b.to_int()
+  if v >= 65 && v <= 90 {
+    (v + 32).to_byte()
+  } else {
+    b
+  }
+}
+
+///|
+fn header_may_have_location(hdr : BytesView) -> Bool {
+  let len = hdr.length()
+  if len < 8 {
+    return false
+  }
+  let limit = len - 8
+  for i in 0..<=limit {
+    if ascii_lower_byte(hdr[i]) == b'l' &&
+      ascii_lower_byte(hdr[i + 1]) == b'o' &&
+      ascii_lower_byte(hdr[i + 2]) == b'c' &&
+      ascii_lower_byte(hdr[i + 3]) == b'a' &&
+      ascii_lower_byte(hdr[i + 4]) == b't' &&
+      ascii_lower_byte(hdr[i + 5]) == b'i' &&
+      ascii_lower_byte(hdr[i + 6]) == b'o' &&
+      ascii_lower_byte(hdr[i + 7]) == b'n' {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn extract_response_location(payload : BytesView) -> String? {
+  let (header_end, body_start) = match find_http_header_split(payload) {
+    Some(pair) => pair
+    None => return None
+  }
+  if !header_may_have_location(payload[0:header_end]) {
+    return None
+  }
+  match @http_payload.parse_http_response(payload[0:body_start]) {
+    Ok(resp) => resp.location()
+    Err(_) => None
+  }
+}
+
+///|
+fn cdx_redirect_key(e : @cdxj.CdxjEntry) -> String {
+  let sb = StringBuilder()
+  sb.write_string(e.surt)
+  sb.write_string("\u0000")
+  sb.write_string(e.timestamp)
+  sb.write_string("\u0000")
+  sb.write_string(e.offset.to_string())
+  sb.write_string("\u0000")
+  sb.write_string(e.length.to_string())
+  sb.write_string("\u0000")
+  sb.write_string(e.url)
+  sb.write_string("\u0000")
+  match e.status {
+    Some(st) => sb.write_string(st.to_string())
+    None => ()
+  }
+  sb.write_string("\u0000")
+  match e.mime {
+    Some(m) => sb.write_string(m)
+    None => ()
+  }
+  sb.write_string("\u0000")
+  match e.digest {
+    Some(d) => sb.write_string(d)
+    None => ()
+  }
+  sb.to_string()
+}
+
+///|
 /// Exports records in classic 11-column space-delimited CDX format
 /// (`N b a m s k r M S V g`: SURT, timestamp, URL, MIME, status, digest, redirect, -, length, offset, filename),
 /// sorted lexicographically identically to `CdxjIndex`.
@@ -43,58 +146,78 @@ pub fn export_cdx11(
   filename~ : String = "archive.warc",
   include_header~ : Bool = true,
 ) -> String {
+  let entries : Array[@cdxj.CdxjEntry] = []
   let redirects : Map[String, String] = Map([])
   for rec in records {
-    if rec.header.warc_type() == Some(@header.Response) {
-      match @http_payload.parse_http_response(rec.payload) {
-        Ok(resp) =>
-          match resp.location() {
-            Some(loc) =>
-              match @cdxj.from_record(rec, filename~) {
-                Some(entry) => redirects[@cdxj.format_line(entry)] = loc
-                None => ()
-              }
+    match @cdxj.from_record(rec, filename~) {
+      Some(entry) => {
+        entries.push(entry)
+        if entry.warc_type == "response" && entry.status is Some(_) {
+          match extract_response_location(rec.payload) {
+            Some(loc) => redirects[cdx_redirect_key(entry)] = loc
             None => ()
           }
-        Err(_) => ()
+        }
+      }
+      None => ()
+    }
+  }
+  let index = @cdxj.CdxjIndex::from_entries(entries)
+  let out = StringBuilder()
+  let mut has_line = false
+  if include_header {
+    out.write_string(" CDX N b a m s k r M S V g")
+    has_line = true
+  }
+  let file_s = sanitize_cdx_field(filename)
+  let no_redirects = redirects.is_empty()
+  for i in 0..<index.length() {
+    let e = match index.get(i) {
+      Some(v) => v
+      None => continue
+    }
+    if has_line {
+      out.write_char('\n')
+    } else {
+      has_line = true
+    }
+    out.write_string(sanitize_cdx_field(e.surt))
+    out.write_char(' ')
+    out.write_string(e.timestamp)
+    out.write_char(' ')
+    out.write_string(sanitize_cdx_field(e.url))
+    out.write_char(' ')
+    match e.mime {
+      Some(m) => out.write_string(sanitize_cdx_field(m))
+      None => out.write_char('-')
+    }
+    out.write_char(' ')
+    match e.status {
+      Some(st) => out.write_string(st.to_string())
+      None => out.write_char('-')
+    }
+    out.write_char(' ')
+    match e.digest {
+      Some(d) => out.write_string(sanitize_cdx_field(d))
+      None => out.write_char('-')
+    }
+    out.write_char(' ')
+    if no_redirects || e.warc_type != "response" || e.status is None {
+      out.write_char('-')
+    } else {
+      match redirects.get(cdx_redirect_key(e)) {
+        Some(loc) => out.write_string(sanitize_cdx_field(loc))
+        None => out.write_char('-')
       }
     }
+    out.write_string(" - ")
+    out.write_string(e.length.to_string())
+    out.write_char(' ')
+    out.write_string(e.offset.to_string())
+    out.write_char(' ')
+    out.write_string(file_s)
   }
-  let index = @cdxj.CdxjIndex::build(records, filename~)
-  let lines : Array[String] = []
-  if include_header {
-    lines.push(" CDX N b a m s k r M S V g")
-  }
-  for e in index.entries() {
-    let surt_s = sanitize_cdx_field(e.surt)
-    let url_s = sanitize_cdx_field(e.url)
-    let mime_s = sanitize_cdx_field(e.mime.unwrap_or("-"))
-    let status_s = match e.status {
-      Some(st) => st.to_string()
-      None => "-"
-    }
-    let digest_s = sanitize_cdx_field(e.digest.unwrap_or("-"))
-    let redirect_s = match redirects.get(@cdxj.format_line(e)) {
-      Some(loc) => sanitize_cdx_field(loc)
-      None => "-"
-    }
-    let file_s = sanitize_cdx_field(e.filename)
-    let row = [
-      surt_s,
-      e.timestamp,
-      url_s,
-      mime_s,
-      status_s,
-      digest_s,
-      redirect_s,
-      "-",
-      e.length.to_string(),
-      e.offset.to_string(),
-      file_s,
-    ]
-    lines.push(row.join(" "))
-  }
-  lines.join("\n")
+  out.to_string()
 }
 
 ///|
@@ -207,6 +330,9 @@ fn truncate_chars(s : String, max_chars : Int32) -> String {
   if max_chars <= 0 {
     return ""
   }
+  if s.length() <= max_chars {
+    return s
+  }
   let sb = StringBuilder()
   let mut count = 0
   for ch in s {
@@ -220,37 +346,95 @@ fn truncate_chars(s : String, max_chars : Int32) -> String {
 }
 
 ///|
-fn extract_body_text(
-  rec : @codec.WarcRecord,
-  mime_opt : String?,
-  max_chars : Int32,
-) -> String? {
-  if max_chars <= 0 {
-    return None
-  }
-  let mime = match mime_opt {
-    Some(m) => m
-    None => return None
-  }
-  if !is_textual_mime(mime) {
-    return None
-  }
-  let body_bytes = match rec.header.warc_type() {
-    Some(@header.Revisit) | Some(@header.Continuation) => return None
-    Some(@header.Response) =>
-      match @http_payload.parse_http_response(rec.payload) {
-        Ok(resp) =>
-          match @http_payload.extract_entity_body(resp) {
-            Ok(ent) => ent
-            Err(_) => return None
-          }
-        Err(_) => return None
-      }
-    _ => rec.payload
-  }
-  match try_decode_utf8(body_bytes) {
-    Some(text) => Some(truncate_chars(text, max_chars))
+fn parse_http_response_headers(
+  payload : BytesView,
+) -> (@http_payload.HttpResponse, Int32)? {
+  match find_http_header_split(payload) {
     None => None
+    Some((_, body_start)) =>
+      match @http_payload.parse_http_response(payload[0:body_start]) {
+        Ok(resp) => Some((resp, body_start))
+        Err(_) => None
+      }
+  }
+}
+
+///|
+fn extract_jsonl_payload_info(
+  rec : @codec.WarcRecord,
+  include_body_text : Bool,
+  max_chars : Int32,
+) -> (String?, Int32?, String?) {
+  let warc_mime = match rec.header.content_type() {
+    Some(ct) => strip_mime_params(ct)
+    None => None
+  }
+  let want_text = include_body_text && max_chars > 0
+  match rec.header.warc_type() {
+    Some(@header.Response) =>
+      match parse_http_response_headers(rec.payload) {
+        Some((resp, body_start)) => {
+          let mime_opt = match resp.content_type_mime() {
+            Some(m) => Some(m)
+            None => warc_mime
+          }
+          let text_opt = if want_text {
+            match mime_opt {
+              Some(m) if is_textual_mime(m) => {
+                let raw_body = rec.payload[body_start:rec.payload.length()]
+                let body_view : BytesView? = if resp.is_chunked() {
+                  match @http_payload.decode_chunked(raw_body) {
+                    Ok(ent) => Some(ent[:])
+                    Err(_) => None
+                  }
+                } else {
+                  Some(raw_body)
+                }
+                match body_view {
+                  Some(b) =>
+                    match try_decode_utf8(b) {
+                      Some(text) => Some(truncate_chars(text, max_chars))
+                      None => None
+                    }
+                  None => None
+                }
+              }
+              _ => None
+            }
+          } else {
+            None
+          }
+          (mime_opt, Some(resp.status_code), text_opt)
+        }
+        None => (warc_mime, None, None)
+      }
+    Some(@header.Revisit) =>
+      match parse_http_response_headers(rec.payload) {
+        Some((resp, _)) => {
+          let mime_opt = match resp.content_type_mime() {
+            Some(m) => Some(m)
+            None => warc_mime
+          }
+          (mime_opt, Some(resp.status_code), None)
+        }
+        None => (warc_mime, None, None)
+      }
+    Some(@header.Continuation) => (warc_mime, None, None)
+    _ => {
+      let text_opt = if want_text {
+        match warc_mime {
+          Some(m) if is_textual_mime(m) =>
+            match try_decode_utf8(rec.payload) {
+              Some(text) => Some(truncate_chars(text, max_chars))
+              None => None
+            }
+          _ => None
+        }
+      } else {
+        None
+      }
+      (warc_mime, None, text_opt)
+    }
   }
 }
 
@@ -262,11 +446,14 @@ pub fn export_jsonl(
   records : Array[@codec.WarcRecord],
   options~ : JsonlOptions = JsonlOptions::default(),
 ) -> String {
-  let lines : Array[String] = []
-  for rec in records {
+  let sb = StringBuilder()
+  for idx in 0..<records.length() {
+    if idx > 0 {
+      sb.write_char('\n')
+    }
+    let rec = records[idx]
     let hdr = rec.header
     let mut first = true
-    let sb = StringBuilder()
     sb.write_char('{')
     first = write_json_str_field(
       sb,
@@ -303,7 +490,11 @@ pub fn export_jsonl(
       }
       None => ()
     }
-    let (mime_opt, status_opt) = extract_mime_and_status(rec)
+    let (mime_opt, status_opt, text_opt) = extract_jsonl_payload_info(
+      rec,
+      options.include_body_text,
+      options.max_body_chars,
+    )
     match mime_opt {
       Some(m) => first = write_json_str_field(sb, first, "mime", m)
       None => ()
@@ -320,15 +511,12 @@ pub fn export_jsonl(
       Some(pd) => first = write_json_str_field(sb, first, "payload_digest", pd)
       None => ()
     }
-    if options.include_body_text {
-      match extract_body_text(rec, mime_opt, options.max_body_chars) {
-        Some(text) => first = write_json_str_field(sb, first, "text", text)
-        None => ()
-      }
+    match text_opt {
+      Some(text) => first = write_json_str_field(sb, first, "text", text)
+      None => ()
     }
     ignore(first)
     sb.write_char('}')
-    lines.push(sb.to_string())
   }
-  lines.join("\n")
+  sb.to_string()
 }

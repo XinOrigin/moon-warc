@@ -63,7 +63,7 @@ pub fn GzipMemberStream::current_member_bytes(Self) -> Int64
 pub fn GzipMemberStream::current_member_offset(Self) -> Int64
 pub fn GzipMemberStream::is_idle(Self) -> Bool
 pub fn GzipMemberStream::new(base_offset? : Int64, max_member_output_bytes? : Int64, max_compressed_bytes? : Int64) -> Self
-pub fn GzipMemberStream::reset(Self, base_offset? : Int64) -> Unit
+pub fn GzipMemberStream::reset(Self, base_offset? : Int64, max_member_output_bytes? : Int64, max_compressed_bytes? : Int64) -> Unit
 pub fn GzipMemberStream::step(Self, BytesView, FixedArray[Byte], Int32, Int32) -> GzipStreamStep
 
 #derive(Eq, @debug.Debug)

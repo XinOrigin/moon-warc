@@ -60,6 +60,7 @@ pub struct WarcReader {
   priv mut total_consumed : Int64
   priv limits : ReaderLimits
   priv mut state : ReaderState
+  priv mut sticky_err : CodecError?
 }
 
 ///|
@@ -75,6 +76,7 @@ pub fn WarcReader::new(
     total_consumed: 0L,
     limits,
     state: SeekHeader,
+    sticky_err: None,
   }
 }
 
@@ -96,8 +98,26 @@ pub fn WarcReader::set_bytes_consumed(
 }
 
 ///|
+/// Resets parser state and stream offset for zero-reallocation reuse across streams or `.warc.gz` members.
+/// Retains the internal buffer unless it exceeds 1 MiB, in which case it shrinks back to 4 KiB.
+pub fn WarcReader::reset(self : WarcReader, base_offset~ : Int64 = 0L) -> Unit {
+  if self.buf.length() > 1048576 {
+    self.buf = FixedArray::make(4096, b'\x00')
+  }
+  self.buf_len = 0
+  self.cursor = 0
+  self.header_scan_pos = 0
+  self.total_consumed = if base_offset >= 0L { base_offset } else { 0L }
+  self.state = SeekHeader
+  self.sticky_err = None
+}
+
+///|
 /// Appends raw archive bytes into the streaming reader buffer.
 pub fn WarcReader::feed(self : WarcReader, chunk : BytesView) -> Unit {
+  if self.sticky_err is Some(_) {
+    return
+  }
   let n = chunk.length()
   if n == 0 {
     return
@@ -120,7 +140,10 @@ pub fn WarcReader::feed(self : WarcReader, chunk : BytesView) -> Unit {
     self.cursor = 0
   }
   if n > 2147483647 - self.buf_len {
-    abort("WarcReader buffer overflow")
+    self.sticky_err = Some(
+      LimitExceeded("WarcReader internal buffer exceeds 2 GiB capacity"),
+    )
+    return
   }
   let needed = self.buf_len + n
   if needed > self.buf.length() {
@@ -207,10 +230,23 @@ fn WarcReader::find_crlfcrlf(self : WarcReader) -> Int32? {
 }
 
 ///|
+fn WarcReader::latch_error(
+  self : WarcReader,
+  err : CodecError,
+) -> Result[WarcRecord?, CodecError] {
+  self.sticky_err = Some(err)
+  Err(err)
+}
+
+///|
 /// Advances the streaming parser and yields the next complete `WarcRecord`, if available.
 pub fn WarcReader::next_record(
   self : WarcReader,
 ) -> Result[WarcRecord?, CodecError] {
+  match self.sticky_err {
+    Some(e) => return Err(e)
+    None => ()
+  }
   while true {
     match self.state {
       SeekHeader => {
@@ -221,7 +257,7 @@ pub fn WarcReader::next_record(
           None => {
             if self.limits.max_header_bytes >= 0 &&
               self.available() > self.limits.max_header_bytes {
-              return Err(
+              return self.latch_error(
                 LimitExceeded(
                   "unterminated WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
                 ),
@@ -233,7 +269,7 @@ pub fn WarcReader::next_record(
             let hdr_body_len = end_idx - self.cursor
             if self.limits.max_header_bytes >= 0 &&
               hdr_body_len > self.limits.max_header_bytes {
-              return Err(
+              return self.latch_error(
                 LimitExceeded(
                   "WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
                 ),
@@ -244,22 +280,22 @@ pub fn WarcReader::next_record(
             let rec_offset = self.total_consumed
             let hdr = match @header.WarcHeader::parse(hdr_bytes) {
               Ok(h) => h
-              Err(e) => return Err(HeaderError(e))
+              Err(e) => return self.latch_error(HeaderError(e))
             }
             let content_len_i64 = match hdr.parse_content_length() {
               Ok(n) => n
-              Err(e) => return Err(HeaderError(e))
+              Err(e) => return self.latch_error(HeaderError(e))
             }
             if self.limits.max_payload_bytes >= 0 &&
               content_len_i64 > self.limits.max_payload_bytes.to_int64() {
-              return Err(
+              return self.latch_error(
                 LimitExceeded(
                   "WARC Content-Length \{content_len_i64.to_string()} exceeds max_payload_bytes (\{self.limits.max_payload_bytes.to_string()})",
                 ),
               )
             }
             if content_len_i64 > 2147483647L {
-              return Err(
+              return self.latch_error(
                 LimitExceeded(
                   "WARC payload exceeds single-record buffer capacity (2 GiB)",
                 ),
@@ -270,7 +306,7 @@ pub fn WarcReader::next_record(
               checked_add_i64(self.total_consumed, hdr_len) {
               Some(v) => v
               None =>
-                return Err(
+                return self.latch_error(
                   InvalidContentLength(
                     "WARC stream byte offset exceeds Int64 range",
                   ),
@@ -291,7 +327,7 @@ pub fn WarcReader::next_record(
         let body_plus_hdr = match checked_add_i64(hdr_len, content_len_i64) {
           Some(v) => v
           None =>
-            return Err(
+            return self.latch_error(
               InvalidContentLength("WARC record length exceeds Int64 range"),
             )
         }
@@ -299,7 +335,7 @@ pub fn WarcReader::next_record(
           checked_add_i64(self.total_consumed, content_len_i64) {
           Some(v) => v
           None =>
-            return Err(
+            return self.latch_error(
               InvalidContentLength(
                 "WARC stream byte offset exceeds Int64 range",
               ),
@@ -319,7 +355,7 @@ pub fn WarcReader::next_record(
           self.buf[c + 1] != b'\n' ||
           self.buf[c + 2] != b'\r' ||
           self.buf[c + 3] != b'\n' {
-          return Err(
+          return self.latch_error(
             InvalidTrailingSeparator(
               "expected \\r\\n\\r\\n after WARC payload at offset \{self.total_consumed.to_string()}",
             ),
@@ -328,14 +364,14 @@ pub fn WarcReader::next_record(
         let total_rec_len = match checked_add_i64(body_plus_hdr_len, 4L) {
           Some(v) => v
           None =>
-            return Err(
+            return self.latch_error(
               InvalidContentLength("WARC record length exceeds Int64 range"),
             )
         }
         let next_consumed = match checked_add_i64(self.total_consumed, 4L) {
           Some(v) => v
           None =>
-            return Err(
+            return self.latch_error(
               InvalidContentLength(
                 "WARC stream byte offset exceeds Int64 range",
               ),
@@ -363,6 +399,10 @@ pub fn WarcReader::next_record(
 ///|
 /// Validates that no partial header, payload, or trailing separator remains at EOF.
 pub fn WarcReader::finish(self : WarcReader) -> Result[Unit, CodecError] {
+  match self.sticky_err {
+    Some(e) => return Err(e)
+    None => ()
+  }
   match self.state {
     SeekHeader =>
       if self.available() == 0 {
@@ -656,12 +696,11 @@ pub struct WarcGzReader {
   priv mut in_cursor : Int32
   priv mut in_len : Int32
   priv scratch_out : FixedArray[Byte]
-  priv mut member_reader : WarcReader
-  priv mut member_staging : Array[WarcRecord]
-  priv mut ready : Array[WarcRecord]
+  priv member_reader : WarcReader
+  priv member_staging : Array[WarcRecord]
+  priv ready : Array[WarcRecord]
   priv mut ready_idx : Int32
   priv mut compressed_consumed : Int64
-  priv limits : ReaderLimits
   priv mut gz_output_full : Bool
   priv mut sticky_err : CodecError?
 }
@@ -688,7 +727,6 @@ pub fn WarcGzReader::new(
     ready: [],
     ready_idx: 0,
     compressed_consumed: 0L,
-    limits,
     gz_output_full: false,
     sticky_err: None,
   }
@@ -703,6 +741,9 @@ pub fn WarcGzReader::bytes_consumed(self : WarcGzReader) -> Int64 {
 ///|
 /// Appends a compressed `.warc.gz` chunk into the streaming reader buffer.
 pub fn WarcGzReader::feed(self : WarcGzReader, chunk : BytesView) -> Unit {
+  if self.sticky_err is Some(_) {
+    return
+  }
   let n = chunk.length()
   if n == 0 {
     return
@@ -719,7 +760,10 @@ pub fn WarcGzReader::feed(self : WarcGzReader, chunk : BytesView) -> Unit {
     self.in_len = rem
   }
   if n > 2147483647 - self.in_len {
-    abort("WarcGzReader buffer overflow")
+    self.sticky_err = Some(
+      LimitExceeded("WarcGzReader internal input buffer exceeds 2 GiB capacity"),
+    )
+    return
   }
   let needed = self.in_len + n
   if needed > self.in_buf.length() {
@@ -768,7 +812,7 @@ pub fn WarcGzReader::next_record(
       let rec = self.ready[self.ready_idx]
       self.ready_idx = self.ready_idx + 1
       if self.ready_idx >= self.ready.length() {
-        self.ready = []
+        self.ready.clear()
         self.ready_idx = 0
       }
       return Ok(Some(rec))
@@ -795,7 +839,7 @@ pub fn WarcGzReader::next_record(
     self.consume_input(step.consumed)
     match step.status {
       Failed(e) => {
-        self.member_staging = []
+        self.member_staging.clear()
         let err = match e {
           @gzip.LimitExceeded(msg) =>
             if msg.contains("compressed member limit") {
@@ -818,7 +862,7 @@ pub fn WarcGzReader::next_record(
           Ok(Some(rec)) => self.member_staging.push(rec)
           Ok(None) => break
           Err(e) => {
-            self.member_staging = []
+            self.member_staging.clear()
             self.sticky_err = Some(e)
             return Err(e)
           }
@@ -837,7 +881,7 @@ pub fn WarcGzReader::next_record(
         match self.member_reader.finish() {
           Ok(_) => ()
           Err(e) => {
-            self.member_staging = []
+            self.member_staging.clear()
             self.sticky_err = Some(e)
             return Err(e)
           }
@@ -846,6 +890,7 @@ pub fn WarcGzReader::next_record(
           checked_add_i64(self.compressed_consumed, m_len) {
           Some(v) => v
           None => {
+            self.member_staging.clear()
             let err = InvalidContentLength(
               "WARC compressed stream byte offset exceeds Int64 range",
             )
@@ -854,21 +899,18 @@ pub fn WarcGzReader::next_record(
           }
         }
         self.compressed_consumed = next_consumed
-        let committed : Array[WarcRecord] = []
+        self.ready.clear()
         for rec in self.member_staging {
-          committed.push({
+          self.ready.push({
             header: rec.header,
             payload: rec.payload,
             offset: m_offset,
             record_length: m_len,
           })
         }
-        self.member_staging = []
-        self.member_reader = WarcReader::new(limits=self.limits)
-        if !committed.is_empty() {
-          self.ready = committed
-          self.ready_idx = 0
-        }
+        self.member_staging.clear()
+        self.member_reader.reset()
+        self.ready_idx = 0
       }
     }
   }

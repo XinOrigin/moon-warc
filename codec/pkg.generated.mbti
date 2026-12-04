@@ -81,6 +81,7 @@ pub fn WarcReader::feed(Self, BytesView) -> Unit
 pub fn WarcReader::finish(Self) -> Result[Unit, CodecError]
 pub fn WarcReader::new(limits? : ReaderLimits) -> Self
 pub fn WarcReader::next_record(Self) -> Result[WarcRecord?, CodecError]
+pub fn WarcReader::reset(Self, base_offset? : Int64) -> Unit
 pub fn WarcReader::set_bytes_consumed(Self, Int64) -> Unit
 
 #derive(Eq, @debug.Debug)

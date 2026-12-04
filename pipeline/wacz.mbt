@@ -654,7 +654,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
         ),
       )
   }
-  let dp_bytes = match archive.extract("datapackage.json") {
+  let dp_bytes = match archive.extract_view("datapackage.json") {
     Ok(b) => b
     Err(e) =>
       return Err(
@@ -663,7 +663,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
         ),
       )
   }
-  let dd_bytes = match archive.extract("datapackage-digest.json") {
+  let dd_bytes = match archive.extract_view("datapackage-digest.json") {
     Ok(b) => b
     Err(e) =>
       return Err(
@@ -730,7 +730,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
   accounted_paths["datapackage.json"] = true
   accounted_paths["datapackage-digest.json"] = true
   let verified_archive_paths : Map[String, Bool] = Map([])
-  let verified_deflate_archives : Map[String, Bytes] = Map([])
+  let verified_deflate_archives : Map[String, BytesView] = Map([])
   let mut pages_jsonl = ""
   let mut has_pages_jsonl = false
   let mut cdxj_text = ""
@@ -761,7 +761,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
     }
     seen_paths[path] = true
     accounted_paths[path] = true
-    let data = match archive.extract(path) {
+    let data = match archive.extract_view(path) {
       Ok(b) => b
       Err(e) =>
         return Err(
@@ -797,13 +797,13 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
     } else if path.has_prefix("indexes/") {
       index_paths.push(path)
       let lower_path = ascii_lower_str(path)
-      let idx_raw_opt : Bytes? = if lower_path.has_suffix(".cdx") ||
+      let idx_raw_opt : BytesView? = if lower_path.has_suffix(".cdx") ||
         lower_path.has_suffix(".cdxj") {
         Some(data)
       } else if lower_path.has_suffix(".cdx.gz") ||
         lower_path.has_suffix(".cdxj.gz") {
         match @gzip.decompress(data) {
-          Ok(plain) => Some(plain)
+          Ok(plain) => Some(plain[:])
           Err(e) =>
             return Err(
               WaczError(
@@ -990,7 +990,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
         )
       }
       let slice = if meta.compression_method == 0 {
-        match archive.read_range(target_entry, off, len) {
+        match archive.read_range_view(target_entry, off, len) {
           Ok(s) => s
           Err(e) =>
             return Err(
@@ -1011,7 +1011,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
               )
             }
             let st = off.to_int()
-            full[st:st + len.to_int()].to_owned()
+            full[st:st + len.to_int()]
           }
           None =>
             return Err(

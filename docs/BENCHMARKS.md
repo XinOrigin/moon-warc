@@ -1,11 +1,11 @@
-# Multi-Target Throughput & External Baseline Benchmarks (`v0.7.1`)
+# Multi-Target Throughput & External Baseline Benchmarks (`v0.8.0`)
 
-This report records measured end-to-end throughput across all four MoonBit compilation targets (`native`, `js`, `wasm-gc`, `wasm`), native `moon bench --release` microbenchmarks, Dynamic Huffman compression ratio vs CPython `zlib`, and an honest MoonBit ecosystem feature comparison.
+This report records measured end-to-end throughput across all four MoonBit compilation targets (`native`, `js`, `wasm-gc`, `wasm`), native `moon bench --release` microbenchmarks (**10 cases**), the **Browser 3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)**, Dynamic Huffman compression ratio vs CPython `zlib`, and an honest MoonBit ecosystem feature comparison.
 
 ## Environment & Toolchain
 
 - **Cloud CI Runner (Primary `v0.5.0` Unthrottled Linux Baseline)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, `Node.js v22.20.0`, `Python 3.12.3`.
-- **Local Cross-Check (`v0.7.1` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **285** tests across all 4 targets & **9/9** `moon bench` in `moon_warc_bench_test.mbt`).
+- **Local Cross-Check (`v0.8.0` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **296** tests across all 4 targets & **10/10** `moon bench` in `moon_warc_bench_test.mbt`).
 - **Harness**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (`--release`, warm min-of-3 measurement eliminating cold start latency, comparing `0`-iter spawn/build baseline vs `150`-iter full workload) and native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`).
 
 ## Workload Definition (`92.37 MiB` Verified Pipeline)
@@ -29,9 +29,9 @@ Total uncompressed/verified stream data processed per target run: **`92.37 MiB`*
 | **`moon-warc js`** (Pure MoonBit -> JS) | `2.217 s` | `0.106 s` | `2.111 s` | `92.37 MiB` | **`41.67 MiB/s`** | **`43.76 MiB/s`** | Runs natively in browsers / Node `v22` |
 | **`moon-warc wasm`** (Pure MoonBit -> Wasm32) | `2.969 s` | `0.059 s` | `2.910 s` | `92.37 MiB` | **`31.11 MiB/s`** | **`31.74 MiB/s`** | Portable linear-memory Wasm |
 
-## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, 9 Total Cases)
+## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, 10 Total Cases)
 
-[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **9** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-grade AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), and Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L` achieving >65% real bandwidth savings). The first 5 rows show the `v0.5.0` CNB `16C32G` baseline measurements; the 4 additional `v0.6.0`–`v0.7.1` streaming, binary WACZ, AI corpus, and remote 206 Range benchmarks are listed below:
+[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **10** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-grade AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L` achieving >65% real bandwidth savings), and single-pass `export_cdx11` + single-HTTP-parse `export_jsonl`. The first 5 rows show the `v0.5.0` CNB `16C32G` baseline measurements; the 5 additional `v0.6.0`–`v0.8.0` streaming, binary WACZ, AI corpus, remote 206 Range, and single-pass export benchmarks are listed below:
 
 | Benchmark Case | Mean ± σ | Range (Min … Max) | Sample Size |
 | --- | ---: | ---: | ---: |
@@ -44,6 +44,7 @@ Total uncompressed/verified stream data processed per target run: **`92.37 MiB`*
 | `bench: package_wacz + verify_wacz (PKWARE STORE + Range)` | *Added in `v0.6.0`* | *Run `moon bench --release --target native`* | — |
 | `bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)` | *Added in `v0.7.0`* | *Run `moon bench --release --target native`* | — |
 | `bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)` | *Added in `v0.7.0`* | *Run `moon bench --release --target native`* | — |
+| `bench: export_cdx11 + export_jsonl (single-pass)` | *Added in `v0.8.0`* | *Run `moon bench --release --target native`* | — |
 
 ### Dynamic Huffman (`BTYPE=2`) Compression Ratio (`v0.4.0` -> `v0.5.0`)
 
@@ -54,17 +55,24 @@ On the 240-record multi-member `.warc.gz` corpus (`161,420 B` uncompressed conta
 
 At `level >= 6`, `deflate_raw` builds length-limited canonical Huffman trees (`compute_code_lengths_into` via Van Leeuwen two-queue merge + Kraft `<= 15`/`<= 7` clamping inside pre-allocated `DeflateScratch`), compares exact bit costs of Dynamic (`BTYPE=2`), Fixed (`BTYPE=1`), and Stored (`BTYPE=0`), and runs `BitWriter` once for the smallest representation.
 
+## Browser 3-Backend Live Performance Arena (`v0.8.0`: `WasmGC` vs `Wasm 1.0` vs `JS`)
+
+Starting in `v0.8.0`, [`docs/index.html`](index.html) Tab 8 embeds an interactive, 100% client-side **3-Backend Live Performance Arena** built by [`scripts/build_web_demo.py`](../scripts/build_web_demo.py) (zero `innerHTML`):
+- **3 Live MoonBit Compilation Artifacts**: Zero-import [`docs/moon_warc_arena_gc.wasm`](moon_warc_arena_gc.wasm) (`--target wasm-gc --release`) and [`docs/moon_warc_arena_wasm.wasm`](moon_warc_arena_wasm.wasm) (`--target wasm --release`) race head-to-head against [`docs/moon_warc_web.js`](moon_warc_web.js) (`--target js --release`) directly in the visitor's browser.
+- **Workloads & Verification**: Runs 5 canonical protocol workloads plus arbitrary custom dragged files, reporting compiled binary sizes side-by-side, live `µs/iter` and `MiB/s` comparison bars, and 100% bit-exact checksum verification across all three backends.
+- **`v0.8.0` Zero-Redundant-Copy Hot-Path Improvements**: Alongside the Arena, `v0.8.0` cuts `verify_wacz` peak RAM from 2×–4× to ~1× on `STORE` archives via `ZipArchive` zero-copy `BytesView` (`extract_view` / `read_range_view`), reuses inner `WarcReader` buffers across `.warc.gz` members via `WarcReader::reset(base_offset~)`, and switches `export_cdx11` / `export_jsonl` to single-pass / single-HTTP-parse single-`StringBuilder` execution.
+
 ## MoonBit Ecosystem Comparison (`mooncakes.io` Baseline)
 
-| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.7.1` (this project) |
+| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.8.0` (this project) |
 | --- | --- | --- |
-| ISO 28500 WARC 1.0 & 1.1 Streaming (`Sans-IO`) | WARC/1.1 framing | WARC/1.0 & WARC/1.1, `Int64` > 2 GiB offsets, `ReaderLimits`, `scan_archive` |
-| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder, constant-memory 32 KiB **`InflateStream`** / **`GzipMemberStream`**, `InflateScratch` reuse, `scan_members_while`, `O(M)` **`WarcGzReader`** |
+| ISO 28500 WARC 1.0 & 1.1 Streaming (`Sans-IO`) | WARC/1.1 framing | WARC/1.0 & WARC/1.1, `Int64` > 2 GiB offsets, `ReaderLimits` (2 GiB `sticky_err` overflow guard & `WarcReader::reset` reuse), `scan_archive` |
+| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder, RFC 1951 §3.2.2 complete/empty dynamic Huffman validation, constant-memory 32 KiB **`InflateStream`** / **`GzipMemberStream`** (per-reset limit overrides), `InflateScratch` reuse, `scan_members_while`, `O(M)` **`WarcGzReader`**, guarded `Crc32Hasher` |
 | Pure-MoonBit SHA-1 / SHA-256 & Base32/Hex | Deferred (not implemented) | Full FIPS 180-4 / RFC 3174 block + digest verifier & auto-digest writer |
 | HTTP/1.x Header Split & RFC 9112 Chunked Decode | Basic header parsing | Binary-safe splitter (`obs-fold`, multi-TE) + full chunked decoder for `WARC-Payload-Digest` |
-| SURT / CDXJ / ZIP / WACZ 1.1.1 / Remote 206 / §9 | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, CDX-11, standalone **`zip/` PKWARE `STORE`/ZIP64 + Remote 206 Range Planner**, binary **WACZ 1.1.1 (`package_wacz` / `verify_wacz` / `WaczRemoteSession` / `simulate_remote_wacz_replay` with cryptographic CDXJ/WARC binding & `RemoteSessionLimits`)**, `resolve_revisits`, §9 split/reassembly, `record_http_exchange_gz` |
+| SURT / CDXJ / ZIP / WACZ 1.1.1 / Remote 206 / §9 | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, single-pass CDX-11 & JSONL, standalone **`zip/` zero-copy `BytesView` PKWARE `STORE`/ZIP64 + Remote 206 Range Planner**, binary **WACZ 1.1.1 (`package_wacz` / ~1× peak-RAM `verify_wacz` / `WaczRemoteSession` / `simulate_remote_wacz_replay` with cryptographic CDXJ/WARC binding & `RemoteSessionLimits`)**, `resolve_revisits`, §9 split/reassembly, `record_http_exchange_gz` |
 | FineWeb-Grade AI Corpus Engine (`corpus/`) | Not included | `O(N)` HTML5-hardened boilerplate stripper + entity decoder + bounded `Content-Encoding: gzip`/Adler-32 `deflate`, Unicode script language detection, windowed MATTR quality scoring, pure `UInt64` optional 64-bit Charikar SimHash (4-Band LSH) + dynamic auto-tuned 64-perm MinHash LSH (multilingual & CJK), RFC 8259 JSONL |
-| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **285 tests** across **14 packages** on all 4 targets + **9/9 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench & live HTTPS 206 demo |
+| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **296 tests** across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)** & live HTTPS 206 demo |
 
 Reproduce locally:
 

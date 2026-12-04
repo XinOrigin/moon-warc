@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build docs/moon_warc_web.js directly from XinOrigin/moon_warc via MoonBit JS foreign_library."""
+"""Build docs/moon_warc_web.js (JS) and docs/moon_warc_arena_{gc,wasm}.wasm (WasmGC / Wasm 1.0) from XinOrigin/moon_warc."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import sys
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TMP_PKG = "_web_build_tmp"
+TMP_ARENA_PKG = "_wasm_arena_tmp"
 
 
 def resolve_moon_bin() -> tuple[str | None, str | None]:
@@ -66,6 +67,7 @@ MOON_PKG = """import {
   "XinOrigin/moon_warc/cdxj",
   "XinOrigin/moon_warc/corpus",
   "XinOrigin/moon_warc/digest",
+  "XinOrigin/moon_warc/gzip",
   "XinOrigin/moon_warc/header",
   "XinOrigin/moon_warc/http_payload",
   "XinOrigin/moon_warc/pipeline",
@@ -220,7 +222,7 @@ pub fn sample_wacz_bytes() -> Bytes {
           recs,
           gz,
           warc_filename="sample-crawl-2026.warc.gz",
-          title="moon-warc v0.7.1 Sample WACZ",
+          title="moon-warc v0.8.0 Sample WACZ",
           main_page_url="https://example.org/index.html",
           main_page_date="2026-11-25T12:00:01Z",
         ) {
@@ -237,7 +239,7 @@ fn http_html_response(html : String) -> Bytes {
   let head = @utf8.encode(
     "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
       body.length().to_string() +
-      "\r\nX-Archive-Engine: moon-warc/0.7.1\r\n\r\n",
+      "\r\nX-Archive-Engine: moon-warc/0.8.0\r\n\r\n",
   )
   let buf = @buffer.Buffer(capacity=head.length() + body.length())
   buf.write_bytesview(head[:])
@@ -262,23 +264,23 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000001>",
     date="2026-12-04T08:00:00Z",
     filename="timemachine-2026.warc.gz",
-    b"software: moon-warc/0.7.1\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
+    b"software: moon-warc/0.8.0\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
   )
-  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.7.1 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
+  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.0 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
   let r_en_old = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000002>",
     date="2026-10-01T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_old_html),
   )
-  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.7.1</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.7.1. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
+  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.0</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.0. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
   let r_en_new = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000003>",
     date="2026-12-04T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_new_html),
   )
-  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.7.1 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
+  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.0 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
   let r_zh = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000004>",
     date="2026-12-04T08:05:00Z",
@@ -307,7 +309,7 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
           gz_recs,
           gz,
           warc_filename="timemachine-2026.warc.gz",
-          title="moon-warc v0.7.1 HTTP 206 Time Machine",
+          title="moon-warc v0.8.0 HTTP 206 Time Machine",
           main_page_url="https://moonbit-archive.org/index.html",
           main_page_date="2026-12-04T08:00:00Z",
         ) {
@@ -1518,19 +1520,502 @@ pub fn inspect_archive_hex(
 }
 '''
 
+ARENA_MOON_PKG = """import {
+  "XinOrigin/moon_warc" @warc,
+  "XinOrigin/moon_warc/codec",
+  "XinOrigin/moon_warc/gzip",
+}
+
+options(
+  link: {
+    "wasm": {
+      "exports": [
+        "arena_bench_parse_warc",
+        "arena_bench_parse_gz",
+        "arena_bench_stream_gz_64b",
+        "arena_bench_wacz_roundtrip",
+        "arena_bench_corpus_fineweb",
+        "arena_bytes_per_iter",
+        "arena_last_checksum",
+        "arena_input_begin",
+        "arena_input_push_u32",
+        "arena_input_push_byte",
+        "arena_bench_loaded",
+      ],
+    },
+    "wasm-gc": {
+      "exports": [
+        "arena_bench_parse_warc",
+        "arena_bench_parse_gz",
+        "arena_bench_stream_gz_64b",
+        "arena_bench_wacz_roundtrip",
+        "arena_bench_corpus_fineweb",
+        "arena_bytes_per_iter",
+        "arena_last_checksum",
+        "arena_input_begin",
+        "arena_input_push_u32",
+        "arena_input_push_byte",
+        "arena_bench_loaded",
+      ],
+    },
+  },
+)
+"""
+
+ARENA_CORE_MBT = r'''///|
+let arena_checksum : Ref[Int32] = { val: 0 }
+
+///|
+let arena_loaded_len : Ref[Int32] = { val: 0 }
+
+///|
+let arena_fixtures_ready : Ref[Bool] = { val: false }
+
+///|
+let arena_raw_warc_cache : Ref[Bytes] = { val: b"" }
+
+///|
+let arena_gz_warc_cache : Ref[Bytes] = { val: b"" }
+
+///|
+let arena_gz_recs_cache : Ref[Array[@codec.WarcRecord]] = { val: [] }
+
+///|
+let arena_corpus_warc_cache : Ref[Bytes] = { val: b"" }
+
+///|
+let arena_corpus_recs_cache : Ref[Array[@codec.WarcRecord]] = { val: [] }
+
+///|
+fn arena_ensure_fixtures() -> Bool {
+  if arena_fixtures_ready.val {
+    return true
+  }
+  let raw_warc = @warc.sample_archive_bytes()
+  let raw_recs = match @warc.parse_archive(raw_warc[:]) {
+    Ok(r) => r
+    Err(_) => return false
+  }
+  let gz_warc = @warc.encode_archive_gz(raw_recs)
+  let gz_recs = match @warc.parse_archive_gz(gz_warc[:]) {
+    Ok(r) => r
+    Err(_) => return false
+  }
+  let corpus_warc = @warc.sample_corpus_warc_bytes()
+  let corpus_recs = match @warc.parse_archive(corpus_warc[:]) {
+    Ok(r) => r
+    Err(_) => return false
+  }
+  arena_raw_warc_cache.val = raw_warc
+  arena_gz_warc_cache.val = gz_warc
+  arena_gz_recs_cache.val = gz_recs
+  arena_corpus_warc_cache.val = corpus_warc
+  arena_corpus_recs_cache.val = corpus_recs
+  arena_fixtures_ready.val = true
+  true
+}
+
+///|
+fn arena_core_bytes_per_iter(bench_id : Int32) -> Int32 {
+  if bench_id >= 0 && bench_id <= 4 {
+    if !arena_ensure_fixtures() {
+      return -1
+    }
+  }
+  match bench_id {
+    0 => arena_raw_warc_cache.val.length()
+    1 => arena_gz_warc_cache.val.length()
+    2 => arena_gz_warc_cache.val.length()
+    3 => arena_gz_warc_cache.val.length()
+    4 => arena_corpus_warc_cache.val.length()
+    _ => arena_loaded_len.val
+  }
+}
+
+///|
+fn arena_core_bench_parse_warc(iters : Int32) -> Int32 {
+  if !arena_ensure_fixtures() {
+    return -1
+  }
+  let n = if iters < 1 { 1 } else { iters }
+  let raw_warc = arena_raw_warc_cache.val
+  let mut total = 0
+  for _ in 0..<n {
+    match @warc.parse_archive(raw_warc[:]) {
+      Ok(recs) => total = total + recs.length()
+      Err(_) => return -2
+    }
+  }
+  arena_checksum.val = @gzip.crc32(raw_warc[:]).reinterpret_as_int() ^
+    (total * 31)
+  total
+}
+
+///|
+fn arena_core_bench_parse_gz(iters : Int32) -> Int32 {
+  if !arena_ensure_fixtures() {
+    return -1
+  }
+  let n = if iters < 1 { 1 } else { iters }
+  let gz_warc = arena_gz_warc_cache.val
+  let mut total = 0
+  let mut last_payload : Bytes = b""
+  for _ in 0..<n {
+    match @warc.parse_archive_gz(gz_warc[:]) {
+      Ok(recs) => {
+        total = total + recs.length()
+        for rec in recs {
+          if rec.payload.length() > 0 {
+            last_payload = rec.payload
+          }
+        }
+      }
+      Err(_) => return -2
+    }
+  }
+  let last_crc = @gzip.crc32(last_payload[:]).reinterpret_as_int()
+  arena_checksum.val = (total * 131) ^ last_crc
+  total
+}
+
+///|
+fn arena_core_bench_stream_gz_64b(iters : Int32) -> Int32 {
+  if !arena_ensure_fixtures() {
+    return -1
+  }
+  let n = if iters < 1 { 1 } else { iters }
+  let gz_warc = arena_gz_warc_cache.val
+  let gz_len = gz_warc.length()
+  let mut total = 0
+  let mut last_payload : Bytes = b""
+  for _ in 0..<n {
+    let reader = @warc.new_gz_reader()
+    let mut pos = 0
+    while pos < gz_len {
+      let end = if pos + 64 > gz_len { gz_len } else { pos + 64 }
+      reader.feed(gz_warc[pos:end])
+      while true {
+        match reader.next_record() {
+          Ok(Some(rec)) => {
+            total = total + 1
+            if rec.payload.length() > 0 {
+              last_payload = rec.payload
+            }
+          }
+          Ok(None) => break
+          Err(_) => return -2
+        }
+      }
+      pos = end
+    }
+    match reader.finish() {
+      Ok(_) => ()
+      Err(_) => return -3
+    }
+  }
+  let last_crc = @gzip.crc32(last_payload[:]).reinterpret_as_int()
+  arena_checksum.val = (total * 17) ^ last_crc
+  total
+}
+
+///|
+fn arena_core_bench_wacz_roundtrip(iters : Int32) -> Int32 {
+  if !arena_ensure_fixtures() {
+    return -1
+  }
+  let n = if iters < 1 { 1 } else { iters }
+  let gz_recs = arena_gz_recs_cache.val
+  let gz_warc = arena_gz_warc_cache.val
+  let mut verified_total = 0
+  let mut last_pkg_bytes : Bytes = b""
+  for _ in 0..<n {
+    let pkg = match @warc.package_wacz(gz_recs, gz_warc[:]) {
+      Ok(p) => p
+      Err(_) => return -2
+    }
+    let insp = match @warc.verify_wacz(pkg.bytes[:]) {
+      Ok(v) => v
+      Err(_) => return -3
+    }
+    verified_total = verified_total + insp.range_verified_records
+    last_pkg_bytes = pkg.bytes
+  }
+  arena_checksum.val = (verified_total * 29) ^
+    @gzip.crc32(last_pkg_bytes[:]).reinterpret_as_int()
+  verified_total
+}
+
+///|
+fn arena_core_bench_corpus_fineweb(iters : Int32) -> Int32 {
+  if !arena_ensure_fixtures() {
+    return -1
+  }
+  let n = if iters < 1 { 1 } else { iters }
+  let corpus_recs = arena_corpus_recs_cache.val
+  let mut kept_total = 0
+  let mut near_dup_total = 0
+  let mut doc_mix = 0
+  for i in 0..<n {
+    let res = @warc.build_corpus(corpus_recs)
+    kept_total = kept_total + res.stats.kept_documents
+    near_dup_total = near_dup_total + res.stats.dropped_near_dup
+    if i == n - 1 {
+      for doc in res.documents {
+        let fp = @warc.simhash64(doc.text)
+        let fp_lo = (fp & 0x7fffffffUL).to_int()
+        let fp_hi = ((fp >> 31) & 0x7fffffffUL).to_int()
+        let fp_top = ((fp >> 62) & 3UL).to_int() << 29
+        doc_mix = doc_mix ^
+          (doc.char_count * 13) ^
+          (doc.word_count * 29) ^
+          fp_lo ^
+          fp_hi ^
+          fp_top
+      }
+    }
+  }
+  arena_checksum.val = (kept_total * 37) ^ (near_dup_total * 7) ^ doc_mix
+  kept_total
+}
+
+///|
+fn arena_core_bench_custom(raw : BytesView, iters : Int32) -> Int32 {
+  let len = raw.length()
+  if len <= 0 {
+    return -1
+  }
+  arena_loaded_len.val = len
+  let n = if iters < 1 { 1 } else { iters }
+  let raw_crc = @gzip.crc32(raw).reinterpret_as_int()
+  let is_wacz = len >= 4 &&
+    raw[0] == b'\x50' &&
+    raw[1] == b'\x4b' &&
+    raw[2] == b'\x03' &&
+    raw[3] == b'\x04'
+  if is_wacz {
+    let mut total_verified = 0
+    let mut last_entries = 0
+    let mut last_verified = 0
+    for _ in 0..<n {
+      match @warc.verify_wacz(raw) {
+        Ok(insp) => {
+          last_entries = insp.entry_count
+          last_verified = insp.range_verified_records
+          total_verified = total_verified + insp.range_verified_records
+        }
+        Err(_) => return -2
+      }
+    }
+    arena_checksum.val = (last_entries * 1009) ^
+      (last_verified * 31) ^
+      raw_crc
+    return total_verified
+  }
+  let is_gz = len >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
+  let mut total = 0
+  let mut last_count = 0
+  let mut first_payload_len = 0
+  if is_gz {
+    for _ in 0..<n {
+      match @warc.parse_archive_gz(raw) {
+        Ok(recs) => {
+          last_count = recs.length()
+          total = total + last_count
+          if last_count > 0 {
+            first_payload_len = recs[0].payload.length()
+          }
+        }
+        Err(_) => return -3
+      }
+    }
+  } else {
+    for _ in 0..<n {
+      match @warc.parse_archive(raw) {
+        Ok(recs) => {
+          last_count = recs.length()
+          total = total + last_count
+          if last_count > 0 {
+            first_payload_len = recs[0].payload.length()
+          }
+        }
+        Err(_) => return -4
+      }
+    }
+  }
+  arena_checksum.val = (last_count * 1009) ^ (first_payload_len * 31) ^ raw_crc
+  total
+}
+'''
+
+WASM_ARENA_EXPORTS_MBT = r'''///|
+let arena_in_buf : Ref[FixedArray[Byte]] = { val: FixedArray::make(0, b'\x00') }
+
+///|
+let arena_in_len : Ref[Int32] = { val: 0 }
+
+///|
+let arena_in_pos : Ref[Int32] = { val: 0 }
+
+///|
+pub fn arena_bench_parse_warc(iters : Int32) -> Int32 {
+  arena_core_bench_parse_warc(iters)
+}
+
+///|
+pub fn arena_bench_parse_gz(iters : Int32) -> Int32 {
+  arena_core_bench_parse_gz(iters)
+}
+
+///|
+pub fn arena_bench_stream_gz_64b(iters : Int32) -> Int32 {
+  arena_core_bench_stream_gz_64b(iters)
+}
+
+///|
+pub fn arena_bench_wacz_roundtrip(iters : Int32) -> Int32 {
+  arena_core_bench_wacz_roundtrip(iters)
+}
+
+///|
+pub fn arena_bench_corpus_fineweb(iters : Int32) -> Int32 {
+  arena_core_bench_corpus_fineweb(iters)
+}
+
+///|
+pub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 {
+  arena_core_bytes_per_iter(bench_id)
+}
+
+///|
+pub fn arena_last_checksum() -> Int32 {
+  arena_checksum.val
+}
+
+///|
+pub fn arena_input_begin(byte_len : Int32) -> Int32 {
+  if byte_len < 0 || byte_len > 33554432 {
+    return -1
+  }
+  arena_in_buf.val = FixedArray::make(byte_len, b'\x00')
+  arena_in_len.val = byte_len
+  arena_in_pos.val = 0
+  arena_loaded_len.val = byte_len
+  byte_len
+}
+
+///|
+pub fn arena_input_push_u32(word : Int32) -> Int32 {
+  let pos = arena_in_pos.val
+  let len = arena_in_len.val
+  if pos < 0 || pos + 4 > len {
+    return -1
+  }
+  let buf = arena_in_buf.val
+  let u = word.reinterpret_as_uint()
+  buf[pos] = (u & 0xffU).to_byte()
+  buf[pos + 1] = ((u >> 8) & 0xffU).to_byte()
+  buf[pos + 2] = ((u >> 16) & 0xffU).to_byte()
+  buf[pos + 3] = ((u >> 24) & 0xffU).to_byte()
+  let next_pos = pos + 4
+  arena_in_pos.val = next_pos
+  next_pos
+}
+
+///|
+pub fn arena_input_push_byte(b : Int32) -> Int32 {
+  let pos = arena_in_pos.val
+  let len = arena_in_len.val
+  if pos < 0 || pos >= len {
+    return -1
+  }
+  arena_in_buf.val[pos] = (b & 0xff).to_byte()
+  let next_pos = pos + 1
+  arena_in_pos.val = next_pos
+  next_pos
+}
+
+///|
+pub fn arena_bench_loaded(iters : Int32) -> Int32 {
+  let len = arena_in_len.val
+  if len <= 0 || arena_in_pos.val != len {
+    return -1
+  }
+  let raw = arena_in_buf.val.unsafe_reinterpret_as_bytes()[0:len]
+  arena_core_bench_custom(raw, iters)
+}
+'''
+
+ARENA_MBT = ARENA_CORE_MBT + "\n" + WASM_ARENA_EXPORTS_MBT
+
+WEB_ARENA_EXPORTS_MBT = r'''///|
+#export_name("arenaBenchParseWarc")
+pub fn arena_bench_parse_warc(iters : Int32) -> Int32 {
+  arena_core_bench_parse_warc(iters)
+}
+
+///|
+#export_name("arenaBenchParseGz")
+pub fn arena_bench_parse_gz(iters : Int32) -> Int32 {
+  arena_core_bench_parse_gz(iters)
+}
+
+///|
+#export_name("arenaBenchStreamGz64b")
+pub fn arena_bench_stream_gz_64b(iters : Int32) -> Int32 {
+  arena_core_bench_stream_gz_64b(iters)
+}
+
+///|
+#export_name("arenaBenchWaczRoundtrip")
+pub fn arena_bench_wacz_roundtrip(iters : Int32) -> Int32 {
+  arena_core_bench_wacz_roundtrip(iters)
+}
+
+///|
+#export_name("arenaBenchCorpusFineweb")
+pub fn arena_bench_corpus_fineweb(iters : Int32) -> Int32 {
+  arena_core_bench_corpus_fineweb(iters)
+}
+
+///|
+#export_name("arenaBytesPerIter")
+pub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 {
+  arena_core_bytes_per_iter(bench_id)
+}
+
+///|
+#export_name("arenaLastChecksum")
+pub fn arena_last_checksum() -> Int32 {
+  arena_checksum.val
+}
+
+///|
+#export_name("arenaBenchCustomBytes")
+pub fn arena_bench_custom_bytes(raw : Bytes, iters : Int32) -> Int32 {
+  arena_core_bench_custom(raw[:], iters)
+}
+'''
+
 
 def main() -> int:
     tmp_dir = REPO_ROOT / TMP_PKG
+    arena_dir = REPO_ROOT / TMP_ARENA_PKG
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
+    if arena_dir.exists():
+        shutil.rmtree(arena_dir)
 
     def cleanup() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+        shutil.rmtree(arena_dir, ignore_errors=True)
 
     atexit.register(cleanup)
     tmp_dir.mkdir(parents=True, exist_ok=True)
     (tmp_dir / "moon.pkg").write_text(MOON_PKG, encoding="utf-8")
-    (tmp_dir / "web_api.mbt").write_text(WEB_MBT, encoding="utf-8")
+    (tmp_dir / "web_api.mbt").write_text(
+        WEB_MBT + "\n" + ARENA_CORE_MBT + "\n" + WEB_ARENA_EXPORTS_MBT,
+        encoding="utf-8",
+    )
 
     env = moon_env()
     moon_bin, _ = resolve_moon_bin()
@@ -1708,6 +2193,49 @@ def main() -> int:
             "    return rawApi.remoteWaczClose(normalizeInt(sid, -1));\n"
             "  };\n"
             "}\n"
+            "if (typeof rawApi.arenaBenchParseWarc === 'function') {\n"
+            "  api.arenaBenchParseWarc = function(iters) {\n"
+            "    return rawApi.arenaBenchParseWarc(normalizeInt(iters, 1, 1, 10000000));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBenchParseGz === 'function') {\n"
+            "  api.arenaBenchParseGz = function(iters) {\n"
+            "    return rawApi.arenaBenchParseGz(normalizeInt(iters, 1, 1, 10000000));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBenchStreamGz64b === 'function') {\n"
+            "  api.arenaBenchStreamGz64b = function(iters) {\n"
+            "    return rawApi.arenaBenchStreamGz64b(normalizeInt(iters, 1, 1, 10000000));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBenchWaczRoundtrip === 'function') {\n"
+            "  api.arenaBenchWaczRoundtrip = function(iters) {\n"
+            "    return rawApi.arenaBenchWaczRoundtrip(normalizeInt(iters, 1, 1, 10000000));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBenchCorpusFineweb === 'function') {\n"
+            "  api.arenaBenchCorpusFineweb = function(iters) {\n"
+            "    return rawApi.arenaBenchCorpusFineweb(normalizeInt(iters, 1, 1, 10000000));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBytesPerIter === 'function') {\n"
+            "  api.arenaBytesPerIter = function(benchId) {\n"
+            "    return rawApi.arenaBytesPerIter(normalizeInt(benchId, -1));\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaLastChecksum === 'function') {\n"
+            "  api.arenaLastChecksum = function() {\n"
+            "    return rawApi.arenaLastChecksum() | 0;\n"
+            "  };\n"
+            "}\n"
+            "if (typeof rawApi.arenaBenchCustomBytes === 'function') {\n"
+            "  api.arenaBenchCustomBytes = function(raw, iters) {\n"
+            "    return rawApi.arenaBenchCustomBytes(\n"
+            "      normalizeBytes(raw, 'arenaBenchCustomBytes'),\n"
+            "      normalizeInt(iters, 1, 1, 10000000)\n"
+            "    );\n"
+            "  };\n"
+            "}\n"
             "if (typeof module !== 'undefined' && module.exports) { module.exports = api; }\n"
             "if (globalScope) { globalScope.MoonWarcWeb = api; }\n"
             "})(typeof window !== 'undefined' ? window : globalThis);\n"
@@ -1717,13 +2245,48 @@ def main() -> int:
 
     out_path = REPO_ROOT / "docs" / "moon_warc_web.js"
     sample_tm_path = REPO_ROOT / "docs" / "sample-timemachine.wacz"
+    gc_wasm_path = REPO_ROOT / "docs" / "moon_warc_arena_gc.wasm"
+    wasm_path = REPO_ROOT / "docs" / "moon_warc_arena_wasm.wasm"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(wrapped, encoding="utf-8")
 
-    # Smoke test under Node.js (v0.6.1 assertions + v0.7.0 AI Corpus + HTTP 206 Remote WACZ + sample-timemachine.wacz)
+    # Build pure-MoonBit zero-import WasmGC and Wasm 1.0 Arena binaries
+    arena_dir.mkdir(parents=True, exist_ok=True)
+    (arena_dir / "moon.pkg").write_text(ARENA_MOON_PKG, encoding="utf-8")
+    (arena_dir / "arena.mbt").write_text(ARENA_MBT, encoding="utf-8")
+
+    for target, dest_path in [("wasm-gc", gc_wasm_path), ("wasm", wasm_path)]:
+        wasm_proc = subprocess.run(
+            [moon_cmd, "build", TMP_ARENA_PKG, "--target", target, "--release"],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if wasm_proc.returncode != 0:
+            print(wasm_proc.stdout)
+            print(wasm_proc.stderr, file=sys.stderr)
+            return wasm_proc.returncode
+        built_wasm = (
+            REPO_ROOT
+            / "_build"
+            / target
+            / "release"
+            / "build"
+            / TMP_ARENA_PKG
+            / f"{TMP_ARENA_PKG}.wasm"
+        )
+        if not built_wasm.exists():
+            raise FileNotFoundError(f"Expected built {target} arena binary at {built_wasm}")
+        shutil.copy2(built_wasm, dest_path)
+
+    # Smoke test under Node.js (v0.6.1..v0.7.1 assertions + v0.8.0 3-Backend WasmGC/Wasm/JS Arena parity)
     node_script = (
         f"const outPath = {json.dumps(str(out_path))};\n"
         f"const sampleTmPath = {json.dumps(str(sample_tm_path))};\n"
+        f"const gcWasmPath = {json.dumps(str(gc_wasm_path))};\n"
+        f"const wasmPath = {json.dumps(str(wasm_path))};\n"
         + r"""
 const fs = require('fs');
 const api = require(outPath);
@@ -2179,6 +2742,13 @@ for (const bad of ['not-bytes', [1, 2, 3]]) {
     console.error('expected TypeError in remoteWaczSupplyReplay for', bad);
     process.exit(1);
   }
+  let threwArenaCustom = false;
+  try { api.arenaBenchCustomBytes(bad, 1); }
+  catch (e) { threwArenaCustom = e instanceof TypeError; }
+  if (!threwArenaCustom) {
+    console.error('expected TypeError in arenaBenchCustomBytes for', bad);
+    process.exit(1);
+  }
 }
 
 console.log(
@@ -2193,6 +2763,118 @@ console.log(
   'tm_bytes=' + tmU8.length,
   'tm_saved=' + replay.stats.bandwidth_saved_pct.toFixed(1) + '%'
 );
+
+// 10) v0.8.0 3-Backend Browser Arena Parity (WasmGC vs Wasm 1.0 vs JS, zero imports + bit-exact checksums)
+function pushWasmInput(exports, u8) {
+  const len = u8.length;
+  if (exports.arena_input_begin(len) !== len) {
+    throw new Error('arena_input_begin failed for len=' + len);
+  }
+  const aligned = len & ~3;
+  let i = 0;
+  for (; i < aligned; i += 4) {
+    const word = (u8[i] | (u8[i + 1] << 8) | (u8[i + 2] << 16) | (u8[i + 3] << 24)) | 0;
+    if (exports.arena_input_push_u32(word) !== i + 4) {
+      throw new Error('arena_input_push_u32 failed at ' + i);
+    }
+  }
+  for (; i < len; i += 1) {
+    if (exports.arena_input_push_byte(u8[i]) !== i + 1) {
+      throw new Error('arena_input_push_byte failed at ' + i);
+    }
+  }
+}
+
+(async () => {
+  const gcBytes = fs.readFileSync(gcWasmPath);
+  const wasmBytes = fs.readFileSync(wasmPath);
+  const gcMod = await WebAssembly.compile(gcBytes);
+  const wasmMod = await WebAssembly.compile(wasmBytes);
+  const gcImports = WebAssembly.Module.imports(gcMod);
+  const wasmImports = WebAssembly.Module.imports(wasmMod);
+  if (gcImports.length !== 0) {
+    throw new Error('Expected 0 WasmGC imports, got: ' + JSON.stringify(gcImports));
+  }
+  if (wasmImports.length !== 0) {
+    throw new Error('Expected 0 Wasm 1.0 imports, got: ' + JSON.stringify(wasmImports));
+  }
+  const gcInst = await WebAssembly.instantiate(gcMod, {});
+  const wasmInst = await WebAssembly.instantiate(wasmMod, {});
+  const gc = gcInst.exports;
+  const w1 = wasmInst.exports;
+
+  // Guard bounds on custom input pusher
+  if (gc.arena_input_begin(-1) !== -1 || gc.arena_input_begin(33554433) !== -1) {
+    throw new Error('WasmGC arena_input_begin bounds guard failed');
+  }
+  if (w1.arena_input_begin(-1) !== -1 || w1.arena_input_begin(33554433) !== -1) {
+    throw new Error('Wasm 1.0 arena_input_begin bounds guard failed');
+  }
+
+  const cases = [
+    { id: 0, wasmFn: 'arena_bench_parse_warc', jsFn: 'arenaBenchParseWarc' },
+    { id: 1, wasmFn: 'arena_bench_parse_gz', jsFn: 'arenaBenchParseGz' },
+    { id: 2, wasmFn: 'arena_bench_stream_gz_64b', jsFn: 'arenaBenchStreamGz64b' },
+    { id: 3, wasmFn: 'arena_bench_wacz_roundtrip', jsFn: 'arenaBenchWaczRoundtrip' },
+    { id: 4, wasmFn: 'arena_bench_corpus_fineweb', jsFn: 'arenaBenchCorpusFineweb' },
+  ];
+
+  for (const c of cases) {
+    const bGc = gc.arena_bytes_per_iter(c.id);
+    const bW1 = w1.arena_bytes_per_iter(c.id);
+    const bJs = api.arenaBytesPerIter(c.id);
+    if (bGc <= 0 || bGc !== bW1 || bGc !== bJs) {
+      throw new Error(`arena_bytes_per_iter(${c.id}) mismatch: gc=${bGc} wasm=${bW1} js=${bJs}`);
+    }
+    const rGc = gc[c.wasmFn](10);
+    const csGc = gc.arena_last_checksum();
+    const rW1 = w1[c.wasmFn](10);
+    const csW1 = w1.arena_last_checksum();
+    const rJs = api[c.jsFn](10);
+    const csJs = api.arenaLastChecksum();
+    if (rGc <= 0 || rGc !== rW1 || rGc !== rJs || csGc !== csW1 || csGc !== csJs) {
+      throw new Error(
+        `3-backend mismatch on ${c.wasmFn}: gc=(${rGc},${csGc}) wasm=(${rW1},${csW1}) js=(${rJs},${csJs})`
+      );
+    }
+  }
+
+  for (const [label, payload] of [['sampleWarcGzBytes', gzU8], ['sampleWaczBytes', sampleWacz]]) {
+    pushWasmInput(gc, payload);
+    pushWasmInput(w1, payload);
+    const rGc = gc.arena_bench_loaded(10);
+    const csGc = gc.arena_last_checksum();
+    const rW1 = w1.arena_bench_loaded(10);
+    const csW1 = w1.arena_last_checksum();
+    const rJs = api.arenaBenchCustomBytes(payload, 10);
+    const csJs = api.arenaLastChecksum();
+    const lenGc = gc.arena_bytes_per_iter(-1);
+    const lenW1 = w1.arena_bytes_per_iter(-1);
+    const lenJs = api.arenaBytesPerIter(-1);
+    if (
+      rGc <= 0 ||
+      rGc !== rW1 ||
+      rGc !== rJs ||
+      csGc !== csW1 ||
+      csGc !== csJs ||
+      lenGc !== payload.length ||
+      lenW1 !== payload.length ||
+      lenJs !== payload.length
+    ) {
+      throw new Error(
+        `3-backend custom mismatch on ${label}: gc=(${rGc},${csGc},${lenGc}) wasm=(${rW1},${csW1},${lenW1}) js=(${rJs},${csJs},${lenJs})`
+      );
+    }
+  }
+
+  const jsKb = (fs.statSync(outPath).size / 1024).toFixed(1);
+  const gcKb = (gcBytes.length / 1024).toFixed(1);
+  const wasmKb = (wasmBytes.length / 1024).toFixed(1);
+  console.log(`ARENA_3BACKEND_OK gc_kb=${gcKb} wasm_kb=${wasmKb} js_kb=${jsKb} parity=BIT_EXACT`);
+})().catch((err) => {
+  console.error('ARENA_3BACKEND_FAIL', err);
+  process.exit(1);
+});
 """
     )
     node_proc = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, check=False)
@@ -2201,6 +2883,8 @@ console.log(
         print(node_proc.stderr, file=sys.stderr)
         return node_proc.returncode
     print(f"Wrote {out_path} ({len(wrapped)} bytes)")
+    print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
+    print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")
     if sample_tm_path.exists():
         print(f"Wrote {sample_tm_path} ({sample_tm_path.stat().st_size} bytes)")
     return 0
