@@ -797,76 +797,79 @@ fn verify_lfh_at(
         InvalidArchive("ZIP CDFH/LFH uncompressed size mismatch: \{entry.name}"),
       )
     }
-    if lfh_comp == 0xffffffffU || lfh_uncomp == 0xffffffffU {
-      if lfh_extra_len < 20 {
+  }
+  let rel_extra = name_start + lfh_name_len
+  // Per PKWARE APPNOTE §4.5.3, any LFH 0xFFFFFFFF size sentinel requires a 0x0001
+  // extra field carrying BOTH 64-bit original and compressed sizes (16 bytes).
+  if lfh_comp == 0xffffffffU || lfh_uncomp == 0xffffffffU {
+    if lfh_extra_len < 20 {
+      return Err(
+        InvalidArchive(
+          "ZIP LFH has ZIP64 sentinel without 0x0001 extra field: \{entry.name}",
+        ),
+      )
+    }
+    if buf.length().to_int64() - rel_extra.to_int64() >=
+      lfh_extra_len.to_int64() {
+      let extra_end = rel_extra + lfh_extra_len
+      let mut ep = rel_extra
+      let mut found_z64 = false
+      while extra_end - ep >= 4 {
+        let header_id = match read_u16_le(buf, ep) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        let field_sz = match read_u16_le(buf, ep + 2) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        ep = ep + 4
+        if extra_end - ep < field_sz {
+          return Err(
+            InvalidArchive("truncated ZIP LFH extra field: \{entry.name}"),
+          )
+        }
+        if header_id == 0x0001 {
+          found_z64 = true
+          if field_sz < 16 {
+            return Err(
+              InvalidArchive(
+                "ZIP LFH 0x0001 extra field missing 64-bit sizes: \{entry.name}",
+              ),
+            )
+          }
+          let z64_uncomp = match read_u64_le_i64(buf, ep) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          let z64_comp = match read_u64_le_i64(buf, ep + 8) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          if z64_uncomp != entry.uncompressed_size {
+            return Err(
+              InvalidArchive(
+                "ZIP CDFH/LFH ZIP64 uncompressed size mismatch: \{entry.name}",
+              ),
+            )
+          }
+          if z64_comp != entry.compressed_size {
+            return Err(
+              InvalidArchive(
+                "ZIP CDFH/LFH ZIP64 compressed size mismatch: \{entry.name}",
+              ),
+            )
+          }
+          break
+        }
+        ep = ep + field_sz
+      }
+      if !found_z64 {
         return Err(
           InvalidArchive(
             "ZIP LFH has ZIP64 sentinel without 0x0001 extra field: \{entry.name}",
           ),
         )
-      }
-      let rel_extra = name_start + lfh_name_len
-      if buf.length() - rel_extra >= lfh_extra_len {
-        let extra_end = rel_extra + lfh_extra_len
-        let mut ep = rel_extra
-        let mut found_z64 = false
-        while extra_end - ep >= 4 {
-          let header_id = match read_u16_le(buf, ep) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let field_sz = match read_u16_le(buf, ep + 2) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          ep = ep + 4
-          if extra_end - ep < field_sz {
-            return Err(
-              InvalidArchive("truncated ZIP LFH extra field: \{entry.name}"),
-            )
-          }
-          if header_id == 0x0001 {
-            found_z64 = true
-            if field_sz < 16 {
-              return Err(
-                InvalidArchive(
-                  "ZIP LFH 0x0001 extra field missing 64-bit sizes: \{entry.name}",
-                ),
-              )
-            }
-            let z64_uncomp = match read_u64_le_i64(buf, ep) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            let z64_comp = match read_u64_le_i64(buf, ep + 8) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            if z64_uncomp != entry.uncompressed_size {
-              return Err(
-                InvalidArchive(
-                  "ZIP CDFH/LFH ZIP64 uncompressed size mismatch: \{entry.name}",
-                ),
-              )
-            }
-            if z64_comp != entry.compressed_size {
-              return Err(
-                InvalidArchive(
-                  "ZIP CDFH/LFH ZIP64 compressed size mismatch: \{entry.name}",
-                ),
-              )
-            }
-            break
-          }
-          ep = ep + field_sz
-        }
-        if !found_z64 {
-          return Err(
-            InvalidArchive(
-              "ZIP LFH has ZIP64 sentinel without 0x0001 extra field: \{entry.name}",
-            ),
-          )
-        }
       }
     }
   }

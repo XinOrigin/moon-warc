@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Trimmed `record_id()`, `refers_to()`, `concurrent_to()`, and `segment_origin_id()` consistently so in-memory and wire-parsed records match identically across segmentation and revisit resolution.
   - Rejected blank or non-RFC-7230-token `WARC-Type` values with `Error("INVALID_WARC_TYPE")`.
   - Emitted `Warning("UNSUPPORTED_DIGEST_ALGORITHM")` in pass 1 on segmented records so unsupported-algorithm warnings are never suppressed on incomplete chains.
-- **Verification**: **314/314** tests passing across all 4 targets (`native`, `js`, `wasm`, `wasm-gc`), official WebRecorder `wacz validate` (`exit=0`) on both `sample.wacz` and `sample-timemachine.wacz`, bidirectional `warcio==1.8.2` + `py-wacz==0.6.0` + `cdxj-indexer==1.5.0` interop verified.
+- **PKWARE APPNOTE §4.5.3 Local/Remote ZIP64 Differential Parity (`zip/zip.mbt`, `zip/range_plan.mbt`, `zip/zip_test.mbt`)**:
+  - Unified Local File Header validation between in-memory `ZipArchive::parse` and Sans-IO remote `range_plan` via shared `verify_lfh_at`, enforcing APPNOTE §4.5.3 16-byte dual-size `0x0001` extra fields on LFH `0xFFFFFFFF` sentinels, Bit-3 non-zero CRC/size cross-checks, strict ZIP64 EOCD record-size gap checks (`z64_rec_size == loc_pos - z64_off - 12`), non-sentinel EOCD/ZIP64 field agreement, and non-overlapping entry spans.
+- **Verification**: **315/315** tests passing across all 4 targets (`native`, `js`, `wasm`, `wasm-gc`), official WebRecorder `wacz validate` (`exit=0`) on both `sample.wacz` and `sample-timemachine.wacz`, bidirectional `warcio==1.8.2` + `py-wacz==0.6.0` + `cdxj-indexer==1.5.0` interop verified.
 
 ## [0.8.2] - 2026-12-04
 

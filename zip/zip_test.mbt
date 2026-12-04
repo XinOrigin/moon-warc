@@ -641,3 +641,433 @@ test "P2-06: ZipArchive::read_range_view slices STORE entries zero-copy and reje
     is Err(@zip.UnsupportedMethod(8)),
   )
 }
+
+///|
+fn zdiff_u64_le(buf : @buffer.Buffer, v : Int64) -> Unit {
+  let u = v.reinterpret_as_uint64()
+  for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
+    buf.write_byte(((u >> shift) & 0xffUL).to_int().to_byte())
+  }
+}
+
+///|
+fn zdiff_make_z64_extra_both(uncomp : Int64, comp : Int64) -> Bytes {
+  let b = @buffer.Buffer()
+  zip_test_u16_le(b, 0x0001)
+  zip_test_u16_le(b, 16)
+  zdiff_u64_le(b, uncomp)
+  zdiff_u64_le(b, comp)
+  b.to_bytes()
+}
+
+///|
+fn zdiff_build_archive(
+  name : String,
+  payload : Bytes,
+  lfh_flags~ : Int32 = 0x0800,
+  cd_flags~ : Int32 = 0x0800,
+  lfh_crc~ : UInt32? = None,
+  cd_crc~ : UInt32? = None,
+  lfh_comp~ : UInt32? = None,
+  lfh_uncomp~ : UInt32? = None,
+  cd_comp~ : UInt32? = None,
+  cd_uncomp~ : UInt32? = None,
+  lfh_extra~ : Bytes = b"",
+  cd_extra~ : Bytes = b"",
+  use_zip64_eocd~ : Bool = false,
+  z64_gap_bytes~ : Bytes = b"",
+  eocd_cd_size_override~ : UInt32? = None,
+) -> Bytes {
+  let nb = @utf8.encode(name)
+  let real_crc = @gzip.crc32(payload)
+  let real_sz = payload.length().reinterpret_as_uint()
+  let lc = match lfh_comp {
+    Some(v) => v
+    None => real_sz
+  }
+  let lu = match lfh_uncomp {
+    Some(v) => v
+    None => real_sz
+  }
+  let cc = match cd_comp {
+    Some(v) => v
+    None => real_sz
+  }
+  let cu = match cd_uncomp {
+    Some(v) => v
+    None => real_sz
+  }
+  let lcrc = match lfh_crc {
+    Some(v) => v
+    None => real_crc
+  }
+  let ccrc = match cd_crc {
+    Some(v) => v
+    None => real_crc
+  }
+  let out = @buffer.Buffer()
+  // LFH (30 bytes)
+  zip_test_u32_le(out, 0x04034b50U)
+  zip_test_u16_le(out, 45)
+  zip_test_u16_le(out, lfh_flags)
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0x0021)
+  zip_test_u32_le(out, lcrc)
+  zip_test_u32_le(out, lc)
+  zip_test_u32_le(out, lu)
+  zip_test_u16_le(out, nb.length())
+  zip_test_u16_le(out, lfh_extra.length())
+  out.write_bytesview(nb[:])
+  out.write_bytesview(lfh_extra[:])
+  out.write_bytesview(payload[:])
+
+  let cd_offset_i64 = (30 + nb.length() + lfh_extra.length() + payload.length()).to_int64()
+  // CDFH (46 bytes)
+  zip_test_u32_le(out, 0x02014b50U)
+  zip_test_u16_le(out, 0x032d)
+  zip_test_u16_le(out, 45)
+  zip_test_u16_le(out, cd_flags)
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0x0021)
+  zip_test_u32_le(out, ccrc)
+  zip_test_u32_le(out, cc)
+  zip_test_u32_le(out, cu)
+  zip_test_u16_le(out, nb.length())
+  zip_test_u16_le(out, cd_extra.length())
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0)
+  zip_test_u16_le(out, 0)
+  zip_test_u32_le(out, 0x81a40000U)
+  zip_test_u32_le(out, 0U)
+  out.write_bytesview(nb[:])
+  out.write_bytesview(cd_extra[:])
+
+  let cd_size_i64 = (46 + nb.length() + cd_extra.length()).to_int64()
+  if use_zip64_eocd {
+    let z64_off = cd_offset_i64 + cd_size_i64
+    // ZIP64 EOCD Record (56 bytes)
+    zip_test_u32_le(out, 0x06064b50U)
+    zdiff_u64_le(out, 44L)
+    zip_test_u16_le(out, 45)
+    zip_test_u16_le(out, 45)
+    zip_test_u32_le(out, 0U)
+    zip_test_u32_le(out, 0U)
+    zdiff_u64_le(out, 1L)
+    zdiff_u64_le(out, 1L)
+    zdiff_u64_le(out, cd_size_i64)
+    zdiff_u64_le(out, cd_offset_i64)
+    out.write_bytesview(z64_gap_bytes[:])
+    // ZIP64 EOCD Locator (20 bytes)
+    zip_test_u32_le(out, 0x07064b50U)
+    zip_test_u32_le(out, 0U)
+    zdiff_u64_le(out, z64_off)
+    zip_test_u32_le(out, 1U)
+    // Classic EOCD with entry_count sentinel (0xFFFF)
+    let eocd_cd_sz = match eocd_cd_size_override {
+      Some(v) => v
+      None => 0xffffffffU
+    }
+    zip_test_u32_le(out, 0x06054b50U)
+    zip_test_u16_le(out, 0)
+    zip_test_u16_le(out, 0)
+    zip_test_u16_le(out, 0xffff)
+    zip_test_u16_le(out, 0xffff)
+    zip_test_u32_le(out, eocd_cd_sz)
+    zip_test_u32_le(out, 0xffffffffU)
+    zip_test_u16_le(out, 0)
+  } else {
+    zip_test_u32_le(out, 0x06054b50U)
+    zip_test_u16_le(out, 0)
+    zip_test_u16_le(out, 0)
+    zip_test_u16_le(out, 1)
+    zip_test_u16_le(out, 1)
+    zip_test_u32_le(out, cd_size_i64.to_int().reinterpret_as_uint())
+    zip_test_u32_le(out, cd_offset_i64.to_int().reinterpret_as_uint())
+    zip_test_u16_le(out, 0)
+  }
+  out.to_bytes()
+}
+
+///|
+fn zdiff_run_remote(raw : Bytes, name : String) -> Result[Bytes, @zip.ZipError] {
+  let total = raw.length().to_int64()
+  let plan = match @zip.parse_remote_eocd(total, 0L, raw[:]) {
+    Ok(p) => p
+    Err(e) => return Err(e)
+  }
+  let cd_start = plan.cd_range.start.to_int()
+  let cd_end = (plan.cd_range.end_inclusive + 1L).to_int()
+  let entries = match
+    @zip.parse_remote_central_directory(raw[cd_start:cd_end], plan) {
+    Ok(es) => es
+    Err(e) => return Err(e)
+  }
+  for e in entries {
+    if e.name == name {
+      return match
+        @zip.extract_from_lfh_window(e, 0L, raw[:], cd_offset=plan.cd_offset) {
+        Ok((b, _)) => Ok(b)
+        Err(err) => Err(err)
+      }
+    }
+  }
+  Err(@zip.InvalidPath("missing \{name}"))
+}
+
+///|
+fn zdiff_assert_parity(
+  label : String,
+  raw : Bytes,
+  name : String,
+  expect_ok : Bool,
+  expected_payload : Bytes,
+) -> Unit raise {
+  let local_res : Result[Bytes, @zip.ZipError] = match
+    @zip.ZipArchive::parse(raw) {
+    Ok(z) => z.extract(name)
+    Err(e) => Err(e)
+  }
+  let remote_res = zdiff_run_remote(raw, name)
+  if expect_ok {
+    assert_eq(local_res, Ok(expected_payload))
+    assert_eq(remote_res, Ok(expected_payload))
+  } else if !(local_res is Err(@zip.InvalidArchive(_))) ||
+    !(remote_res is Err(@zip.InvalidArchive(_))) {
+    fail("expected symmetric InvalidArchive for \{label}")
+  }
+}
+
+///|
+test "Muse-ZIP64-Diff: ZipArchive::parse and remote range_plan agree on D1..D9, Z-GAP, and controls" {
+  let payload = b"wacz-zip64-differential-oracle"
+  let sz_i64 = payload.length().to_int64()
+  let valid_z64_extra = zdiff_make_z64_extra_both(sz_i64, sz_i64)
+
+  // Controls C0, C6, C7, C8, Z-GAP0
+  zdiff_assert_parity(
+    "C0",
+    zdiff_build_archive("a.bin", payload),
+    "a.bin",
+    true,
+    payload,
+  )
+  zdiff_assert_parity(
+    "C6",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_comp=Some(0xffffffffU),
+      lfh_uncomp=Some(0xffffffffU),
+      cd_comp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=valid_z64_extra,
+      cd_extra=valid_z64_extra,
+    ),
+    "a.bin",
+    true,
+    payload,
+  )
+  zdiff_assert_parity(
+    "C7",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_flags=0x0808,
+      cd_flags=0x0808,
+      lfh_crc=Some(0U),
+      lfh_comp=Some(0U),
+      lfh_uncomp=Some(0U),
+    ),
+    "a.bin",
+    true,
+    payload,
+  )
+  zdiff_assert_parity(
+    "C8",
+    zdiff_build_archive("a.bin", payload, lfh_flags=0x0808, cd_flags=0x0808),
+    "a.bin",
+    true,
+    payload,
+  )
+  zdiff_assert_parity(
+    "Z-GAP0",
+    zdiff_build_archive("a.bin", payload, use_zip64_eocd=true),
+    "a.bin",
+    true,
+    payload,
+  )
+
+  // D1: LFH has 0xFFFFFFFF sentinel without 0x0001 extra field
+  zdiff_assert_parity(
+    "D1",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_comp=Some(0xffffffffU),
+      lfh_uncomp=Some(0xffffffffU),
+      cd_comp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=b"",
+      cd_extra=valid_z64_extra,
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D2: Bit-3 set with non-zero LFH CRC mismatching CDFH CRC
+  zdiff_assert_parity(
+    "D2",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_flags=0x0808,
+      cd_flags=0x0808,
+      lfh_crc=Some(0xdeadbeefU),
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D3: Bit-3 set with non-zero LFH compressed/uncompressed sizes mismatching CDFH
+  zdiff_assert_parity(
+    "D3",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_flags=0x0808,
+      cd_flags=0x0808,
+      lfh_comp=Some(999U),
+      lfh_uncomp=Some(999U),
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D4: LFH 0x0001 z64_uncomp disagrees with CDFH uncompressed_size
+  zdiff_assert_parity(
+    "D4",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_comp=Some(0xffffffffU),
+      lfh_uncomp=Some(0xffffffffU),
+      cd_comp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=zdiff_make_z64_extra_both(sz_i64 + 1L, sz_i64),
+      cd_extra=valid_z64_extra,
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D5: LFH 0x0001 z64_comp disagrees with CDFH compressed_size
+  zdiff_assert_parity(
+    "D5",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_comp=Some(0xffffffffU),
+      lfh_uncomp=Some(0xffffffffU),
+      cd_comp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=zdiff_make_z64_extra_both(sz_i64, sz_i64 + 1L),
+      cd_extra=valid_z64_extra,
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D5b: LFH 0x0001 has field_sz=8 (< 16, violating APPNOTE §4.5.3) padded to 20 bytes
+  let d5b_lfh_extra = {
+    let b = @buffer.Buffer()
+    zip_test_u16_le(b, 0x0001)
+    zip_test_u16_le(b, 8)
+    zdiff_u64_le(b, sz_i64)
+    zip_test_u16_le(b, 0xcafe)
+    zip_test_u16_le(b, 4)
+    zip_test_u32_le(b, 0U)
+    b.to_bytes()
+  }
+  let d5b_cd_extra = {
+    let b = @buffer.Buffer()
+    zip_test_u16_le(b, 0x0001)
+    zip_test_u16_le(b, 8)
+    zdiff_u64_le(b, sz_i64)
+    b.to_bytes()
+  }
+  zdiff_assert_parity(
+    "D5b",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_uncomp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=d5b_lfh_extra,
+      cd_extra=d5b_cd_extra,
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // D9: LFH 0x0001 field_sz=24 overflows 20-byte LFH extra buffer
+  let d9_lfh_extra = {
+    let b = @buffer.Buffer()
+    zip_test_u16_le(b, 0x0001)
+    zip_test_u16_le(b, 24)
+    zdiff_u64_le(b, sz_i64)
+    zdiff_u64_le(b, sz_i64)
+    b.to_bytes()
+  }
+  zdiff_assert_parity(
+    "D9",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      lfh_comp=Some(0xffffffffU),
+      lfh_uncomp=Some(0xffffffffU),
+      cd_comp=Some(0xffffffffU),
+      cd_uncomp=Some(0xffffffffU),
+      lfh_extra=d9_lfh_extra,
+      cd_extra=valid_z64_extra,
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // Z-GAP: unparsed gap bytes between ZIP64 EOCD record and ZIP64 EOCD Locator
+  zdiff_assert_parity(
+    "Z-GAP",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      use_zip64_eocd=true,
+      z64_gap_bytes=b"GAPBYTES",
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+
+  // Z-DISAGREE: non-sentinel EOCD cd_size disagrees with ZIP64 EOCD cd_size
+  zdiff_assert_parity(
+    "Z-DISAGREE",
+    zdiff_build_archive(
+      "a.bin",
+      payload,
+      use_zip64_eocd=true,
+      eocd_cd_size_override=Some(999U),
+    ),
+    "a.bin",
+    false,
+    payload,
+  )
+}

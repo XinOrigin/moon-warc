@@ -438,18 +438,21 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
     Ok(v) => v.to_int64()
     Err(e) => return Err(e)
   }
-  let mut entry_count = match read_u16_le(raw, eocd_pos + 10) {
+  let eocd_entry_count = match read_u16_le(raw, eocd_pos + 10) {
     Ok(v) => v.to_int64()
     Err(e) => return Err(e)
   }
-  let mut cd_size = match read_u32_le(raw, eocd_pos + 12) {
+  let eocd_cd_size = match read_u32_le(raw, eocd_pos + 12) {
     Ok(v) => v.to_uint64().reinterpret_as_int64()
     Err(e) => return Err(e)
   }
-  let mut cd_offset = match read_u32_le(raw, eocd_pos + 16) {
+  let eocd_cd_offset = match read_u32_le(raw, eocd_pos + 16) {
     Ok(v) => v.to_uint64().reinterpret_as_int64()
     Err(e) => return Err(e)
   }
+  let mut entry_count = eocd_entry_count
+  let mut cd_size = eocd_cd_size
+  let mut cd_offset = eocd_cd_offset
   let has_eocd_sentinel = disk_num == 0xffff ||
     cd_disk == 0xffff ||
     disk_entries == 0xffffL ||
@@ -502,7 +505,7 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
             Err(e) => return Err(e)
           }
           if z64_rec_size < 44L ||
-            z64_rec_size > loc_pos.to_int64() - z64_off - 12L {
+            z64_rec_size != loc_pos.to_int64() - z64_off - 12L {
             return Err(InvalidArchive("invalid ZIP64 EOCD record size"))
           }
           let z64_disk = match read_u32_le(raw, z64_i + 16) {
@@ -517,25 +520,40 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
             Ok(v) => v
             Err(e) => return Err(e)
           }
-          entry_count = match read_u64_le_i64(raw, z64_i + 32) {
+          let z64_entry_count = match read_u64_le_i64(raw, z64_i + 32) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
           if z64_disk != 0U ||
             z64_cd_disk != 0U ||
-            z64_disk_entries != entry_count {
+            z64_disk_entries != z64_entry_count {
             return Err(
               InvalidArchive("multi-disk ZIP64 Central Directory unsupported"),
             )
           }
-          cd_size = match read_u64_le_i64(raw, z64_i + 40) {
+          let z64_cd_size = match read_u64_le_i64(raw, z64_i + 40) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
-          cd_offset = match read_u64_le_i64(raw, z64_i + 48) {
+          let z64_cd_offset = match read_u64_le_i64(raw, z64_i + 48) {
             Ok(v) => v
             Err(e) => return Err(e)
           }
+          if (disk_num != 0xffff && disk_num != 0) ||
+            (cd_disk != 0xffff && cd_disk != 0) ||
+            (disk_entries != 0xffffL && disk_entries != z64_disk_entries) ||
+            (eocd_entry_count != 0xffffL && eocd_entry_count != z64_entry_count) ||
+            (eocd_cd_size != 0xffffffffL && eocd_cd_size != z64_cd_size) ||
+            (eocd_cd_offset != 0xffffffffL && eocd_cd_offset != z64_cd_offset) {
+            return Err(
+              InvalidArchive(
+                "EOCD non-sentinel fields disagree with ZIP64 EOCD",
+              ),
+            )
+          }
+          entry_count = z64_entry_count
+          cd_size = z64_cd_size
+          cd_offset = z64_cd_offset
           cd_upper_bound = z64_off
           used_zip64 = true
         }
@@ -549,13 +567,13 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
     )
   }
 
-  let total_len_i64 = raw.length().to_int64()
   if cd_offset < 0L || cd_size < 0L || cd_size > cd_upper_bound - cd_offset {
     return Err(InvalidArchive("ZIP Central Directory out of bounds"))
   }
   let cd_end = (cd_offset + cd_size).to_int()
   let mut pos = cd_offset.to_int()
   let entries : Array[ZipEntryMeta] = []
+  let entry_spans : Array[(Int64, Int64)] = []
   let seen : Map[String, Bool] = Map([])
 
   let mut idx = 0L
@@ -739,102 +757,40 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
       )
     }
 
-    // Verify Local File Header and cross-check CDFH vs LFH metadata
+    // Verify Local File Header and cross-check CDFH vs LFH metadata via shared verify_lfh_at
     if lfh_offset < 0L || lfh_offset > cd_offset - 30L {
       return Err(
         TruncatedEntry("ZIP local header offset out of bounds: \{name}"),
       )
     }
+    let prelim_meta : ZipEntryMeta = {
+      name,
+      compression_method,
+      gp_flags,
+      crc32: crc,
+      compressed_size: comp_size,
+      uncompressed_size: uncomp_size,
+      local_header_offset: lfh_offset,
+      data_offset: -1L,
+      extra_field_length: extra_len,
+      mod_time,
+      mod_date,
+    }
     let lfh_i = lfh_offset.to_int()
-    match read_u32_le(raw, lfh_i) {
-      Ok(0x04034b50U) => ()
-      _ =>
-        return Err(
-          InvalidArchive("invalid ZIP local file header signature: \{name}"),
-        )
-    }
-    let lfh_flags = match read_u16_le(raw, lfh_i + 6) {
+    let (header_len, data_offset) = match
+      verify_lfh_at(prelim_meta, raw, lfh_i) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
-    if (lfh_flags & 0x2041) != 0 {
-      return Err(InvalidArchive("encrypted ZIP local header is not supported"))
-    }
-    if (lfh_flags & 0x0808) != (gp_flags & 0x0808) {
-      return Err(
-        InvalidArchive("ZIP CDFH/LFH general purpose flags mismatch: \{name}"),
-      )
-    }
-    let lfh_method = match read_u16_le(raw, lfh_i + 8) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    if lfh_method != compression_method {
-      return Err(
-        InvalidArchive("ZIP CDFH/LFH compression method mismatch: \{name}"),
-      )
-    }
-    let lfh_crc = match read_u32_le(raw, lfh_i + 14) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let lfh_comp = match read_u32_le(raw, lfh_i + 18) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let lfh_uncomp = match read_u32_le(raw, lfh_i + 22) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let lfh_name_len = match read_u16_le(raw, lfh_i + 26) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let lfh_extra_len = match read_u16_le(raw, lfh_i + 28) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    if lfh_name_len != name_len {
-      return Err(
-        InvalidArchive("ZIP CDFH/LFH filename length mismatch: \{name}"),
-      )
-    }
-    let lfh_name_start = lfh_i + 30
-    if total_len_i64 - lfh_offset - 30L <
-      lfh_name_len.to_int64() + lfh_extra_len.to_int64() {
-      return Err(TruncatedEntry("truncated ZIP local header: \{name}"))
-    }
-    for k in 0..<name_len {
-      if raw[lfh_name_start + k] != raw[name_start + k] {
-        return Err(InvalidArchive("ZIP CDFH/LFH filename mismatch: \{name}"))
-      }
-    }
-    if (gp_flags & 0x0008) == 0 {
-      if lfh_crc != crc {
-        return Err(InvalidArchive("ZIP CDFH/LFH CRC-32 mismatch: \{name}"))
-      }
-      if lfh_comp != 0xffffffffU &&
-        lfh_comp.to_uint64().reinterpret_as_int64() != comp_size {
-        return Err(
-          InvalidArchive("ZIP CDFH/LFH compressed size mismatch: \{name}"),
-        )
-      }
-      if lfh_uncomp != 0xffffffffU &&
-        lfh_uncomp.to_uint64().reinterpret_as_int64() != uncomp_size {
-        return Err(
-          InvalidArchive("ZIP CDFH/LFH uncompressed size mismatch: \{name}"),
-        )
-      }
-    }
-    let data_offset = lfh_offset +
-      30L +
-      lfh_name_len.to_int64() +
-      lfh_extra_len.to_int64()
-    if comp_size < 0L || comp_size > cd_offset - data_offset {
+    let lfh_extra_len = header_len - 30 - name_len
+    if comp_size < 0L ||
+      data_offset > cd_offset ||
+      comp_size > cd_offset - data_offset {
       return Err(
         TruncatedEntry("ZIP entry data exceeds archive bounds: \{name}"),
       )
     }
+    entry_spans.push((lfh_offset, data_offset + comp_size))
     entries.push({
       name,
       compression_method,
@@ -857,6 +813,27 @@ pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
         "ZIP Central Directory has trailing unparsed bytes (\{(cd_end - pos).to_string()} bytes)",
       ),
     )
+  }
+  if entry_spans.length() > 1 {
+    entry_spans.sort_by(fn(a, b) {
+      let c = a.0.compare(b.0)
+      if c != 0 {
+        c
+      } else {
+        a.1.compare(b.1)
+      }
+    })
+    for i in 1..<entry_spans.length() {
+      let prev = entry_spans[i - 1]
+      let cur = entry_spans[i]
+      if prev.1 > cur.0 {
+        return Err(
+          InvalidArchive(
+            "overlapping ZIP entries detected in Central Directory (\{prev.0.to_string()}..\{prev.1.to_string()} overlaps \{cur.0.to_string()}..\{cur.1.to_string()})",
+          ),
+        )
+      }
+    }
   }
   Ok({ raw, entries, })
 }
