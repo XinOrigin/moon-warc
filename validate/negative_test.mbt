@@ -219,11 +219,8 @@ test "negative tampered SHA-1 WARC-Block-Digest detected" {
 }
 
 ///|
-test "negative malformed or unsupported WARC-Block-Digest flagged" {
-  for
-    bad_bd in [
-      "md5:d41d8cd98f00b204e9800998ecf8427e", "sha256:SHORT", "nocolon",
-    ] {
+test "negative malformed WARC-Block-Digest flagged as Error while valid unsupported algorithms warn" {
+  for bad_bd in ["sha256:SHORT", "nocolon", "bad algo:1234", "md5:bad space"] {
     let rec = @codec.make_record(
       @header.Warc1_1,
       [
@@ -238,6 +235,29 @@ test "negative malformed or unsupported WARC-Block-Digest flagged" {
     let report = @validate.validate_archive([rec])
     assert_false(report.is_valid())
     assert_true(neg_has_code(report, "INVALID_BLOCK_DIGEST"))
+  }
+  // ISO 28500 §5.9 permits any digest algorithm; valid md5/sha512 syntax warns without false Error
+  for
+    other_bd in [
+      "md5:d41d8cd98f00b204e9800998ecf8427e", "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+    ] {
+    let rec = @codec.make_record(
+      @header.Warc1_1,
+      [
+        ("WARC-Type", "resource"),
+        ("WARC-Record-ID", "<urn:uuid:other-algo-ok>"),
+        ("WARC-Date", "2026-12-04T10:00:00Z"),
+        ("WARC-Target-URI", "https://example.org/a"),
+        ("WARC-Block-Digest", other_bd),
+        ("WARC-Payload-Digest", other_bd),
+        ("Content-Length", "2"),
+      ],
+      b"hi",
+    )
+    let report = @validate.validate_archive([rec])
+    assert_true(report.is_valid())
+    assert_eq(report.error_count, 0)
+    assert_true(neg_has_code(report, "UNSUPPORTED_DIGEST_ALGORITHM"))
   }
 }
 
@@ -816,4 +836,171 @@ test "negative validate_archive catches tampered WARC-Payload-Digest on HTTP req
   let report = @validate.validate_archive([bad_req, bad_dns])
   assert_false(report.is_valid())
   assert_eq(neg_count_code(report, "PAYLOAD_DIGEST_MISMATCH"), 2)
+}
+
+///|
+test "negative validate_archive rejects duplicate singletons, illegal segment truncation/origin-id/target-uri mismatch, and malformed refers-to/concurrent-to" {
+  // 1. Duplicate singleton WARC-Payload-Digest and Content-Length
+  let dup_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:dup-hdrs>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/dup"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"hello")),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"tampered")),
+      ("Content-Length", "5"),
+      ("Content-Length", "9999"),
+    ],
+    b"hello",
+  )
+  let rep_dup = @validate.validate_archive([dup_rec])
+  assert_false(rep_dup.is_valid())
+  assert_true(neg_has_code(rep_dup, "DUPLICATE_HEADER"))
+  assert_true(neg_has_code(rep_dup, "INVALID_CONTENT_LENGTH"))
+
+  // Also ensure wire-level parse_all rejects duplicate Content-Length smuggling
+  let smuggle_wire = b"WARC/1.1\r\nWARC-Type: resource\r\nWARC-Record-ID: <urn:uuid:smug>\r\nWARC-Date: 2026-12-04T12:00:00Z\r\nWARC-Target-URI: https://example.org/a\r\nContent-Length: 5\r\nContent-Length: 9999\r\n\r\nhello\r\n\r\n"
+  assert_true(@codec.parse_all(smuggle_wire) is Err(_))
+
+  // 2. Illegal WARC-Truncated on segment 1 must NOT bypass digest check
+  let seg1_trunc = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:bad-trunc-seg1>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/t"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"WRONG")),
+      ("Content-Length", "5"),
+    ],
+    b"part1",
+  )
+  let seg2_ok = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:bad-trunc-seg2>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/t"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:bad-trunc-seg1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Segment-Total-Length", "10"),
+      ("Content-Length", "5"),
+    ],
+    b"part2",
+  )
+  let rep_trunc_s1 = @validate.validate_archive([seg1_trunc, seg2_ok])
+  assert_false(rep_trunc_s1.is_valid())
+  assert_true(neg_has_code(rep_trunc_s1, "INVALID_SEGMENT_TRUNCATION"))
+
+  // 3. Illegal WARC-Truncated on intermediate segment 2 of 3
+  let s1 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:mid-trunc-1>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/m"),
+      ("WARC-Segment-Number", "1"),
+      ("Content-Length", "3"),
+    ],
+    b"aaa",
+  )
+  let s2_mid_trunc = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:mid-trunc-2>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/m"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:mid-trunc-1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Truncated", "disconnect"),
+      ("Content-Length", "3"),
+    ],
+    b"bbb",
+  )
+  let s3 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:mid-trunc-3>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/m"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:mid-trunc-1>"),
+      ("WARC-Segment-Number", "3"),
+      ("WARC-Segment-Total-Length", "9"),
+      ("Content-Length", "3"),
+    ],
+    b"ccc",
+  )
+  let rep_mid = @validate.validate_archive([s1, s2_mid_trunc, s3])
+  assert_false(rep_mid.is_valid())
+  assert_true(neg_has_code(rep_mid, "INVALID_SEGMENT_TRUNCATION"))
+
+  // 4. Mismatched continuation WARC-Target-URI, illegal WARC-Segment-Origin-ID on resource, malformed Refers-To & Concurrent-To
+  let s2_bad_uri : @codec.WarcRecord = {
+    ..seg2_ok,
+    header: seg2_ok.header
+    .with_field("WARC-Segment-Origin-ID", "<urn:uuid:mid-trunc-1>")
+    .with_field("WARC-Target-URI", "https://evil.example/hijack")
+    .with_field("WARC-Segment-Total-Length", "8"),
+  }
+  let bad_refs = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:bad-refs-1>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/r"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:illegal-on-resource>"),
+      ("WARC-Refers-To", "missing-angle-brackets"),
+      ("WARC-Concurrent-To", "also bad"),
+      ("Content-Length", "2"),
+    ],
+    b"ok",
+  )
+  let rep_misc = @validate.validate_archive([s1, s2_bad_uri, bad_refs])
+  assert_false(rep_misc.is_valid())
+  assert_true(neg_has_code(rep_misc, "SEGMENT_TARGET_URI_MISMATCH"))
+  assert_true(neg_has_code(rep_misc, "INVALID_SEGMENT_ORIGIN_ID"))
+  assert_true(neg_has_code(rep_misc, "INVALID_REFERS_TO"))
+  assert_true(neg_has_code(rep_misc, "INVALID_CONCURRENT_TO"))
+
+  // 5. Concurrent GET request with empty chunked response still fails INVALID_HTTP_CHUNKED_BODY
+  let get_req_raw = b"GET /empty-bad HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let get_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:get-empty-req>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/empty-bad"),
+      ("WARC-Concurrent-To", "<urn:uuid:get-empty-resp>"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", get_req_raw.length().to_string()),
+    ],
+    get_req_raw,
+  )
+  let get_empty_resp_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let get_empty_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:get-empty-resp>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/empty-bad"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", get_empty_resp_raw.length().to_string()),
+    ],
+    get_empty_resp_raw,
+  )
+  let rep_get_empty = @validate.validate_archive([get_req, get_empty_resp])
+  assert_false(rep_get_empty.is_valid())
+  assert_true(neg_has_code(rep_get_empty, "INVALID_HTTP_CHUNKED_BODY"))
 }

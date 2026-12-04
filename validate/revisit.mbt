@@ -21,8 +21,19 @@ pub(all) struct ResolvedRevisit {
 }
 
 ///|
+fn canonical_digest_key(raw : String) -> String? {
+  match @digest.parse_warc_digest(raw) {
+    Ok(@digest.Sha1(b)) => Some("sha1:" + @digest.hex_encode(b))
+    Ok(@digest.Sha256(b)) => Some("sha256:" + @digest.hex_encode(b))
+    Ok(@digest.Other(algo, val)) => Some("other:" + algo + ":" + val)
+    Err(_) => None
+  }
+}
+
+///|
 /// Resolves each `revisit` record in `records` back to its original capture record,
-/// preferring `WARC-Refers-To` ID lookup and falling back to `(WARC-Target-URI, WARC-Payload-Digest)`.
+/// preferring `WARC-Refers-To` ID lookup (to payload-bearing capture records) and falling
+/// back to canonical `(WARC-Refers-To-Target-URI | WARC-Target-URI, WARC-Payload-Digest)`.
 pub fn resolve_revisits(
   records : Array[@codec.WarcRecord],
 ) -> Array[ResolvedRevisit] {
@@ -30,22 +41,28 @@ pub fn resolve_revisits(
   let uri_digest_to_index : Map[String, Int32] = Map([])
   for idx in 0..<records.length() {
     let hdr = records[idx].header
-    match hdr.record_id() {
-      Some(rid) => id_to_index[rid] = idx
-      None => ()
-    }
     let is_original_payload = match hdr.warc_type() {
-      Some(@header.Response) | Some(@header.Resource) => true
+      Some(@header.Response)
+      | Some(@header.Resource)
+      | Some(@header.Conversion) => true
       _ => false
     }
     if is_original_payload {
+      match hdr.record_id() {
+        Some(rid) => if !id_to_index.contains(rid) { id_to_index[rid] = idx }
+        None => ()
+      }
       match (hdr.target_uri(), hdr.payload_digest()) {
-        (Some(u), Some(d)) => {
-          let key = u + "\u0000" + d
-          if !uri_digest_to_index.contains(key) {
-            uri_digest_to_index[key] = idx
+        (Some(u), Some(d)) if !u.is_empty() =>
+          match canonical_digest_key(d) {
+            Some(canon_d) => {
+              let key = u + "\u0000" + canon_d
+              if !uri_digest_to_index.contains(key) {
+                uri_digest_to_index[key] = idx
+              }
+            }
+            None => ()
           }
-        }
         _ => ()
       }
     }
@@ -83,8 +100,30 @@ pub fn resolve_revisits(
               target_record_id: t_rid,
             })
           None => {
-            let key = uri + "\u0000" + hdr.payload_digest().unwrap_or("")
-            match uri_digest_to_index.get(key) {
+            let matched : Int32? = match hdr.payload_digest() {
+              Some(pd) =>
+                match canonical_digest_key(pd) {
+                  Some(canon_d) => {
+                    let by_ref_uri = match hdr.refers_to_target_uri() {
+                      Some(ru) if !ru.is_empty() =>
+                        uri_digest_to_index.get(ru + "\u0000" + canon_d)
+                      _ => None
+                    }
+                    match by_ref_uri {
+                      Some(t_idx) => Some(t_idx)
+                      None =>
+                        if !uri.is_empty() {
+                          uri_digest_to_index.get(uri + "\u0000" + canon_d)
+                        } else {
+                          None
+                        }
+                    }
+                  }
+                  None => None
+                }
+              None => None
+            }
+            match matched {
               Some(t_idx) =>
                 out.push({
                   revisit_index: idx,

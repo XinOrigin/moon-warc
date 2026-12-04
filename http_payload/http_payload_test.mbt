@@ -188,3 +188,25 @@ test "decode_chunked rejects Int32::MAX hex chunk size without integer overflow 
     Err(@http_payload.TruncatedChunkBody),
   )
 }
+
+///|
+test "http_payload enforces 3-digit status, rejects broken final after 1xx, and checks final Transfer-Encoding token" {
+  assert_true(
+    @http_payload.parse_http_response(b"HTTP/1.1 00200 OK\r\n\r\n")
+    is Err(@http_payload.InvalidStartLine(_)),
+  )
+  assert_true(
+    @http_payload.parse_http_response(
+      b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 BAD\r\n\r\n",
+    )
+    is Err(@http_payload.InvalidStartLine(_)),
+  )
+  let non_final_chunked = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, gzip\r\n\r\nraw",
+  ).unwrap()
+  assert_false(non_final_chunked.is_chunked())
+  let final_chunked = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n",
+  ).unwrap()
+  assert_true(final_chunked.is_chunked())
+}

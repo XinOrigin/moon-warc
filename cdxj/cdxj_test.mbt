@@ -342,3 +342,47 @@ test "cdxj tie-breaking is deterministic when records share surt, timestamp, and
   let tie = @cdxj.CdxjIndex::from_entries([e_url_b, e_url_a])
   assert_eq(tie.get(0).unwrap().url, "https://example.org/a")
 }
+
+///|
+test "cdxj indexes WARC/1.0 angle-bracketed target URI and preserves warc/revisit MIME with HTTP headers" {
+  let wget_rec = @codec.make_record(
+    @header.Warc1_0,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:wget-cdxj>"),
+      ("WARC-Date", "2026-12-04T10:00:00Z"),
+      ("WARC-Target-URI", "<http://example.org/index.html>"),
+      ("Content-Type", "application/http;msgtype=response"),
+      ("Content-Length", "46"),
+    ],
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\nhi",
+  )
+  let rev_with_http = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-http-cdxj>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "http://example.org/index.html"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      (
+        "WARC-Payload-Digest", "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "44"),
+    ],
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n",
+  )
+  let idx = @cdxj.CdxjIndex::build(
+    [wget_rec, rev_with_http],
+    filename="wget.warc",
+  )
+  assert_eq(idx.length(), 2)
+  assert_eq(idx.get(0).unwrap().surt, "org,example)/index.html")
+  assert_eq(idx.get(0).unwrap().mime, Some("text/html"))
+  assert_eq(idx.get(1).unwrap().warc_type, "revisit")
+  assert_eq(idx.get(1).unwrap().mime, Some("warc/revisit"))
+  assert_eq(idx.get(1).unwrap().status, Some(200))
+}

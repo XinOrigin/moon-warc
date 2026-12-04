@@ -149,7 +149,8 @@ pub fn WarcDate::parse(raw_view : StringView) -> Result[WarcDate, HeaderError] {
   let fraction = if len == 20 {
     None
   } else {
-    if raw[19].to_int() != 46 || len == 21 {
+    let frac_len = len - 1 - 20
+    if raw[19].to_int() != 46 || frac_len < 1 || frac_len > 9 {
       return Err(InvalidDate(raw))
     }
     for i in 20..<(len - 1) {

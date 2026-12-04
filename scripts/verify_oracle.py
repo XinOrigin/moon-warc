@@ -254,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.8.1",
+        "moon-warc v0.8.2",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -344,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.8.1 Example:",
+        "moon-warc v0.8.2 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -643,6 +643,156 @@ def run_differential_probe() -> None:
         b"\x00\r\n\r\n\xff\xfeWARC\x00",
         resp_entity,
     ]
+
+    # 5. v0.8.2 ISO 28500 conformance & §9 missing-final-segment oracle archives
+    post_chunked = b"POST /api HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    post_b64_sha256 = "sha-256:" + base64.b64encode(hashlib.sha256(b"hello").digest()).decode("ascii")
+    dns_payload = b"20261204120000\nexample.org.\t300\tIN\tA\t93.184.216.34\n"
+    wget_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>wget</p>"
+    head_chunked = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+    sha512_hex = "sha512:" + hashlib.sha512(b"sha512-body").hexdigest()
+    seg1_payload = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nseg-part-1-"
+    seg2_payload = b"seg-part-2!"
+    seg_logical_pd = py_warc_sha256(b"seg-part-1-seg-part-2!")
+
+    conformance_valid_archive = b"".join(
+        [
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "request"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-req>"),
+                    ("WARC-Date", "2026-12-04T12:00:00Z"),
+                    ("WARC-Target-URI", "https://example.org/api"),
+                    ("Content-Type", "application/http; msgtype=request"),
+                    ("WARC-Block-Digest", py_warc_sha256(post_chunked)),
+                    ("WARC-Payload-Digest", post_b64_sha256),
+                    ("Content-Length", str(len(post_chunked))),
+                ],
+                post_chunked,
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "response"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-dns>"),
+                    ("WARC-Date", "2026-12-04T12:00:01Z"),
+                    ("WARC-Target-URI", "dns:example.org"),
+                    ("Content-Type", "text/dns"),
+                    ("WARC-Block-Digest", py_warc_sha256(dns_payload)),
+                    ("WARC-Payload-Digest", py_warc_sha1(dns_payload)),
+                    ("Content-Length", str(len(dns_payload))),
+                ],
+                dns_payload,
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "response"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-wget>"),
+                    ("WARC-Date", "2026-12-04T12:00:02Z"),
+                    ("WARC-Target-URI", "<http://example.org/wget.html>"),
+                    ("Content-Type", "application/http;msgtype=response"),
+                    ("WARC-Block-Digest", py_warc_sha256(wget_http)),
+                    ("WARC-Payload-Digest", py_warc_sha256(b"<p>wget</p>")),
+                    ("Content-Length", str(len(wget_http))),
+                ],
+                wget_http,
+                version="WARC/1.0",
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "response"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-head>"),
+                    ("WARC-Date", "2026-12-04T12:00:03Z"),
+                    ("WARC-Target-URI", "https://example.org/head"),
+                    ("Content-Type", "application/http; msgtype=response"),
+                    ("WARC-Block-Digest", py_warc_sha256(head_chunked)),
+                    ("WARC-Payload-Digest", py_warc_sha256(b"")),
+                    ("Content-Length", str(len(head_chunked))),
+                ],
+                head_chunked,
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "resource"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-s512>"),
+                    ("WARC-Date", "2026-12-04T12:00:04Z"),
+                    ("WARC-Target-URI", "https://example.org/s512"),
+                    ("WARC-Block-Digest", sha512_hex),
+                    ("WARC-Payload-Digest", sha512_hex),
+                    ("Content-Length", "11"),
+                ],
+                b"sha512-body",
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "response"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-seg1>"),
+                    ("WARC-Date", "2026-12-04T12:00:05Z"),
+                    ("WARC-Target-URI", "https://example.org/seg"),
+                    ("Content-Type", "application/http; msgtype=response"),
+                    ("WARC-Segment-Number", "1"),
+                    ("WARC-Block-Digest", py_warc_sha256(seg1_payload)),
+                    ("WARC-Payload-Digest", seg_logical_pd),
+                    ("Content-Length", str(len(seg1_payload))),
+                ],
+                seg1_payload,
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "continuation"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-seg2>"),
+                    ("WARC-Date", "2026-12-04T12:00:05Z"),
+                    ("WARC-Target-URI", "https://example.org/seg"),
+                    ("WARC-Segment-Origin-ID", "<urn:uuid:ora-v082-seg1>"),
+                    ("WARC-Segment-Number", "2"),
+                    ("WARC-Segment-Total-Length", str(len(seg1_payload) + len(seg2_payload))),
+                    ("WARC-Block-Digest", py_warc_sha256(seg2_payload)),
+                    ("WARC-Payload-Digest", seg_logical_pd),
+                    ("Content-Length", str(len(seg2_payload))),
+                ],
+                seg2_payload,
+            ),
+        ]
+    )
+
+    missing_final_seg_archive = b"".join(
+        [
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "resource"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-miss-1>"),
+                    ("WARC-Date", "2026-12-04T12:01:00Z"),
+                    ("WARC-Target-URI", "https://example.org/miss"),
+                    ("WARC-Segment-Number", "1"),
+                    ("Content-Length", "6"),
+                ],
+                b"part1-",
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "continuation"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-miss-2>"),
+                    ("WARC-Date", "2026-12-04T12:01:00Z"),
+                    ("WARC-Target-URI", "https://example.org/miss"),
+                    ("WARC-Segment-Origin-ID", "<urn:uuid:ora-miss-1>"),
+                    ("WARC-Segment-Number", "2"),
+                    ("Content-Length", "6"),
+                ],
+                b"part2-",
+            ),
+        ]
+    )
+
+    dup_cl_smuggle_archive = py_build_warc_record(
+        [
+            ("WARC-Type", "resource"),
+            ("WARC-Record-ID", "<urn:uuid:ora-dup-cl>"),
+            ("WARC-Date", "2026-12-04T12:02:00Z"),
+            ("WARC-Target-URI", "https://example.org/dup"),
+            ("Content-Length", "5"),
+            ("Content-Length", "9999"),
+        ],
+        b"hello",
+    )
 
     probe_dir = REPO_ROOT / PROBE_DIR_NAME
     if probe_dir.exists():
@@ -1173,6 +1323,40 @@ fn main {{
     Ok(_) =>
       println("REMOTE_WACZ_TAMPER|unexpected_ok|" + tm_len_match.to_string() + "|ok")
   }}
+
+  // v0.8.2 ISO 28500 conformance & missing-final-segment oracle probes
+  let conf_recs = @warc.parse_archive({mbt_bytes_expr(conformance_valid_archive)}).unwrap()
+  let conf_rep = @warc.validate_archive(conf_recs)
+  let conf_cdx = @warc.build_cdxj_index(conf_recs, filename="conf.warc")
+  let conf_rebuilt = @warc.reassemble_segments(conf_recs).unwrap()
+  let mut conf_seg_match = false
+  for r in conf_rebuilt {{
+    if r.header.record_id() == Some("<urn:uuid:ora-v082-seg1>") && r.payload == {mbt_bytes_expr(seg1_payload + seg2_payload)} {{
+      conf_seg_match = true
+    }}
+  }}
+  let mut has_wget_surt = false
+  for e in conf_cdx.entries() {{
+    if e.surt == "org,example)/wget.html" {{
+      has_wget_surt = true
+    }}
+  }}
+  println("V082_CONF|" + conf_rep.is_valid().to_string() + "|" + conf_rep.error_count.to_string() + "|" + conf_seg_match.to_string() + "|" + has_wget_surt.to_string())
+
+  let miss_recs = @warc.parse_archive({mbt_bytes_expr(missing_final_seg_archive)}).unwrap()
+  let miss_rep = @warc.validate_archive(miss_recs)
+  let miss_has_inc = miss_rep.diagnostics.iter().any(fn(d) {{ d.code == "INCOMPLETE_SEGMENTED_RECORD" }})
+  let miss_reasm_err = match @warc.reassemble_segments(miss_recs) {{
+    Err(@pipeline.TotalLengthMismatch(_)) => true
+    _ => false
+  }}
+  println("V082_MISS_FINAL|" + miss_rep.is_valid().to_string() + "|" + miss_has_inc.to_string() + "|" + miss_reasm_err.to_string())
+
+  let dup_parse_err = match @warc.parse_archive({mbt_bytes_expr(dup_cl_smuggle_archive)}) {{
+    Err(_) => true
+    Ok(_) => false
+  }}
+  println("V082_DUP_CL|" + dup_parse_err.to_string())
 }}
 '''
         (probe_dir / "main.mbt").write_text(main_mbt, encoding="utf-8")
@@ -1199,7 +1383,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.1"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.2"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1582,12 +1766,23 @@ fn main {{
         f"Expected cryptographic digest mismatch error (P0-01): {tamper_parts}"
     )
 
+    # Verify v0.8.2 ISO 28500 conformance, §9 missing-final-segment rejection, and duplicate Content-Length guard
+    assert by_prefix["V082_CONF"] == ["V082_CONF|true|0|true|true"], (
+        f"v0.8.2 conformance probe failed: {by_prefix.get('V082_CONF')}"
+    )
+    assert by_prefix["V082_MISS_FINAL"] == ["V082_MISS_FINAL|false|true|true"], (
+        f"v0.8.2 missing-final-segment probe failed: {by_prefix.get('V082_MISS_FINAL')}"
+    )
+    assert by_prefix["V082_DUP_CL"] == ["V082_DUP_CL|true"], (
+        f"v0.8.2 duplicate Content-Length probe failed: {by_prefix.get('V082_DUP_CL')}"
+    )
+
 
 def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.1, SHA-1/SHA-256 Base32 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.2, SHA-1/SHA-256 Base32 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "

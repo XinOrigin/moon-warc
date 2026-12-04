@@ -87,23 +87,118 @@ fn is_truncated_header(hdr : @header.WarcHeader) -> Bool {
 }
 
 ///|
-fn has_concurrent_head_request(
+fn check_duplicate_singleton_headers(
+  diags : Array[Diagnostic],
+  idx : Int32,
+  off : Int64,
+  hdr : @header.WarcHeader,
+) -> Unit {
+  let singletons : Array[String] = [
+    "WARC-Type", "WARC-Record-ID", "WARC-Date", "Content-Length", "Content-Type",
+    "WARC-Target-URI", "WARC-Block-Digest", "WARC-Payload-Digest", "WARC-IP-Address",
+    "WARC-Refers-To", "WARC-Refers-To-Target-URI", "WARC-Refers-To-Date", "WARC-Profile",
+    "WARC-Truncated", "WARC-Warcinfo-ID", "WARC-Filename", "WARC-Identified-Payload-Type",
+    "WARC-Segment-Origin-ID", "WARC-Segment-Number", "WARC-Segment-Total-Length",
+  ]
+  for name in singletons {
+    if hdr.get_all(name).length() > 1 {
+      push_diag(
+        diags,
+        Error,
+        "DUPLICATE_HEADER",
+        idx,
+        off,
+        "duplicate non-repeatable WARC header: \{name}",
+      )
+    }
+  }
+}
+
+///|
+fn report_digest_verification(
+  diags : Array[Diagnostic],
+  idx : Int32,
+  off : Int64,
+  header_name : String,
+  invalid_code : String,
+  mismatch_code : String,
+  raw_digest : String,
+  res : Result[Bool, @digest.DigestError],
+) -> Unit {
+  match res {
+    Ok(true) => ()
+    Ok(false) =>
+      push_diag(
+        diags,
+        Error,
+        mismatch_code,
+        idx,
+        off,
+        "\{header_name} verification failed",
+      )
+    Err(@digest.InvalidAlgorithm(msg)) =>
+      push_diag(
+        diags,
+        Warning,
+        "UNSUPPORTED_DIGEST_ALGORITHM",
+        idx,
+        off,
+        "\{header_name} uses unsupported algorithm (\{msg}); syntax valid",
+      )
+    Err(_) =>
+      push_diag(
+        diags,
+        Error,
+        invalid_code,
+        idx,
+        off,
+        "invalid \{header_name} header: \{raw_digest}",
+      )
+  }
+}
+
+///|
+fn classify_concurrent_requests(
   hdr : @header.WarcHeader,
   record_by_id : Map[String, @codec.WarcRecord],
-) -> Bool {
+  head_response_ids : Map[String, Bool],
+  connect_response_ids : Map[String, Bool],
+  body_req_response_ids : Map[String, Bool],
+) -> (Bool, Bool, Bool) {
+  let mut is_head = match hdr.record_id() {
+    Some(rid) => head_response_ids.contains(rid)
+    None => false
+  }
+  let mut is_connect = match hdr.record_id() {
+    Some(rid) => connect_response_ids.contains(rid)
+    None => false
+  }
+  let mut has_body_req = match hdr.record_id() {
+    Some(rid) => body_req_response_ids.contains(rid)
+    None => false
+  }
   for cid in hdr.concurrent_to() {
     match record_by_id.get(cid) {
       Some(req_rec) =>
         if req_rec.header.warc_type() == Some(@header.Request) {
           match @http_payload.parse_http_request(req_rec.payload) {
-            Ok(req) => if req.method_name.to_upper() == "HEAD" { return true }
+            Ok(req) => {
+              let m = req.method_name.to_upper()
+              if m == "HEAD" {
+                is_head = true
+              } else if m == "CONNECT" {
+                is_connect = true
+              } else {
+                has_body_req = true
+              }
+            }
             Err(_) => ()
           }
         }
       None => ()
     }
   }
-  false
+  (is_head, is_connect, has_body_req)
 }
 
 ///|
@@ -117,6 +212,8 @@ fn verify_payload_digest_against(
   pd : String,
   record_by_id : Map[String, @codec.WarcRecord],
   head_response_ids : Map[String, Bool],
+  connect_response_ids : Map[String, Bool],
+  body_req_response_ids : Map[String, Bool],
 ) -> Unit {
   match wt_opt {
     Some(@header.Response) if is_http_media_type(hdr, default_when_absent=true) =>
@@ -131,14 +228,20 @@ fn verify_payload_digest_against(
             "failed to parse HTTP response for WARC-Payload-Digest verification",
           )
         Ok(resp) => {
-          let is_head_resp = has_concurrent_head_request(hdr, record_by_id) ||
-            (match hdr.record_id() {
-              Some(rid) => head_response_ids.contains(rid)
-              None => false
+          let (is_head, is_connect, has_body_req) = classify_concurrent_requests(
+            hdr, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids,
+          )
+          let is_explicit_bodiless = is_head ||
+            (is_connect && resp.status_code >= 200 && resp.status_code <= 299)
+          let is_standalone_empty_ok = !has_body_req &&
+            (match @digest.verify_warc_digest(pd, b"") {
+              Ok(true) => true
+              Err(@digest.InvalidAlgorithm(_)) => true
+              _ => false
             })
           let entity_res = if resp.body.is_empty() &&
             resp.is_chunked() &&
-            is_head_resp {
+            (is_explicit_bodiless || is_standalone_empty_ok) {
             Ok(b"")
           } else {
             @http_payload.extract_entity_body(resp)
@@ -154,27 +257,16 @@ fn verify_payload_digest_against(
                 "failed to decode chunked HTTP body for WARC-Payload-Digest verification",
               )
             Ok(entity) =>
-              match @digest.verify_warc_digest(pd, entity) {
-                Ok(true) => ()
-                Ok(false) =>
-                  push_diag(
-                    diags,
-                    Error,
-                    "PAYLOAD_DIGEST_MISMATCH",
-                    idx,
-                    off,
-                    "WARC-Payload-Digest verification failed",
-                  )
-                Err(_) =>
-                  push_diag(
-                    diags,
-                    Error,
-                    "INVALID_PAYLOAD_DIGEST",
-                    idx,
-                    off,
-                    "invalid WARC-Payload-Digest header: \{pd}",
-                  )
-              }
+              report_digest_verification(
+                diags,
+                idx,
+                off,
+                "WARC-Payload-Digest",
+                "INVALID_PAYLOAD_DIGEST",
+                "PAYLOAD_DIGEST_MISMATCH",
+                pd,
+                @digest.verify_warc_digest(pd, entity),
+              )
           }
         }
       }
@@ -201,51 +293,29 @@ fn verify_payload_digest_against(
                 "failed to decode chunked HTTP request body for WARC-Payload-Digest verification",
               )
             Ok(entity) =>
-              match @digest.verify_warc_digest(pd, entity) {
-                Ok(true) => ()
-                Ok(false) =>
-                  push_diag(
-                    diags,
-                    Error,
-                    "PAYLOAD_DIGEST_MISMATCH",
-                    idx,
-                    off,
-                    "WARC-Payload-Digest verification failed",
-                  )
-                Err(_) =>
-                  push_diag(
-                    diags,
-                    Error,
-                    "INVALID_PAYLOAD_DIGEST",
-                    idx,
-                    off,
-                    "invalid WARC-Payload-Digest header: \{pd}",
-                  )
-              }
+              report_digest_verification(
+                diags,
+                idx,
+                off,
+                "WARC-Payload-Digest",
+                "INVALID_PAYLOAD_DIGEST",
+                "PAYLOAD_DIGEST_MISMATCH",
+                pd,
+                @digest.verify_warc_digest(pd, entity),
+              )
           }
       }
     _ =>
-      match @digest.verify_warc_digest(pd, payload_bytes) {
-        Ok(true) => ()
-        Ok(false) =>
-          push_diag(
-            diags,
-            Error,
-            "PAYLOAD_DIGEST_MISMATCH",
-            idx,
-            off,
-            "WARC-Payload-Digest verification failed",
-          )
-        Err(_) =>
-          push_diag(
-            diags,
-            Error,
-            "INVALID_PAYLOAD_DIGEST",
-            idx,
-            off,
-            "invalid WARC-Payload-Digest header: \{pd}",
-          )
-      }
+      report_digest_verification(
+        diags,
+        idx,
+        off,
+        "WARC-Payload-Digest",
+        "INVALID_PAYLOAD_DIGEST",
+        "PAYLOAD_DIGEST_MISMATCH",
+        pd,
+        @digest.verify_warc_digest(pd, payload_bytes),
+      )
   }
 }
 
@@ -260,6 +330,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
   let record_by_id : Map[String, @codec.WarcRecord] = Map([])
   let origin_index_by_id : Map[String, Int32] = Map([])
   let head_response_ids : Map[String, Bool] = Map([])
+  let connect_response_ids : Map[String, Bool] = Map([])
+  let body_req_response_ids : Map[String, Bool] = Map([])
   let cont_by_origin : Map[String, Array[(Int32, Int32, @codec.WarcRecord)]] = Map([],
   )
   for idx in 0..<records.length() {
@@ -280,10 +352,18 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
     }
     if rec.header.warc_type() == Some(@header.Request) {
       match @http_payload.parse_http_request(rec.payload) {
-        Ok(req) if req.method_name.to_upper() == "HEAD" =>
+        Ok(req) => {
+          let m = req.method_name.to_upper()
           for cid in rec.header.concurrent_to() {
-            head_response_ids[cid] = true
+            if m == "HEAD" {
+              head_response_ids[cid] = true
+            } else if m == "CONNECT" {
+              connect_response_ids[cid] = true
+            } else {
+              body_req_response_ids[cid] = true
+            }
           }
+        }
         _ => ()
       }
     }
@@ -292,6 +372,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
     let rec = records[idx]
     let hdr = rec.header
     let off = rec.offset
+    check_duplicate_singleton_headers(diags, idx, off, hdr)
     let wt_opt = hdr.warc_type()
     if wt_opt is None {
       push_diag(
@@ -352,7 +433,17 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         )
       Some(d) =>
         match @header.WarcDate::parse(d) {
-          Ok(_) => ()
+          Ok(wd) =>
+            if hdr.version == @header.Warc1_0 && wd.fraction is Some(_) {
+              push_diag(
+                diags,
+                Warning,
+                "WARC10_FRACTIONAL_DATE",
+                idx,
+                off,
+                "WARC/1.0 WARC-Date should not include fractional seconds (ISO 28500:2009 §5.4): \{d}",
+              )
+            }
           Err(_) =>
             push_diag(
               diags,
@@ -550,6 +641,16 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         }
       }
       _ => {
+        if hdr.get("WARC-Segment-Origin-ID") is Some(_) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_ORIGIN_ID",
+            idx,
+            off,
+            "WARC-Segment-Origin-ID is only permitted on continuation records",
+          )
+        }
         if hdr.get("WARC-Segment-Number") is Some(_) &&
           hdr.segment_number() != Some(1) {
           push_diag(
@@ -559,6 +660,16 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             idx,
             off,
             "non-continuation segmented origin record must have WARC-Segment-Number: 1",
+          )
+        }
+        if hdr.segment_number() == Some(1) && is_truncated_header(hdr) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_TRUNCATION",
+            idx,
+            off,
+            "WARC-Truncated is only permitted on the final continuation segment",
           )
         }
         if hdr.get("WARC-Segment-Total-Length") is Some(_) {
@@ -575,27 +686,16 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
     }
     match hdr.block_digest() {
       Some(bd) =>
-        match @digest.verify_warc_digest(bd, rec.payload) {
-          Ok(true) => ()
-          Ok(false) =>
-            push_diag(
-              diags,
-              Error,
-              "BLOCK_DIGEST_MISMATCH",
-              idx,
-              off,
-              "WARC-Block-Digest verification failed",
-            )
-          Err(_) =>
-            push_diag(
-              diags,
-              Error,
-              "INVALID_BLOCK_DIGEST",
-              idx,
-              off,
-              "invalid WARC-Block-Digest header: \{bd}",
-            )
-        }
+        report_digest_verification(
+          diags,
+          idx,
+          off,
+          "WARC-Block-Digest",
+          "INVALID_BLOCK_DIGEST",
+          "BLOCK_DIGEST_MISMATCH",
+          bd,
+          @digest.verify_warc_digest(bd, rec.payload),
+        )
       None => ()
     }
     match hdr.payload_digest() {
@@ -606,6 +706,17 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           wt_opt == Some(@header.Revisit) ||
           is_truncated_header(hdr) {
           match @digest.parse_warc_digest(pd) {
+            Ok(@digest.Other(algo, _)) =>
+              if !is_segmented {
+                push_diag(
+                  diags,
+                  Warning,
+                  "UNSUPPORTED_DIGEST_ALGORITHM",
+                  idx,
+                  off,
+                  "WARC-Payload-Digest uses unsupported algorithm (\{algo}); syntax valid",
+                )
+              }
             Ok(_) => ()
             Err(_) =>
               push_diag(
@@ -628,6 +739,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             pd,
             record_by_id,
             head_response_ids,
+            connect_response_ids,
+            body_req_response_ids,
           )
         }
       }
@@ -635,7 +748,16 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
     }
     match hdr.refers_to() {
       Some(ref_id) =>
-        if !id_counts.contains(ref_id) {
+        if !is_uri_angle_wrapped(ref_id) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_REFERS_TO",
+            idx,
+            off,
+            "WARC-Refers-To must be enclosed in <...>: \{ref_id}",
+          )
+        } else if !id_counts.contains(ref_id) {
           push_diag(
             diags,
             Warning,
@@ -648,7 +770,16 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
       None => ()
     }
     for cid in hdr.concurrent_to() {
-      if !id_counts.contains(cid) {
+      if !is_uri_angle_wrapped(cid) {
+        push_diag(
+          diags,
+          Error,
+          "INVALID_CONCURRENT_TO",
+          idx,
+          off,
+          "WARC-Concurrent-To must be enclosed in <...>: \{cid}",
+        )
+      } else if !id_counts.contains(cid) {
         push_diag(
           diags,
           Warning,
@@ -689,9 +820,10 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         continue
       }
     }
-    let mut chain_ok = true
+    let mut chain_ok = !is_truncated_header(hdr)
     let mut total_i64 = rec.payload.length().to_int64()
     let mut size_overflow = false
+    let origin_uri = hdr.target_uri()
     for j in 0..<segs.length() {
       let (c_idx, seg_num, cont_rec) = segs[j]
       if c_idx < idx {
@@ -716,17 +848,65 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         )
         chain_ok = false
       }
-      if j < segs.length() - 1 &&
-        cont_rec.header.get("WARC-Segment-Total-Length") is Some(_) {
-        push_diag(
-          diags,
-          Error,
-          "INVALID_SEGMENT_TOTAL_LENGTH",
-          c_idx,
-          cont_rec.offset,
-          "WARC-Segment-Total-Length is only permitted on the final continuation segment",
-        )
-        chain_ok = false
+      match (origin_uri, cont_rec.header.target_uri()) {
+        (Some(ou), Some(cu)) if ou != cu => {
+          push_diag(
+            diags,
+            Error,
+            "SEGMENT_TARGET_URI_MISMATCH",
+            c_idx,
+            cont_rec.offset,
+            "continuation WARC-Target-URI (\{cu}) does not match origin (\{ou})",
+          )
+          chain_ok = false
+        }
+        (Some(ou), None) if !ou.is_empty() => {
+          push_diag(
+            diags,
+            Error,
+            "SEGMENT_TARGET_URI_MISMATCH",
+            c_idx,
+            cont_rec.offset,
+            "continuation segment missing WARC-Target-URI matching origin (\{ou})",
+          )
+          chain_ok = false
+        }
+        (None, Some(cu)) if !cu.is_empty() => {
+          push_diag(
+            diags,
+            Error,
+            "SEGMENT_TARGET_URI_MISMATCH",
+            c_idx,
+            cont_rec.offset,
+            "continuation segment carries WARC-Target-URI (\{cu}) absent from origin",
+          )
+          chain_ok = false
+        }
+        _ => ()
+      }
+      if j < segs.length() - 1 {
+        if cont_rec.header.get("WARC-Segment-Total-Length") is Some(_) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_TOTAL_LENGTH",
+            c_idx,
+            cont_rec.offset,
+            "WARC-Segment-Total-Length is only permitted on the final continuation segment",
+          )
+          chain_ok = false
+        }
+        if is_truncated_header(cont_rec.header) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_TRUNCATION",
+            c_idx,
+            cont_rec.offset,
+            "WARC-Truncated is only permitted on the final continuation segment",
+          )
+          chain_ok = false
+        }
       }
       total_i64 = total_i64 + cont_rec.payload.length().to_int64()
       if total_i64 > 2147483647L {
@@ -765,9 +945,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
       chain_ok = false
     }
     if chain_ok && !size_overflow {
-      let final_truncated = is_truncated_header(hdr) ||
-        is_truncated_header(last_hdr)
-      if !final_truncated {
+      let final_truncated = is_truncated_header(last_hdr)
+      if !final_truncated && wt_opt != Some(@header.Revisit) {
         let mut need_digest_check = match hdr.payload_digest() {
           Some(pd) => @digest.parse_warc_digest(pd) is Ok(_)
           None => false
@@ -802,6 +981,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                 pd,
                 record_by_id,
                 head_response_ids,
+                connect_response_ids,
+                body_req_response_ids,
               )
             _ => ()
           }
@@ -819,6 +1000,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                   pd,
                   record_by_id,
                   head_response_ids,
+                  connect_response_ids,
+                  body_req_response_ids,
                 )
               _ => ()
             }

@@ -20,6 +20,60 @@ pub fn format_warc_digest_sha256(data : BytesView) -> String {
 }
 
 ///|
+fn is_digest_algo_token(s : String) -> Bool {
+  if s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    let ok = (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      c == 33 ||
+      c == 35 ||
+      c == 36 ||
+      c == 37 ||
+      c == 38 ||
+      c == 39 ||
+      c == 42 ||
+      c == 43 ||
+      c == 45 ||
+      c == 46 ||
+      c == 94 ||
+      c == 95 ||
+      c == 96 ||
+      c == 124 ||
+      c == 126
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_digest_value_token(s : String) -> Bool {
+  if s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    let ok = (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      c == 43 ||
+      c == 45 ||
+      c == 47 ||
+      c == 61 ||
+      c == 95
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Parses a WARC digest header value (`<algorithm>:<encoded-value>`).
 /// Supports Base32 (RFC 4648), Base64 (RFC 4648 standard/URL-safe), and Hex for `sha1`/`sha-1` and `sha256`/`sha-256`.
 pub fn parse_warc_digest(
@@ -36,6 +90,9 @@ pub fn parse_warc_digest(
         return Err(
           InvalidFormat("digest algorithm and value must be non-empty"),
         )
+      }
+      if !is_digest_algo_token(algo) {
+        return Err(InvalidFormat("invalid digest algorithm token: \{algo}"))
       }
       if algo == "sha1" || algo == "sha-1" {
         let bytes = if val.length() == 40 {
@@ -92,6 +149,9 @@ pub fn parse_warc_digest(
         }
         Ok(Sha256(bytes))
       } else {
+        if !is_digest_value_token(val) {
+          return Err(InvalidFormat("invalid digest value encoding characters"))
+        }
         Ok(Other(algo, val))
       }
     }

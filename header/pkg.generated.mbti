@@ -55,6 +55,8 @@ pub fn WarcHeader::payload_digest(Self) -> String?
 pub fn WarcHeader::profile(Self) -> String?
 pub fn WarcHeader::record_id(Self) -> String?
 pub fn WarcHeader::refers_to(Self) -> String?
+pub fn WarcHeader::refers_to_date(Self) -> String?
+pub fn WarcHeader::refers_to_target_uri(Self) -> String?
 pub fn WarcHeader::segment_number(Self) -> Int32?
 pub fn WarcHeader::segment_origin_id(Self) -> String?
 pub fn WarcHeader::segment_total_length(Self) -> Int64?

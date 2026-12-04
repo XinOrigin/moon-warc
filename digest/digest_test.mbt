@@ -215,4 +215,18 @@ test "digest supports sha-1/sha-256 hyphenated names and RFC 4648 Base64 digests
   )
   // Non-zero trailing Base64 padding bits must be rejected
   assert_true(@digest.base64_decode("AB==") is Err(@digest.InvalidEncoding(_)))
+  // Other ISO 28500 algorithms validate strict token characters
+  assert_true(
+    @digest.parse_warc_digest(
+      "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce",
+    )
+    is Ok(@digest.Other("sha512", _)),
+  )
+  assert_true(
+    @digest.parse_warc_digest("bad algo:1234") is Err(@digest.InvalidFormat(_)),
+  )
+  assert_true(
+    @digest.parse_warc_digest("sha512:bad space")
+    is Err(@digest.InvalidFormat(_)),
+  )
 }

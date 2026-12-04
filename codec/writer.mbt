@@ -254,8 +254,13 @@ pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
         if can_recompute_payload_digest {
           if writer_is_http_media_type(h, default_when_absent=true) {
             match @http_payload.parse_http_response(record.payload) {
-              Ok(resp) =>
-                match @http_payload.extract_entity_body(resp) {
+              Ok(resp) => {
+                let entity_res = if resp.body.is_empty() && resp.is_chunked() {
+                  Ok(b"")
+                } else {
+                  @http_payload.extract_entity_body(resp)
+                }
+                match entity_res {
                   Ok(entity) =>
                     h = h.with_field(
                       "WARC-Payload-Digest",
@@ -263,6 +268,7 @@ pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
                     )
                   Err(_) => h = h.without_field("WARC-Payload-Digest")
                 }
+              }
               Err(_) => h = h.without_field("WARC-Payload-Digest")
             }
           } else if h.get("WARC-Payload-Digest") is Some(_) {

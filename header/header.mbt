@@ -330,17 +330,33 @@ pub fn WarcHeader::warc_date(self : WarcHeader) -> String? {
 }
 
 ///|
+/// Strips optional WARC/1.0 angle brackets (`<uri>`) around a URI value.
+fn strip_angle_brackets(raw : String) -> String {
+  let clean = raw.trim().to_owned()
+  if clean.length() >= 2 && clean.has_prefix("<") && clean.has_suffix(">") {
+    clean[1:clean.length() - 1].trim().to_owned()
+  } else {
+    clean
+  }
+}
+
+///|
 /// Parses `Content-Length` strictly as a non-negative `Int64` integer.
+/// Rejects duplicate `Content-Length` headers per ISO 28500 §5.1.
 pub fn WarcHeader::parse_content_length(
   self : WarcHeader,
 ) -> Result[Int64, HeaderError] {
-  match self.get("Content-Length") {
-    None => Err(MissingRequiredHeader("Content-Length"))
-    Some(raw) =>
-      match parse_nonneg_int64(raw) {
-        Some(n) => Ok(n)
-        None => Err(InvalidContentLength(raw))
-      }
+  let all = self.get_all("Content-Length")
+  if all.is_empty() {
+    return Err(MissingRequiredHeader("Content-Length"))
+  }
+  if all.length() > 1 {
+    return Err(InvalidContentLength("duplicate Content-Length header"))
+  }
+  let raw = all[0]
+  match parse_nonneg_int64(raw) {
+    Some(n) => Ok(n)
+    None => Err(InvalidContentLength(raw))
   }
 }
 
@@ -354,9 +370,12 @@ pub fn WarcHeader::content_length(self : WarcHeader) -> Int64? {
 }
 
 ///|
-/// Returns `WARC-Target-URI` if present.
+/// Returns `WARC-Target-URI` if present, normalizing WARC/1.0 `<uri>` angle brackets when present.
 pub fn WarcHeader::target_uri(self : WarcHeader) -> String? {
-  self.get("WARC-Target-URI")
+  match self.get("WARC-Target-URI") {
+    Some(v) => Some(strip_angle_brackets(v))
+    None => None
+  }
 }
 
 ///|
@@ -381,6 +400,21 @@ pub fn WarcHeader::payload_digest(self : WarcHeader) -> String? {
 /// Returns `WARC-Refers-To` if present.
 pub fn WarcHeader::refers_to(self : WarcHeader) -> String? {
   self.get("WARC-Refers-To")
+}
+
+///|
+/// Returns `WARC-Refers-To-Target-URI` if present, normalizing optional `<uri>` angle brackets.
+pub fn WarcHeader::refers_to_target_uri(self : WarcHeader) -> String? {
+  match self.get("WARC-Refers-To-Target-URI") {
+    Some(v) => Some(strip_angle_brackets(v))
+    None => None
+  }
+}
+
+///|
+/// Returns `WARC-Refers-To-Date` if present.
+pub fn WarcHeader::refers_to_date(self : WarcHeader) -> String? {
+  self.get("WARC-Refers-To-Date")
 }
 
 ///|

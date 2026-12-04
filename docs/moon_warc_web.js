@@ -2280,7 +2280,7 @@ function _M0TP39XinOrigin10moon__warc8validate15ResolvedRevisit(param0, param1, 
 var $bytes_literal$8 = new Uint8Array([115,111,102,116,119,97,114,101,58,32,109,111,111,110,45,119,97,114,99,47,48,46,51,46,48,13,10,102,111,114,109,97,116,58,32,87,65,82,67,32,70,105,108,101,32,70,111,114,109,97,116,32,49,46,49,13,10,99,111,110,102,111,114,109,115,84,111,58,32,104,116,116,112,115,58,47,47,105,105,112,99,46,103,105,116,104,117,98,46,105,111,47,119,97,114,99,45,115,112,101,99,105,102,105,99,97,116,105,111,110,115,47,115,112,101,99,105,102,105,99,97,116,105,111,110,115,47,119,97,114,99,45,102,111,114,109,97,116,47,119,97,114,99,45,49,46,49,47,13,10]);
 var $bytes_literal$9 = new Uint8Array([71,69,84,32,47,105,110,100,101,120,46,104,116,109,108,32,72,84,84,80,47,49,46,49,13,10,72,111,115,116,58,32,101,120,97,109,112,108,101,46,111,114,103,13,10,85,115,101,114,45,65,103,101,110,116,58,32,109,111,111,110,45,119,97,114,99,47,48,46,51,46,48,13,10,65,99,99,101,112,116,58,32,116,101,120,116,47,104,116,109,108,13,10,13,10]);
 var $bytes_literal$10 = new Uint8Array([102,101,116,99,104,84,105,109,101,77,115,58,32,52,50,13,10,118,105,97,58,32,104,116,116,112,115,58,47,47,101,120,97,109,112,108,101,46,111,114,103,47,13,10,104,111,112,115,70,114,111,109,83,101,101,100,58,32,76,13,10]);
-var $bytes_literal$11 = new Uint8Array([115,111,102,116,119,97,114,101,58,32,109,111,111,110,45,119,97,114,99,47,48,46,56,46,49,13,10,102,111,114,109,97,116,58,32,87,65,82,67,32,70,105,108,101,32,70,111,114,109,97,116,32,49,46,49,13,10,100,101,115,99,114,105,112,116,105,111,110,58,32,72,84,84,80,32,50,48,54,32,82,97,110,103,101,32,84,105,109,101,32,77,97,99,104,105,110,101,32,83,97,109,112,108,101,32,87,65,67,90,13,10]);
+var $bytes_literal$11 = new Uint8Array([115,111,102,116,119,97,114,101,58,32,109,111,111,110,45,119,97,114,99,47,48,46,56,46,50,13,10,102,111,114,109,97,116,58,32,87,65,82,67,32,70,105,108,101,32,70,111,114,109,97,116,32,49,46,49,13,10,100,101,115,99,114,105,112,116,105,111,110,58,32,72,84,84,80,32,50,48,54,32,82,97,110,103,101,32,84,105,109,101,32,77,97,99,104,105,110,101,32,83,97,109,112,108,101,32,87,65,67,90,13,10]);
 var _M0FP052String_24as_24_40moonbitlang_2fcore_2fbuiltin_2eShow = { method_0: _M0IP016_24default__implPB4Show6outputGsE, method_1: _M0IPC16string6StringPB4Show10to__string };
 var _M0FP092moonbitlang_2fcore_2fbuiltin_2fStringBuilder_24as_24_40moonbitlang_2fcore_2fbuiltin_2eLogger = { method_0: _M0IPB13StringBuilderPB6Logger13write__string, method_1: _M0IP016_24default__implPB6Logger16write__substringGRPB13StringBuilderE, method_2: _M0IPB13StringBuilderPB6Logger11write__view, method_3: _M0IPB13StringBuilderPB6Logger11write__char, method_4: _M0IP016_24default__implPB6Logger28write__string__interpolationGRPB13StringBuilderE, method_5: _M0IP016_24default__implPB6Logger5writeGRPB13StringBuilderE };
 var _M0FPB18double__max__value = $i64_reinterpret_f64(9218868437227405311n);
@@ -2378,42 +2378,42 @@ var _M0FPC14json12checked__mulN6constrS5111 = 0n;
 var _M0FP39XinOrigin10moon__warc6digest16base32__alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 var _M0FP39XinOrigin10moon__warc6digest9sha256__k = [1116352408, 1899447441, -1245643825, -373957723, 961987163, 1508970993, -1841331548, -1424204075, -670586216, 310598401, 607225278, 1426881987, 1925078388, -2132889090, -1680079193, -1046744716, -459576895, -272742522, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, -1740746414, -1473132947, -1341970488, -1084653625, -958395405, -710438585, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, -2117940946, -1838011259, -1564481375, -1474664885, -1035236496, -949202525, -778901479, -694614492, -200395387, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, -2067236844, -1933114872, -1866530822, -1538233109, -1090935817, -965641998];
 var _M0FP39XinOrigin10moon__warc6digest13hex__alphabet = "0123456789abcdef";
-var _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6001 = 62;
-var _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6002 = 63;
+var _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6013 = 62;
+var _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6014 = 63;
 var _M0FP39XinOrigin10moon__warc4gzip14codelen__order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 var _M0FP39XinOrigin10moon__warc4gzip10dist__base = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
 var _M0FP39XinOrigin10moon__warc4gzip11dist__extra = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
 var _M0FP39XinOrigin10moon__warc4gzip9len__base = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
 var _M0FP39XinOrigin10moon__warc4gzip10len__extra = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6148 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("cannot decode symbol from empty Huffman tree");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6149 = new _M0DTPB6ResultGUiiERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6148);
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6150 = _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6149;
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6151 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code in DEFLATE stream");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6152 = new _M0DTPB6ResultGUiiERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6151);
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6153 = _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6152;
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6186 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code length");
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6187 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6186);
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6188 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("empty Huffman code tree");
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6189 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6188);
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6190 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("oversubscribed Huffman code tree");
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6191 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6190);
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6192 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("incomplete Huffman code tree");
-var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6193 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6192);
-var _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6460 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed DEFLATE stream exceeds 2 GiB buffer limit");
-var _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6461 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6460);
-var _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6896 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF reading RFC 1952 u16 header field");
-var _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6897 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6896);
-var _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8315 = new _M0TP39XinOrigin10moon__warc5codec12ReaderLimits(65536, 67108864);
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8584 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WarcGzReader internal input buffer exceeds 2 GiB capacity");
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8585 = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8584;
-var _M0MP39XinOrigin10moon__warc6corpus12CorpusConfig7defaultN6constrS9669 = new _M0DTP39XinOrigin10moon__warc6corpus9DedupMode6Hybrid(3, 0.8);
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6163 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("cannot decode symbol from empty Huffman tree");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6164 = new _M0DTPB6ResultGUiiERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6163);
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6165 = _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6164;
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6166 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code in DEFLATE stream");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6167 = new _M0DTPB6ResultGUiiERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6166);
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6168 = _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6167;
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6201 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code length");
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6202 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6201);
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6203 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("empty Huffman code tree");
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6204 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6203);
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6205 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("oversubscribed Huffman code tree");
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6206 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6205);
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6207 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("incomplete Huffman code tree");
+var _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6208 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6207);
+var _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6475 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed DEFLATE stream exceeds 2 GiB buffer limit");
+var _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6476 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6475);
+var _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6911 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF reading RFC 1952 u16 header field");
+var _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6912 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6911);
+var _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8351 = new _M0TP39XinOrigin10moon__warc5codec12ReaderLimits(65536, 67108864);
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8620 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WarcGzReader internal input buffer exceeds 2 GiB capacity");
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8621 = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8620;
+var _M0MP39XinOrigin10moon__warc6corpus12CorpusConfig7defaultN6constrS9702 = new _M0DTP39XinOrigin10moon__warc6corpus9DedupMode6Hybrid(3, 0.8);
 var _M0FP39XinOrigin10moon__warc3zip18default__dos__date = 33;
 var _M0FP39XinOrigin10moon__warc3zip8i64__max = 9223372036854775807n;
-var _M0FP39XinOrigin10moon__warc3zip15dos__date__timeN5tupleS10047 = { _0: 0, _1: 33 };
-var _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10082 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u16 field");
-var _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10083 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10082);
-var _M0MP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits7defaultN6recordS11180 = new _M0TP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits(16777216n, 16777216n, 256, 67108864, 33554432n, 67108864, 67108864);
-var _M0MP39XinOrigin10moon__warc8pipeline12JsonlOptions7defaultN6recordS12554 = new _M0TP39XinOrigin10moon__warc8pipeline12JsonlOptions(true, 4096);
+var _M0FP39XinOrigin10moon__warc3zip15dos__date__timeN5tupleS10080 = { _0: 0, _1: 33 };
+var _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10115 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u16 field");
+var _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10116 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10115);
+var _M0MP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits7defaultN6recordS11213 = new _M0TP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits(16777216n, 16777216n, 256, 67108864, 33554432n, 67108864, 67108864);
+var _M0MP39XinOrigin10moon__warc8pipeline12JsonlOptions7defaultN6recordS12587 = new _M0TP39XinOrigin10moon__warc8pipeline12JsonlOptions(true, 4096);
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp16last__pkg__error = new _M0TPC13ref3RefGsE("");
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp22remote__session__order = new _M0TPB5ArrayGiE([], 0);
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp16next__remote__id = new _M0TPC13ref3RefGiE(1);
@@ -2426,98 +2426,101 @@ var _M0FP39XinOrigin10moon__warc17__web__build__tmp22arena__gz__recs__cache = ne
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp26arena__corpus__warc__cache = new _M0TPC13ref3RefGzE($bytes_literal$0);
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp26arena__corpus__recs__cache = new _M0TPC13ref3RefGRPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordEE(new _M0TPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordE([], 0));
 var _M0MPC16string6String4trimN6recordS1718 = new _M0TPC16string10StringView("\t\n\r ", 0, 4);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6recordS7725 = new _M0TPC16string10StringView("Content-Length", 0, 14);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7726 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError21MissingRequiredHeader("Content-Length");
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7727 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7726);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6recordS7746 = new _M0TPC16string10StringView("Content-Length", 0, 14);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7747 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError21MissingRequiredHeader("Content-Length");
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7748 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7747);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7749 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError20InvalidContentLength("duplicate Content-Length header");
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7750 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7749);
 var _M0MPC16string10StringView4trimN6recordS1696 = new _M0TPC16string10StringView("\t\n\r ", 0, 4);
-var _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7573 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(0);
-var _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7574 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(1);
+var _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7590 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(0);
+var _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7591 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(1);
 var _M0MPC16string10StringView4findN6constrS1128 = 0;
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7597 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7598 = new _M0TPC16string10StringView("\r", 0, 1);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7599 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError14InvalidVersion("empty WARC header");
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7600 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header10WarcHeaderRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7599);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7601 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError17InvalidHeaderLine("empty line inside WARC header block");
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7602 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header10WarcHeaderRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7601);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7603 = new _M0TPC16string10StringView(":", 0, 1);
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8467 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WARC payload exceeds single-record buffer capacity (2 GiB)");
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8468 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8467);
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8469 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF");
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8470 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8469);
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8471 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8472 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8471);
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8473 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
-var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8474 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8473);
-var _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunkedN6recordS8041 = new _M0TPC16string10StringView(",", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload16parse__hex__sizeN6recordS8056 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7614 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7615 = new _M0TPC16string10StringView("\r", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7616 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError14InvalidVersion("empty WARC header");
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7617 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header10WarcHeaderRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7616);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7618 = new _M0DTP39XinOrigin10moon__warc6header11HeaderError17InvalidHeaderLine("empty line inside WARC header block");
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7619 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header10WarcHeaderRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(_M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7618);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7620 = new _M0TPC16string10StringView(":", 0, 1);
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8503 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WARC payload exceeds single-record buffer capacity (2 GiB)");
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8504 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8503);
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8505 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF");
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8506 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8505);
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8507 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8508 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8507);
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8509 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
+var _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8510 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8509);
+var _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunkedN6recordS8074 = new _M0TPC16string10StringView(",", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload16parse__hex__sizeN6recordS8091 = new _M0TPC16string10StringView(";", 0, 1);
 var _M0FPB11find__indexN6constrS3839 = 0;
 var _M0FPB11find__indexN6constrS3840 = 0;
-var _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8069 = new _M0TPC15bytes9BytesView($bytes_literal$1, 0, 2);
-var _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8070 = new _M0TPC15bytes9BytesView($bytes_literal$1, 0, 2);
-var _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__bodyN6constrS8113 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok($bytes_literal$0);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__typeN6recordS7737 = new _M0TPC16string10StringView("Content-Type", 0, 12);
-var _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__typeN6recordS8231 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8104 = new _M0TPC15bytes9BytesView($bytes_literal$1, 0, 2);
+var _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8105 = new _M0TPC15bytes9BytesView($bytes_literal$1, 0, 2);
+var _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__bodyN6constrS8148 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok($bytes_literal$0);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__typeN6recordS7762 = new _M0TPC16string10StringView("Content-Type", 0, 12);
+var _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__typeN6recordS8266 = new _M0TPC16string10StringView(";", 0, 1);
 var _M0MPC16string10StringView11trim__startN6recordS1711 = new _M0TPC16string10StringView("\t\n\r ", 0, 4);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7883 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError17InvalidHeaderLine("empty line inside HTTP header block");
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7884 = new _M0DTPB6ResultGRPB5ArrayGUssEERP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7883);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7885 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7886 = new _M0TPC16string10StringView("\t", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7887 = new _M0TPC16string10StringView(":", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7907 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7908 = new _M0TPC16string10StringView("\r", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7866 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
-var _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7867 = new _M0TPC15bytes9BytesView($bytes_literal$3, 0, 2);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS7988 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine("empty request start line");
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS7989 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload11HttpRequestRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS7988);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7990 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7991 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7992 = new _M0TPC16string10StringView("HTTP/", 0, 5);
-var _M0FP39XinOrigin10moon__warc5codec35has__exact__single__content__lengthN6recordS8227 = new _M0TPC16string10StringView("Content-Length", 0, 14);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader9truncatedN6recordS7749 = new _M0TPC16string10StringView("WARC-Truncated", 0, 14);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7585 = new _M0TPC16string10StringView("warcinfo", 0, 8);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7586 = new _M0TPC16string10StringView("response", 0, 8);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7587 = new _M0TPC16string10StringView("resource", 0, 8);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7588 = new _M0TPC16string10StringView("request", 0, 7);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7589 = new _M0TPC16string10StringView("metadata", 0, 8);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7590 = new _M0TPC16string10StringView("revisit", 0, 7);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7591 = new _M0TPC16string10StringView("conversion", 0, 10);
-var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7592 = new _M0TPC16string10StringView("continuation", 0, 12);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__typeN6recordS7716 = new _M0TPC16string10StringView("WARC-Type", 0, 9);
-var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7929 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine("empty response start line");
-var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7930 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7929);
-var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7931 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7932 = new _M0TPC16string10StringView("HTTP/", 0, 5);
-var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7933 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8246 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8247 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8248 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8249 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8250 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8251 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8252 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8253 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8254 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
-var _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8151 = { _0: "WARC-Type", _1: "request" };
-var _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8152 = { _0: "Content-Type", _1: "application/http; msgtype=request" };
-var _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8197 = { _0: "WARC-Type", _1: "metadata" };
-var _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8198 = { _0: "Content-Type", _1: "application/warc-fields" };
-var _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8208 = { _0: "WARC-Type", _1: "revisit" };
-var _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8209 = { _0: "Content-Type", _1: "application/http; msgtype=response" };
-var _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8162 = { _0: "WARC-Type", _1: "response" };
-var _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8163 = { _0: "Content-Type", _1: "application/http; msgtype=response" };
-var _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8134 = { _0: "WARC-Type", _1: "warcinfo" };
-var _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8135 = { _0: "Content-Type", _1: "application/warc-fields" };
-var _M0FP39XinOrigin10moon__warc5codec23build__resource_2einnerN5tupleS8181 = { _0: "WARC-Type", _1: "resource" };
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13205 = "sample-crawl-2026.warc";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13206 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13207 = "<urn:uuid:00000000-0000-4000-8000-000000000002>";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13208 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13209 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13210 = "https://example.org/index.html";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13211 = "2026-11-25T12:00:01Z";
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13212 = $bytes_literal$4;
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN13resp__payloadS13213 = $bytes_literal$5;
-var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13214 = $bytes_literal$6;
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7914 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError17InvalidHeaderLine("empty line inside HTTP header block");
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7915 = new _M0DTPB6ResultGRPB5ArrayGUssEERP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7914);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7916 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7917 = new _M0TPC16string10StringView("\t", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7918 = new _M0TPC16string10StringView(":", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7938 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7939 = new _M0TPC16string10StringView("\r", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7897 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
+var _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7898 = new _M0TPC15bytes9BytesView($bytes_literal$3, 0, 2);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS8021 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine("empty request start line");
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS8022 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload11HttpRequestRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS8021);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8023 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8024 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8025 = new _M0TPC16string10StringView("HTTP/", 0, 5);
+var _M0FP39XinOrigin10moon__warc5codec35has__exact__single__content__lengthN6recordS8262 = new _M0TPC16string10StringView("Content-Length", 0, 14);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader9truncatedN6recordS7779 = new _M0TPC16string10StringView("WARC-Truncated", 0, 14);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7602 = new _M0TPC16string10StringView("warcinfo", 0, 8);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7603 = new _M0TPC16string10StringView("response", 0, 8);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7604 = new _M0TPC16string10StringView("resource", 0, 8);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7605 = new _M0TPC16string10StringView("request", 0, 7);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7606 = new _M0TPC16string10StringView("metadata", 0, 8);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7607 = new _M0TPC16string10StringView("revisit", 0, 7);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7608 = new _M0TPC16string10StringView("conversion", 0, 10);
+var _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7609 = new _M0TPC16string10StringView("continuation", 0, 12);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__typeN6recordS7733 = new _M0TPC16string10StringView("WARC-Type", 0, 9);
+var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7960 = new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine("empty response start line");
+var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7961 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7960);
+var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7962 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7963 = new _M0TPC16string10StringView("HTTP/", 0, 5);
+var _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7964 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8281 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8282 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6constrS8283 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8284 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8285 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8286 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8287 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8288 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8289 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8290 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
+var _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8186 = { _0: "WARC-Type", _1: "request" };
+var _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8187 = { _0: "Content-Type", _1: "application/http; msgtype=request" };
+var _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8232 = { _0: "WARC-Type", _1: "metadata" };
+var _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8233 = { _0: "Content-Type", _1: "application/warc-fields" };
+var _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8243 = { _0: "WARC-Type", _1: "revisit" };
+var _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8244 = { _0: "Content-Type", _1: "application/http; msgtype=response" };
+var _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8197 = { _0: "WARC-Type", _1: "response" };
+var _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8198 = { _0: "Content-Type", _1: "application/http; msgtype=response" };
+var _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8169 = { _0: "WARC-Type", _1: "warcinfo" };
+var _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8170 = { _0: "Content-Type", _1: "application/warc-fields" };
+var _M0FP39XinOrigin10moon__warc5codec23build__resource_2einnerN5tupleS8216 = { _0: "WARC-Type", _1: "resource" };
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13326 = "sample-crawl-2026.warc";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13327 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13328 = "<urn:uuid:00000000-0000-4000-8000-000000000002>";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13329 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13330 = "<urn:uuid:00000000-0000-4000-8000-000000000003>";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13331 = "https://example.org/index.html";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13332 = "2026-11-25T12:00:01Z";
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13333 = $bytes_literal$4;
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN13resp__payloadS13334 = $bytes_literal$5;
+var _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13335 = $bytes_literal$6;
 var _M0FP39XinOrigin10moon__warc4gzip16fixed__lit__lens = _M0FP39XinOrigin10moon__warc4gzip23build__fixed__lit__lens();
 var _M0FP39XinOrigin10moon__warc4gzip16fixed__dist__rev = _M0FP39XinOrigin10moon__warc4gzip23build__fixed__dist__rev();
 var _M0FP39XinOrigin10moon__warc4gzip15fixed__lit__rev = _M0FP39XinOrigin10moon__warc4gzip22build__fixed__lit__rev();
@@ -2527,92 +2530,94 @@ var _M0FP39XinOrigin10moon__warc4gzip13dist__hi__lut = _M0FP39XinOrigin10moon__w
 var _M0FP39XinOrigin10moon__warc4gzip13dist__lo__lut = _M0FP39XinOrigin10moon__warc4gzip20build__dist__lo__lut();
 var _M0FP39XinOrigin10moon__warc4gzip12crc32__table = _M0FP39XinOrigin10moon__warc4gzip18make__crc32__table();
 var _M0FP39XinOrigin10moon__warc4gzip22inflate__scratch__slot = new _M0TP39XinOrigin10moon__warc4gzip18InflateScratchSlot(false, _M0MP39XinOrigin10moon__warc4gzip14InflateScratch3new());
-var _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6901 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF reading RFC 1952 u32 trailer");
-var _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6902 = new _M0DTPB6ResultGjRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6901);
+var _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6916 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF reading RFC 1952 u32 trailer");
+var _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6917 = new _M0DTPB6ResultGjRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6916);
 var _M0FP39XinOrigin10moon__warc4gzip13fixed__tables = _M0FP39XinOrigin10moon__warc4gzip20build__fixed__tables();
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6499 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("truncated DEFLATE stored block");
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6500 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6499);
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6501 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6502 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6501);
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6428 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF inside DEFLATE bitstream");
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6429 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6428);
-var _M0MP39XinOrigin10moon__warc4gzip9BitReader10read__bitsN6constrS6437 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(0);
-var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6515 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("cannot decode symbol from empty Huffman tree");
-var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6516 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6515);
-var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6517 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code in DEFLATE stream");
-var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6518 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6517);
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6543 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid dynamic Huffman symbol counts");
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6544 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6543);
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6545 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("code length repeat 16 at index 0");
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6546 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6545);
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6547 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("dynamic Huffman code lengths overflow table");
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6548 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6547);
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6549 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("missing end-of-block symbol 256");
-var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6550 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6549);
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6619 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6620 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6619);
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6621 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6622 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6621);
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6623 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6624 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6623);
-var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6662 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("stored block LEN/NLEN mismatch");
-var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6663 = new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6662);
-var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6664 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("reserved DEFLATE block type 3");
-var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6665 = new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6664);
-var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7295 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("reserved gzip header flags set");
-var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7296 = new _M0DTP39XinOrigin10moon__warc4gzip10MemberStep6Failed(_M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7295);
-var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7297 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError16ChecksumMismatch("gzip header FHCRC16 mismatch");
-var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7298 = new _M0DTP39XinOrigin10moon__warc4gzip10MemberStep6Failed(_M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7297);
-var _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einnerN6constrS7355 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(0n);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__dateN6recordS7723 = new _M0TPC16string10StringView("WARC-Date", 0, 9);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uriN6recordS7735 = new _M0TPC16string10StringView("WARC-Target-URI", 0, 15);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digestN6recordS7741 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digestN6recordS7739 = new _M0TPC16string10StringView("WARC-Block-Digest", 0, 17);
-var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8028 = new _M0TPC16string10StringView("content-type", 0, 12);
-var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8029 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0FP39XinOrigin10moon__warc4cdxj19strip__mime__paramsN6recordS8903 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8823 = new _M0TPC16string10StringView("&", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8824 = new _M0TPC16string10StringView("=", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8825 = new _M0TPC16string10StringView("&", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8690 = new _M0DTP39XinOrigin10moon__warc4surt9SurtError11InvalidPort("empty port");
-var _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8691 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4surt9SurtErrorE3Err(_M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8690);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8707 = new _M0TPC16string10StringView("://", 0, 3);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8708 = new _M0TPC16string10StringView("?", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8709 = new _M0TPC16string10StringView("#", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8710 = new _M0TPC16string10StringView("]", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8711 = new _M0TPC16string10StringView(":", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8712 = new _M0TPC16string10StringView("@", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt8is__ipv4N6recordS8775 = new _M0TPC16string10StringView(".", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8810 = new _M0TPC16string10StringView(".", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8811 = new _M0TPC16string10StringView("[", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8812 = new _M0TPC16string10StringView(".", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8813 = new _M0TPC16string10StringView(",", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8791 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8792 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8793 = new _M0TPC16string10StringView("/.", 0, 2);
-var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8794 = new _M0TPC16string10StringView("/..", 0, 3);
-var _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8955 = "warc/revisit";
-var _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8956 = "warc/revisit";
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6514 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("truncated DEFLATE stored block");
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6515 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6514);
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6516 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6517 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6516);
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6443 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13UnexpectedEof("unexpected EOF inside DEFLATE bitstream");
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6444 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6443);
+var _M0MP39XinOrigin10moon__warc4gzip9BitReader10read__bitsN6constrS6452 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(0);
+var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6530 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("cannot decode symbol from empty Huffman tree");
+var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6531 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6530);
+var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6532 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid Huffman code in DEFLATE stream");
+var _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6533 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6532);
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6558 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid dynamic Huffman symbol counts");
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6559 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6558);
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6560 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("code length repeat 16 at index 0");
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6561 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6560);
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6562 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("dynamic Huffman code lengths overflow table");
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6563 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6562);
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6564 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("missing end-of-block symbol 256");
+var _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6565 = new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6564);
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6634 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6635 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6634);
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6636 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6637 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6636);
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6638 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6639 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6638);
+var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6677 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("stored block LEN/NLEN mismatch");
+var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6678 = new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6677);
+var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6679 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("reserved DEFLATE block type 3");
+var _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6680 = new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6679);
+var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7310 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("reserved gzip header flags set");
+var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7311 = new _M0DTP39XinOrigin10moon__warc4gzip10MemberStep6Failed(_M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7310);
+var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7312 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError16ChecksumMismatch("gzip header FHCRC16 mismatch");
+var _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7313 = new _M0DTP39XinOrigin10moon__warc4gzip10MemberStep6Failed(_M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7312);
+var _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einnerN6constrS7370 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(0n);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__dateN6recordS7740 = new _M0TPC16string10StringView("WARC-Date", 0, 9);
+var _M0FP39XinOrigin10moon__warc6header22strip__angle__bracketsN6recordS7742 = new _M0TPC16string10StringView("<", 0, 1);
+var _M0FP39XinOrigin10moon__warc6header22strip__angle__bracketsN6recordS7743 = new _M0TPC16string10StringView(">", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uriN6recordS7757 = new _M0TPC16string10StringView("WARC-Target-URI", 0, 15);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digestN6recordS7766 = new _M0TPC16string10StringView("WARC-Payload-Digest", 0, 19);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digestN6recordS7764 = new _M0TPC16string10StringView("WARC-Block-Digest", 0, 17);
+var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8061 = new _M0TPC16string10StringView("content-type", 0, 12);
+var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8062 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0FP39XinOrigin10moon__warc4cdxj19strip__mime__paramsN6recordS8939 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8859 = new _M0TPC16string10StringView("&", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8860 = new _M0TPC16string10StringView("=", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8861 = new _M0TPC16string10StringView("&", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8726 = new _M0DTP39XinOrigin10moon__warc4surt9SurtError11InvalidPort("empty port");
+var _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8727 = new _M0DTPB6ResultGiRP39XinOrigin10moon__warc4surt9SurtErrorE3Err(_M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8726);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8743 = new _M0TPC16string10StringView("://", 0, 3);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8744 = new _M0TPC16string10StringView("?", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8745 = new _M0TPC16string10StringView("#", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8746 = new _M0TPC16string10StringView("]", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8747 = new _M0TPC16string10StringView(":", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8748 = new _M0TPC16string10StringView("@", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt8is__ipv4N6recordS8811 = new _M0TPC16string10StringView(".", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8846 = new _M0TPC16string10StringView(".", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8847 = new _M0TPC16string10StringView("[", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8848 = new _M0TPC16string10StringView(".", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8849 = new _M0TPC16string10StringView(",", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8827 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8828 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8829 = new _M0TPC16string10StringView("/.", 0, 2);
+var _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8830 = new _M0TPC16string10StringView("/..", 0, 3);
+var _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8991 = "warc/revisit";
+var _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8992 = "warc/revisit";
 var _M0FPB4seed = _M0FPB12random__seed();
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12109 = new _M0TPC16string10StringView("&amp;", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12110 = 38;
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12111 = new _M0TPC16string10StringView("&lt;", 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12112 = 60;
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12113 = new _M0TPC16string10StringView("&gt;", 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12114 = 62;
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12115 = new _M0TPC16string10StringView("&quot;", 0, 6);
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12116 = 34;
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12117 = new _M0TPC16string10StringView("&#39;", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12118 = 39;
-var _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12092 = new _M0TPC16string10StringView(".cdx", 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12093 = new _M0TPC16string10StringView(".cdxj", 0, 5);
-var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10105 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry name must not be empty");
-var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10106 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10105);
-var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10107 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10108 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10109 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10132 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry name exceeds 65535 bytes");
-var _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10133 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10132);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12142 = new _M0TPC16string10StringView("&amp;", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12143 = 38;
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12144 = new _M0TPC16string10StringView("&lt;", 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12145 = 60;
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12146 = new _M0TPC16string10StringView("&gt;", 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12147 = 62;
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12148 = new _M0TPC16string10StringView("&quot;", 0, 6);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12149 = 34;
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12150 = new _M0TPC16string10StringView("&#39;", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12151 = 39;
+var _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12125 = new _M0TPC16string10StringView(".cdx", 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12126 = new _M0TPC16string10StringView(".cdxj", 0, 5);
+var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10138 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry name must not be empty");
+var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10139 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10138);
+var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10140 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10141 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10142 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10165 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry name exceeds 65535 bytes");
+var _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10166 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10165);
 var _M0FPC15debug14print__contentN6recordS5702 = new _M0TPC16string10StringView("\n", 0, 1);
 var _M0FPC15debug15compact__middleN6recordS5584 = new _M0TPC16string10StringView("", 0, 0);
 var _M0FPC15debug15compact__middleN6recordS5585 = new _M0TPC16string10StringView(" ", 0, 1);
@@ -2624,453 +2629,459 @@ var _M0FPC15debug14compact__linesN6recordS5598 = new _M0TPC16string10StringView(
 var _M0FPC15debug14compact__linesN6recordS5599 = new _M0TPC16string10StringView(" ", 0, 1);
 var _M0IPC15float5FloatPB4Show10to__stringN6constrS4541 = 1;
 var _M0FPC15debug19bracket__seq__linesN6recordS5647 = new _M0TPC16string10StringView("", 0, 0);
-var _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex11format__allN6recordS9127 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12212 = "pages/pages.jsonl";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13303 = "https://example.org/index.html";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13304 = "2026-11-25T12:00:01Z";
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6constrS10009 = "sample-corpus.warc";
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6recordS10010 = new _M0TPC16string10StringView("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n", 0, 83);
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10011 = "<p><a href=\"https://moonbitlang.com\" title=\"speed > bloat\">MoonBit</a> compiles clean functional and imperative modules directly to compact WebAssembly, native binaries, and JavaScript &mdash; making deterministic archival data pipelines portable across browsers and servers &#x1F680;.</p><p>ISO 28500 WARC 1.1 captures raw HTTP exchanges together with cryptographic block and payload digests, SURT canonical URLs, and multi-member RFC 1952 Gzip compression for random-access retrieval at petabyte crawl scale.</p><p>Building high-signal pretraining corpora from web archives requires linear-time HTML cleaning, transparent HTTP content-encoding decompression, FineWeb-style heuristic filtering, exact SHA-256 deduplication, and locality-sensitive SimHash and MinHash near-duplicate removal.</p><p>Every fingerprinting step in this library relies strictly on unsigned 64-bit integer arithmetic so that corpus digests and deduplication decisions remain bit-identical across WebAssembly, JavaScript, and native CPU backends.</p>";
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10012 = "<p>MoonBit 是一门面向云计算与边缘计算的现代编程语言，支持直接编译为高效紧凑的 WebAssembly、原生二进制与 JavaScript 目标代码，非常适合构建跨平台的网页归档与数据处理工具链。</p><p>遵循 ISO 28500 标准的 WARC 1.1 网页归档格式完整保留了 HTTP 响应头、内容编码与加密校验摘要，配合多成员 Gzip 压缩布局与 CDXJ 索引即可实现低内存流式解析与精确字节范围定位。</p><p>面向大语言模型训练的语料清洗流程需要去除脚本、样式表与导航栏噪声，自动识别文本语种并结合字符质量指标、SHA-256 精确去重以及 SimHash 与 MinHash 近似去重算法，持续沉淀高价值中文与多语种知识文档。</p>";
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN18low__quality__htmlS10013 = "<html><head><title>Promo 999</title></head><body><p>$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000</p></body></html>";
-var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN16not__found__htmlS10014 = "<html><head><title>404 Not Found</title></head><body><p>The requested archival document could not be located on this origin server. Please verify the URL or browse the index.</p></body></html>";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13321 = "timemachine-2026.warc.gz";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13322 = "https://moonbit-archive.org/index.html";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13323 = "2026-12-04T08:00:00Z";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__old__htmlS13324 = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.0 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__new__htmlS13325 = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.0</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.0. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>";
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN8zh__htmlS13326 = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.0 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>";
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__idN6recordS7721 = new _M0TPC16string10StringView("WARC-Record-ID", 0, 14);
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6255 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid InflateStream destination slice");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6256 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("InflateStream in errored state");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6257 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("reserved DEFLATE block type 3");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6258 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("stored block LEN/NLEN mismatch");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6259 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6260 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6261 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid dynamic Huffman symbol counts");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6262 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("dynamic Huffman code lengths overflow table");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6263 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("code length repeat 16 at index 0");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6264 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("missing end-of-block symbol 256");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6265 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6266 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6267 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
-var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6268 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
-var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6774 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("invalid GzipMemberStream destination slice");
-var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6775 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("GzipMemberStream in errored state");
-var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6776 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("reserved gzip header flags set");
-var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6777 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError16ChecksumMismatch("gzip header FHCRC16 mismatch");
-var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9709 = new _M0DTPB6ResultGzsE2Ok($bytes_literal$0);
-var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9710 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
-var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9711 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
-var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9712 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9742 = new _M0DTPB6ResultGzsE3Err("deflate preset dictionary (FDICT) is not supported");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9743 = new _M0DTPB6ResultGzsE3Err("truncated deflate zlib Adler-32 trailer");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9744 = new _M0DTPB6ResultGzsE3Err("deflate zlib Adler-32 checksum mismatch");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9745 = new _M0DTPB6ResultGzsE3Err("deflate content-encoding exceeds maximum output size");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9746 = new _M0DTPB6ResultGzsE3Err("failed to decompress deflate content-encoding");
-var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9747 = new _M0DTPB6ResultGzsE3Err("failed to decompress deflate content-encoding");
-var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7377 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok($bytes_literal$0);
-var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7378 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("total decompressed gzip output exceeds max_output_bytes");
-var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7379 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7378);
-var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7380 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok($bytes_literal$0);
-var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6recordS9771 = new _M0TPC16string10StringView(",", 0, 1);
-var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9772 = new _M0DTPB6ResultGzsE3Err("content-encoding chain exceeds maximum depth");
-var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9773 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9212 = 34;
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9213 = 62;
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9214 = 60;
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9215 = 38;
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9216 = 39;
-var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9217 = 32;
-var _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9305 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9306 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9835 = { _0: 0, _1: 0 };
-var _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9836 = { _0: 1, _1: 1 };
-var _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratioN6recordS9823 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9900 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("invalid http entity body");
-var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9901 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("exceeds max_chars");
-var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9902 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("low alpha_ratio");
-var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9903 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("high duplicate_line_ratio");
-var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9904 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("low unique_token_ratio");
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13261 = new _M0TPC16string10StringView(".warc.gz", 0, 8);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13262 = new _M0TPC16string10StringView(".warc", 0, 5);
-var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10094 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u64 field");
-var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10095 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10094);
-var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10096 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 64-bit field exceeds Int64 range");
-var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10097 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10096);
-var _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10087 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u32 field");
-var _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10088 = new _M0DTPB6ResultGjRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10087);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10203 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP End of Central Directory (EOCD)");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10204 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10203);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10205 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP archives are not supported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10206 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10205);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10207 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 archives are not supported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10208 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10207);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10209 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD offset out of bounds");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10210 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10209);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10211 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD signature");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10212 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10211);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10213 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD record size");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10214 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10213);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10215 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 Central Directory unsupported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10216 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10215);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10217 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD has ZIP64 sentinel without valid ZIP64 Locator");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10218 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10217);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10219 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP Central Directory out of bounds");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10220 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10219);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10221 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory File Header");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10222 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10221);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10223 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid Central Directory signature");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10224 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10223);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10225 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP entry is not supported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10226 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10225);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10227 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP entry is not supported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10228 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10227);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10229 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory variable fields");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10230 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10229);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10231 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry filename is not valid UTF-8");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10232 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10231);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10233 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("truncated ZIP extra field");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10234 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10233);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10235 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 uncompressed size");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10236 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10235);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10237 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 compressed size");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10238 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10237);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10239 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 local header offset");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10240 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10239);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10241 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 disk start");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10242 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10241);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10243 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 entry is not supported");
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10244 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10243);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6recordS10245 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10246 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP local header is not supported");
+var _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex11format__allN6recordS9160 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12245 = "pages/pages.jsonl";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13424 = "https://example.org/index.html";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13425 = "2026-11-25T12:00:01Z";
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6constrS10042 = "sample-corpus.warc";
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6recordS10043 = new _M0TPC16string10StringView("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n", 0, 83);
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10044 = "<p><a href=\"https://moonbitlang.com\" title=\"speed > bloat\">MoonBit</a> compiles clean functional and imperative modules directly to compact WebAssembly, native binaries, and JavaScript &mdash; making deterministic archival data pipelines portable across browsers and servers &#x1F680;.</p><p>ISO 28500 WARC 1.1 captures raw HTTP exchanges together with cryptographic block and payload digests, SURT canonical URLs, and multi-member RFC 1952 Gzip compression for random-access retrieval at petabyte crawl scale.</p><p>Building high-signal pretraining corpora from web archives requires linear-time HTML cleaning, transparent HTTP content-encoding decompression, FineWeb-style heuristic filtering, exact SHA-256 deduplication, and locality-sensitive SimHash and MinHash near-duplicate removal.</p><p>Every fingerprinting step in this library relies strictly on unsigned 64-bit integer arithmetic so that corpus digests and deduplication decisions remain bit-identical across WebAssembly, JavaScript, and native CPU backends.</p>";
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10045 = "<p>MoonBit 是一门面向云计算与边缘计算的现代编程语言，支持直接编译为高效紧凑的 WebAssembly、原生二进制与 JavaScript 目标代码，非常适合构建跨平台的网页归档与数据处理工具链。</p><p>遵循 ISO 28500 标准的 WARC 1.1 网页归档格式完整保留了 HTTP 响应头、内容编码与加密校验摘要，配合多成员 Gzip 压缩布局与 CDXJ 索引即可实现低内存流式解析与精确字节范围定位。</p><p>面向大语言模型训练的语料清洗流程需要去除脚本、样式表与导航栏噪声，自动识别文本语种并结合字符质量指标、SHA-256 精确去重以及 SimHash 与 MinHash 近似去重算法，持续沉淀高价值中文与多语种知识文档。</p>";
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN18low__quality__htmlS10046 = "<html><head><title>Promo 999</title></head><body><p>$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000</p></body></html>";
+var _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN16not__found__htmlS10047 = "<html><head><title>404 Not Found</title></head><body><p>The requested archival document could not be located on this origin server. Please verify the URL or browse the index.</p></body></html>";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13442 = "timemachine-2026.warc.gz";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13443 = "https://moonbit-archive.org/index.html";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13444 = "2026-12-04T08:00:00Z";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__old__htmlS13445 = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.0 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__new__htmlS13446 = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.0</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.0. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>";
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN8zh__htmlS13447 = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.0 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>";
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__idN6recordS7738 = new _M0TPC16string10StringView("WARC-Record-ID", 0, 14);
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6270 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid InflateStream destination slice");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6271 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("InflateStream in errored state");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6272 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("reserved DEFLATE block type 3");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6273 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("stored block LEN/NLEN mismatch");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6274 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6275 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6276 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("invalid dynamic Huffman symbol counts");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6277 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("dynamic Huffman code lengths overflow table");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6278 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("code length repeat 16 at index 0");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6279 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("missing end-of-block symbol 256");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6280 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6281 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6282 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError20InvalidDeflateStream("DEFLATE match distance exceeds output history");
+var _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6283 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("decompressed stream exceeds max_output_bytes limit");
+var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6789 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("invalid GzipMemberStream destination slice");
+var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6790 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("GzipMemberStream in errored state");
+var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6791 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13InvalidHeader("reserved gzip header flags set");
+var _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6792 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError16ChecksumMismatch("gzip header FHCRC16 mismatch");
+var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9742 = new _M0DTPB6ResultGzsE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9743 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
+var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9744 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
+var _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9745 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9775 = new _M0DTPB6ResultGzsE3Err("deflate preset dictionary (FDICT) is not supported");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9776 = new _M0DTPB6ResultGzsE3Err("truncated deflate zlib Adler-32 trailer");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9777 = new _M0DTPB6ResultGzsE3Err("deflate zlib Adler-32 checksum mismatch");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9778 = new _M0DTPB6ResultGzsE3Err("deflate content-encoding exceeds maximum output size");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9779 = new _M0DTPB6ResultGzsE3Err("failed to decompress deflate content-encoding");
+var _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9780 = new _M0DTPB6ResultGzsE3Err("failed to decompress deflate content-encoding");
+var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7392 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7393 = new _M0DTP39XinOrigin10moon__warc4gzip9GzipError13LimitExceeded("total decompressed gzip output exceeds max_output_bytes");
+var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7394 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7393);
+var _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7395 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6recordS9804 = new _M0TPC16string10StringView(",", 0, 1);
+var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9805 = new _M0DTPB6ResultGzsE3Err("content-encoding chain exceeds maximum depth");
+var _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9806 = new _M0DTPB6ResultGzsE3Err("failed to decompress gzip content-encoding");
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9245 = 34;
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9246 = 62;
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9247 = 60;
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9248 = 38;
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9249 = 39;
+var _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9250 = 32;
+var _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9338 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9339 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9868 = { _0: 0, _1: 0 };
+var _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9869 = { _0: 1, _1: 1 };
+var _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratioN6recordS9856 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9933 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("invalid http entity body");
+var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9934 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("exceeds max_chars");
+var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9935 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("low alpha_ratio");
+var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9936 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("high duplicate_line_ratio");
+var _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9937 = new _M0DTP39XinOrigin10moon__warc6corpus14CorpusDecision17DroppedLowQuality("low unique_token_ratio");
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13382 = new _M0TPC16string10StringView(".warc.gz", 0, 8);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13383 = new _M0TPC16string10StringView(".warc", 0, 5);
+var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10127 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u64 field");
+var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10128 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10127);
+var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10129 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 64-bit field exceeds Int64 range");
+var _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10130 = new _M0DTPB6ResultGlRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10129);
+var _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10120 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("unexpected EOF reading ZIP u32 field");
+var _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10121 = new _M0DTPB6ResultGjRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10120);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10236 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP End of Central Directory (EOCD)");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10237 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10236);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10238 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP archives are not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10239 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10238);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10240 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 archives are not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10241 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10240);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10242 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD offset out of bounds");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10243 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10242);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10244 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD signature");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10245 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10244);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10246 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD record size");
 var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10247 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10246);
-var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11384 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11385 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11386 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10248 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 Central Directory unsupported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10249 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10248);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10250 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD has ZIP64 sentinel without valid ZIP64 Locator");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10251 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10250);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10252 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP Central Directory out of bounds");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10253 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10252);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10254 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory File Header");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10255 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10254);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10256 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid Central Directory signature");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10257 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10256);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10258 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP entry is not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10259 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10258);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10260 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP entry is not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10261 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10260);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10262 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory variable fields");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10263 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10262);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10264 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry filename is not valid UTF-8");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10265 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10264);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10266 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("truncated ZIP extra field");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10267 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10266);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10268 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 uncompressed size");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10269 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10268);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10270 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 compressed size");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10271 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10270);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10272 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 local header offset");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10273 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10272);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10274 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 disk start");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10275 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10274);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10276 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 entry is not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10277 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10276);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6recordS10278 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10279 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP local header is not supported");
+var _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10280 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10279);
+var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11417 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11418 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11419 = new _M0TPC16string10StringView("/", 0, 1);
 var _M0FPC28internal7strconv17parse__scientificN8exp__numS4705 = 0n;
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12263 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid UTF-8");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12264 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12263);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12265 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid UTF-8");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12266 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12265);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12267 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid JSON");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12268 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12267);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12269 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json must be a JSON object");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12270 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12269);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12271 = "datapackage.json";
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12272 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json path must be \"datapackage.json\"");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12273 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12272);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12274 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json SHA-256 mismatch against datapackage.json");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12275 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12274);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12276 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid JSON");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12277 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12276);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12278 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json must be a JSON object");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12279 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12278);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12280 = "data-package";
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12281 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json profile must be \"data-package\"");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12282 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12281);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12283 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing wacz_version");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12284 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12283);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12285 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing non-empty resources");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12286 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12285);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12287 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource entry must be a JSON object");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12288 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12287);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12289 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource missing path");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12290 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12289);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12291 = new _M0TPC16string10StringView("archive/", 0, 8);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12292 = new _M0TPC16string10StringView("indexes/", 0, 8);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12293 = new _M0TPC16string10StringView(".cdx", 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12294 = new _M0TPC16string10StringView(".cdxj", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12295 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12296 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12297 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl is not valid UTF-8");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12298 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12297);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12299 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12300 = "json-pages-1.0";
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12301 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl header missing format=json-pages-1.0");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12302 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12301);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12303 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl must contain header line");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12304 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12303);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12305 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12306 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no archive/ resources");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12307 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12306);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12308 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no valid CDX/CDXJ index resources");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12309 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12308);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12310 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage missing required pages/pages.jsonl resource");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12311 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12310);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12312 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12313 = new _M0TPC16string10StringView("!", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12314 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("malformed CDXJ line in WACZ index");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12296 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid UTF-8");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12297 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12296);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12298 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid UTF-8");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12299 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12298);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12300 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid JSON");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12301 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12300);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12302 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json must be a JSON object");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12303 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12302);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12304 = "datapackage.json";
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12305 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json path must be \"datapackage.json\"");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12306 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12305);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12307 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json SHA-256 mismatch against datapackage.json");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12308 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12307);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12309 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid JSON");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12310 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12309);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12311 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json must be a JSON object");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12312 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12311);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12313 = "data-package";
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12314 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json profile must be \"data-package\"");
 var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12315 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12314);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12316 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("malformed CDXJ line in WACZ index");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12316 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing wacz_version");
 var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12317 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12316);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12318 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("invalid JSON payload in WACZ CDXJ line");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12318 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing non-empty resources");
 var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12319 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12318);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12320 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ JSON payload must be an object");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12320 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource entry must be a JSON object");
 var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12321 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12320);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12322 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing filename");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12322 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource missing path");
 var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12323 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12322);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12324 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing or invalid offset");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12325 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12324);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12326 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing or invalid length");
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12327 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12326);
-var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12328 = new _M0TPC16string10StringView(".gz", 0, 3);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp24load__records__from__anyN6constrS13344 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordEsE3Err("WACZ contains no WARC archives");
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp20build__corpus__bytesN6recordS13409 = new _M0TPC16string10StringView(",", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12324 = new _M0TPC16string10StringView("archive/", 0, 8);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12325 = new _M0TPC16string10StringView("indexes/", 0, 8);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12326 = new _M0TPC16string10StringView(".cdx", 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12327 = new _M0TPC16string10StringView(".cdxj", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12328 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12329 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12330 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl is not valid UTF-8");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12331 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12330);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12332 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12333 = "json-pages-1.0";
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12334 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl header missing format=json-pages-1.0");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12335 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12334);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12336 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl must contain header line");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12337 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12336);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12338 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12339 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no archive/ resources");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12340 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12339);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12341 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no valid CDX/CDXJ index resources");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12342 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12341);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12343 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage missing required pages/pages.jsonl resource");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12344 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12343);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12345 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12346 = new _M0TPC16string10StringView("!", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12347 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("malformed CDXJ line in WACZ index");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12348 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12347);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12349 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("malformed CDXJ line in WACZ index");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12350 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12349);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12351 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("invalid JSON payload in WACZ CDXJ line");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12352 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12351);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12353 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ JSON payload must be an object");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12354 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12353);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12355 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing filename");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12356 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12355);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12357 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing or invalid offset");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12358 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12357);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12359 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing or invalid length");
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12360 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12359);
+var _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12361 = new _M0TPC16string10StringView(".gz", 0, 3);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp24load__records__from__anyN6constrS13465 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordEsE3Err("WACZ contains no WARC archives");
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp20build__corpus__bytesN6recordS13530 = new _M0TPC16string10StringView(",", 0, 1);
 const _bind = [];
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp16remote__sessions = _M0MPB3Map3MapGiRP39XinOrigin10moon__warc8pipeline17WaczRemoteSessionE(new _M0TPB9ArrayViewGUiRP39XinOrigin10moon__warc8pipeline17WaczRemoteSessionEE(_bind, 0, 0), undefined);
 const _bind$2 = [];
 var _M0FP39XinOrigin10moon__warc17__web__build__tmp15remote__indices = _M0MPB3Map3MapGiRP39XinOrigin10moon__warc8pipeline15WaczRemoteIndexE(new _M0TPB9ArrayViewGUiRP39XinOrigin10moon__warc8pipeline15WaczRemoteIndexEE(_bind$2, 0, 0), undefined);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11283 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing ZIP directory plan in AwaitCd phase");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11284 = new _M0DTP39XinOrigin10moon__warc8pipeline10RemoteStep6Failed(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11283);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11285 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing WaczRemoteIndex in Ready phase");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11286 = new _M0DTP39XinOrigin10moon__warc8pipeline10RemoteStep6Failed(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11285);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11257 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("RemoteSessionLimits fields must be non-negative");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11258 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline17WaczRemoteSessionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11257);
-var _M0FP39XinOrigin10moon__warc8pipeline30remote__is__valid__sha256__uriN6recordS11225 = new _M0TPC16string10StringView("sha256:", 0, 7);
-var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9036 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16InvalidJsonBlock("overflowing integer field 'status'");
-var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9037 = new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9036);
-var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9038 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16InvalidJsonBlock("invalid non-negative integer field 'status'");
-var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9039 = new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9038);
-var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9047 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9048 = new _M0TPC16string10StringView(" ", 0, 1);
-var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9049 = new _M0TPC16string10StringView("{", 0, 1);
-var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9050 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16MissingJsonField("url");
-var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9051 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc4cdxj9CdxjEntryRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9050);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11437 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("missing fetched datapackage.json bytes");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11438 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("missing fetched datapackage-digest.json bytes");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11439 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid UTF-8");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11440 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid UTF-8");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11441 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid JSON");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11442 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json must be a JSON object");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11443 = "datapackage.json";
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11444 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json path must be \"datapackage.json\"");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11445 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json SHA-256 mismatch against datapackage.json");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11446 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid JSON");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11447 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json must be a JSON object");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11448 = "data-package";
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11449 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json profile must be \"data-package\"");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11450 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing wacz_version");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11451 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing non-empty resources");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11452 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource entry must be a JSON object");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11453 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource missing path");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11454 = new _M0TPC16string10StringView("archive/", 0, 8);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11455 = new _M0TPC16string10StringView("indexes/", 0, 8);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11456 = new _M0TPC16string10StringView(".cdx", 0, 4);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11457 = new _M0TPC16string10StringView(".cdxj", 0, 5);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11458 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11459 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11460 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl is not valid UTF-8");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11461 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11462 = "json-pages-1.0";
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11463 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl header missing format=json-pages-1.0");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11464 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl must contain header line");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11465 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11466 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no archive/ resources");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11467 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no valid CDX/CDXJ index resources");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11468 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage missing required pages/pages.jsonl resource");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11469 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11470 = new _M0TPC16string10StringView("!", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing filename");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10620 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("remote ZIP tail_start must be non-negative");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10621 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10620);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10622 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("remote ZIP tail window overflows Int64");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10623 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10622);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10624 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP End of Central Directory (EOCD)");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10625 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10624);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10626 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP archives are not supported");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10627 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10626);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10628 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 archives are not supported");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10629 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10628);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10630 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD offset out of bounds");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10631 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10630);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10632 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD record lies before fetched tail window; retry with larger tail_bytes");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10633 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10632);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10634 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD signature");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10635 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10634);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10636 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD record size");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10637 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10636);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10638 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 Central Directory unsupported");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10639 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10638);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10640 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD non-sentinel fields disagree with ZIP64 EOCD");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10641 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10640);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10642 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD locator lies before fetched tail window; retry with larger tail_bytes");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10643 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10642);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10644 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD has ZIP64 sentinel without valid ZIP64 Locator");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10645 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10644);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10646 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP Central Directory out of bounds");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10647 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10646);
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10648 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP archive has empty Central Directory");
-var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10649 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10648);
-var _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS10981 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP local header is not supported");
-var _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS10982 = new _M0DTPB6ResultGUilERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS10981);
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10944 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10945 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10944);
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10946 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10947 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10946);
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10948 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
-var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10949 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10948);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11198 = new _M0TPC16string10StringView("indexes/", 0, 8);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11199 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11200 = new _M0TPC16string10StringView(".cdx", 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11201 = new _M0TPC16string10StringView(".cdxj", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11202 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
-var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11203 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10771 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid remote Central Directory plan");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10772 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10771);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10773 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory File Header");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10774 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10773);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10775 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid Central Directory signature");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10776 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10775);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10777 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP entry is not supported");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10778 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10777);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10779 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP entry is not supported");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10780 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10779);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10781 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory variable fields");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10782 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10781);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10783 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry filename is not valid UTF-8");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10784 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10783);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10785 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("truncated ZIP extra field");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10786 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10785);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10787 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 uncompressed size");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10788 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10787);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10789 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 compressed size");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10790 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10789);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10791 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 local header offset");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10792 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10791);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10793 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 disk start");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10794 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10793);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10795 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 entry is not supported");
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10796 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10795);
-var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6recordS10797 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10956 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP entry has negative size or extra field length");
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10957 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10956);
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10958 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10959 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10958);
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10960 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
-var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10961 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10960);
-var _M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entryN6recordS11206 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11319 = { _0: "datapackage.json", _1: "WACZ datapackage.json manifest" };
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11320 = { _0: "datapackage-digest.json", _1: "WACZ datapackage-digest.json digest" };
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11321 = { _0: "pages/pages.jsonl", _1: "WACZ pages/pages.jsonl page list" };
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN6recordS11322 = new _M0TPC16string10StringView("archive/", 0, 8);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11657 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session is already Ready; use supply_replay_range for replay fetches");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11658 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11657);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11659 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("ZIP Central Directory slice exceeds fetched tail window");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11660 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing ZIP directory plan in AwaitCd");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11661 = new _M0TPC16string10StringView("file:", 0, 5);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11662 = new _M0TPC16string10StringView("lfh:", 0, 4);
-var _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9164 = 9223372036854775807n;
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11773 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session index is not ready yet");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11774 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11773);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11775 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("a replay range request is already in flight; supply or cancel it before starting another");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11776 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11775);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11777 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session CDXJ index is not ready");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11778 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11777);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11779 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ entry does not exist in verified remote WACZ index");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11780 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11779);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11825 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session index is not ready yet");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11826 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11825);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11827 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("a replay range request is already in flight; supply or cancel it before starting another");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11828 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11827);
-var _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6033 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("hex string must have even length");
-var _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6034 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6033);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5972 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("padded Base32 length must be a multiple of 8");
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5973 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5972);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5974 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("too many Base32 padding characters");
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5975 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5974);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5976 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("Base32 input cannot consist only of padding");
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5977 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5976);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5978 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok($bytes_literal$0);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5979 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("invalid Base32 non-padding character count");
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5980 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5979);
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5981 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("non-zero Base32 trailing padding bits");
-var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5982 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5981);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6004 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("padded Base64 length must be a multiple of 4");
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6005 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6004);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6006 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("too many Base64 padding characters");
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6007 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6006);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6008 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("Base64 input cannot consist only of padding");
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6009 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6008);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6010 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok($bytes_literal$0);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6011 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("invalid Base64 non-padding character count");
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6012 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6011);
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6013 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("non-zero Base64 trailing padding bits");
-var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6014 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6013);
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6recordS6049 = new _M0TPC16string10StringView(":", 0, 1);
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6050 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidFormat("digest algorithm and value must be non-empty");
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6051 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6050);
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6052 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidLength("decoded sha1 digest must be 20 bytes");
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6053 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6052);
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6054 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidLength("decoded sha256 digest must be 32 bytes");
-var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6055 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6054);
-var _M0FP39XinOrigin10moon__warc8pipeline36remote__has__gzip__content__encodingN6recordS11233 = new _M0TPC16string10StringView(",", 0, 1);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__numberN6recordS7751 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
-var _M0FP39XinOrigin10moon__warc8pipeline21is__http__media__typeN6recordS11840 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0FP39XinOrigin10moon__warc8pipeline19strip__mime__paramsN6recordS11856 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11863 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("no pending replay range request; call request_replay or request_replay_entry first");
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11864 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline16WaczRemoteReplayRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11863);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6recordS11865 = new _M0TPC16string10StringView(".gz", 0, 3);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11866 = new _M0DTPB6ResultGbRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(true);
-var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11867 = new _M0DTPB6ResultGbRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(true);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13478 = new _M0TPC16string10StringView("text/", 0, 5);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13479 = new _M0TPC16string10StringView("+json", 0, 5);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13480 = new _M0TPC16string10StringView("+xml", 0, 4);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp24normalize__mime__essenceN6recordS13467 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13265 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13266 = new _M0TPC16string10StringView("\\", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13290 = new _M0TPC16string10StringView(".warc.gz", 0, 8);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13291 = new _M0TPC16string10StringView(".warc", 0, 5);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13292 = new _M0TPC16string10StringView(".wacz", 0, 5);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13293 = new _M0TPC16string10StringView(".gz", 0, 3);
-var _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12798 = new _M0TPC16string10StringView("<", 0, 1);
-var _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12799 = new _M0TPC16string10StringView(">", 0, 1);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__lengthN6recordS7758 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__idN6recordS7756 = new _M0TPC16string10StringView("WARC-Segment-Origin-ID", 0, 22);
-var _M0FP39XinOrigin10moon__warc8validate21is__http__media__typeN6recordS12813 = new _M0TPC16string10StringView(";", 0, 1);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__toN6recordS7745 = new _M0TPC16string10StringView("WARC-Concurrent-To", 0, 18);
-var _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6constrS12843 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok($bytes_literal$0);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader7profileN6recordS7747 = new _M0TPC16string10StringView("WARC-Profile", 0, 12);
-var _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__toN6recordS7743 = new _M0TPC16string10StringView("WARC-Refers-To", 0, 14);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12884 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12885 = 1;
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12886 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12887 = 1;
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12888 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12889 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12890 = 1;
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12891 = 1;
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12892 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12893 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12894 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
-var _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12570 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
-var _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12571 = new _M0TPC15bytes9BytesView($bytes_literal$3, 0, 2);
-var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12671 = new _M0TPC16string10StringView("text/", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12672 = new _M0TPC16string10StringView("+json", 0, 5);
-var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12673 = new _M0TPC16string10StringView("+xml", 0, 4);
-var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8locationN6recordS8039 = new _M0TPC16string10StringView("location", 0, 8);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13745 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13746 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13747 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13748 = new _M0TPC16string10StringView("http://", 0, 7);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13749 = new _M0TPC16string10StringView("https://", 0, 8);
-var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13750 = new _M0TPC16string10StringView("ftp://", 0, 6);
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8434 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8435 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8434);
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8322 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WarcReader internal buffer exceeds 2 GiB capacity");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8323 = _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8322;
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8371 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WARC payload exceeds single-record buffer capacity (2 GiB)");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8372 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8373 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8374 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8375 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8376 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6recordS8606 = new _M0TPC15bytes9BytesView($bytes_literal$0, 0, 0);
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8607 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC compressed stream byte offset exceeds Int64 range");
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8608 = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8607;
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8609 = new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8607);
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8667 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("unconsumed buffered records remaining at end of .warc.gz");
-var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8668 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8667);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11316 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing ZIP directory plan in AwaitCd phase");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11317 = new _M0DTP39XinOrigin10moon__warc8pipeline10RemoteStep6Failed(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11316);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11318 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing WaczRemoteIndex in Ready phase");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11319 = new _M0DTP39XinOrigin10moon__warc8pipeline10RemoteStep6Failed(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11318);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11290 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("RemoteSessionLimits fields must be non-negative");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11291 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline17WaczRemoteSessionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11290);
+var _M0FP39XinOrigin10moon__warc8pipeline30remote__is__valid__sha256__uriN6recordS11258 = new _M0TPC16string10StringView("sha256:", 0, 7);
+var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9069 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16InvalidJsonBlock("overflowing integer field 'status'");
+var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9070 = new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9069);
+var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9071 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16InvalidJsonBlock("invalid non-negative integer field 'status'");
+var _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9072 = new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9071);
+var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9080 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9081 = new _M0TPC16string10StringView(" ", 0, 1);
+var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9082 = new _M0TPC16string10StringView("{", 0, 1);
+var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9083 = new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError16MissingJsonField("url");
+var _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9084 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc4cdxj9CdxjEntryRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(_M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9083);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11470 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("missing fetched datapackage.json bytes");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("missing fetched datapackage-digest.json bytes");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11472 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid UTF-8");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11473 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid UTF-8");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11474 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json is not valid JSON");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11475 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json must be a JSON object");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11476 = "datapackage.json";
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11477 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json path must be \"datapackage.json\"");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11478 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage-digest.json SHA-256 mismatch against datapackage.json");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11479 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json is not valid JSON");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11480 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json must be a JSON object");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11481 = "data-package";
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11482 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json profile must be \"data-package\"");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11483 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing wacz_version");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11484 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage.json missing non-empty resources");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11485 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource entry must be a JSON object");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11486 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("datapackage resource missing path");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11487 = new _M0TPC16string10StringView("archive/", 0, 8);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11488 = new _M0TPC16string10StringView("indexes/", 0, 8);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11489 = new _M0TPC16string10StringView(".cdx", 0, 4);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11490 = new _M0TPC16string10StringView(".cdxj", 0, 5);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11491 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11492 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11493 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl is not valid UTF-8");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11494 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11495 = "json-pages-1.0";
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11496 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl header missing format=json-pages-1.0");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11497 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("pages/pages.jsonl must contain header line");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11498 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11499 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no archive/ resources");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11500 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage has no valid CDX/CDXJ index resources");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11501 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ datapackage missing required pages/pages.jsonl resource");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11502 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11503 = new _M0TPC16string10StringView("!", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11504 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ line missing filename");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10653 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("remote ZIP tail_start must be non-negative");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10654 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10653);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10655 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("remote ZIP tail window overflows Int64");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10656 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10655);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10657 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP End of Central Directory (EOCD)");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10658 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10657);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10659 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP archives are not supported");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10660 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10659);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10661 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 archives are not supported");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10662 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10661);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10663 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD offset out of bounds");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10664 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10663);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10665 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD record lies before fetched tail window; retry with larger tail_bytes");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10666 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10665);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10667 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD signature");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10668 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10667);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10669 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid ZIP64 EOCD record size");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10670 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10669);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10671 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 Central Directory unsupported");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10672 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10671);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10673 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD non-sentinel fields disagree with ZIP64 EOCD");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10674 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10673);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10675 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP64 EOCD locator lies before fetched tail window; retry with larger tail_bytes");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10676 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10675);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10677 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("EOCD has ZIP64 sentinel without valid ZIP64 Locator");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10678 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10677);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10679 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP Central Directory out of bounds");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10680 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10679);
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10681 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP archive has empty Central Directory");
+var _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10682 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10681);
+var _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS11014 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP local header is not supported");
+var _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS11015 = new _M0DTPB6ResultGUilERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS11014);
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10977 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10978 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10977);
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10979 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10980 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10979);
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10981 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
+var _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10982 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10981);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11231 = new _M0TPC16string10StringView("indexes/", 0, 8);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11232 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11233 = new _M0TPC16string10StringView(".cdx", 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11234 = new _M0TPC16string10StringView(".cdxj", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11235 = new _M0TPC16string10StringView(".cdx.gz", 0, 7);
+var _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11236 = new _M0TPC16string10StringView(".cdxj.gz", 0, 8);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10804 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid remote Central Directory plan");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10805 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10804);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10806 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory File Header");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10807 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10806);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10808 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("invalid Central Directory signature");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10809 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10808);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10810 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("encrypted ZIP entry is not supported");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10811 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10810);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10812 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP entry is not supported");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10813 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10812);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10814 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("truncated Central Directory variable fields");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10815 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10814);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10816 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath("ZIP entry filename is not valid UTF-8");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10817 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10816);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10818 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("truncated ZIP extra field");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10819 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10818);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10820 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 uncompressed size");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10821 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10820);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10822 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 compressed size");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10823 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10822);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10824 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 local header offset");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10825 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10824);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10826 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("missing ZIP64 disk start");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10827 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10826);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10828 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("multi-disk ZIP64 entry is not supported");
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10829 = new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10828);
+var _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6recordS10830 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10989 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive("ZIP entry has negative size or extra field length");
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10990 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10989);
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10991 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10992 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10991);
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10993 = new _M0DTP39XinOrigin10moon__warc3zip8ZipError14TruncatedEntry("ZIP entry data exceeds Central Directory boundary");
+var _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10994 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10993);
+var _M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entryN6recordS11239 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11352 = { _0: "datapackage.json", _1: "WACZ datapackage.json manifest" };
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11353 = { _0: "datapackage-digest.json", _1: "WACZ datapackage-digest.json digest" };
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11354 = { _0: "pages/pages.jsonl", _1: "WACZ pages/pages.jsonl page list" };
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN6recordS11355 = new _M0TPC16string10StringView("archive/", 0, 8);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11690 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session is already Ready; use supply_replay_range for replay fetches");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11691 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11690);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11692 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("ZIP Central Directory slice exceeds fetched tail window");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11693 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("internal error: missing ZIP directory plan in AwaitCd");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11694 = new _M0TPC16string10StringView("file:", 0, 5);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11695 = new _M0TPC16string10StringView("lfh:", 0, 4);
+var _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9197 = 9223372036854775807n;
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11806 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session index is not ready yet");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11807 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11806);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11808 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("a replay range request is already in flight; supply or cancel it before starting another");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11809 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11808);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11810 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session CDXJ index is not ready");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11811 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11810);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11812 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("CDXJ entry does not exist in verified remote WACZ index");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11813 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11812);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11858 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("WACZ remote session index is not ready yet");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11859 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11858);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11860 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("a replay range request is already in flight; supply or cancel it before starting another");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11861 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11860);
+var _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6045 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("hex string must have even length");
+var _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6046 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6045);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5984 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("padded Base32 length must be a multiple of 8");
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5985 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5984);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5986 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("too many Base32 padding characters");
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5987 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5986);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5988 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("Base32 input cannot consist only of padding");
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5989 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5988);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5990 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5991 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("invalid Base32 non-padding character count");
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5992 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5991);
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5993 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("non-zero Base32 trailing padding bits");
+var _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5994 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5993);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6016 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("padded Base64 length must be a multiple of 4");
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6017 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6016);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6018 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("too many Base64 padding characters");
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6019 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6018);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6020 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("Base64 input cannot consist only of padding");
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6021 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6020);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6022 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok($bytes_literal$0);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6023 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("invalid Base64 non-padding character count");
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6024 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6023);
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6025 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError15InvalidEncoding("non-zero Base64 trailing padding bits");
+var _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6026 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6025);
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6recordS6061 = new _M0TPC16string10StringView(":", 0, 1);
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6062 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidFormat("digest algorithm and value must be non-empty");
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6063 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6062);
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6064 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidLength("decoded sha1 digest must be 20 bytes");
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6065 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6064);
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6066 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidLength("decoded sha256 digest must be 32 bytes");
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6067 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6066);
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6068 = new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidFormat("invalid digest value encoding characters");
+var _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6069 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(_M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6068);
+var _M0FP39XinOrigin10moon__warc8pipeline36remote__has__gzip__content__encodingN6recordS11266 = new _M0TPC16string10StringView(",", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__numberN6recordS7781 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
+var _M0FP39XinOrigin10moon__warc8pipeline21is__http__media__typeN6recordS11873 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0FP39XinOrigin10moon__warc8pipeline19strip__mime__paramsN6recordS11889 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11896 = new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError("no pending replay range request; call request_replay or request_replay_entry first");
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11897 = new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline16WaczRemoteReplayRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11896);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6recordS11898 = new _M0TPC16string10StringView(".gz", 0, 3);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11899 = new _M0DTPB6ResultGbRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(true);
+var _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11900 = new _M0DTPB6ResultGbRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(true);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13599 = new _M0TPC16string10StringView("text/", 0, 5);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13600 = new _M0TPC16string10StringView("+json", 0, 5);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13601 = new _M0TPC16string10StringView("+xml", 0, 4);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp24normalize__mime__essenceN6recordS13588 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13386 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13387 = new _M0TPC16string10StringView("\\", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13411 = new _M0TPC16string10StringView(".warc.gz", 0, 8);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13412 = new _M0TPC16string10StringView(".warc", 0, 5);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13413 = new _M0TPC16string10StringView(".wacz", 0, 5);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13414 = new _M0TPC16string10StringView(".gz", 0, 3);
+var _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12824 = new _M0TPC16string10StringView("<", 0, 1);
+var _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12825 = new _M0TPC16string10StringView(">", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__lengthN6recordS7788 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__idN6recordS7786 = new _M0TPC16string10StringView("WARC-Segment-Origin-ID", 0, 22);
+var _M0FP39XinOrigin10moon__warc8validate21is__http__media__typeN6recordS12839 = new _M0TPC16string10StringView(";", 0, 1);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__toN6recordS7775 = new _M0TPC16string10StringView("WARC-Concurrent-To", 0, 18);
+var _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6recordS12914 = new _M0TPC15bytes9BytesView($bytes_literal$0, 0, 0);
+var _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6constrS12915 = new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok($bytes_literal$0);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader7profileN6recordS7777 = new _M0TPC16string10StringView("WARC-Profile", 0, 12);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__toN6recordS7768 = new _M0TPC16string10StringView("WARC-Refers-To", 0, 14);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12953 = new _M0TPC16string10StringView("WARC-Segment-Origin-ID", 0, 22);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12954 = new _M0TPC16string10StringView("WARC-Segment-Number", 0, 19);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12955 = 1;
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12956 = 1;
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12957 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12958 = 1;
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12959 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12960 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12961 = 1;
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12962 = 1;
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12963 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12964 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12965 = new _M0TPC16string10StringView("WARC-Segment-Total-Length", 0, 25);
+var _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12603 = new _M0TPC15bytes9BytesView($bytes_literal$2, 0, 4);
+var _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12604 = new _M0TPC15bytes9BytesView($bytes_literal$3, 0, 2);
+var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12708 = new _M0TPC16string10StringView("text/", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12709 = new _M0TPC16string10StringView("+json", 0, 5);
+var _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12710 = new _M0TPC16string10StringView("+xml", 0, 4);
+var _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8locationN6recordS8072 = new _M0TPC16string10StringView("location", 0, 8);
+var _M0MP39XinOrigin10moon__warc6header10WarcHeader23refers__to__target__uriN6recordS7770 = new _M0TPC16string10StringView("WARC-Refers-To-Target-URI", 0, 25);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13866 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13867 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13868 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13869 = new _M0TPC16string10StringView("http://", 0, 7);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13870 = new _M0TPC16string10StringView("https://", 0, 8);
+var _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13871 = new _M0TPC16string10StringView("ftp://", 0, 6);
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8470 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8471 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8470);
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8358 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WarcReader internal buffer exceeds 2 GiB capacity");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8359 = _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8358;
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8407 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded("WARC payload exceeds single-record buffer capacity (2 GiB)");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8408 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8409 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8410 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8411 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC record length exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8412 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC stream byte offset exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6recordS8642 = new _M0TPC15bytes9BytesView($bytes_literal$0, 0, 0);
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8643 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError20InvalidContentLength("WARC compressed stream byte offset exceeds Int64 range");
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8644 = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8643;
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8645 = new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN3errS8643);
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8703 = new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof("unconsumed buffered records remaining at end of .warc.gz");
+var _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8704 = new _M0DTPB6ResultGuRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8703);
 function _M0MPC16string10StringView12unsafe__view(self, start, end) {
   return new _M0TPC16string10StringView(self.str, self.start + start | 0, self.start + end | 0);
 }
@@ -16276,114 +16287,114 @@ function _M0IPC13int3IntPC15debug5Debug8to__repr(self) {
 function _M0IPC16string6StringPC15debug5Debug8to__repr(self) {
   return new _M0DTPC15debug4Repr9StringLit(self);
 }
-function _M0IP39XinOrigin10moon__warc6digest10WarcDigestPB2Eq5equal(_x_200, _x_201) {
-  switch (_x_200.$tag) {
+function _M0IP39XinOrigin10moon__warc6digest10WarcDigestPB2Eq5equal(_x_208, _x_209) {
+  switch (_x_208.$tag) {
     case 0: {
-      const _Sha1 = _x_200;
-      const _$42$x0_202 = _Sha1._0;
-      if (_x_201.$tag === 0) {
-        const _Sha1$2 = _x_201;
-        const _$42$y0_203 = _Sha1$2._0;
-        return $bytes_equal(_$42$x0_202, _$42$y0_203);
+      const _Sha1 = _x_208;
+      const _$42$x0_210 = _Sha1._0;
+      if (_x_209.$tag === 0) {
+        const _Sha1$2 = _x_209;
+        const _$42$y0_211 = _Sha1$2._0;
+        return $bytes_equal(_$42$x0_210, _$42$y0_211);
       } else {
         return false;
       }
     }
     case 1: {
-      const _Sha256 = _x_200;
-      const _$42$x0_204 = _Sha256._0;
-      if (_x_201.$tag === 1) {
-        const _Sha256$2 = _x_201;
-        const _$42$y0_205 = _Sha256$2._0;
-        return $bytes_equal(_$42$x0_204, _$42$y0_205);
+      const _Sha256 = _x_208;
+      const _$42$x0_212 = _Sha256._0;
+      if (_x_209.$tag === 1) {
+        const _Sha256$2 = _x_209;
+        const _$42$y0_213 = _Sha256$2._0;
+        return $bytes_equal(_$42$x0_212, _$42$y0_213);
       } else {
         return false;
       }
     }
     default: {
-      const _Other = _x_200;
-      const _$42$x0_206 = _Other._0;
-      const _$42$x1_207 = _Other._1;
-      if (_x_201.$tag === 2) {
-        const _Other$2 = _x_201;
-        const _$42$y0_208 = _Other$2._0;
-        const _$42$y1_209 = _Other$2._1;
-        return _$42$x0_206 === _$42$y0_208 && _$42$x1_207 === _$42$y1_209;
+      const _Other = _x_208;
+      const _$42$x0_214 = _Other._0;
+      const _$42$x1_215 = _Other._1;
+      if (_x_209.$tag === 2) {
+        const _Other$2 = _x_209;
+        const _$42$y0_216 = _Other$2._0;
+        const _$42$y1_217 = _Other$2._1;
+        return _$42$x0_214 === _$42$y0_216 && _$42$x1_215 === _$42$y1_217;
       } else {
         return false;
       }
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc6digest11DigestErrorPB2Eq5equal(_x_170, _x_171) {
-  switch (_x_170.$tag) {
+function _M0IP39XinOrigin10moon__warc6digest11DigestErrorPB2Eq5equal(_x_178, _x_179) {
+  switch (_x_178.$tag) {
     case 0: {
-      const _InvalidAlgorithm = _x_170;
-      const _$42$x0_172 = _InvalidAlgorithm._0;
-      if (_x_171.$tag === 0) {
-        const _InvalidAlgorithm$2 = _x_171;
-        const _$42$y0_173 = _InvalidAlgorithm$2._0;
-        return _$42$x0_172 === _$42$y0_173;
+      const _InvalidAlgorithm = _x_178;
+      const _$42$x0_180 = _InvalidAlgorithm._0;
+      if (_x_179.$tag === 0) {
+        const _InvalidAlgorithm$2 = _x_179;
+        const _$42$y0_181 = _InvalidAlgorithm$2._0;
+        return _$42$x0_180 === _$42$y0_181;
       } else {
         return false;
       }
     }
     case 1: {
-      const _InvalidEncoding = _x_170;
-      const _$42$x0_174 = _InvalidEncoding._0;
-      if (_x_171.$tag === 1) {
-        const _InvalidEncoding$2 = _x_171;
-        const _$42$y0_175 = _InvalidEncoding$2._0;
-        return _$42$x0_174 === _$42$y0_175;
+      const _InvalidEncoding = _x_178;
+      const _$42$x0_182 = _InvalidEncoding._0;
+      if (_x_179.$tag === 1) {
+        const _InvalidEncoding$2 = _x_179;
+        const _$42$y0_183 = _InvalidEncoding$2._0;
+        return _$42$x0_182 === _$42$y0_183;
       } else {
         return false;
       }
     }
     case 2: {
-      const _InvalidFormat = _x_170;
-      const _$42$x0_176 = _InvalidFormat._0;
-      if (_x_171.$tag === 2) {
-        const _InvalidFormat$2 = _x_171;
-        const _$42$y0_177 = _InvalidFormat$2._0;
-        return _$42$x0_176 === _$42$y0_177;
+      const _InvalidFormat = _x_178;
+      const _$42$x0_184 = _InvalidFormat._0;
+      if (_x_179.$tag === 2) {
+        const _InvalidFormat$2 = _x_179;
+        const _$42$y0_185 = _InvalidFormat$2._0;
+        return _$42$x0_184 === _$42$y0_185;
       } else {
         return false;
       }
     }
     default: {
-      const _InvalidLength = _x_170;
-      const _$42$x0_178 = _InvalidLength._0;
-      if (_x_171.$tag === 3) {
-        const _InvalidLength$2 = _x_171;
-        const _$42$y0_179 = _InvalidLength$2._0;
-        return _$42$x0_178 === _$42$y0_179;
+      const _InvalidLength = _x_178;
+      const _$42$x0_186 = _InvalidLength._0;
+      if (_x_179.$tag === 3) {
+        const _InvalidLength$2 = _x_179;
+        const _$42$y0_187 = _InvalidLength$2._0;
+        return _$42$x0_186 === _$42$y0_187;
       } else {
         return false;
       }
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc6digest11DigestErrorPC15debug5Debug8to__repr(_x_160) {
-  switch (_x_160.$tag) {
+function _M0IP39XinOrigin10moon__warc6digest11DigestErrorPC15debug5Debug8to__repr(_x_168) {
+  switch (_x_168.$tag) {
     case 0: {
-      const _InvalidAlgorithm = _x_160;
-      const _$42$arg_161 = _InvalidAlgorithm._0;
-      return _M0MPC15debug4Repr4ctor("InvalidAlgorithm", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_161) }], 1));
+      const _InvalidAlgorithm = _x_168;
+      const _$42$arg_169 = _InvalidAlgorithm._0;
+      return _M0MPC15debug4Repr4ctor("InvalidAlgorithm", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_169) }], 1));
     }
     case 1: {
-      const _InvalidEncoding = _x_160;
-      const _$42$arg_162 = _InvalidEncoding._0;
-      return _M0MPC15debug4Repr4ctor("InvalidEncoding", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_162) }], 1));
+      const _InvalidEncoding = _x_168;
+      const _$42$arg_170 = _InvalidEncoding._0;
+      return _M0MPC15debug4Repr4ctor("InvalidEncoding", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_170) }], 1));
     }
     case 2: {
-      const _InvalidFormat = _x_160;
-      const _$42$arg_163 = _InvalidFormat._0;
-      return _M0MPC15debug4Repr4ctor("InvalidFormat", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_163) }], 1));
+      const _InvalidFormat = _x_168;
+      const _$42$arg_171 = _InvalidFormat._0;
+      return _M0MPC15debug4Repr4ctor("InvalidFormat", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_171) }], 1));
     }
     default: {
-      const _InvalidLength = _x_160;
-      const _$42$arg_164 = _InvalidLength._0;
-      return _M0MPC15debug4Repr4ctor("InvalidLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_164) }], 1));
+      const _InvalidLength = _x_168;
+      const _$42$arg_172 = _InvalidLength._0;
+      return _M0MPC15debug4Repr4ctor("InvalidLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_172) }], 1));
     }
   }
 }
@@ -16979,6 +16990,50 @@ function _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(data)
   const _bind$3 = _M0FP39XinOrigin10moon__warc6digest6sha256(data);
   return `sha256:${_M0FP39XinOrigin10moon__warc6digest14base32__encode(new _M0TPC15bytes9BytesView(_bind$3, 0, _bind$3.length))}`;
 }
+function _M0FP39XinOrigin10moon__warc6digest23is__digest__algo__token(s) {
+  if (s === "") {
+    return false;
+  }
+  const _bind$3 = s.length;
+  let _tmp = 0;
+  while (true) {
+    const i = _tmp;
+    if (i < _bind$3) {
+      const c = i >>> 0 < s.length ? s.charCodeAt(i) : $oob();
+      const ok = c >= 48 && c <= 57 || (c >= 65 && c <= 90 || (c >= 97 && c <= 122 || (c === 33 || (c === 35 || (c === 36 || (c === 37 || (c === 38 || (c === 39 || (c === 42 || (c === 43 || (c === 45 || (c === 46 || (c === 94 || (c === 95 || (c === 96 || (c === 124 || c === 126))))))))))))))));
+      if (!ok) {
+        return false;
+      }
+      _tmp = i + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  return true;
+}
+function _M0FP39XinOrigin10moon__warc6digest24is__digest__value__token(s) {
+  if (s === "") {
+    return false;
+  }
+  const _bind$3 = s.length;
+  let _tmp = 0;
+  while (true) {
+    const i = _tmp;
+    if (i < _bind$3) {
+      const c = i >>> 0 < s.length ? s.charCodeAt(i) : $oob();
+      const ok = c >= 48 && c <= 57 || (c >= 65 && c <= 90 || (c >= 97 && c <= 122 || (c === 43 || (c === 45 || (c === 47 || (c === 61 || c === 95))))));
+      if (!ok) {
+        return false;
+      }
+      _tmp = i + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  return true;
+}
 function _M0FP39XinOrigin10moon__warc6digest19decode__base32__val(code) {
   return code >= 65 && code <= 90 ? code - 65 | 0 : code >= 97 && code <= 122 ? code - 97 | 0 : code >= 50 && code <= 55 ? (code - 50 | 0) + 26 | 0 : undefined;
 }
@@ -17003,20 +17058,20 @@ function _M0FP39XinOrigin10moon__warc6digest14base32__decode(encoded) {
     }
   }
   if (pad_count > 0 && (raw.length % 8 | 0) !== 0) {
-    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5973;
+    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5985;
   }
   if (pad_count > 6) {
-    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5975;
+    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5987;
   }
   if (end === 0) {
     if (pad_count > 0) {
-      return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5977;
+      return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5989;
     }
-    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5978;
+    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5990;
   }
   const rem = end % 8 | 0;
   if (rem === 1 || (rem === 3 || rem === 6)) {
-    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5980;
+    return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5992;
   }
   const out = _M0MPC16buffer6Buffer14Buffer_2einner(((Math.imul(end, 5) | 0) / 8 | 0) + 1 | 0);
   let buf_bits = 0;
@@ -17053,13 +17108,13 @@ function _M0FP39XinOrigin10moon__warc6digest14base32__decode(encoded) {
   if (bits_left > 0) {
     const mask = (1 << bits_left) - 1 | 0;
     if ((buf_bits & mask) !== 0) {
-      return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5982;
+      return _M0FP39XinOrigin10moon__warc6digest14base32__decodeN6constrS5994;
     }
   }
   return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(_M0MPC16buffer6Buffer9to__bytes(out));
 }
 function _M0FP39XinOrigin10moon__warc6digest19decode__base64__val(code) {
-  return code >= 65 && code <= 90 ? code - 65 | 0 : code >= 97 && code <= 122 ? (code - 97 | 0) + 26 | 0 : code >= 48 && code <= 57 ? (code - 48 | 0) + 52 | 0 : code === 43 || code === 45 ? _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6001 : code === 47 || code === 95 ? _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6002 : undefined;
+  return code >= 65 && code <= 90 ? code - 65 | 0 : code >= 97 && code <= 122 ? (code - 97 | 0) + 26 | 0 : code >= 48 && code <= 57 ? (code - 48 | 0) + 52 | 0 : code === 43 || code === 45 ? _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6013 : code === 47 || code === 95 ? _M0FP39XinOrigin10moon__warc6digest19decode__base64__valN6constrS6014 : undefined;
 }
 function _M0FP39XinOrigin10moon__warc6digest14base64__decode(encoded) {
   const raw = _M0MPC16string10StringView9to__owned(encoded);
@@ -17082,19 +17137,19 @@ function _M0FP39XinOrigin10moon__warc6digest14base64__decode(encoded) {
     }
   }
   if (pad_count > 0 && (raw.length % 4 | 0) !== 0) {
-    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6005;
+    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6017;
   }
   if (pad_count > 2) {
-    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6007;
+    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6019;
   }
   if (end === 0) {
     if (pad_count > 0) {
-      return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6009;
+      return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6021;
     }
-    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6010;
+    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6022;
   }
   if ((end % 4 | 0) === 1) {
-    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6012;
+    return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6024;
   }
   const out = _M0MPC16buffer6Buffer14Buffer_2einner(((Math.imul(end, 3) | 0) / 4 | 0) + 1 | 0);
   let buf_bits = 0;
@@ -17131,7 +17186,7 @@ function _M0FP39XinOrigin10moon__warc6digest14base64__decode(encoded) {
   if (bits_left > 0) {
     const mask = (1 << bits_left) - 1 | 0;
     if ((buf_bits & mask) !== 0) {
-      return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6014;
+      return _M0FP39XinOrigin10moon__warc6digest14base64__decodeN6constrS6026;
     }
   }
   return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(_M0MPC16buffer6Buffer9to__bytes(out));
@@ -17143,7 +17198,7 @@ function _M0FP39XinOrigin10moon__warc6digest11hex__decode(encoded) {
   const s = _M0MPC16string10StringView9to__owned(encoded);
   const len = s.length;
   if ((len % 2 | 0) !== 0) {
-    return _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6034;
+    return _M0FP39XinOrigin10moon__warc6digest11hex__decodeN6constrS6046;
   }
   const out = _M0MPC16buffer6Buffer14Buffer_2einner(len / 2 | 0);
   let i = 0;
@@ -17186,7 +17241,7 @@ function _M0FP39XinOrigin10moon__warc6digest11hex__decode(encoded) {
 }
 function _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(header_value) {
   const trimmed = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(header_value, undefined));
-  const _bind$3 = _M0MPC16string6String11split__once(trimmed, _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6recordS6049);
+  const _bind$3 = _M0MPC16string6String11split__once(trimmed, _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6recordS6061);
   if (_bind$3 === undefined) {
     const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
     const _p = "digest header missing ':' separator: ";
@@ -17201,7 +17256,14 @@ function _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(header_value) 
     const algo = _M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_algo_view, undefined)));
     const val = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_val_view, undefined));
     if (algo === "" || val === "") {
-      return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6051;
+      return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6063;
+    }
+    if (!_M0FP39XinOrigin10moon__warc6digest23is__digest__algo__token(algo)) {
+      const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+      const _p = "invalid digest algorithm token: ";
+      _string_builder.val = `${_string_builder.val}${_p}`;
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, algo);
+      return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE3Err(new _M0DTP39XinOrigin10moon__warc6digest11DigestError13InvalidFormat(_string_builder.val));
     }
     if (algo === "sha1" || algo === "sha-1") {
       let bytes;
@@ -17247,7 +17309,7 @@ function _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(header_value) 
         }
       }
       if (bytes.length !== 20) {
-        return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6053;
+        return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6065;
       }
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(new _M0DTP39XinOrigin10moon__warc6digest10WarcDigest4Sha1(bytes));
     } else {
@@ -17295,10 +17357,13 @@ function _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(header_value) 
           }
         }
         if (bytes.length !== 32) {
-          return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6055;
+          return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6067;
         }
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(new _M0DTP39XinOrigin10moon__warc6digest10WarcDigest6Sha256(bytes));
       } else {
+        if (!_M0FP39XinOrigin10moon__warc6digest24is__digest__value__token(val)) {
+          return _M0FP39XinOrigin10moon__warc6digest19parse__warc__digestN6constrS6069;
+        }
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6digest10WarcDigestRP39XinOrigin10moon__warc6digest11DigestErrorE2Ok(new _M0DTP39XinOrigin10moon__warc6digest10WarcDigest5Other(algo, val));
       }
     }
@@ -17627,7 +17692,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, err, consum
 }
 function _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffman(self, table) {
   if (table.total_syms === 0) {
-    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6150;
+    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6165;
   }
   const _tmp = table.fast;
   const _tmp$2 = Number(BigInt.asIntN(32, BigInt.asUintN(64, self.bit_buf & BigInt.asUintN(64, BigInt(table.fast_mask >>> 0))))) | 0;
@@ -17673,7 +17738,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffman(se
       break;
     }
   }
-  return _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6153;
+  return _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffmanN6constrS6168;
 }
 function _M0MP39XinOrigin10moon__warc4gzip13InflateStream20try__decode__huffman(self, table) {
   const _bind$3 = _M0MP39XinOrigin10moon__warc4gzip13InflateStream18try__peek__huffman(self, table);
@@ -17755,7 +17820,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(lengths
       const _tmp$4 = offset + i | 0;
       const l = _tmp$4 >>> 0 < lengths.length ? lengths[_tmp$4] : $oob();
       if (l < 0 || l > 15) {
-        return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6187;
+        return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6202;
       }
       if (l > 0) {
         if (l >>> 0 < counts.length) {
@@ -17795,7 +17860,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(lengths
       }
       return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(undefined);
     }
-    return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6189;
+    return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6204;
   }
   let left = 1;
   let _tmp$4 = 1;
@@ -17806,7 +17871,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(lengths
     if (_more) {
       left = (left << 1) - (len >>> 0 < counts.length ? counts[len] : $oob()) | 0;
       if (left < 0) {
-        return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6191;
+        return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6206;
       }
       _tmp$4 = len + 1 | 0;
       _tmp$5 = len < 15;
@@ -17816,7 +17881,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(lengths
     }
   }
   if (left > 0 && !(total_syms === 1 && (1 >>> 0 < counts.length ? counts[1] : $oob()) === 1)) {
-    return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6193;
+    return _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einnerN6constrS6208;
   }
   tbl.total_syms = total_syms;
   tbl.max_bits = max_len;
@@ -18010,7 +18075,7 @@ function _M0FP39XinOrigin10moon__warc4gzip20build__fixed__tables() {
 }
 function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, dst_off, dst_len) {
   if (dst_off < 0 || (dst_len < 0 || dst_len > (dst.length - dst_off | 0))) {
-    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6255, 0, 0);
+    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6270, 0, 0);
   }
   const src_len = src.end - src.start | 0;
   const dst_end = dst_off + dst_len | 0;
@@ -18021,7 +18086,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
     const _bind$3 = self.phase;
     switch (_bind$3) {
       case 12: {
-        const err = _M0MPC16option6Option10unwrap__orGRPC16string10StringViewE(self.failed_err, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6256);
+        const err = _M0MPC16option6Option10unwrap__orGRPC16string10StringViewE(self.failed_err, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6271);
         return new _M0TP39XinOrigin10moon__warc4gzip11InflateStep(in_pos, out_pos - dst_off | 0, new _M0DTP39XinOrigin10moon__warc4gzip13InflateStatus6Failed(err));
       }
       case 11: {
@@ -18065,7 +18130,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
               self.use_fixed = false;
               self.phase = 3;
             } else {
-              return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6257, in_pos, out_pos - dst_off | 0);
+              return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6272, in_pos, out_pos - dst_off | 0);
             }
           }
         }
@@ -18118,7 +18183,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
         const _tmp$6 = self.stored_hdr;
         const nlen = _tmp$5 | (3 >>> 0 < _tmp$6.length ? _tmp$6[3] : $oob()) << 8;
         if ((len ^ 65535) !== nlen) {
-          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6258, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6273, in_pos, out_pos - dst_off | 0);
         }
         self.stored_rem = len;
         if (len === 0) {
@@ -18138,7 +18203,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
               return new _M0TP39XinOrigin10moon__warc4gzip11InflateStep(in_pos, out_pos - dst_off | 0, _M0DTP39XinOrigin10moon__warc4gzip13InflateStatus10OutputFull__);
             }
             if (BigInt.asIntN(64, self.max_output_bytes) >= BigInt.asIntN(64, 0n) && BigInt.asIntN(64, self.total_out) >= BigInt.asIntN(64, self.max_output_bytes)) {
-              return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6259, in_pos, out_pos - dst_off | 0);
+              return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6274, in_pos, out_pos - dst_off | 0);
             }
             if (self.bit_cnt >= 8) {
               const b = (Number(BigInt.asIntN(32, BigInt.asUintN(64, self.bit_buf & 255n))) | 0) & 255;
@@ -18174,7 +18239,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
                 if (BigInt.asIntN(64, self.max_output_bytes) >= BigInt.asIntN(64, 0n)) {
                   const rem_cap = BigInt.asUintN(64, self.max_output_bytes - self.total_out);
                   if (BigInt.asIntN(64, rem_cap) <= BigInt.asIntN(64, 0n)) {
-                    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6260, in_pos, out_pos - dst_off | 0);
+                    return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6275, in_pos, out_pos - dst_off | 0);
                   }
                   if (BigInt.asIntN(64, rem_cap) < BigInt.asIntN(64, BigInt.asUintN(64, BigInt(n)))) {
                     n = Number(BigInt.asIntN(32, rem_cap)) | 0;
@@ -18258,7 +18323,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
         self.bit_buf = BigInt.asUintN(64, BigInt.asUintN(64, self.bit_buf) >> BigInt(14 & 63));
         self.bit_cnt = self.bit_cnt - 14 | 0;
         if (hlit > 286 || hdist > 30) {
-          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6261, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6276, in_pos, out_pos - dst_off | 0);
         }
         let _tmp$7 = 0;
         while (true) {
@@ -18390,7 +18455,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
               self.dyn_rep_sym = 0;
               const rep_cnt = base + extra | 0;
               if ((self.dyn_idx + rep_cnt | 0) > total) {
-                return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6262, in_pos, out_pos - dst_off | 0);
+                return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6277, in_pos, out_pos - dst_off | 0);
               }
               let _tmp$8 = 0;
               while (true) {
@@ -18435,7 +18500,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
                     self.dyn_idx = self.dyn_idx + 1 | 0;
                   } else {
                     if (_sym === 16 && self.dyn_idx === 0) {
-                      return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6263, in_pos, out_pos - dst_off | 0);
+                      return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6278, in_pos, out_pos - dst_off | 0);
                     }
                     self.dyn_rep_sym = _sym;
                   }
@@ -18449,7 +18514,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
         }
         const _tmp$8 = self.all_lens;
         if ((256 >>> 0 < _tmp$8.length ? _tmp$8[256] : $oob()) === 0) {
-          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6264, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6279, in_pos, out_pos - dst_off | 0);
         }
         const _bind$5 = _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(self.all_lens, 0, self.dyn_hlit, self.lit_tbl, self.offsets, self.bl_code, false);
         if (_bind$5.$tag === 1) {
@@ -18583,7 +18648,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
                 }
                 const dist = (d_sym >>> 0 < _M0FP39XinOrigin10moon__warc4gzip10dist__base.length ? _M0FP39XinOrigin10moon__warc4gzip10dist__base[d_sym] : $oob()) + extra_d | 0;
                 if (dist <= 0 || dist > self.win_filled) {
-                  return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6265, in_pos, out_pos - dst_off | 0);
+                  return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6280, in_pos, out_pos - dst_off | 0);
                 }
                 let wp = self.win_pos;
                 let _tmp$11 = 0;
@@ -18691,7 +18756,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
             const _sym = _Ok._0;
             if (_sym < 256) {
               if (BigInt.asIntN(64, self.max_output_bytes) >= BigInt.asIntN(64, 0n) && BigInt.asIntN(64, self.total_out) >= BigInt.asIntN(64, self.max_output_bytes)) {
-                return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6266, in_pos, out_pos - dst_off | 0);
+                return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6281, in_pos, out_pos - dst_off | 0);
               }
               const b = _sym & 255;
               const _tmp$9 = out_pos;
@@ -18848,7 +18913,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
         const _tmp$11 = self.cur_dist_sym;
         const dist = (_tmp$11 >>> 0 < _M0FP39XinOrigin10moon__warc4gzip10dist__base.length ? _M0FP39XinOrigin10moon__warc4gzip10dist__base[_tmp$11] : $oob()) + extra_d | 0;
         if (dist <= 0 || dist > self.win_filled) {
-          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6267, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6282, in_pos, out_pos - dst_off | 0);
         }
         self.cur_copy_dist = dist;
         self.cur_copy_rem = self.cur_match_len;
@@ -18860,7 +18925,7 @@ function _M0MP39XinOrigin10moon__warc4gzip13InflateStream4step(self, src, dst, d
           return new _M0TP39XinOrigin10moon__warc4gzip11InflateStep(in_pos, out_pos - dst_off | 0, _M0DTP39XinOrigin10moon__warc4gzip13InflateStatus10OutputFull__);
         }
         if (BigInt.asIntN(64, self.max_output_bytes) >= BigInt.asIntN(64, 0n) && BigInt.asIntN(64, BigInt.asUintN(64, self.max_output_bytes - self.total_out)) < BigInt.asIntN(64, BigInt.asUintN(64, BigInt(self.cur_copy_rem)))) {
-          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6268, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip13InflateStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip13InflateStream4stepN6constrS6283, in_pos, out_pos - dst_off | 0);
         }
         const avail_out = dst_end - out_pos | 0;
         const step_n = self.cur_copy_rem < avail_out ? self.cur_copy_rem : avail_out;
@@ -18916,7 +18981,7 @@ function _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bits(self, n) {
       const _tmp = self.byte_pos;
       const _bind$3 = self.data;
       if (_tmp >= (_bind$3.end - _bind$3.start | 0)) {
-        return _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6429;
+        return _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bitsN6constrS6444;
       }
       const _bind$4 = self.data;
       const _bind$5 = self.byte_pos;
@@ -18937,7 +19002,7 @@ function _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bits(self, n) {
 }
 function _M0MP39XinOrigin10moon__warc4gzip9BitReader10read__bits(self, n) {
   if (n === 0) {
-    return _M0MP39XinOrigin10moon__warc4gzip9BitReader10read__bitsN6constrS6437;
+    return _M0MP39XinOrigin10moon__warc4gzip9BitReader10read__bitsN6constrS6452;
   }
   const _bind$3 = _M0MP39XinOrigin10moon__warc4gzip9BitReader12ensure__bits(self, n);
   if (_bind$3.$tag === 0) {
@@ -18993,7 +19058,7 @@ function _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extra(self, extra) 
     return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(undefined);
   }
   if (extra > (2147483647 - self.len | 0)) {
-    return _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6461;
+    return _M0MP39XinOrigin10moon__warc4gzip8ByteSink13ensure__extraN6constrS6476;
   }
   const needed = self.len + extra | 0;
   const doubled = self.buf.length > 1073741823 ? 2147483647 : Math.imul(self.buf.length, 2) | 0;
@@ -19140,10 +19205,10 @@ function _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytes(self,
   self.bit_cnt = 0;
   const _bind$3 = self.data;
   if (((_bind$3.end - _bind$3.start | 0) - self.byte_pos | 0) < n) {
-    return _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6500;
+    return _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6515;
   }
   if (max_output >= 0 && (max_output - out.len | 0) < n) {
-    return _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6502;
+    return _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytesN6constrS6517;
   }
   const _lhs = _M0MP39XinOrigin10moon__warc4gzip8ByteSink11push__slice(out, self.data, self.byte_pos, n);
   if (_lhs.$tag === 1) {
@@ -19162,7 +19227,7 @@ function _M0MP39XinOrigin10moon__warc4gzip9BitReader26byte__offset__after__align
 }
 function _M0FP39XinOrigin10moon__warc4gzip15decode__huffman(br, table) {
   if (table.total_syms === 0) {
-    return _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6516;
+    return _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6531;
   }
   const _bind$3 = br.data;
   const data_len = _bind$3.end - _bind$3.start | 0;
@@ -19232,7 +19297,7 @@ function _M0FP39XinOrigin10moon__warc4gzip15decode__huffman(br, table) {
       break;
     }
   }
-  return _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6518;
+  return _M0FP39XinOrigin10moon__warc4gzip15decode__huffmanN6constrS6533;
 }
 function _M0MP39XinOrigin10moon__warc4gzip14InflateScratch3new() {
   return new _M0TP39XinOrigin10moon__warc4gzip14InflateScratch(_M0MP39XinOrigin10moon__warc4gzip12HuffmanTable10new__empty(19, 7), _M0MP39XinOrigin10moon__warc4gzip12HuffmanTable10new__empty(288, 9), _M0MP39XinOrigin10moon__warc4gzip12HuffmanTable10new__empty(32, 8), $make_array_len_and_init(16, 0), $make_array_len_and_init(16, 0), $make_array_len_and_init(19, 0), $make_array_len_and_init(320, 0), _M0MP39XinOrigin10moon__warc4gzip8ByteSink3new(4096));
@@ -19281,7 +19346,7 @@ function _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tables(br, sc) {
     return new _M0DTPB6ResultGURP39XinOrigin10moon__warc4gzip12HuffmanTableRP39XinOrigin10moon__warc4gzip12HuffmanTableERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_e);
   }
   if (hlit > 286 || hdist > 30) {
-    return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6544;
+    return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6559;
   }
   const cl_lens = sc.cl_lens;
   let _tmp = 0;
@@ -19361,7 +19426,7 @@ function _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tables(br, sc) {
         let rep_cnt;
         if (sym === 16) {
           if (idx === 0) {
-            return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6546;
+            return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6561;
           }
           const _tmp$3 = idx - 1 | 0;
           rep_len = _tmp$3 >>> 0 < all_lens.length ? all_lens[_tmp$3] : $oob();
@@ -19404,7 +19469,7 @@ function _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tables(br, sc) {
           }
         }
         if ((idx + rep_cnt | 0) > total) {
-          return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6548;
+          return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6563;
         }
         let _tmp$3 = 0;
         while (true) {
@@ -19430,7 +19495,7 @@ function _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tables(br, sc) {
     }
   }
   if ((256 >>> 0 < all_lens.length ? all_lens[256] : $oob()) === 0) {
-    return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6550;
+    return _M0FP39XinOrigin10moon__warc4gzip21read__dynamic__tablesN6constrS6565;
   }
   const _bind$7 = _M0FP39XinOrigin10moon__warc4gzip28build__huffman__into_2einner(all_lens, 0, hlit, sc.lit_tbl, sc.offsets, sc.bl_code, false);
   if (_bind$7.$tag === 1) {
@@ -19462,7 +19527,7 @@ function _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__block(br, lit_tbl,
     }
     if (sym < 256) {
       if (max_output >= 0 && (max_output - out.len | 0) < 1) {
-        return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6620;
+        return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6635;
       }
       const _bind$4 = _M0MP39XinOrigin10moon__warc4gzip8ByteSink10push__byte(out, sym & 255);
       if (_bind$4.$tag === 1) {
@@ -19523,10 +19588,10 @@ function _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__block(br, lit_tbl,
         }
         const dist = (d_sym >>> 0 < _M0FP39XinOrigin10moon__warc4gzip10dist__base.length ? _M0FP39XinOrigin10moon__warc4gzip10dist__base[d_sym] : $oob()) + extra_d | 0;
         if (dist <= 0 || dist > out.len) {
-          return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6622;
+          return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6637;
         }
         if (max_output >= 0 && (max_output - out.len | 0) < match_len) {
-          return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6624;
+          return _M0FP39XinOrigin10moon__warc4gzip23inflate__huffman__blockN6constrS6639;
         }
         const _bind$7 = _M0MP39XinOrigin10moon__warc4gzip8ByteSink11copy__match(out, dist, match_len);
         if (_bind$7.$tag === 1) {
@@ -19613,7 +19678,7 @@ function _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratch(data, st
           return new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_e);
         }
         if ((len ^ 65535) !== nlen) {
-          return _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6663;
+          return _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6678;
         }
         const _bind$7 = _M0MP39XinOrigin10moon__warc4gzip9BitReader20read__aligned__bytes(br, len, out, max_output_bytes);
         if (_bind$7.$tag === 1) {
@@ -19655,7 +19720,7 @@ function _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratch(data, st
               return new _M0DTPB6ResultGUziERP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_e);
             }
           } else {
-            return _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6665;
+            return _M0FP39XinOrigin10moon__warc4gzip27inflate__raw__with__scratchN6constrS6680;
           }
         }
       }
@@ -19890,7 +19955,7 @@ function _M0MP39XinOrigin10moon__warc4gzip11Crc32Hasher20update__fixed__array(se
 }
 function _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self, src, dst, dst_off, dst_len) {
   if (dst_off < 0 || (dst_len < 0 || dst_len > (dst.length - dst_off | 0))) {
-    return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6774, 0, 0);
+    return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6789, 0, 0);
   }
   const src_len = src.end - src.start | 0;
   let in_pos = 0;
@@ -19900,7 +19965,7 @@ function _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self, src, dst
     const _bind$3 = self.phase;
     switch (_bind$3) {
       case 9: {
-        const err = _M0MPC16option6Option10unwrap__orGRPC16string10StringViewE(self.failed_err, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6775);
+        const err = _M0MPC16option6Option10unwrap__orGRPC16string10StringViewE(self.failed_err, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6790);
         return new _M0TP39XinOrigin10moon__warc4gzip14GzipStreamStep(in_pos, out_pos - dst_off | 0, new _M0DTP39XinOrigin10moon__warc4gzip16GzipStreamStatus6Failed(err));
       }
       case 0: {
@@ -19979,7 +20044,7 @@ function _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self, src, dst
         const _tmp$4 = self.hdr_buf;
         const flg = 3 >>> 0 < _tmp$4.length ? _tmp$4[3] : $oob();
         if ((flg & 224) !== 0) {
-          return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6776, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6791, in_pos, out_pos - dst_off | 0);
         }
         self.flg = flg;
         const _bind$4 = _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream18check__comp__limit(self, in_pos, out_pos - dst_off | 0);
@@ -20213,7 +20278,7 @@ function _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self, src, dst
         const _p$2 = self.header_crc;
         const actual_hcrc = (_p$2.state ^ -1) & 65535;
         if (expected_hcrc !== actual_hcrc) {
-          return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6777, in_pos, out_pos - dst_off | 0);
+          return _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4fail(self, _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4stepN6constrS6792, in_pos, out_pos - dst_off | 0);
         }
         const _bind$8 = _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream18check__comp__limit(self, in_pos, out_pos - dst_off | 0);
         if (_bind$8 === undefined) {
@@ -20379,7 +20444,7 @@ function _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self, src, dst
 }
 function _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__at(data, pos) {
   if (pos < 0 || ((data.end - data.start | 0) - pos | 0) < 2) {
-    return _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6897;
+    return _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__atN6constrS6912;
   }
   if (pos < 0 || pos >= (data.end - data.start | 0)) {
     $panic();
@@ -20393,7 +20458,7 @@ function _M0FP39XinOrigin10moon__warc4gzip17read__u16__le__at(data, pos) {
 }
 function _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__at(data, pos) {
   if (pos < 0 || ((data.end - data.start | 0) - pos | 0) < 4) {
-    return _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6902;
+    return _M0FP39XinOrigin10moon__warc4gzip17read__u32__le__atN6constrS6917;
   }
   if (pos < 0 || pos >= (data.end - data.start | 0)) {
     $panic();
@@ -22219,7 +22284,7 @@ function _M0FP39XinOrigin10moon__warc4gzip17parse__member__at(raw, member_start,
   }
   const flg = raw.buf[raw.start + _bind$5 | 0];
   if ((flg & 224) !== 0) {
-    return _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7296;
+    return _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7311;
   }
   pos = pos + 10 | 0;
   if ((flg & 4) !== 0) {
@@ -22280,7 +22345,7 @@ function _M0FP39XinOrigin10moon__warc4gzip17parse__member__at(raw, member_start,
     const _bind$10 = _bind$7 < 0 ? 0 : _bind$7 > _bind$8 ? _bind$8 : _bind$7;
     const actual_hcrc = _M0FP39XinOrigin10moon__warc4gzip5crc32(new _M0TPC15bytes9BytesView(raw.buf, raw.start + _bind$9 | 0, raw.start + (_bind$10 > _bind$9 ? _bind$10 : _bind$9) | 0)) & 65535;
     if (expected_hcrc !== actual_hcrc) {
-      return _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7298;
+      return _M0FP39XinOrigin10moon__warc4gzip17parse__member__atN6constrS7313;
     }
     pos = pos + 2 | 0;
   }
@@ -22367,7 +22432,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einner(raw, ma
   const total_len = raw.end - raw.start | 0;
   let pos = 0;
   let count = 0n;
-  let res = _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einnerN6constrS7355;
+  let res = _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einnerN6constrS7370;
   _L: while (true) {
     if (pos < total_len) {
       const _bind$3 = _M0FP39XinOrigin10moon__warc4gzip17parse__member__at(raw, pos, 0n, max_member_output_bytes, sc);
@@ -22416,7 +22481,7 @@ function _M0FP39XinOrigin10moon__warc4gzip28scan__members__while_2einner(raw, ma
     return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_e);
   }
 }
-function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env) {
+function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env) {
   const sc = _env._1;
   const owns_slot = _env._0;
   if (owns_slot) {
@@ -22430,7 +22495,7 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7
 function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_bytes) {
   const total_in = raw.end - raw.start | 0;
   if (total_in === 0) {
-    return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7377;
+    return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7392;
   }
   const owns_slot = !_M0FP39XinOrigin10moon__warc4gzip22inflate__scratch__slot.in_use;
   let sc;
@@ -22449,8 +22514,8 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_b
     if (pos < total_in) {
       const rem64 = max_output_bytes >= 0 ? BigInt.asUintN(64, BigInt.asUintN(64, BigInt(max_output_bytes)) - total_len) : BigInt.asUintN(64, 2147483647n - total_len);
       if (BigInt.asIntN(64, rem64) < BigInt.asIntN(64, 0n)) {
-        _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env);
-        return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7379;
+        _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env);
+        return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7394;
       }
       const member_limit = Number(BigInt.asIntN(32, rem64)) | 0;
       const _bind$3 = _M0FP39XinOrigin10moon__warc4gzip17parse__member__at(raw, pos, 0n, member_limit, sc);
@@ -22466,7 +22531,7 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_b
           if (_bind$4 === undefined) {
             if (_bind$5 === undefined) {
               if (pos === total_in) {
-                _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env);
+                _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env);
                 return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE2Ok(_gz_m.uncompressed);
               } else {
                 first_bytes = _gz_m.uncompressed;
@@ -22492,7 +22557,7 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_b
           break;
         }
         case 1: {
-          _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env);
+          _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env);
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
           const _p = "truncated RFC 1952 Gzip member at compressed offset ";
           _string_builder.val = `${_string_builder.val}${_p}`;
@@ -22502,7 +22567,7 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_b
         default: {
           const _Failed = _bind$3;
           const _e = _Failed._0;
-          _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env);
+          _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env);
           return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc4gzip9GzipErrorE3Err(_e);
         }
       }
@@ -22511,12 +22576,12 @@ function _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(raw, max_output_b
       break;
     }
   }
-  _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7376(_env);
+  _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN13release__slotS7391(_env);
   const _bind$3 = out_buf;
   if (_bind$3 === undefined) {
     const _bind$4 = first_bytes;
     if (_bind$4 === undefined) {
-      return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7380;
+      return _M0FP39XinOrigin10moon__warc4gzip18decompress_2einnerN6constrS7395;
     } else {
       const _Some = _bind$4;
       const _first = _Some;
@@ -23020,65 +23085,65 @@ function _M0FPC28encoding4utf814decode_2einner(bytes, ignore_bom) {
 function _M0FPC28encoding4utf821decode__lossy_2einner(bytes, ignore_bom) {
   return _M0FPC28encoding4utf823decode__utf8__lossy__js(bytes.buf, bytes.start, bytes.end - bytes.start | 0, !ignore_bom);
 }
-function _M0IP39XinOrigin10moon__warc6header11HeaderErrorPB2Eq5equal(_x_202, _x_203) {
-  switch (_x_202.$tag) {
+function _M0IP39XinOrigin10moon__warc6header11HeaderErrorPB2Eq5equal(_x_210, _x_211) {
+  switch (_x_210.$tag) {
     case 0: {
-      const _InvalidVersion = _x_202;
-      const _$42$x0_204 = _InvalidVersion._0;
-      if (_x_203.$tag === 0) {
-        const _InvalidVersion$2 = _x_203;
-        const _$42$y0_205 = _InvalidVersion$2._0;
-        return _$42$x0_204 === _$42$y0_205;
-      } else {
-        return false;
-      }
-    }
-    case 1: {
-      const _InvalidHeaderLine = _x_202;
-      const _$42$x0_206 = _InvalidHeaderLine._0;
-      if (_x_203.$tag === 1) {
-        const _InvalidHeaderLine$2 = _x_203;
-        const _$42$y0_207 = _InvalidHeaderLine$2._0;
-        return _$42$x0_206 === _$42$y0_207;
-      } else {
-        return false;
-      }
-    }
-    case 2: {
-      const _MissingRequiredHeader = _x_202;
-      const _$42$x0_208 = _MissingRequiredHeader._0;
-      if (_x_203.$tag === 2) {
-        const _MissingRequiredHeader$2 = _x_203;
-        const _$42$y0_209 = _MissingRequiredHeader$2._0;
-        return _$42$x0_208 === _$42$y0_209;
-      } else {
-        return false;
-      }
-    }
-    case 3: {
-      const _InvalidDate = _x_202;
-      const _$42$x0_210 = _InvalidDate._0;
-      if (_x_203.$tag === 3) {
-        const _InvalidDate$2 = _x_203;
-        const _$42$y0_211 = _InvalidDate$2._0;
-        return _$42$x0_210 === _$42$y0_211;
-      } else {
-        return false;
-      }
-    }
-    case 4: {
-      const _InvalidContentLength = _x_202;
-      const _$42$x0_212 = _InvalidContentLength._0;
-      if (_x_203.$tag === 4) {
-        const _InvalidContentLength$2 = _x_203;
-        const _$42$y0_213 = _InvalidContentLength$2._0;
+      const _InvalidVersion = _x_210;
+      const _$42$x0_212 = _InvalidVersion._0;
+      if (_x_211.$tag === 0) {
+        const _InvalidVersion$2 = _x_211;
+        const _$42$y0_213 = _InvalidVersion$2._0;
         return _$42$x0_212 === _$42$y0_213;
       } else {
         return false;
       }
     }
+    case 1: {
+      const _InvalidHeaderLine = _x_210;
+      const _$42$x0_214 = _InvalidHeaderLine._0;
+      if (_x_211.$tag === 1) {
+        const _InvalidHeaderLine$2 = _x_211;
+        const _$42$y0_215 = _InvalidHeaderLine$2._0;
+        return _$42$x0_214 === _$42$y0_215;
+      } else {
+        return false;
+      }
+    }
+    case 2: {
+      const _MissingRequiredHeader = _x_210;
+      const _$42$x0_216 = _MissingRequiredHeader._0;
+      if (_x_211.$tag === 2) {
+        const _MissingRequiredHeader$2 = _x_211;
+        const _$42$y0_217 = _MissingRequiredHeader$2._0;
+        return _$42$x0_216 === _$42$y0_217;
+      } else {
+        return false;
+      }
+    }
+    case 3: {
+      const _InvalidDate = _x_210;
+      const _$42$x0_218 = _InvalidDate._0;
+      if (_x_211.$tag === 3) {
+        const _InvalidDate$2 = _x_211;
+        const _$42$y0_219 = _InvalidDate$2._0;
+        return _$42$x0_218 === _$42$y0_219;
+      } else {
+        return false;
+      }
+    }
+    case 4: {
+      const _InvalidContentLength = _x_210;
+      const _$42$x0_220 = _InvalidContentLength._0;
+      if (_x_211.$tag === 4) {
+        const _InvalidContentLength$2 = _x_211;
+        const _$42$y0_221 = _InvalidContentLength$2._0;
+        return _$42$x0_220 === _$42$y0_221;
+      } else {
+        return false;
+      }
+    }
     default: {
-      if (_x_203.$tag === 5) {
+      if (_x_211.$tag === 5) {
         return true;
       } else {
         return false;
@@ -23086,106 +23151,121 @@ function _M0IP39XinOrigin10moon__warc6header11HeaderErrorPB2Eq5equal(_x_202, _x_
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc6header11HeaderErrorPC15debug5Debug8to__repr(_x_190) {
-  switch (_x_190.$tag) {
+function _M0IP39XinOrigin10moon__warc6header11HeaderErrorPC15debug5Debug8to__repr(_x_198) {
+  switch (_x_198.$tag) {
     case 0: {
-      const _InvalidVersion = _x_190;
-      const _$42$arg_191 = _InvalidVersion._0;
-      return _M0MPC15debug4Repr4ctor("InvalidVersion", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_191) }], 1));
+      const _InvalidVersion = _x_198;
+      const _$42$arg_199 = _InvalidVersion._0;
+      return _M0MPC15debug4Repr4ctor("InvalidVersion", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_199) }], 1));
     }
     case 1: {
-      const _InvalidHeaderLine = _x_190;
-      const _$42$arg_192 = _InvalidHeaderLine._0;
-      return _M0MPC15debug4Repr4ctor("InvalidHeaderLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_192) }], 1));
+      const _InvalidHeaderLine = _x_198;
+      const _$42$arg_200 = _InvalidHeaderLine._0;
+      return _M0MPC15debug4Repr4ctor("InvalidHeaderLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_200) }], 1));
     }
     case 2: {
-      const _MissingRequiredHeader = _x_190;
-      const _$42$arg_193 = _MissingRequiredHeader._0;
-      return _M0MPC15debug4Repr4ctor("MissingRequiredHeader", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_193) }], 1));
+      const _MissingRequiredHeader = _x_198;
+      const _$42$arg_201 = _MissingRequiredHeader._0;
+      return _M0MPC15debug4Repr4ctor("MissingRequiredHeader", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_201) }], 1));
     }
     case 3: {
-      const _InvalidDate = _x_190;
-      const _$42$arg_194 = _InvalidDate._0;
-      return _M0MPC15debug4Repr4ctor("InvalidDate", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_194) }], 1));
+      const _InvalidDate = _x_198;
+      const _$42$arg_202 = _InvalidDate._0;
+      return _M0MPC15debug4Repr4ctor("InvalidDate", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_202) }], 1));
     }
     case 4: {
-      const _InvalidContentLength = _x_190;
-      const _$42$arg_195 = _InvalidContentLength._0;
-      return _M0MPC15debug4Repr4ctor("InvalidContentLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_195) }], 1));
+      const _InvalidContentLength = _x_198;
+      const _$42$arg_203 = _InvalidContentLength._0;
+      return _M0MPC15debug4Repr4ctor("InvalidContentLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_203) }], 1));
     }
     default: {
       return _M0MPC15debug4Repr4ctor("MissingTerminator", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc6header8WarcTypePB2Eq5equal(_x_176, _x_177) {
-  switch (_x_176.$tag) {
+function _M0IP39XinOrigin10moon__warc6header8WarcTypePB2Eq5equal(_x_184, _x_185) {
+  switch (_x_184.$tag) {
     case 0: {
-      if (_x_177.$tag === 0) {
+      if (_x_185.$tag === 0) {
         return true;
       } else {
         return false;
       }
     }
     case 1: {
-      if (_x_177.$tag === 1) {
+      if (_x_185.$tag === 1) {
         return true;
       } else {
         return false;
       }
     }
     case 2: {
-      if (_x_177.$tag === 2) {
+      if (_x_185.$tag === 2) {
         return true;
       } else {
         return false;
       }
     }
     case 3: {
-      if (_x_177.$tag === 3) {
+      if (_x_185.$tag === 3) {
         return true;
       } else {
         return false;
       }
     }
     case 4: {
-      if (_x_177.$tag === 4) {
+      if (_x_185.$tag === 4) {
         return true;
       } else {
         return false;
       }
     }
     case 5: {
-      if (_x_177.$tag === 5) {
+      if (_x_185.$tag === 5) {
         return true;
       } else {
         return false;
       }
     }
     case 6: {
-      if (_x_177.$tag === 6) {
+      if (_x_185.$tag === 6) {
         return true;
       } else {
         return false;
       }
     }
     case 7: {
-      if (_x_177.$tag === 7) {
+      if (_x_185.$tag === 7) {
         return true;
       } else {
         return false;
       }
     }
     default: {
-      const _Extension = _x_176;
-      const _$42$x0_178 = _Extension._0;
-      if (_x_177.$tag === 8) {
-        const _Extension$2 = _x_177;
-        const _$42$y0_179 = _Extension$2._0;
-        return _$42$x0_178 === _$42$y0_179;
+      const _Extension = _x_184;
+      const _$42$x0_186 = _Extension._0;
+      if (_x_185.$tag === 8) {
+        const _Extension$2 = _x_185;
+        const _$42$y0_187 = _Extension$2._0;
+        return _$42$x0_186 === _$42$y0_187;
       } else {
         return false;
       }
+    }
+  }
+}
+function _M0IP39XinOrigin10moon__warc6header11WarcVersionPB2Eq5equal(_x_170, _x_171) {
+  if (_x_170 === 0) {
+    if (_x_171 === 0) {
+      return true;
+    } else {
+      return false;
+    }
+  } else {
+    if (_x_171 === 1) {
+      return true;
+    } else {
+      return false;
     }
   }
 }
@@ -23198,7 +23278,7 @@ function _M0MP39XinOrigin10moon__warc6header11WarcVersion16to__wire__string(self
 }
 function _M0MP39XinOrigin10moon__warc6header11WarcVersion5parse(line) {
   const s = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(line, undefined));
-  return s === "WARC/1.0" ? _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7573 : s === "WARC/1.1" ? _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7574 : new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError14InvalidVersion(s));
+  return s === "WARC/1.0" ? _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7590 : s === "WARC/1.1" ? _M0MP39XinOrigin10moon__warc6header11WarcVersion5parseN6constrS7591 : new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header11WarcVersionRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError14InvalidVersion(s));
 }
 function _M0MP39XinOrigin10moon__warc6header8WarcType16to__wire__string(self) {
   switch (self.$tag) {
@@ -23263,7 +23343,7 @@ function _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(a, b) {
 }
 function _M0MP39XinOrigin10moon__warc6header8WarcType5parse(val) {
   const trimmed = _M0MPC16string10StringView4trim(val, undefined);
-  return _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7585) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8WarcInfo__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7586) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Response__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7587) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Resource__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7588) ? _M0DTP39XinOrigin10moon__warc6header8WarcType7Request__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7589) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Metadata__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7590) ? _M0DTP39XinOrigin10moon__warc6header8WarcType7Revisit__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7591) ? _M0DTP39XinOrigin10moon__warc6header8WarcType10Conversion__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7592) ? _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__ : new _M0DTP39XinOrigin10moon__warc6header8WarcType9Extension(_M0MPC16string10StringView9to__owned(trimmed));
+  return _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7602) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8WarcInfo__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7603) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Response__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7604) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Resource__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7605) ? _M0DTP39XinOrigin10moon__warc6header8WarcType7Request__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7606) ? _M0DTP39XinOrigin10moon__warc6header8WarcType8Metadata__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7607) ? _M0DTP39XinOrigin10moon__warc6header8WarcType7Revisit__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7608) ? _M0DTP39XinOrigin10moon__warc6header8WarcType10Conversion__ : _M0FP39XinOrigin10moon__warc6header23eq__ignore__ascii__case(trimmed, _M0MP39XinOrigin10moon__warc6header8WarcType5parseN6recordS7609) ? _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__ : new _M0DTP39XinOrigin10moon__warc6header8WarcType9Extension(_M0MPC16string10StringView9to__owned(trimmed));
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader3new(version, fields) {
   return new _M0TP39XinOrigin10moon__warc6header10WarcHeader(version, fields);
@@ -23271,7 +23351,7 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader3new(version, fields) {
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader5parse(raw) {
   const text = _M0FPC28encoding4utf821decode__lossy_2einner(raw, false);
   const raw_lines = new _M0TPB5ArrayGsE([], 0);
-  const _it = _M0MPC16string6String5split(text, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7597);
+  const _it = _M0MPC16string6String5split(text, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7614);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -23279,7 +23359,7 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader5parse(raw) {
     } else {
       const _Some = _bind$3;
       const _part = _Some;
-      const _bind$4 = _M0MPC16string10StringView13strip__suffix(_part, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7598);
+      const _bind$4 = _M0MPC16string10StringView13strip__suffix(_part, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7615);
       let line;
       if (_bind$4 === undefined) {
         line = _M0MPC16string10StringView9to__owned(_part);
@@ -23303,7 +23383,7 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader5parse(raw) {
     _tmp = _p === "";
   }
   if (_tmp) {
-    return _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7600;
+    return _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7617;
   }
   if (0 >= raw_lines.len) {
     $panic();
@@ -23330,7 +23410,7 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader5parse(raw) {
       }
       const line = raw_lines.buf[i];
       if (line === "") {
-        return _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7602;
+        return _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6constrS7619;
       }
       const first_ch = 0 >>> 0 < line.length ? line.charCodeAt(0) : $oob();
       if (first_ch === 32 || first_ch === 9) {
@@ -23352,7 +23432,7 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader5parse(raw) {
         }
         fields.buf[last_idx] = _bind$7;
       } else {
-        const _bind$6 = _M0MPC16string6String11split__once(line, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7603);
+        const _bind$6 = _M0MPC16string6String11split__once(line, _M0MP39XinOrigin10moon__warc6header10WarcHeader5parseN6recordS7620);
         if (_bind$6 === undefined) {
           return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header10WarcHeaderRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError17InvalidHeaderLine(line));
         } else {
@@ -23592,7 +23672,7 @@ function _M0FP39XinOrigin10moon__warc6header20parse__nonneg__int64(raw) {
   return acc;
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(self) {
-  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__typeN6recordS7716);
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__typeN6recordS7733);
   if (_bind$3 === undefined) {
     return undefined;
   } else {
@@ -23602,54 +23682,79 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(self) {
   }
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__idN6recordS7721);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__idN6recordS7738);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__date(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__dateN6recordS7723);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__dateN6recordS7740);
+}
+function _M0FP39XinOrigin10moon__warc6header22strip__angle__brackets(raw) {
+  const clean = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(raw, undefined));
+  return clean.length >= 2 && (_M0MPC16string6String11has__prefix(clean, _M0FP39XinOrigin10moon__warc6header22strip__angle__bracketsN6recordS7742) && _M0MPC16string6String11has__suffix(clean, _M0FP39XinOrigin10moon__warc6header22strip__angle__bracketsN6recordS7743)) ? _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_M0MPC16string6String21clamped__view_2einner(clean, 1, clean.length - 1 | 0), undefined)) : clean;
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__length(self) {
-  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6recordS7725);
+  const all = _M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6recordS7746);
+  if (all.len === 0) {
+    return _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7748;
+  }
+  if (all.len > 1) {
+    return _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7750;
+  }
+  if (0 >= all.len) {
+    $panic();
+  }
+  const raw = all.buf[0];
+  const _bind$3 = _M0FP39XinOrigin10moon__warc6header20parse__nonneg__int64(raw);
   if (_bind$3 === undefined) {
-    return _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__lengthN6constrS7727;
+    return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError20InvalidContentLength(raw));
   } else {
     const _Some = _bind$3;
-    const _raw = _Some;
-    const _bind$4 = _M0FP39XinOrigin10moon__warc6header20parse__nonneg__int64(_raw);
-    if (_bind$4 === undefined) {
-      return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError20InvalidContentLength(_raw));
-    } else {
-      const _Some$2 = _bind$4;
-      const _n = _Some$2;
-      return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(_n);
-    }
+    const _n = _Some;
+    return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(_n);
   }
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uriN6recordS7735);
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uriN6recordS7757);
+  if (_bind$3 === undefined) {
+    return undefined;
+  } else {
+    const _Some = _bind$3;
+    const _v = _Some;
+    return _M0FP39XinOrigin10moon__warc6header22strip__angle__brackets(_v);
+  }
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__type(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__typeN6recordS7737);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__typeN6recordS7762);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digest(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digestN6recordS7739);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digestN6recordS7764);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digestN6recordS7741);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digestN6recordS7766);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__to(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__toN6recordS7743);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__toN6recordS7768);
+}
+function _M0MP39XinOrigin10moon__warc6header10WarcHeader23refers__to__target__uri(self) {
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader23refers__to__target__uriN6recordS7770);
+  if (_bind$3 === undefined) {
+    return undefined;
+  } else {
+    const _Some = _bind$3;
+    const _v = _Some;
+    return _M0FP39XinOrigin10moon__warc6header22strip__angle__brackets(_v);
+  }
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__toN6recordS7745);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__toN6recordS7775);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader7profile(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader7profileN6recordS7747);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader7profileN6recordS7777);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader9truncated(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader9truncatedN6recordS7749);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader9truncatedN6recordS7779);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(self) {
-  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__numberN6recordS7751);
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__numberN6recordS7781);
   if (_bind$3 === undefined) {
     return undefined;
   } else {
@@ -23659,10 +23764,10 @@ function _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(self) 
   }
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__id(self) {
-  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__idN6recordS7756);
+  return _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__idN6recordS7786);
 }
 function _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__length(self) {
-  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__lengthN6recordS7758);
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(self, _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__lengthN6recordS7788);
   if (_bind$3 === undefined) {
     return undefined;
   } else {
@@ -23939,7 +24044,8 @@ function _M0MP39XinOrigin10moon__warc6header8WarcDate5parse(raw_view) {
   if (len === 20) {
     fraction = undefined;
   } else {
-    if ((19 >>> 0 < raw.length ? raw.charCodeAt(19) : $oob()) !== 46 || len === 21) {
+    const frac_len = (len - 1 | 0) - 20 | 0;
+    if ((19 >>> 0 < raw.length ? raw.charCodeAt(19) : $oob()) !== 46 || (frac_len < 1 || frac_len > 9)) {
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc6header8WarcDateRP39XinOrigin10moon__warc6header11HeaderErrorE3Err(new _M0DTP39XinOrigin10moon__warc6header11HeaderError11InvalidDate(raw));
     }
     const _bind$9 = len - 1 | 0;
@@ -24030,25 +24136,25 @@ function _M0MP39XinOrigin10moon__warc6header8WarcDate15to__iso__string(self) {
     return `${base}.${_f}Z`;
   }
 }
-function _M0IP39XinOrigin10moon__warc13http__payload9HttpErrorPC15debug5Debug8to__repr(_x_109) {
-  switch (_x_109.$tag) {
+function _M0IP39XinOrigin10moon__warc13http__payload9HttpErrorPC15debug5Debug8to__repr(_x_112) {
+  switch (_x_112.$tag) {
     case 0: {
       return _M0MPC15debug4Repr4ctor("MissingHeaderTerminator", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
     }
     case 1: {
-      const _InvalidStartLine = _x_109;
-      const _$42$arg_110 = _InvalidStartLine._0;
-      return _M0MPC15debug4Repr4ctor("InvalidStartLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_110) }], 1));
+      const _InvalidStartLine = _x_112;
+      const _$42$arg_113 = _InvalidStartLine._0;
+      return _M0MPC15debug4Repr4ctor("InvalidStartLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_113) }], 1));
     }
     case 2: {
-      const _InvalidHeaderLine = _x_109;
-      const _$42$arg_111 = _InvalidHeaderLine._0;
-      return _M0MPC15debug4Repr4ctor("InvalidHeaderLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_111) }], 1));
+      const _InvalidHeaderLine = _x_112;
+      const _$42$arg_114 = _InvalidHeaderLine._0;
+      return _M0MPC15debug4Repr4ctor("InvalidHeaderLine", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_114) }], 1));
     }
     case 3: {
-      const _InvalidChunkSize = _x_109;
-      const _$42$arg_112 = _InvalidChunkSize._0;
-      return _M0MPC15debug4Repr4ctor("InvalidChunkSize", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_112) }], 1));
+      const _InvalidChunkSize = _x_112;
+      const _$42$arg_115 = _InvalidChunkSize._0;
+      return _M0MPC15debug4Repr4ctor("InvalidChunkSize", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_115) }], 1));
     }
     case 4: {
       return _M0MPC15debug4Repr4ctor("TruncatedChunkBody", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
@@ -24059,8 +24165,8 @@ function _M0IP39XinOrigin10moon__warc13http__payload9HttpErrorPC15debug5Debug8to
   }
 }
 function _M0FP39XinOrigin10moon__warc13http__payload19find__header__split(raw) {
-  const _bind$3 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7866);
-  const _bind$4 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7867);
+  const _bind$3 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7897);
+  const _bind$4 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc13http__payload19find__header__splitN6recordS7898);
   if (_bind$3 === undefined) {
     if (_bind$4 === undefined) {
       return undefined;
@@ -24120,9 +24226,9 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__header__lines(lines
         }
         const line = lines.buf[i];
         if (line === "") {
-          return _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7884;
+          return _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6constrS7915;
         }
-        if (_M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7885) || _M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7886)) {
+        if (_M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7916) || _M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7917)) {
           if (out.len === 0) {
             return new _M0DTPB6ResultGRPB5ArrayGUssEERP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError17InvalidHeaderLine(line));
           }
@@ -24141,7 +24247,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__header__lines(lines
           out.buf[last_idx] = _bind$5;
           break _L;
         }
-        const _bind$4 = _M0MPC16string6String11split__once(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7887);
+        const _bind$4 = _M0MPC16string6String11split__once(line, _M0FP39XinOrigin10moon__warc13http__payload20parse__header__linesN6recordS7918);
         if (_bind$4 === undefined) {
           return new _M0DTPB6ResultGRPB5ArrayGUssEERP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError17InvalidHeaderLine(line));
         } else {
@@ -24168,7 +24274,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__header__lines(lines
 function _M0FP39XinOrigin10moon__warc13http__payload20split__header__lines(header_bytes) {
   const header_str = _M0FPC28encoding4utf821decode__lossy_2einner(header_bytes, false);
   const lines = new _M0TPB5ArrayGsE([], 0);
-  const _it = _M0MPC16string6String5split(header_str, _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7907);
+  const _it = _M0MPC16string6String5split(header_str, _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7938);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -24176,7 +24282,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload20split__header__lines(heade
     } else {
       const _Some = _bind$3;
       const _line_v = _Some;
-      const _bind$4 = _M0MPC16string10StringView13strip__suffix(_line_v, _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7908);
+      const _bind$4 = _M0MPC16string10StringView13strip__suffix(_line_v, _M0FP39XinOrigin10moon__warc13http__payload20split__header__linesN6recordS7939);
       let clean;
       if (_bind$4 === undefined) {
         clean = _M0MPC16string10StringView9to__owned(_line_v);
@@ -24237,13 +24343,13 @@ function _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__respo
     _tmp = _p === "";
   }
   if (_tmp) {
-    return _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7930;
+    return _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6constrS7961;
   }
   if (0 >= lines.len) {
     $panic();
   }
   const start = lines.buf[0];
-  const _bind$8 = _M0MPC16string6String11split__once(start, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7931);
+  const _bind$8 = _M0MPC16string6String11split__once(start, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7962);
   if (_bind$8 === undefined) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
   } else {
@@ -24253,13 +24359,13 @@ function _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__respo
     const _r = _x._1;
     const version = _M0MPC16string10StringView9to__owned(_v);
     const rest1 = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView11trim__start(_r, undefined));
-    if (!_M0MPC16string6String11has__prefix(version, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7932)) {
+    if (!_M0MPC16string6String11has__prefix(version, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7963)) {
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
     }
     let code_str;
     let reason;
     _L: {
-      const _bind$9 = _M0MPC16string6String11split__once(rest1, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7933);
+      const _bind$9 = _M0MPC16string6String11split__once(rest1, _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__responseN6recordS7964);
       if (_bind$9 === undefined) {
         code_str = rest1;
         reason = "";
@@ -24273,6 +24379,9 @@ function _M0FP39XinOrigin10moon__warc13http__payload29parse__single__http__respo
         reason = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_r$2, undefined));
         break _L;
       }
+    }
+    if (code_str.length !== 3) {
+      return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
     }
     const _bind$9 = _M0FP39XinOrigin10moon__warc13http__payload17parse__ascii__int(code_str);
     let status_code;
@@ -24398,7 +24507,9 @@ function _M0FP39XinOrigin10moon__warc13http__payload21parse__http__response(raw)
         cur = _next;
         skips = skips + 1 | 0;
       } else {
-        break;
+        const _Err = _bind$5;
+        const _e = _Err._0;
+        return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload12HttpResponseRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_e);
       }
       continue;
     } else {
@@ -24433,13 +24544,13 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(raw) 
     _tmp = _p === "";
   }
   if (_tmp) {
-    return _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS7989;
+    return _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6constrS8022;
   }
   if (0 >= lines.len) {
     $panic();
   }
   const start = lines.buf[0];
-  const _bind$8 = _M0MPC16string6String11split__once(start, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7990);
+  const _bind$8 = _M0MPC16string6String11split__once(start, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8023);
   if (_bind$8 === undefined) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload11HttpRequestRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
   } else {
@@ -24449,7 +24560,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(raw) 
     const _r = _x._1;
     const method_name = _M0MPC16string10StringView9to__owned(_m);
     const rest1 = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView11trim__start(_r, undefined));
-    const _bind$9 = _M0MPC16string6String11split__once(rest1, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7991);
+    const _bind$9 = _M0MPC16string6String11split__once(rest1, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8024);
     if (_bind$9 === undefined) {
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload11HttpRequestRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
     } else {
@@ -24459,7 +24570,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(raw) 
       const _v = _x$2._1;
       const target = _M0MPC16string10StringView9to__owned(_t);
       const version = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_v, undefined));
-      if (method_name === "" || (target === "" || !_M0MPC16string6String11has__prefix(version, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS7992))) {
+      if (method_name === "" || (target === "" || !_M0MPC16string6String11has__prefix(version, _M0FP39XinOrigin10moon__warc13http__payload20parse__http__requestN6recordS8025))) {
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc13http__payload11HttpRequestRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(new _M0DTP39XinOrigin10moon__warc13http__payload9HttpError16InvalidStartLine(start));
       }
       const _bind$10 = _M0FP39XinOrigin10moon__warc13http__payload20parse__header__lines(lines);
@@ -24482,13 +24593,13 @@ function _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(raw) 
   }
 }
 function _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mime(self) {
-  const _bind$3 = _M0FP39XinOrigin10moon__warc13http__payload13header__value(self.headers, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8028);
+  const _bind$3 = _M0FP39XinOrigin10moon__warc13http__payload13header__value(self.headers, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8061);
   if (_bind$3 === undefined) {
     return undefined;
   } else {
     const _Some = _bind$3;
     const _ct = _Some;
-    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8029);
+    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mimeN6recordS8062);
     let mime;
     if (_bind$4 === undefined) {
       mime = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(_ct, undefined));
@@ -24502,9 +24613,10 @@ function _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__typ
   }
 }
 function _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8location(self) {
-  return _M0FP39XinOrigin10moon__warc13http__payload13header__value(self.headers, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8locationN6recordS8039);
+  return _M0FP39XinOrigin10moon__warc13http__payload13header__value(self.headers, _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8locationN6recordS8072);
 }
 function _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(headers) {
+  let last_coding = "";
   const _bind$3 = headers.len;
   const _bind$4 = headers.buf;
   let _tmp = 0;
@@ -24514,7 +24626,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(hea
       const pair = _bind$4[_];
       if (_M0MPC16string6String9to__lower(pair._0) === "transfer-encoding") {
         const lower_val = _M0MPC16string6String9to__lower(pair._1);
-        const _it = _M0MPC16string6String5split(lower_val, _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunkedN6recordS8041);
+        const _it = _M0MPC16string6String5split(lower_val, _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunkedN6recordS8074);
         while (true) {
           const _bind$5 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
           if (_bind$5 === undefined) {
@@ -24522,8 +24634,9 @@ function _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(hea
           } else {
             const _Some = _bind$5;
             const _part = _Some;
-            if (_M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_part, undefined)) === "chunked") {
-              return true;
+            const token = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_part, undefined));
+            if (!(token === "")) {
+              last_coding = token;
             }
             continue;
           }
@@ -24535,7 +24648,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(hea
       break;
     }
   }
-  return false;
+  return last_coding === "chunked";
 }
 function _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse11is__chunked(self) {
   return _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(self.headers);
@@ -24544,7 +24657,7 @@ function _M0MP39XinOrigin10moon__warc13http__payload11HttpRequest11is__chunked(s
   return _M0FP39XinOrigin10moon__warc13http__payload22headers__have__chunked(self.headers);
 }
 function _M0FP39XinOrigin10moon__warc13http__payload16parse__hex__size(s) {
-  const _bind$3 = _M0MPC16string6String11split__once(s, _M0FP39XinOrigin10moon__warc13http__payload16parse__hex__sizeN6recordS8056);
+  const _bind$3 = _M0MPC16string6String11split__once(s, _M0FP39XinOrigin10moon__warc13http__payload16parse__hex__sizeN6recordS8091);
   let clean;
   if (_bind$3 === undefined) {
     clean = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(s, undefined));
@@ -24603,7 +24716,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload15decode__chunked(raw) {
     const _bind$5 = _bind$3 < 0 ? 0 : _bind$3 > _bind$4 ? _bind$4 : _bind$3;
     const _bind$6 = len < 0 ? 0 : len > _bind$4 ? _bind$4 : len;
     const slice = new _M0TPC15bytes9BytesView(raw.buf, raw.start + _bind$5 | 0, raw.start + (_bind$6 > _bind$5 ? _bind$6 : _bind$5) | 0);
-    const _bind$7 = _M0MPC15bytes9BytesView4find(slice, _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8069);
+    const _bind$7 = _M0MPC15bytes9BytesView4find(slice, _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8104);
     let line_end;
     if (_bind$7 === undefined) {
       return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0DTP39XinOrigin10moon__warc13http__payload9HttpError16MissingChunkCrlf__);
@@ -24655,7 +24768,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload15decode__chunked(raw) {
         const _bind$17 = _bind$15 < 0 ? 0 : _bind$15 > _bind$16 ? _bind$16 : _bind$15;
         const _bind$18 = len < 0 ? 0 : len > _bind$16 ? _bind$16 : len;
         const rem = new _M0TPC15bytes9BytesView(raw.buf, raw.start + _bind$17 | 0, raw.start + (_bind$18 > _bind$17 ? _bind$18 : _bind$17) | 0);
-        const _bind$19 = _M0MPC15bytes9BytesView4find(rem, _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8070);
+        const _bind$19 = _M0MPC15bytes9BytesView4find(rem, _M0FP39XinOrigin10moon__warc13http__payload15decode__chunkedN6recordS8105);
         if (_bind$19 === undefined) {
           return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE3Err(_M0DTP39XinOrigin10moon__warc13http__payload9HttpError16MissingChunkCrlf__);
         } else {
@@ -24709,7 +24822,7 @@ function _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__body(resp
     _tmp = false;
   }
   if (_tmp) {
-    return _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__bodyN6constrS8113;
+    return _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__bodyN6constrS8148;
   }
   if (_M0MP39XinOrigin10moon__warc13http__payload12HttpResponse11is__chunked(resp)) {
     const _bind$3 = resp.body;
@@ -24726,37 +24839,37 @@ function _M0FP39XinOrigin10moon__warc13http__payload30extract__request__entity__
     return new _M0DTPB6ResultGzRP39XinOrigin10moon__warc13http__payload9HttpErrorE2Ok(req.body);
   }
 }
-function _M0IP39XinOrigin10moon__warc5codec10CodecErrorPC15debug5Debug8to__repr(_x_341) {
-  switch (_x_341.$tag) {
+function _M0IP39XinOrigin10moon__warc5codec10CodecErrorPC15debug5Debug8to__repr(_x_342) {
+  switch (_x_342.$tag) {
     case 0: {
-      const _HeaderError = _x_341;
-      const _$42$arg_342 = _HeaderError._0;
-      return _M0MPC15debug4Repr4ctor("HeaderError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IP39XinOrigin10moon__warc6header11HeaderErrorPC15debug5Debug8to__repr(_$42$arg_342) }], 1));
+      const _HeaderError = _x_342;
+      const _$42$arg_343 = _HeaderError._0;
+      return _M0MPC15debug4Repr4ctor("HeaderError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IP39XinOrigin10moon__warc6header11HeaderErrorPC15debug5Debug8to__repr(_$42$arg_343) }], 1));
     }
     case 1: {
-      const _UnexpectedEof = _x_341;
-      const _$42$arg_343 = _UnexpectedEof._0;
-      return _M0MPC15debug4Repr4ctor("UnexpectedEof", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_343) }], 1));
+      const _UnexpectedEof = _x_342;
+      const _$42$arg_344 = _UnexpectedEof._0;
+      return _M0MPC15debug4Repr4ctor("UnexpectedEof", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_344) }], 1));
     }
     case 2: {
-      const _InvalidTrailingSeparator = _x_341;
-      const _$42$arg_344 = _InvalidTrailingSeparator._0;
-      return _M0MPC15debug4Repr4ctor("InvalidTrailingSeparator", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_344) }], 1));
+      const _InvalidTrailingSeparator = _x_342;
+      const _$42$arg_345 = _InvalidTrailingSeparator._0;
+      return _M0MPC15debug4Repr4ctor("InvalidTrailingSeparator", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_345) }], 1));
     }
     case 3: {
-      const _InvalidContentLength = _x_341;
-      const _$42$arg_345 = _InvalidContentLength._0;
-      return _M0MPC15debug4Repr4ctor("InvalidContentLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_345) }], 1));
+      const _InvalidContentLength = _x_342;
+      const _$42$arg_346 = _InvalidContentLength._0;
+      return _M0MPC15debug4Repr4ctor("InvalidContentLength", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_346) }], 1));
     }
     case 4: {
-      const _LimitExceeded = _x_341;
-      const _$42$arg_346 = _LimitExceeded._0;
-      return _M0MPC15debug4Repr4ctor("LimitExceeded", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_346) }], 1));
+      const _LimitExceeded = _x_342;
+      const _$42$arg_347 = _LimitExceeded._0;
+      return _M0MPC15debug4Repr4ctor("LimitExceeded", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_347) }], 1));
     }
     default: {
-      const _GzipError = _x_341;
-      const _$42$arg_347 = _GzipError._0;
-      return _M0MPC15debug4Repr4ctor("GzipError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IP39XinOrigin10moon__warc4gzip9GzipErrorPC15debug5Debug8to__repr(_$42$arg_347) }], 1));
+      const _GzipError = _x_342;
+      const _$42$arg_348 = _GzipError._0;
+      return _M0MPC15debug4Repr4ctor("GzipError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IP39XinOrigin10moon__warc4gzip9GzipErrorPC15debug5Debug8to__repr(_$42$arg_348) }], 1));
     }
   }
 }
@@ -24764,7 +24877,7 @@ function _M0FP39XinOrigin10moon__warc5codec12make__record(version, fields, paylo
   return new _M0TP39XinOrigin10moon__warc5codec10WarcRecord(_M0MP39XinOrigin10moon__warc6header10WarcHeader3new(version, fields), payload, 0n, 0n);
 }
 function _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einner(record_id, date, payload, filename, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8134, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8135], 4);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8169, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einnerN5tupleS8170], 4);
   if (filename === undefined) {
   } else {
     const _Some = filename;
@@ -24785,7 +24898,7 @@ function _M0FP39XinOrigin10moon__warc5codec15build__warcinfo(record_id, date, pa
   return _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einner(record_id, date, payload, filename, version);
 }
 function _M0FP39XinOrigin10moon__warc5codec22build__request_2einner(record_id, date, target_uri, payload, concurrent_to, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8151, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8152], 5);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8186, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec22build__request_2einnerN5tupleS8187], 5);
   if (concurrent_to === undefined) {
   } else {
     const _Some = concurrent_to;
@@ -24796,7 +24909,7 @@ function _M0FP39XinOrigin10moon__warc5codec22build__request_2einner(record_id, d
   return _M0FP39XinOrigin10moon__warc5codec12make__record(version, fields, payload);
 }
 function _M0FP39XinOrigin10moon__warc5codec23build__response_2einner(record_id, date, target_uri, payload, concurrent_to, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8162, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8163], 5);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8197, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec23build__response_2einnerN5tupleS8198], 5);
   if (concurrent_to === undefined) {
   } else {
     const _Some = concurrent_to;
@@ -24817,7 +24930,7 @@ function _M0FP39XinOrigin10moon__warc5codec15build__response(record_id, date, ta
   return _M0FP39XinOrigin10moon__warc5codec23build__response_2einner(record_id, date, target_uri, payload, concurrent_to, version);
 }
 function _M0FP39XinOrigin10moon__warc5codec23build__resource_2einner(record_id, date, target_uri, content_type, payload, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__resource_2einnerN5tupleS8181, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, { _0: "Content-Type", _1: content_type }, { _0: "Content-Length", _1: _M0MPC13int3Int18to__string_2einner(payload.length, 10) }], 6);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__resource_2einnerN5tupleS8216, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, { _0: "Content-Type", _1: content_type }, { _0: "Content-Length", _1: _M0MPC13int3Int18to__string_2einner(payload.length, 10) }], 6);
   return _M0FP39XinOrigin10moon__warc5codec12make__record(version, fields, payload);
 }
 function _M0FP39XinOrigin10moon__warc5codec15build__resource(record_id, date, target_uri, content_type, payload, version$46$opt) {
@@ -24831,7 +24944,7 @@ function _M0FP39XinOrigin10moon__warc5codec15build__resource(record_id, date, ta
   return _M0FP39XinOrigin10moon__warc5codec23build__resource_2einner(record_id, date, target_uri, content_type, payload, version);
 }
 function _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einner(record_id, date, target_uri, payload, concurrent_to, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8197, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8198], 5);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8232, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einnerN5tupleS8233], 5);
   if (concurrent_to === undefined) {
   } else {
     const _Some = concurrent_to;
@@ -24842,7 +24955,7 @@ function _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einner(record_id, 
   return _M0FP39XinOrigin10moon__warc5codec12make__record(version, fields, payload);
 }
 function _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einner(record_id, date, target_uri, profile, payload_digest, refers_to, refers_to_target_uri, refers_to_date, payload, version) {
-  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8208, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, { _0: "WARC-Profile", _1: profile }, { _0: "WARC-Payload-Digest", _1: payload_digest }], 6);
+  const fields = new _M0TPB5ArrayGUssEE([_M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8243, { _0: "WARC-Record-ID", _1: record_id }, { _0: "WARC-Date", _1: date }, { _0: "WARC-Target-URI", _1: target_uri }, { _0: "WARC-Profile", _1: profile }, { _0: "WARC-Payload-Digest", _1: payload_digest }], 6);
   if (refers_to === undefined) {
   } else {
     const _Some = refers_to;
@@ -24861,7 +24974,7 @@ function _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einner(record_id, d
     const _d = _Some;
     _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(fields, { _0: "WARC-Refers-To-Date", _1: _d });
   }
-  _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(fields, _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8209);
+  _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(fields, _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einnerN5tupleS8244);
   _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(fields, { _0: "Content-Length", _1: _M0MPC13int3Int18to__string_2einner(payload.length, 10) });
   return _M0FP39XinOrigin10moon__warc5codec12make__record(version, fields, payload);
 }
@@ -24869,7 +24982,7 @@ function _M0FP39XinOrigin10moon__warc5codec35has__exact__single__content__length
   if (_M0IP016_24default__implPB2Eq10not__equalGRPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorEE(_M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__length(hdr), new _M0DTPB6ResultGlRP39XinOrigin10moon__warc6header11HeaderErrorE2Ok(expected_len))) {
     return false;
   }
-  const stripped = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(hdr, _M0FP39XinOrigin10moon__warc5codec35has__exact__single__content__lengthN6recordS8227);
+  const stripped = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(hdr, _M0FP39XinOrigin10moon__warc5codec35has__exact__single__content__lengthN6recordS8262);
   return (hdr.fields.len - stripped.fields.len | 0) === 1;
 }
 function _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__type(hdr, default_when_absent) {
@@ -24879,7 +24992,7 @@ function _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__type(hdr, 
   } else {
     const _Some = _bind$3;
     const _ct = _Some;
-    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__typeN6recordS8231);
+    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__typeN6recordS8266);
     let media;
     if (_bind$4 === undefined) {
       media = _M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(_ct, undefined)));
@@ -24909,7 +25022,7 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
     const _tmp = _M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(record.header, "Content-Length", _M0MPC13int3Int18to__string_2einner(record.payload.length, 10));
     const _bind$3 = record.payload;
     let h = _M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(_tmp, "WARC-Block-Digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_bind$3, 0, _bind$3.length)));
-    const _bind$4 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8246);
+    const _bind$4 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8281);
     const can_recompute_payload_digest = _bind$4 === undefined ? !_M0FP39XinOrigin10moon__warc5codec21writer__is__truncated(h) : false;
     _L: {
       _L$2: {
@@ -24927,19 +25040,31 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
                   if (_bind$7.$tag === 1) {
                     const _Ok = _bind$7;
                     const _resp = _Ok._0;
-                    const _bind$8 = _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__body(_resp);
-                    if (_bind$8.$tag === 1) {
-                      const _Ok$2 = _bind$8;
+                    let entity_res;
+                    let _tmp$2;
+                    const _p = _resp.body;
+                    if (_p.length === 0) {
+                      _tmp$2 = _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse11is__chunked(_resp);
+                    } else {
+                      _tmp$2 = false;
+                    }
+                    if (_tmp$2) {
+                      entity_res = _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6constrS8283;
+                    } else {
+                      entity_res = _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__body(_resp);
+                    }
+                    if (entity_res.$tag === 1) {
+                      const _Ok$2 = entity_res;
                       const _entity = _Ok$2._0;
                       h = _M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(h, "WARC-Payload-Digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_entity, 0, _entity.length)));
                     } else {
-                      h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8248);
+                      h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8284);
                     }
                   } else {
-                    h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8249);
+                    h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8285);
                   }
                 } else {
-                  const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8250);
+                  const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8286);
                   if (_bind$6 === undefined) {
                   } else {
                     const _tmp$2 = h;
@@ -24952,7 +25077,7 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
             }
             case 3: {
               if (can_recompute_payload_digest) {
-                const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8251);
+                const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8287);
                 if (_bind$6 === undefined) {
                 } else {
                   if (_M0FP39XinOrigin10moon__warc5codec29writer__is__http__media__type(h, true)) {
@@ -24967,10 +25092,10 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
                         const _entity = _Ok$2._0;
                         h = _M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(h, "WARC-Payload-Digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_entity, 0, _entity.length)));
                       } else {
-                        h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8252);
+                        h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8288);
                       }
                     } else {
-                      h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8253);
+                      h = _M0MP39XinOrigin10moon__warc6header10WarcHeader14without__field(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8289);
                     }
                   } else {
                     const _tmp$2 = h;
@@ -24992,7 +25117,7 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
         break _L;
       }
       if (can_recompute_payload_digest) {
-        const _bind$5 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8247);
+        const _bind$5 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(h, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8282);
         if (_bind$5 === undefined) {
         } else {
           const _tmp$2 = h;
@@ -25013,7 +25138,7 @@ function _M0FP39XinOrigin10moon__warc5codec22encode__record_2einner(record, auto
   _M0MPC16buffer6Buffer16write__bytesview(out, new _M0TPC15bytes9BytesView(hdr_bytes, 0, hdr_bytes.length));
   const _bind$3 = record.payload;
   _M0MPC16buffer6Buffer16write__bytesview(out, new _M0TPC15bytes9BytesView(_bind$3, 0, _bind$3.length));
-  _M0MPC16buffer6Buffer16write__bytesview(out, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8254);
+  _M0MPC16buffer6Buffer16write__bytesview(out, _M0FP39XinOrigin10moon__warc5codec22encode__record_2einnerN6recordS8290);
   return _M0MPC16buffer6Buffer9to__bytes(out);
 }
 function _M0FP39XinOrigin10moon__warc5codec19encode__all_2einner(records, auto_digest) {
@@ -25116,7 +25241,7 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader4feed(self, chunk) {
     }
   }
   if (n > (2147483647 - self.buf_len | 0)) {
-    self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8323;
+    self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader4feedN6constrS8359;
     return undefined;
   }
   const needed = self.buf_len + n | 0;
@@ -25500,15 +25625,15 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
             return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_p$4);
           }
           if (BigInt.asIntN(64, content_len_i64) > BigInt.asIntN(64, 2147483647n)) {
-            self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8371;
-            return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8371);
+            self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8407;
+            return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8407);
           }
           const content_len = Number(BigInt.asIntN(32, content_len_i64)) | 0;
           const _bind$8 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(self.total_consumed, hdr_len);
           let next_consumed;
           if (_bind$8 === undefined) {
-            self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8372;
-            return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8372);
+            self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8408;
+            return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8408);
           } else {
             const _Some$2 = _bind$8;
             next_consumed = _Some$2;
@@ -25533,8 +25658,8 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
         const _bind$6 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(_hdr_len, content_len_i64);
         let body_plus_hdr;
         if (_bind$6 === undefined) {
-          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8373;
-          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8373);
+          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8409;
+          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8409);
         } else {
           const _Some = _bind$6;
           body_plus_hdr = _Some;
@@ -25542,8 +25667,8 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
         const _bind$7 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(self.total_consumed, content_len_i64);
         let next_consumed;
         if (_bind$7 === undefined) {
-          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8374;
-          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8374);
+          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8410;
+          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8410);
         } else {
           const _Some = _bind$7;
           next_consumed = _Some;
@@ -25601,8 +25726,8 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
         const _bind$8 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(_body_plus_hdr_len, 4n);
         let total_rec_len;
         if (_bind$8 === undefined) {
-          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8375;
-          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8375);
+          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8411;
+          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8411);
         } else {
           const _Some = _bind$8;
           total_rec_len = _Some;
@@ -25610,8 +25735,8 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__record(self) {
         const _bind$9 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(self.total_consumed, 4n);
         let next_consumed$2;
         if (_bind$9 === undefined) {
-          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8376;
-          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8376);
+          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8412;
+          return new _M0DTPB6ResultGORP39XinOrigin10moon__warc5codec10WarcRecordRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(_M0MP39XinOrigin10moon__warc5codec10WarcReader12next__recordN6constrS8412);
         } else {
           const _Some = _bind$9;
           next_consumed$2 = _Some;
@@ -25702,7 +25827,7 @@ function _M0MP39XinOrigin10moon__warc5codec10WarcReader6finish(self) {
       return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(new _M0DTP39XinOrigin10moon__warc5codec10CodecError13UnexpectedEof(_string_builder.val));
     }
     default: {
-      return _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8435;
+      return _M0MP39XinOrigin10moon__warc5codec10WarcReader6finishN6constrS8471;
     }
   }
 }
@@ -25854,7 +25979,7 @@ function _M0FP39XinOrigin10moon__warc5codec17scan__all_2einner(raw, limits, on_r
         return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc5codec10CodecErrorE3Err(new _M0DTP39XinOrigin10moon__warc5codec10CodecError13LimitExceeded(_string_builder.val));
       }
       if (BigInt.asIntN(64, content_len_i64) > BigInt.asIntN(64, 2147483647n)) {
-        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8468;
+        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8504;
       }
       const content_len = Number(BigInt.asIntN(32, content_len_i64)) | 0;
       const payload_start = end_idx + 4 | 0;
@@ -25872,7 +25997,7 @@ function _M0FP39XinOrigin10moon__warc5codec17scan__all_2einner(raw, limits, on_r
       const sep_start = payload_start + content_len | 0;
       const avail_after_payload = total_len - sep_start | 0;
       if (avail_after_payload < 4) {
-        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8470;
+        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8506;
       }
       let _tmp;
       if (sep_start < 0 || sep_start >= (raw.end - raw.start | 0)) {
@@ -25918,7 +26043,7 @@ function _M0FP39XinOrigin10moon__warc5codec17scan__all_2einner(raw, limits, on_r
       const _bind$10 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(BigInt.asUintN(64, hdr_len + content_len_i64), 4n);
       let total_rec_len;
       if (_bind$10 === undefined) {
-        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8472;
+        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8508;
       } else {
         const _Some = _bind$10;
         total_rec_len = _Some;
@@ -25926,7 +26051,7 @@ function _M0FP39XinOrigin10moon__warc5codec17scan__all_2einner(raw, limits, on_r
       const _bind$11 = _M0FP39XinOrigin10moon__warc5codec17checked__add__i64(consumed, total_rec_len);
       let next_consumed;
       if (_bind$11 === undefined) {
-        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8474;
+        return _M0FP39XinOrigin10moon__warc5codec17scan__all_2einnerN6constrS8510;
       } else {
         const _Some = _bind$11;
         next_consumed = _Some;
@@ -26113,7 +26238,7 @@ function _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feed(self, chunk) {
     }
   }
   if (n > (2147483647 - self.in_len | 0)) {
-    self.sticky_err = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8585;
+    self.sticky_err = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader4feedN6constrS8621;
     return undefined;
   }
   const needed = self.in_len + n | 0;
@@ -26219,7 +26344,7 @@ function _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__record(self) {
       const _bind$9 = _bind$6 < 0 ? 0 : _bind$6 > _bind$7 ? _bind$7 : _bind$6;
       view = new _M0TPC15bytes9BytesView(_bind$4, _bind$8, _bind$9 > _bind$8 ? _bind$9 : _bind$8);
     } else {
-      view = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6recordS8606;
+      view = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6recordS8642;
     }
     const step = _M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream4step(self.gz, view, self.scratch_out, 0, self.scratch_out.length);
     _M0MP39XinOrigin10moon__warc5codec12WarcGzReader14consume__input(self, step.consumed);
@@ -26315,8 +26440,8 @@ function _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__record(self) {
         let next_consumed;
         if (_bind$8 === undefined) {
           _M0MPC15array5Array5clearGRP39XinOrigin10moon__warc5codec10WarcRecordE(self.member_staging);
-          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8608;
-          return _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8609;
+          self.sticky_err = _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8644;
+          return _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__recordN6constrS8645;
         } else {
           const _Some = _bind$8;
           next_consumed = _Some;
@@ -26348,7 +26473,7 @@ function _M0MP39XinOrigin10moon__warc5codec12WarcGzReader12next__record(self) {
 }
 function _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finish(self) {
   if (self.ready_idx < self.ready.len) {
-    return _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8668;
+    return _M0MP39XinOrigin10moon__warc5codec12WarcGzReader6finishN6constrS8704;
   }
   const _bind$3 = self.sticky_err;
   if (_bind$3 === undefined) {
@@ -26440,7 +26565,7 @@ function _M0FP39XinOrigin10moon__warc4surt17is__valid__scheme(s) {
 }
 function _M0FP39XinOrigin10moon__warc4surt11parse__port(s) {
   if (s === "") {
-    return _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8691;
+    return _M0FP39XinOrigin10moon__warc4surt11parse__portN6constrS8727;
   }
   let acc = 0;
   const _bind$3 = s.length;
@@ -26495,7 +26620,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
   if (trimmed === "") {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4surt9ParsedUriRP39XinOrigin10moon__warc4surt9SurtErrorE3Err(_M0DTP39XinOrigin10moon__warc4surt9SurtError8EmptyUri__);
   }
-  const _bind$3 = _M0MPC16string6String11split__once(trimmed, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8707);
+  const _bind$3 = _M0MPC16string6String11split__once(trimmed, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8743);
   if (_bind$3 === undefined) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4surt9ParsedUriRP39XinOrigin10moon__warc4surt9SurtErrorE3Err(_M0DTP39XinOrigin10moon__warc4surt9SurtError13MissingScheme__);
   } else {
@@ -26518,7 +26643,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
     let userinfo;
     let host_port;
     _L: {
-      const _bind$4 = _M0MPC16string6String16rev__split__once(authority, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8712);
+      const _bind$4 = _M0MPC16string6String16rev__split__once(authority, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8748);
       if (_bind$4 === undefined) {
         userinfo = undefined;
         host_port = authority;
@@ -26540,7 +26665,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
     let port;
     _L$2: {
       if ((0 >>> 0 < host_port.length ? host_port.charCodeAt(0) : $oob()) === 91) {
-        const _bind$4 = _M0MPC16string6String4find(host_port, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8710);
+        const _bind$4 = _M0MPC16string6String4find(host_port, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8746);
         if (_bind$4 === undefined) {
           return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4surt9ParsedUriRP39XinOrigin10moon__warc4surt9SurtErrorE3Err(_M0DTP39XinOrigin10moon__warc4surt9SurtError11MissingHost__);
         } else {
@@ -26572,7 +26697,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
           }
         }
       } else {
-        const _bind$4 = _M0MPC16string6String16rev__split__once(host_port, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8711);
+        const _bind$4 = _M0MPC16string6String16rev__split__once(host_port, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8747);
         if (_bind$4 === undefined) {
           host = _M0MPC16string6String9to__lower(host_port);
           port = undefined;
@@ -26604,7 +26729,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
     let before_frag;
     let fragment;
     _L$3: {
-      const _bind$4 = _M0MPC16string6String11split__once(tail, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8709);
+      const _bind$4 = _M0MPC16string6String11split__once(tail, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8745);
       if (_bind$4 === undefined) {
         before_frag = tail;
         fragment = undefined;
@@ -26622,7 +26747,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
     let path_raw;
     let query;
     _L$4: {
-      const _bind$4 = _M0MPC16string6String11split__once(before_frag, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8708);
+      const _bind$4 = _M0MPC16string6String11split__once(before_frag, _M0FP39XinOrigin10moon__warc4surt10parse__uriN6recordS8744);
       if (_bind$4 === undefined) {
         path_raw = before_frag;
         query = undefined;
@@ -26642,7 +26767,7 @@ function _M0FP39XinOrigin10moon__warc4surt10parse__uri(raw) {
   }
 }
 function _M0FP39XinOrigin10moon__warc4surt8is__ipv4(host) {
-  const parts = _M0MPB4Iter9to__arrayGRPC16string10StringViewE(_M0MPC16string6String5split(host, _M0FP39XinOrigin10moon__warc4surt8is__ipv4N6recordS8775));
+  const parts = _M0MPB4Iter9to__arrayGRPC16string10StringViewE(_M0MPC16string6String5split(host, _M0FP39XinOrigin10moon__warc4surt8is__ipv4N6recordS8811));
   if (parts.len !== 4) {
     return false;
   }
@@ -26690,8 +26815,8 @@ function _M0FP39XinOrigin10moon__warc4surt17is__default__port(scheme, port) {
 }
 function _M0FP39XinOrigin10moon__warc4surt15normalize__path(raw_path) {
   const segments = new _M0TPB5ArrayGsE([], 0);
-  const trailing_slash = _M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8791);
-  const _it = _M0MPC16string6String5split(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8792);
+  const trailing_slash = _M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8827);
+  const _it = _M0MPC16string6String5split(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8828);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -26731,18 +26856,18 @@ function _M0FP39XinOrigin10moon__warc4surt15normalize__path(raw_path) {
       break;
     }
   }
-  if (trailing_slash && (!_M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8793) && !_M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8794))) {
+  if (trailing_slash && (!_M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8829) && !_M0MPC16string6String11has__suffix(raw_path, _M0FP39XinOrigin10moon__warc4surt15normalize__pathN6recordS8830))) {
     _M0IPB13StringBuilderPB6Logger11write__char(sb, 47);
   }
   return sb.val;
 }
 function _M0FP39XinOrigin10moon__warc4surt10surt__host(host) {
-  const clean = _M0MPC16string6String11has__suffix(host, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8810) && host.length > 1 ? _M0FP39XinOrigin10moon__warc4surt6substr(host, 0, host.length - 1 | 0) : host;
-  if (_M0MPC16string6String11has__prefix(clean, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8811) || _M0FP39XinOrigin10moon__warc4surt8is__ipv4(clean)) {
+  const clean = _M0MPC16string6String11has__suffix(host, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8846) && host.length > 1 ? _M0FP39XinOrigin10moon__warc4surt6substr(host, 0, host.length - 1 | 0) : host;
+  if (_M0MPC16string6String11has__prefix(clean, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8847) || _M0FP39XinOrigin10moon__warc4surt8is__ipv4(clean)) {
     return clean;
   }
   const labels = new _M0TPB5ArrayGsE([], 0);
-  const _it = _M0MPC16string6String5split(clean, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8812);
+  const _it = _M0MPC16string6String5split(clean, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8848);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -26758,11 +26883,11 @@ function _M0FP39XinOrigin10moon__warc4surt10surt__host(host) {
     }
   }
   _M0MPC15array5Array14rev__in__placeGsE(labels);
-  return _M0MPC15array5Array4joinGsE(labels, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8813);
+  return _M0MPC15array5Array4joinGsE(labels, _M0FP39XinOrigin10moon__warc4surt10surt__hostN6recordS8849);
 }
 function _M0FP39XinOrigin10moon__warc4surt11sort__query(query) {
   const params = new _M0TPB5ArrayGUsssEE([], 0);
-  const _it = _M0MPC16string6String5split(query, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8823);
+  const _it = _M0MPC16string6String5split(query, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8859);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -26777,7 +26902,7 @@ function _M0FP39XinOrigin10moon__warc4surt11sort__query(query) {
       let k;
       let v;
       _L: {
-        const _bind$4 = _M0MPC16string6String11split__once(part, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8824);
+        const _bind$4 = _M0MPC16string6String11split__once(part, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8860);
         if (_bind$4 === undefined) {
           k = part;
           v = "";
@@ -26820,7 +26945,7 @@ function _M0FP39XinOrigin10moon__warc4surt11sort__query(query) {
       break;
     }
   }
-  return _M0MPC15array5Array4joinGsE(rendered, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8825);
+  return _M0MPC15array5Array4joinGsE(rendered, _M0FP39XinOrigin10moon__warc4surt11sort__queryN6recordS8861);
 }
 function _M0FP39XinOrigin10moon__warc4surt18hex__upper__nibble(n) {
   const v = n & 15;
@@ -26970,27 +27095,27 @@ function _M0FP39XinOrigin10moon__warc4surt8to__surt(raw) {
     return new _M0DTPB6ResultGsRP39XinOrigin10moon__warc4surt9SurtErrorE2Ok(sb.val);
   }
 }
-function _M0IP39XinOrigin10moon__warc4cdxj9CdxjErrorPC15debug5Debug8to__repr(_x_172) {
-  switch (_x_172.$tag) {
+function _M0IP39XinOrigin10moon__warc4cdxj9CdxjErrorPC15debug5Debug8to__repr(_x_171) {
+  switch (_x_171.$tag) {
     case 0: {
-      const _InvalidLineFormat = _x_172;
-      const _$42$arg_173 = _InvalidLineFormat._0;
-      return _M0MPC15debug4Repr4ctor("InvalidLineFormat", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_173) }], 1));
+      const _InvalidLineFormat = _x_171;
+      const _$42$arg_172 = _InvalidLineFormat._0;
+      return _M0MPC15debug4Repr4ctor("InvalidLineFormat", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_172) }], 1));
     }
     case 1: {
-      const _InvalidJsonBlock = _x_172;
-      const _$42$arg_174 = _InvalidJsonBlock._0;
-      return _M0MPC15debug4Repr4ctor("InvalidJsonBlock", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_174) }], 1));
+      const _InvalidJsonBlock = _x_171;
+      const _$42$arg_173 = _InvalidJsonBlock._0;
+      return _M0MPC15debug4Repr4ctor("InvalidJsonBlock", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_173) }], 1));
     }
     default: {
-      const _MissingJsonField = _x_172;
-      const _$42$arg_175 = _MissingJsonField._0;
-      return _M0MPC15debug4Repr4ctor("MissingJsonField", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_175) }], 1));
+      const _MissingJsonField = _x_171;
+      const _$42$arg_174 = _MissingJsonField._0;
+      return _M0MPC15debug4Repr4ctor("MissingJsonField", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_174) }], 1));
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc4cdxj9CdxjEntryPB2Eq5equal(_x_168, _x_169) {
-  return _x_168.surt === _x_169.surt && _x_168.timestamp === _x_169.timestamp && _x_168.url === _x_169.url && _M0IPC16option6OptionPB2Eq5equalGsE(_x_168.mime, _x_169.mime) && _M0IPC16option6OptionPB2Eq5equalGiE(_x_168.status, _x_169.status) && _M0IPC16option6OptionPB2Eq5equalGsE(_x_168.digest, _x_169.digest) && BigInt.asUintN(64, _x_168.length) === BigInt.asUintN(64, _x_169.length) && BigInt.asUintN(64, _x_168.offset) === BigInt.asUintN(64, _x_169.offset) && _x_168.filename === _x_169.filename && _x_168.warc_type === _x_169.warc_type;
+function _M0IP39XinOrigin10moon__warc4cdxj9CdxjEntryPB2Eq5equal(_x_167, _x_168) {
+  return _x_167.surt === _x_168.surt && _x_167.timestamp === _x_168.timestamp && _x_167.url === _x_168.url && _M0IPC16option6OptionPB2Eq5equalGsE(_x_167.mime, _x_168.mime) && _M0IPC16option6OptionPB2Eq5equalGiE(_x_167.status, _x_168.status) && _M0IPC16option6OptionPB2Eq5equalGsE(_x_167.digest, _x_168.digest) && BigInt.asUintN(64, _x_167.length) === BigInt.asUintN(64, _x_168.length) && BigInt.asUintN(64, _x_167.offset) === BigInt.asUintN(64, _x_168.offset) && _x_167.filename === _x_168.filename && _x_167.warc_type === _x_168.warc_type;
 }
 function _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex3get(self, index) {
   if (index >= 0 && index < self.entries.len) {
@@ -27007,7 +27132,7 @@ function _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex7entries(self) {
   return _M0MPC15array5Array4copyGUssEE(self.entries);
 }
 function _M0FP39XinOrigin10moon__warc4cdxj19strip__mime__params(ct) {
-  const _bind$3 = _M0MPC16string6String11split__once(ct, _M0FP39XinOrigin10moon__warc4cdxj19strip__mime__paramsN6recordS8903);
+  const _bind$3 = _M0MPC16string6String11split__once(ct, _M0FP39XinOrigin10moon__warc4cdxj19strip__mime__paramsN6recordS8939);
   let mime;
   if (_bind$3 === undefined) {
     mime = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(ct, undefined));
@@ -27308,20 +27433,11 @@ function _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einner(record, filenam
         if (_bind$11.$tag === 1) {
           const _Ok = _bind$11;
           const _resp = _Ok._0;
-          const _bind$12 = _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse19content__type__mime(_resp);
-          let _tmp;
-          if (_bind$12 === undefined) {
-            _tmp = _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8955;
-          } else {
-            const _Some = _bind$12;
-            const _m = _Some;
-            _tmp = _m;
-          }
-          mime = _tmp;
+          mime = _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8991;
           status = _resp.status_code;
           break _L;
         } else {
-          mime = _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8956;
+          mime = _M0FP39XinOrigin10moon__warc4cdxj20from__record_2einnerN6constrS8992;
           status = undefined;
           break _L;
         }
@@ -27462,18 +27578,18 @@ function _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__status(obj) {
     } else {
       const _bind$4 = _M0FP39XinOrigin10moon__warc4cdxj23parse__int64__json__val(_x);
       if (_bind$4 === undefined) {
-        return _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9039;
+        return _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9072;
       } else {
         const _Some$2 = _bind$4;
         const _n = _Some$2;
-        return BigInt.asIntN(64, _n) <= BigInt.asIntN(64, 2147483647n) ? new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE2Ok(Number(BigInt.asIntN(32, _n)) | 0) : _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9037;
+        return BigInt.asIntN(64, _n) <= BigInt.asIntN(64, 2147483647n) ? new _M0DTPB6ResultGOiRP39XinOrigin10moon__warc4cdxj9CdxjErrorE2Ok(Number(BigInt.asIntN(32, _n)) | 0) : _M0FP39XinOrigin10moon__warc4cdxj27json__get__optional__statusN6constrS9070;
       }
     }
   }
 }
 function _M0FP39XinOrigin10moon__warc4cdxj11parse__line(line_view) {
   const line = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(line_view, undefined));
-  const _bind$3 = _M0MPC16string6String11split__once(line, _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9047);
+  const _bind$3 = _M0MPC16string6String11split__once(line, _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9080);
   let _bind$4;
   if (_bind$3 === undefined) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4cdxj9CdxjEntryRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError17InvalidLineFormat(line));
@@ -27483,7 +27599,7 @@ function _M0FP39XinOrigin10moon__warc4cdxj11parse__line(line_view) {
   }
   const _surt_v = _bind$4._0;
   const _rest1 = _bind$4._1;
-  const _bind$5 = _M0MPC16string10StringView11split__once(_M0MPC16string10StringView11trim__start(_rest1, undefined), _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9048);
+  const _bind$5 = _M0MPC16string10StringView11split__once(_M0MPC16string10StringView11trim__start(_rest1, undefined), _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9081);
   let _bind$6;
   if (_bind$5 === undefined) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4cdxj9CdxjEntryRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError17InvalidLineFormat(line));
@@ -27495,7 +27611,7 @@ function _M0FP39XinOrigin10moon__warc4cdxj11parse__line(line_view) {
   const _json_v = _bind$6._1;
   const surt_key = _M0MPC16string10StringView9to__owned(_surt_v);
   const timestamp = _M0MPC16string10StringView9to__owned(_ts_v);
-  if (surt_key === "" || (timestamp === "" || _M0MPC16string6String11has__prefix(timestamp, _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9049))) {
+  if (surt_key === "" || (timestamp === "" || _M0MPC16string6String11has__prefix(timestamp, _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6recordS9082))) {
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc4cdxj9CdxjEntryRP39XinOrigin10moon__warc4cdxj9CdxjErrorE3Err(new _M0DTP39XinOrigin10moon__warc4cdxj9CdxjError17InvalidLineFormat(line));
   }
   const json_raw = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_json_v, undefined));
@@ -27526,7 +27642,7 @@ function _M0FP39XinOrigin10moon__warc4cdxj11parse__line(line_view) {
   const _bind$7 = _M0FP39XinOrigin10moon__warc4cdxj17json__get__string(obj, "url");
   let url;
   if (_bind$7 === undefined) {
-    return _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9051;
+    return _M0FP39XinOrigin10moon__warc4cdxj11parse__lineN6constrS9084;
   } else {
     const _Some = _bind$7;
     url = _Some;
@@ -27677,7 +27793,7 @@ function _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex11format__all(self) {
       break;
     }
   }
-  return _M0MPC15array5Array4joinGsE(lines, _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex11format__allN6recordS9127);
+  return _M0MPC15array5Array4joinGsE(lines, _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex11format__allN6recordS9160);
 }
 function _M0FP39XinOrigin10moon__warc4cdxj18lower__bound__surt(entries, target) {
   let lo = 0;
@@ -27792,7 +27908,7 @@ function _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closest(self, url,
   const _bind$4 = _M0FP39XinOrigin10moon__warc4cdxj29timestamp__to__epoch__seconds(best.timestamp);
   let best_diff;
   if (_bind$4 === undefined) {
-    best_diff = _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9164;
+    best_diff = _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9197;
   } else {
     const _Some = _bind$4;
     const _v = _Some;
@@ -27811,7 +27927,7 @@ function _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closest(self, url,
       const _bind$6 = _M0FP39XinOrigin10moon__warc4cdxj29timestamp__to__epoch__seconds(cand.timestamp);
       let diff;
       if (_bind$6 === undefined) {
-        diff = _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9164;
+        diff = _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex15lookup__closestN9max__diffS9197;
       } else {
         const _Some = _bind$6;
         const _v = _Some;
@@ -27971,10 +28087,10 @@ function _M0FP39XinOrigin10moon__warc6corpus21decode__named__entity(name) {
                   break _L$3;
                 }
                 case "apos": {
-                  return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9216;
+                  return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9249;
                 }
                 case "nbsp": {
-                  return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9217;
+                  return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9250;
                 }
                 case "mdash": {
                   return _M0MPC13int3Int8to__char(8212);
@@ -28023,13 +28139,13 @@ function _M0FP39XinOrigin10moon__warc6corpus21decode__named__entity(name) {
                 }
               }
             }
-            return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9215;
+            return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9248;
           }
-          return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9214;
+          return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9247;
         }
-        return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9213;
+        return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9246;
       }
-      return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9212;
+      return _M0FP39XinOrigin10moon__warc6corpus21decode__named__entityN6constrS9245;
     }
     return _M0MPC13int3Int8to__char(169);
   }
@@ -29164,7 +29280,7 @@ function _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einner(html_b
   const _p$2 = raw_text;
   const raw_str = _p$2.val;
   const lines = new _M0TPB5ArrayGsE([], 0);
-  const _it = _M0MPC16string6String5split(raw_str, _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9305);
+  const _it = _M0MPC16string6String5split(raw_str, _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9338);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -29179,7 +29295,7 @@ function _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einner(html_b
       continue;
     }
   }
-  const text = _M0MPC15array5Array4joinGsE(lines, _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9306);
+  const text = _M0MPC15array5Array4joinGsE(lines, _M0FP39XinOrigin10moon__warc6corpus27extract__html__text_2einnerN6recordS9339);
   const text_length = _M0FP39XinOrigin10moon__warc6corpus21count__unicode__chars(text);
   const paragraph_count = lines.len;
   return new _M0TP39XinOrigin10moon__warc6corpus13ExtractedHtml(title_opt, text, text_length, link_count, paragraph_count);
@@ -30119,7 +30235,7 @@ function _M0MP39XinOrigin10moon__warc6corpus15MinHashLshIndex6insert(self, sig) 
   return idx;
 }
 function _M0MP39XinOrigin10moon__warc6corpus12CorpusConfig7default() {
-  return new _M0TP39XinOrigin10moon__warc6corpus12CorpusConfig(80, 500000, 0.5, 0.4, 0.25, undefined, _M0MP39XinOrigin10moon__warc6corpus12CorpusConfig7defaultN6constrS9669, 200, 299, 1048576);
+  return new _M0TP39XinOrigin10moon__warc6corpus12CorpusConfig(80, 500000, 0.5, 0.4, 0.25, undefined, _M0MP39XinOrigin10moon__warc6corpus12CorpusConfig7defaultN6constrS9702, 200, 299, 1048576);
 }
 function _M0FP39XinOrigin10moon__warc6corpus24is__arabic__letter__code(c) {
   return c >= 1568 && (c <= 1610 && c !== 1600) || (c >= 1646 && c <= 1647 || (c >= 1649 && c <= 1747 || (c === 1749 || (c >= 1774 && c <= 1775 || (c >= 1786 && c <= 1788 || (c === 1791 || c >= 1872 && c <= 1919))))));
@@ -30254,7 +30370,7 @@ function _M0FP39XinOrigin10moon__warc6corpus7adler32(data) {
 function _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefix(src, max_scan) {
   const total_in = src.end - src.start | 0;
   if (total_in === 0) {
-    return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9709;
+    return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9742;
   }
   const scaled_comp = BigInt.asUintN(64, BigInt.asUintN(64, BigInt(max_scan)) * 4n);
   const max_comp64 = BigInt.asIntN(64, scaled_comp) < BigInt.asIntN(64, 65536n) ? 65536n : scaled_comp;
@@ -30288,7 +30404,7 @@ function _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefix(src, max_
       const _bind$7 = step.status;
       switch (_bind$7.$tag) {
         case 3: {
-          return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9710;
+          return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9743;
         }
         case 2: {
           if (out.len >= max_scan) {
@@ -30315,10 +30431,10 @@ function _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefix(src, max_
             if (_M0MP39XinOrigin10moon__warc4gzip16GzipMemberStream8is__idle(stream)) {
               break _L;
             }
-            return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9711;
+            return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9744;
           } else {
             if (step.consumed === 0 && step.produced === 0) {
-              return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9712;
+              return _M0FP39XinOrigin10moon__warc6corpus24decompress__gzip__prefixN6constrS9745;
             }
           }
         }
@@ -30352,7 +30468,7 @@ function _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, li
   if (is_zlib_header) {
     const flg = 1 >>> 0 < cur.length ? cur[1] : $oob();
     if ((flg & 32) !== 0) {
-      return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9742;
+      return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9775;
     }
     const _bind$3 = _M0FP39XinOrigin10moon__warc4gzip20inflate__raw_2einner(new _M0TPC15bytes9BytesView(cur, 0, cur.length), 2, limit);
     if (_bind$3.$tag === 1) {
@@ -30361,7 +30477,7 @@ function _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, li
       const _out = _x._0;
       const _end_pos = _x._1;
       if ((cur.length - _end_pos | 0) < 4) {
-        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9743;
+        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9776;
       }
       const _p = _end_pos >>> 0 < cur.length ? cur[_end_pos] : $oob();
       const _tmp = _p << 24;
@@ -30376,14 +30492,14 @@ function _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, li
       const expected_adler = _tmp$5 | _p$4;
       const actual_adler = _M0FP39XinOrigin10moon__warc6corpus7adler32(new _M0TPC15bytes9BytesView(_out, 0, _out.length));
       if (actual_adler !== expected_adler) {
-        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9744;
+        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9777;
       }
       return new _M0DTPB6ResultGzsE2Ok(_out);
     } else {
       const _Err = _bind$3;
       const _x = _Err._0;
       if (_x.$tag === 5) {
-        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9745;
+        return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9778;
       } else {
         const _bind$4 = _M0FP39XinOrigin10moon__warc4gzip20inflate__raw_2einner(new _M0TPC15bytes9BytesView(cur, 0, cur.length), 0, limit);
         if (_bind$4.$tag === 1) {
@@ -30392,7 +30508,7 @@ function _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, li
           const _out = _x$2._0;
           return new _M0DTPB6ResultGzsE2Ok(_out);
         } else {
-          return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9746;
+          return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9779;
         }
       }
     }
@@ -30404,7 +30520,7 @@ function _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, li
     const _out = _x._0;
     return new _M0DTPB6ResultGzsE2Ok(_out);
   } else {
-    return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9747;
+    return _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layerN6constrS9780;
   }
 }
 function _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encoding(headers, entity, max_output_bytes) {
@@ -30419,7 +30535,7 @@ function _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encoding(he
       const _k = pair._0;
       const _v = pair._1;
       if (_M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(_k, undefined))) === "content-encoding") {
-        const _it = _M0MPC16string6String5split(_v, _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6recordS9771);
+        const _it = _M0MPC16string6String5split(_v, _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6recordS9804);
         while (true) {
           const _bind$5 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
           if (_bind$5 === undefined) {
@@ -30452,7 +30568,7 @@ function _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encoding(he
     return new _M0DTPB6ResultGzsE2Ok(entity);
   }
   if (encodings.len > 3) {
-    return _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9772;
+    return _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9805;
   }
   const _bind$5 = encodings.len;
   const _bind$6 = encodings.buf;
@@ -30514,7 +30630,7 @@ function _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encoding(he
           const _Ok = _bind$9;
           out = _Ok._0;
         } else {
-          return _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9773;
+          return _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encodingN6constrS9806;
         }
       } else {
         const _bind$8 = _M0FP39XinOrigin10moon__warc6corpus26decompress__deflate__layer(cur, remaining);
@@ -30591,7 +30707,7 @@ function _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratio(te
   const seen = _M0MPB3Map3MapGsbE(new _M0TPB9ArrayViewGUsbEE(_bind$3, 0, 0), undefined);
   let total = 0;
   let dups = 0;
-  const _it = _M0MPC16string6String5split(text, _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratioN6recordS9823);
+  const _it = _M0MPC16string6String5split(text, _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratioN6recordS9856);
   while (true) {
     const _bind$4 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$4 === undefined) {
@@ -30617,11 +30733,11 @@ function _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratio(te
 function _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokens(tokens, lang) {
   const total = tokens.len;
   if (total === 0) {
-    return _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9835;
+    return _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9868;
   }
   if (lang === "zh" || lang === "ja") {
     if (total === 1) {
-      return _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9836;
+      return _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokensN5tupleS9869;
     }
     let unique_total = 0;
     let item_total = 0;
@@ -30806,7 +30922,7 @@ function _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__record(self,
     entity = _Ok._0;
   } else {
     self.dropped_low_quality = self.dropped_low_quality + 1 | 0;
-    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9900;
+    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9933;
   }
   const _bind$6 = _M0FP39XinOrigin10moon__warc6corpus31decode__http__content__encoding(resp.headers, entity, self.config.max_html_scan_bytes);
   let html_bytes;
@@ -30828,7 +30944,7 @@ function _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__record(self,
   }
   if (self.config.max_chars > 0 && char_count > self.config.max_chars) {
     self.dropped_low_quality = self.dropped_low_quality + 1 | 0;
-    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9901;
+    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9934;
   }
   const language = _M0FP39XinOrigin10moon__warc6corpus24detect__script__language(text);
   const _bind$7 = self.config.allowed_languages;
@@ -30844,12 +30960,12 @@ function _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__record(self,
   const alpha_ratio = _M0FP39XinOrigin10moon__warc6corpus21compute__alpha__ratio(text);
   if (alpha_ratio < self.config.min_alpha_ratio) {
     self.dropped_low_quality = self.dropped_low_quality + 1 | 0;
-    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9902;
+    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9935;
   }
   const duplicate_line_ratio = _M0FP39XinOrigin10moon__warc6corpus31compute__duplicate__line__ratio(text);
   if (duplicate_line_ratio > self.config.max_duplicate_line_ratio) {
     self.dropped_low_quality = self.dropped_low_quality + 1 | 0;
-    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9903;
+    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9936;
   }
   const tokens = _M0FP39XinOrigin10moon__warc6corpus25tokenize__words__internal(text);
   const _bind$8 = _M0FP39XinOrigin10moon__warc6corpus35compute__token__stats__from__tokens(tokens, language);
@@ -30857,7 +30973,7 @@ function _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__record(self,
   const _unique_token_ratio = _bind$8._1;
   if (_unique_token_ratio < self.config.min_unique_token_ratio) {
     self.dropped_low_quality = self.dropped_low_quality + 1 | 0;
-    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9904;
+    return _M0MP39XinOrigin10moon__warc6corpus14CorpusPipeline12feed__recordN6constrS9937;
   }
   const quality_score = _M0FP39XinOrigin10moon__warc6corpus23compute__quality__score(char_count, alpha_ratio, duplicate_line_ratio, _unique_token_ratio);
   const normalized_text = _M0FP39XinOrigin10moon__warc6corpus19fold__case__unicode(_M0FP39XinOrigin10moon__warc6corpus26collapse__line__whitespace(text));
@@ -31117,24 +31233,24 @@ function _M0FP39XinOrigin10moon__warc6corpus21export__corpus__jsonl(result) {
   return sb.val;
 }
 function _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytes() {
-  const r1_warcinfo = _M0FP39XinOrigin10moon__warc5codec15build__warcinfo("<urn:uuid:corpus-sample-0001>", "2026-12-01T08:00:00Z", $bytes_literal$7, _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6constrS10009, undefined);
-  const en_html = `<!DOCTYPE html><html lang=\"en\"><head><title>MoonBit WebAssembly &amp; WARC Archiving Guide &mdash; 2026</title><style>.nav { display: flex; } .ad { color: red; }</style><script>var fake = \"<title>Script Trap</title>\"; if (a < b && c > d) { console.log(1); }</script></head><body><header><nav><a href=\"/\">Home</a> <a href=\"/archive\">Archive</a></nav></header><main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10011}<p>Archival engineering edition: updated November 2026.</p></article></main><footer>Copyright &copy; 2026 Example Web Archive Consortium.</footer></body></html>`;
+  const r1_warcinfo = _M0FP39XinOrigin10moon__warc5codec15build__warcinfo("<urn:uuid:corpus-sample-0001>", "2026-12-01T08:00:00Z", $bytes_literal$7, _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6constrS10042, undefined);
+  const en_html = `<!DOCTYPE html><html lang=\"en\"><head><title>MoonBit WebAssembly &amp; WARC Archiving Guide &mdash; 2026</title><style>.nav { display: flex; } .ad { color: red; }</style><script>var fake = \"<title>Script Trap</title>\"; if (a < b && c > d) { console.log(1); }</script></head><body><header><nav><a href=\"/\">Home</a> <a href=\"/archive\">Archive</a></nav></header><main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10044}<p>Archival engineering edition: updated November 2026.</p></article></main><footer>Copyright &copy; 2026 Example Web Archive Consortium.</footer></body></html>`;
   const _bind$3 = _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(en_html, 0, en_html.length), false);
   const en_gz = _M0FP39XinOrigin10moon__warc4gzip16compress_2einner(new _M0TPC15bytes9BytesView(_bind$3, 0, _bind$3.length), 6);
-  const en_resp_bytes = _M0IPC15bytes5BytesPB3Add3add(_M0FPC28encoding4utf814encode_2einner(_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6recordS10010, false), en_gz);
+  const en_resp_bytes = _M0IPC15bytes5BytesPB3Add3add(_M0FPC28encoding4utf814encode_2einner(_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN6recordS10043, false), en_gz);
   const r2_en = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0002>", "2026-12-01T08:05:00Z", "https://docs.example.org/articles/moonbit-warc-guide.html", en_resp_bytes, undefined, undefined);
-  const zh_html = `<!DOCTYPE html><html lang=\"zh\"><head><title>MoonBit 开源生态与网页归档实践</title></head><body><nav><a href=\"/\">首页</a> <a href=\"/blog\">博客</a></nav><main><article><h1>MoonBit 开源生态与网页归档实践</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10012}</article></main><footer>版权所有 &copy; 2026 开放归档实验室</footer></body></html>`;
+  const zh_html = `<!DOCTYPE html><html lang=\"zh\"><head><title>MoonBit 开源生态与网页归档实践</title></head><body><nav><a href=\"/\">首页</a> <a href=\"/blog\">博客</a></nav><main><article><h1>MoonBit 开源生态与网页归档实践</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10045}</article></main><footer>版权所有 &copy; 2026 开放归档实验室</footer></body></html>`;
   const _bind$4 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${zh_html}`;
   const r3_zh = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0003>", "2026-12-01T08:10:00Z", "https://cn.example.org/blog/moonbit-web-archive.html", _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$4, 0, _bind$4.length), false), undefined, undefined);
-  const en_near_dup_html = `<!DOCTYPE html><html lang=\"en\"><head><title>Mirror: MoonBit WebAssembly &amp; WARC Guide</title></head><body><aside>Sponsored Cloud Promo Banner &mdash; Subscribe Today!</aside><main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10011}<p>Archival engineering edition: updated November 2027.</p></article></main><footer>Syndicated by Mirror Network 2026.</footer></body></html>`;
+  const en_near_dup_html = `<!DOCTYPE html><html lang=\"en\"><head><title>Mirror: MoonBit WebAssembly &amp; WARC Guide</title></head><body><aside>Sponsored Cloud Promo Banner &mdash; Subscribe Today!</aside><main><article><h1>MoonBit WebAssembly and WARC Pipelines</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14en__body__coreS10044}<p>Archival engineering edition: updated November 2027.</p></article></main><footer>Syndicated by Mirror Network 2026.</footer></body></html>`;
   const _bind$5 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${en_near_dup_html}`;
   const r4_near_dup = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0004>", "2026-12-01T08:15:00Z", "https://mirror.example.org/repost/moonbit-warc-guide.html", _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$5, 0, _bind$5.length), false), undefined, undefined);
-  const zh_exact_dup_html = `<!DOCTYPE html><html lang=\"zh\"><head><title>镜像站点：MoonBit 网页归档</title></head><body><header><nav><a href=\"/\">镜像首页</a></nav></header><main><article><h1>MoonBit 开源生态与网页归档实践</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10012}</article></main><footer>由第三方镜像节点同步存档</footer></body></html>`;
+  const zh_exact_dup_html = `<!DOCTYPE html><html lang=\"zh\"><head><title>镜像站点：MoonBit 网页归档</title></head><body><header><nav><a href=\"/\">镜像首页</a></nav></header><main><article><h1>MoonBit 开源生态与网页归档实践</h1>${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN14zh__body__coreS10045}</article></main><footer>由第三方镜像节点同步存档</footer></body></html>`;
   const _bind$6 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${zh_exact_dup_html}`;
   const r5_exact_dup = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0005>", "2026-12-01T08:20:00Z", "https://cn-mirror.example.org/articles/moonbit-web-archive.html", _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$6, 0, _bind$6.length), false), undefined, undefined);
-  const _bind$7 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN18low__quality__htmlS10013}`;
+  const _bind$7 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN18low__quality__htmlS10046}`;
   const r6_low_quality = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0006>", "2026-12-01T08:25:00Z", "https://spam.example.org/promo-999.html", _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$7, 0, _bind$7.length), false), undefined, undefined);
-  const _bind$8 = `HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN16not__found__htmlS10014}`;
+  const _bind$8 = `HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${_M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytesN16not__found__htmlS10047}`;
   const r7_not_found = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:corpus-sample-0007>", "2026-12-01T08:30:00Z", "https://docs.example.org/missing-page.html", _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$8, 0, _bind$8.length), false), undefined, undefined);
   return _M0FP39XinOrigin10moon__warc5codec19encode__all_2einner(new _M0TPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordE([r1_warcinfo, r2_en, r3_zh, r4_near_dup, r5_exact_dup, r6_low_quality, r7_not_found], 7), true);
 }
@@ -31174,7 +31290,7 @@ function _M0IP39XinOrigin10moon__warc3zip8ZipErrorPC15debug5Debug8to__repr(_x_55
 }
 function _M0FP39XinOrigin10moon__warc3zip15dos__date__time(year, month, day, hour, minute, second) {
   if (year < 1980) {
-    return _M0FP39XinOrigin10moon__warc3zip15dos__date__timeN5tupleS10047;
+    return _M0FP39XinOrigin10moon__warc3zip15dos__date__timeN5tupleS10080;
   }
   const y = year > 2107 ? 127 : year - 1980 | 0;
   const m = month < 1 ? 1 : month > 12 ? 12 : month;
@@ -31226,7 +31342,7 @@ function _M0FP39XinOrigin10moon__warc3zip14write__u64__le(buf, v) {
 }
 function _M0FP39XinOrigin10moon__warc3zip13read__u16__le(raw, off) {
   if (off < 0 || ((raw.end - raw.start | 0) - off | 0) < 2) {
-    return _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10083;
+    return _M0FP39XinOrigin10moon__warc3zip13read__u16__leN6constrS10116;
   }
   if (off < 0 || off >= (raw.end - raw.start | 0)) {
     $panic();
@@ -31240,7 +31356,7 @@ function _M0FP39XinOrigin10moon__warc3zip13read__u16__le(raw, off) {
 }
 function _M0FP39XinOrigin10moon__warc3zip13read__u32__le(raw, off) {
   if (off < 0 || ((raw.end - raw.start | 0) - off | 0) < 4) {
-    return _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10088;
+    return _M0FP39XinOrigin10moon__warc3zip13read__u32__leN6constrS10121;
   }
   if (off < 0 || off >= (raw.end - raw.start | 0)) {
     $panic();
@@ -31267,7 +31383,7 @@ function _M0FP39XinOrigin10moon__warc3zip13read__u32__le(raw, off) {
 }
 function _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, off) {
   if (off < 0 || ((raw.end - raw.start | 0) - off | 0) < 8) {
-    return _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10095;
+    return _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10128;
   }
   let acc = 0n;
   let _tmp = 0;
@@ -31289,15 +31405,15 @@ function _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, off) {
   }
   const signed = acc;
   if (BigInt.asIntN(64, signed) < BigInt.asIntN(64, 0n)) {
-    return _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10097;
+    return _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64N6constrS10130;
   }
   return new _M0DTPB6ResultGlRP39XinOrigin10moon__warc3zip8ZipErrorE2Ok(signed);
 }
 function _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einner(name, allow_dir) {
   if (name === "") {
-    return _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10106;
+    return _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6constrS10139;
   }
-  if (_M0MPC16string6String11has__prefix(name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10107)) {
+  if (_M0MPC16string6String11has__prefix(name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10140)) {
     const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
     const _p = "ZIP entry path must be a relative file path: ";
     _string_builder.val = `${_string_builder.val}${_p}`;
@@ -31305,7 +31421,7 @@ function _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einner(name, a
     return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(new _M0DTP39XinOrigin10moon__warc3zip8ZipError11InvalidPath(_string_builder.val));
   }
   let check_name;
-  if (_M0MPC16string6String11has__suffix(name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10108)) {
+  if (_M0MPC16string6String11has__suffix(name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10141)) {
     if (!allow_dir || name.length === 1) {
       const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
       const _p = "ZIP entry path must be a relative file path: ";
@@ -31363,7 +31479,7 @@ function _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einner(name, a
       break;
     }
   }
-  const _it = _M0MPC16string6String5split(check_name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10109);
+  const _it = _M0MPC16string6String5split(check_name, _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einnerN6recordS10142);
   while (true) {
     const _bind$4 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$4 === undefined) {
@@ -31415,7 +31531,7 @@ function _M0FP39XinOrigin10moon__warc3zip18encode__store__zip(entries) {
       const _bind$7 = entry.name;
       const name_bytes = _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$7, 0, _bind$7.length), false);
       if (name_bytes.length > 65535) {
-        return _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10133;
+        return _M0FP39XinOrigin10moon__warc3zip18encode__store__zipN6constrS10166;
       }
       const need_z64 = BigInt.asIntN(64, est_data_and_lfh) >= BigInt.asIntN(64, 4294967295n);
       est_data_and_lfh = BigInt.asUintN(64, BigInt.asUintN(64, BigInt.asUintN(64, est_data_and_lfh + 30n) + BigInt.asUintN(64, BigInt(name_bytes.length))) + BigInt.asUintN(64, BigInt(entry.data.length)));
@@ -31634,7 +31750,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
   const _bind$3 = _M0FP39XinOrigin10moon__warc3zip10find__eocd(raw);
   let eocd_pos;
   if (_bind$3 === undefined) {
-    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10204;
+    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10237;
   } else {
     const _Some = _bind$3;
     eocd_pos = _Some;
@@ -31706,7 +31822,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
   const has_eocd_sentinel = disk_num === 65535 || (cd_disk === 65535 || (BigInt.asUintN(64, disk_entries) === BigInt.asUintN(64, 65535n) || (BigInt.asUintN(64, entry_count) === BigInt.asUintN(64, 65535n) || (BigInt.asUintN(64, cd_size) === BigInt.asUintN(64, 4294967295n) || BigInt.asUintN(64, cd_offset) === BigInt.asUintN(64, 4294967295n)))));
   if (!has_eocd_sentinel) {
     if (disk_num !== 0 || (cd_disk !== 0 || BigInt.asUintN(64, disk_entries) !== BigInt.asUintN(64, entry_count))) {
-      return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10206;
+      return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10239;
     }
   }
   let cd_upper_bound = BigInt.asUintN(64, BigInt(eocd_pos));
@@ -31751,10 +31867,10 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (z64_disk_start !== 0 || z64_total_disks >>> 0 > 1 >>> 0) {
-            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10208;
+            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10241;
           }
           if (BigInt.asIntN(64, z64_off) < BigInt.asIntN(64, 0n) || BigInt.asIntN(64, z64_off) > BigInt.asIntN(64, BigInt.asUintN(64, BigInt.asUintN(64, BigInt(loc_pos)) - 56n))) {
-            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10210;
+            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10243;
           }
           const z64_i = Number(BigInt.asIntN(32, z64_off)) | 0;
           _L: {
@@ -31772,7 +31888,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
               }
               break _L;
             }
-            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10212;
+            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10245;
           }
           const _bind$14 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, z64_i + 4 | 0);
           let z64_rec_size;
@@ -31785,7 +31901,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (BigInt.asIntN(64, z64_rec_size) < BigInt.asIntN(64, 44n) || BigInt.asIntN(64, z64_rec_size) > BigInt.asIntN(64, BigInt.asUintN(64, BigInt.asUintN(64, BigInt.asUintN(64, BigInt(loc_pos)) - z64_off) - 12n))) {
-            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10214;
+            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10247;
           }
           const _bind$15 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(raw, z64_i + 16 | 0);
           let z64_disk;
@@ -31829,7 +31945,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
           }
           entry_count = _tmp;
           if (z64_disk !== 0 || (z64_cd_disk !== 0 || BigInt.asUintN(64, z64_disk_entries) !== BigInt.asUintN(64, entry_count))) {
-            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10216;
+            return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10249;
           }
           const _bind$19 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, z64_i + 40 | 0);
           let _tmp$2;
@@ -31860,11 +31976,11 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
     }
   }
   if (has_eocd_sentinel && !used_zip64) {
-    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10218;
+    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10251;
   }
   const total_len_i64 = BigInt.asUintN(64, BigInt(raw.end - raw.start | 0));
   if (BigInt.asIntN(64, cd_offset) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, cd_size) < BigInt.asIntN(64, 0n) || BigInt.asIntN(64, cd_size) > BigInt.asIntN(64, BigInt.asUintN(64, cd_upper_bound - cd_offset)))) {
-    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10220;
+    return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10253;
   }
   const cd_end = Number(BigInt.asIntN(32, BigInt.asUintN(64, cd_offset + cd_size))) | 0;
   let pos = Number(BigInt.asIntN(32, cd_offset)) | 0;
@@ -31875,7 +31991,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
   while (true) {
     if (BigInt.asIntN(64, idx) < BigInt.asIntN(64, entry_count)) {
       if ((cd_end - pos | 0) < 46) {
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10222;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10255;
       }
       _L: {
         _L$2: {
@@ -31892,7 +32008,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
           }
           break _L;
         }
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10224;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10257;
       }
       const _bind$11 = _M0FP39XinOrigin10moon__warc3zip13read__u16__le(raw, pos + 8 | 0);
       let gp_flags;
@@ -31905,7 +32021,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
       }
       if ((gp_flags & 8257) !== 0) {
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10226;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10259;
       }
       const _bind$12 = _M0FP39XinOrigin10moon__warc3zip13read__u16__le(raw, pos + 10 | 0);
       let compression_method;
@@ -32010,7 +32126,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
       }
       if (entry_disk_start !== 0 && entry_disk_start !== 65535) {
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10228;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10261;
       }
       const _bind$22 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(raw, pos + 42 | 0);
       let lfh_u32;
@@ -32024,7 +32140,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
       }
       const var_total = (name_len + extra_len | 0) + comment_len | 0;
       if ((cd_end - (pos + 46 | 0) | 0) < var_total) {
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10230;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10263;
       }
       const name_start = pos + 46 | 0;
       let name;
@@ -32046,7 +32162,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
           }
           break _L$2;
         }
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10232;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10265;
       }
       let comp_size = BigInt.asUintN(64, BigInt(comp_u32 >>> 0));
       let uncomp_size = BigInt.asUintN(64, BigInt(uncomp_u32 >>> 0));
@@ -32081,7 +32197,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
             }
             ep = ep + 4 | 0;
             if ((extra_end - ep | 0) < field_sz) {
-              return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10234;
+              return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10267;
             }
             if (header_id === 1) {
               found_z64 = true;
@@ -32089,7 +32205,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
               const f_end = ep + field_sz | 0;
               if (uncomp_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10236;
+                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10269;
                 }
                 const _bind$25 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, fp);
                 let _tmp;
@@ -32106,7 +32222,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
               }
               if (comp_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10238;
+                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10271;
                 }
                 const _bind$25 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, fp);
                 let _tmp;
@@ -32123,7 +32239,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
               }
               if (lfh_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10240;
+                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10273;
                 }
                 const _bind$25 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(raw, fp);
                 let _tmp;
@@ -32140,7 +32256,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
               }
               if (entry_disk_start === 65535) {
                 if ((f_end - fp | 0) < 4) {
-                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10242;
+                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10275;
                 }
                 const _bind$25 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(raw, fp);
                 let z64_d;
@@ -32153,7 +32269,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
                   return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
                 }
                 if (z64_d !== 0) {
-                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10244;
+                  return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10277;
                 }
                 fp = fp + 4 | 0;
               }
@@ -32173,7 +32289,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
           return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive(_string_builder.val));
         }
       }
-      const is_empty_dir = _M0MPC16string6String11has__suffix(name, _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6recordS10245) && (compression_method === 0 && (BigInt.asUintN(64, comp_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, uncomp_size) === BigInt.asUintN(64, 0n)));
+      const is_empty_dir = _M0MPC16string6String11has__suffix(name, _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6recordS10278) && (compression_method === 0 && (BigInt.asUintN(64, comp_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, uncomp_size) === BigInt.asUintN(64, 0n)));
       const _bind$23 = _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einner(name, is_empty_dir);
       if (_bind$23.$tag === 1) {
       } else {
@@ -32236,7 +32352,7 @@ function _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parse(raw) {
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip10ZipArchiveRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
       }
       if ((lfh_flags & 8257) !== 0) {
-        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10247;
+        return _M0MP39XinOrigin10moon__warc3zip10ZipArchive5parseN6constrS10280;
       }
       if ((lfh_flags & 2056) !== (gp_flags & 2056)) {
         const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -32645,13 +32761,13 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive(_string_builder.val));
   }
   if (BigInt.asIntN(64, tail_start) < BigInt.asIntN(64, 0n)) {
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10621;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10654;
   }
   const tail_len = BigInt.asUintN(64, BigInt(tail_bytes.end - tail_bytes.start | 0));
   const _bind$3 = _M0FP39XinOrigin10moon__warc3zip20checked__add__nonneg(tail_start, tail_len);
   let tail_end;
   if (_bind$3 === undefined) {
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10623;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10656;
   } else {
     const _Some = _bind$3;
     tail_end = _Some;
@@ -32671,7 +32787,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
   const _bind$4 = _M0FP39XinOrigin10moon__warc3zip10find__eocd(tail_bytes);
   let eocd_rel;
   if (_bind$4 === undefined) {
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10625;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10658;
   } else {
     const _Some = _bind$4;
     eocd_rel = _Some;
@@ -32747,7 +32863,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
   const has_eocd_sentinel = disk_num === 65535 || (cd_disk === 65535 || (BigInt.asUintN(64, disk_entries) === BigInt.asUintN(64, 65535n) || (BigInt.asUintN(64, entry_count) === BigInt.asUintN(64, 65535n) || (BigInt.asUintN(64, cd_size) === BigInt.asUintN(64, 4294967295n) || BigInt.asUintN(64, cd_offset) === BigInt.asUintN(64, 4294967295n)))));
   if (!has_eocd_sentinel) {
     if (disk_num !== 0 || (cd_disk !== 0 || BigInt.asUintN(64, disk_entries) !== BigInt.asUintN(64, entry_count))) {
-      return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10627;
+      return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10660;
     }
   }
   let cd_upper_bound = eocd_abs;
@@ -32793,13 +32909,13 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (z64_disk_start !== 0 || z64_total_disks >>> 0 > 1 >>> 0) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10629;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10662;
           }
           if (BigInt.asIntN(64, z64_off) < BigInt.asIntN(64, 0n) || BigInt.asIntN(64, z64_off) > BigInt.asIntN(64, BigInt.asUintN(64, loc_abs - 56n))) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10631;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10664;
           }
           if (BigInt.asIntN(64, z64_off) < BigInt.asIntN(64, tail_start)) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10633;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10666;
           }
           const z64_rel = Number(BigInt.asIntN(32, BigInt.asUintN(64, z64_off - tail_start))) | 0;
           _L: {
@@ -32817,7 +32933,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
               }
               break _L;
             }
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10635;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10668;
           }
           const _bind$15 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(tail_bytes, z64_rel + 4 | 0);
           let z64_rec_size;
@@ -32830,7 +32946,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (BigInt.asIntN(64, z64_rec_size) < BigInt.asIntN(64, 44n) || BigInt.asUintN(64, z64_rec_size) !== BigInt.asUintN(64, BigInt.asUintN(64, BigInt.asUintN(64, loc_abs - z64_off) - 12n))) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10637;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10670;
           }
           const _bind$16 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(tail_bytes, z64_rel + 16 | 0);
           let z64_disk;
@@ -32873,7 +32989,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (z64_disk !== 0 || (z64_cd_disk !== 0 || BigInt.asUintN(64, z64_disk_entries) !== BigInt.asUintN(64, z64_entry_count))) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10639;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10672;
           }
           const _bind$20 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(tail_bytes, z64_rel + 40 | 0);
           let z64_cd_size;
@@ -32896,7 +33012,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
             return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip16ZipRemoteDirPlanRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
           }
           if (disk_num !== 65535 && disk_num !== 0 || (cd_disk !== 65535 && cd_disk !== 0 || (BigInt.asUintN(64, disk_entries) !== BigInt.asUintN(64, 65535n) && BigInt.asUintN(64, disk_entries) !== BigInt.asUintN(64, z64_disk_entries) || (BigInt.asUintN(64, eocd_entry_count) !== BigInt.asUintN(64, 65535n) && BigInt.asUintN(64, eocd_entry_count) !== BigInt.asUintN(64, z64_entry_count) || (BigInt.asUintN(64, eocd_cd_size) !== BigInt.asUintN(64, 4294967295n) && BigInt.asUintN(64, eocd_cd_size) !== BigInt.asUintN(64, z64_cd_size) || BigInt.asUintN(64, eocd_cd_offset) !== BigInt.asUintN(64, 4294967295n) && BigInt.asUintN(64, eocd_cd_offset) !== BigInt.asUintN(64, z64_cd_offset)))))) {
-            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10641;
+            return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10674;
           }
           entry_count = z64_entry_count;
           cd_size = z64_cd_size;
@@ -32909,15 +33025,15 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
   }
   if (has_eocd_sentinel && !used_zip64) {
     if (eocd_rel < 20 && BigInt.asIntN(64, eocd_abs) >= BigInt.asIntN(64, 20n)) {
-      return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10643;
+      return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10676;
     }
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10645;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10678;
   }
   if (BigInt.asIntN(64, entry_count) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, cd_offset) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, cd_size) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, cd_offset) > BigInt.asIntN(64, cd_upper_bound) || BigInt.asIntN(64, cd_size) > BigInt.asIntN(64, BigInt.asUintN(64, cd_upper_bound - cd_offset)))))) {
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10647;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10680;
   }
   if (BigInt.asIntN(64, cd_size) <= BigInt.asIntN(64, 0n)) {
-    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10649;
+    return _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocdN6constrS10682;
   }
   const cd_end = BigInt.asUintN(64, cd_offset + cd_size);
   const _bind$11 = _M0MP39XinOrigin10moon__warc3zip9ByteRange3new(cd_offset, BigInt.asUintN(64, cd_end - 1n));
@@ -32935,7 +33051,7 @@ function _M0FP39XinOrigin10moon__warc3zip19parse__remote__eocd(total_size, tail_
 }
 function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_bytes, plan) {
   if (BigInt.asIntN(64, plan.cd_offset) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, plan.cd_size) < BigInt.asIntN(64, 0n) || BigInt.asIntN(64, plan.entry_count) < BigInt.asIntN(64, 0n))) {
-    return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10772;
+    return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10805;
   }
   if (BigInt.asUintN(64, BigInt.asUintN(64, BigInt(cd_bytes.end - cd_bytes.start | 0))) !== BigInt.asUintN(64, plan.cd_size)) {
     const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -32959,7 +33075,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
   while (true) {
     if (BigInt.asIntN(64, idx) < BigInt.asIntN(64, plan.entry_count)) {
       if ((cd_end - pos | 0) < 46) {
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10774;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10807;
       }
       _L: {
         _L$2: {
@@ -32976,7 +33092,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
           }
           break _L;
         }
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10776;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10809;
       }
       const _bind$4 = _M0FP39XinOrigin10moon__warc3zip13read__u16__le(cd_bytes, pos + 8 | 0);
       let gp_flags;
@@ -32989,7 +33105,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
         return new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
       }
       if ((gp_flags & 8257) !== 0) {
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10778;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10811;
       }
       const _bind$5 = _M0FP39XinOrigin10moon__warc3zip13read__u16__le(cd_bytes, pos + 10 | 0);
       let compression_method;
@@ -33097,7 +33213,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
         return new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
       }
       if (entry_disk_start !== 0 && entry_disk_start !== 65535) {
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10780;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10813;
       }
       const _bind$15 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(cd_bytes, pos + 42 | 0);
       let lfh_u32;
@@ -33111,7 +33227,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
       }
       const var_total = (name_len + extra_len | 0) + comment_len | 0;
       if ((cd_end - (pos + 46 | 0) | 0) < var_total) {
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10782;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10815;
       }
       const name_start = pos + 46 | 0;
       let name;
@@ -33133,7 +33249,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
           }
           break _L$2;
         }
-        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10784;
+        return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10817;
       }
       let comp_size = BigInt.asUintN(64, BigInt(comp_u32 >>> 0));
       let uncomp_size = BigInt.asUintN(64, BigInt(uncomp_u32 >>> 0));
@@ -33168,7 +33284,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
             }
             ep = ep + 4 | 0;
             if ((extra_end - ep | 0) < field_sz) {
-              return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10786;
+              return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10819;
             }
             if (header_id === 1) {
               found_z64 = true;
@@ -33176,7 +33292,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
               const f_end = ep + field_sz | 0;
               if (uncomp_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10788;
+                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10821;
                 }
                 const _bind$18 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(cd_bytes, fp);
                 let _tmp;
@@ -33193,7 +33309,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
               }
               if (comp_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10790;
+                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10823;
                 }
                 const _bind$18 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(cd_bytes, fp);
                 let _tmp;
@@ -33210,7 +33326,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
               }
               if (lfh_u32 === -1) {
                 if ((f_end - fp | 0) < 8) {
-                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10792;
+                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10825;
                 }
                 const _bind$18 = _M0FP39XinOrigin10moon__warc3zip18read__u64__le__i64(cd_bytes, fp);
                 let _tmp;
@@ -33227,7 +33343,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
               }
               if (entry_disk_start === 65535) {
                 if ((f_end - fp | 0) < 4) {
-                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10794;
+                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10827;
                 }
                 const _bind$18 = _M0FP39XinOrigin10moon__warc3zip13read__u32__le(cd_bytes, fp);
                 let z64_d;
@@ -33240,7 +33356,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
                   return new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
                 }
                 if (z64_d !== 0) {
-                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10796;
+                  return _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6constrS10829;
                 }
               }
               break;
@@ -33259,7 +33375,7 @@ function _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directory(cd_
           return new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc3zip12ZipEntryMetaERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive(_string_builder.val));
         }
       }
-      const is_empty_dir = _M0MPC16string6String11has__suffix(name, _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6recordS10797) && (compression_method === 0 && (BigInt.asUintN(64, comp_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, uncomp_size) === BigInt.asUintN(64, 0n)));
+      const is_empty_dir = _M0MPC16string6String11has__suffix(name, _M0FP39XinOrigin10moon__warc3zip33parse__remote__central__directoryN6recordS10830) && (compression_method === 0 && (BigInt.asUintN(64, comp_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, uncomp_size) === BigInt.asUintN(64, 0n)));
       const _bind$16 = _M0FP39XinOrigin10moon__warc3zip29validate__entry__path_2einner(name, is_empty_dir);
       if (_bind$16.$tag === 1) {
       } else {
@@ -33368,17 +33484,17 @@ function _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__bounds(entry,
   const _bind$3 = _M0FP39XinOrigin10moon__warc3zip20checked__add__nonneg(entry.local_header_offset, 30n);
   let min_data_offset;
   if (_bind$3 === undefined) {
-    return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10945;
+    return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10978;
   } else {
     const _Some = _bind$3;
     min_data_offset = _Some;
   }
   if (BigInt.asIntN(64, verified_data_offset) < BigInt.asIntN(64, min_data_offset)) {
-    return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10947;
+    return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10980;
   }
   if (BigInt.asIntN(64, cd_offset) >= BigInt.asIntN(64, 0n)) {
     if (BigInt.asIntN(64, verified_data_offset) > BigInt.asIntN(64, cd_offset) || (BigInt.asIntN(64, entry.compressed_size) < BigInt.asIntN(64, 0n) || BigInt.asIntN(64, entry.compressed_size) > BigInt.asIntN(64, BigInt.asUintN(64, cd_offset - verified_data_offset)))) {
-      return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10949;
+      return _M0FP39XinOrigin10moon__warc3zip30validate__data__offset__boundsN6constrS10982;
     }
   }
   return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc3zip8ZipErrorE2Ok(undefined);
@@ -33406,19 +33522,19 @@ function _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einner(entry, tot
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc3zip9ByteRangeRP39XinOrigin10moon__warc3zip8ZipErrorE3Err(new _M0DTP39XinOrigin10moon__warc3zip8ZipError14InvalidArchive(_string_builder.val));
   }
   if (BigInt.asIntN(64, entry.compressed_size) < BigInt.asIntN(64, 0n) || entry.extra_field_length < 0) {
-    return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10957;
+    return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10990;
   }
   const _bind$3 = entry.name;
   const name_len = BigInt.asUintN(64, BigInt(_M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$3, 0, _bind$3.length), false).length));
   if (BigInt.asIntN(64, cd_offset) >= BigInt.asIntN(64, 0n)) {
     const min_header_len = BigInt.asUintN(64, 30n + name_len);
     if (BigInt.asIntN(64, cd_offset) < BigInt.asIntN(64, entry.local_header_offset) || (BigInt.asIntN(64, BigInt.asUintN(64, cd_offset - entry.local_header_offset)) < BigInt.asIntN(64, min_header_len) || BigInt.asIntN(64, entry.compressed_size) > BigInt.asIntN(64, BigInt.asUintN(64, BigInt.asUintN(64, cd_offset - entry.local_header_offset) - min_header_len)))) {
-      return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10959;
+      return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10992;
     }
   }
   const max_end = BigInt.asIntN(64, cd_offset) >= BigInt.asIntN(64, 0n) && BigInt.asIntN(64, cd_offset) < BigInt.asIntN(64, total_size) ? BigInt.asUintN(64, cd_offset - 1n) : BigInt.asUintN(64, total_size - 1n);
   if (BigInt.asIntN(64, max_end) < BigInt.asIntN(64, entry.local_header_offset)) {
-    return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10961;
+    return _M0FP39XinOrigin10moon__warc3zip26plan__entry__fetch_2einnerN6constrS10994;
   }
   const avail = BigInt.asUintN(64, max_end - entry.local_header_offset);
   const base_span = BigInt.asUintN(64, BigInt.asUintN(64, 30n + name_len) + BigInt.asUintN(64, BigInt(entry.extra_field_length)));
@@ -33488,7 +33604,7 @@ function _M0FP39XinOrigin10moon__warc3zip15verify__lfh__at(entry, buf, rel_lfh) 
     return new _M0DTPB6ResultGUilERP39XinOrigin10moon__warc3zip8ZipErrorE3Err(_e);
   }
   if ((lfh_flags & 8257) !== 0) {
-    return _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS10982;
+    return _M0FP39XinOrigin10moon__warc3zip15verify__lfh__atN6constrS11015;
   }
   if ((lfh_flags & 2056) !== (entry.gp_flags & 2056)) {
     const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -34007,42 +34123,42 @@ function _M0FP39XinOrigin10moon__warc3zip34plan__store__member__range_2einner(en
   }
   return _M0MP39XinOrigin10moon__warc3zip9ByteRange3new(start, end_inclusive);
 }
-function _M0IP39XinOrigin10moon__warc8pipeline13PipelineErrorPC15debug5Debug8to__repr(_x_868) {
-  switch (_x_868.$tag) {
+function _M0IP39XinOrigin10moon__warc8pipeline13PipelineErrorPC15debug5Debug8to__repr(_x_928) {
+  switch (_x_928.$tag) {
     case 0: {
-      const _InvalidSegmentSize = _x_868;
-      const _$42$arg_869 = _InvalidSegmentSize._0;
-      return _M0MPC15debug4Repr4ctor("InvalidSegmentSize", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_869) }], 1));
+      const _InvalidSegmentSize = _x_928;
+      const _$42$arg_929 = _InvalidSegmentSize._0;
+      return _M0MPC15debug4Repr4ctor("InvalidSegmentSize", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_929) }], 1));
     }
     case 1: {
-      const _MissingOriginRecord = _x_868;
-      const _$42$arg_870 = _MissingOriginRecord._0;
-      return _M0MPC15debug4Repr4ctor("MissingOriginRecord", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_870) }], 1));
+      const _MissingOriginRecord = _x_928;
+      const _$42$arg_930 = _MissingOriginRecord._0;
+      return _M0MPC15debug4Repr4ctor("MissingOriginRecord", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_930) }], 1));
     }
     case 2: {
-      const _MissingSegmentNumber = _x_868;
-      const _$42$arg_871 = _MissingSegmentNumber._0;
-      return _M0MPC15debug4Repr4ctor("MissingSegmentNumber", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_871) }], 1));
+      const _MissingSegmentNumber = _x_928;
+      const _$42$arg_931 = _MissingSegmentNumber._0;
+      return _M0MPC15debug4Repr4ctor("MissingSegmentNumber", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_931) }], 1));
     }
     case 3: {
-      const _OutOfOrderSegment = _x_868;
-      const _$42$arg_872 = _OutOfOrderSegment._0;
-      return _M0MPC15debug4Repr4ctor("OutOfOrderSegment", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_872) }], 1));
+      const _OutOfOrderSegment = _x_928;
+      const _$42$arg_932 = _OutOfOrderSegment._0;
+      return _M0MPC15debug4Repr4ctor("OutOfOrderSegment", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_932) }], 1));
     }
     case 4: {
-      const _TotalLengthMismatch = _x_868;
-      const _$42$arg_873 = _TotalLengthMismatch._0;
-      return _M0MPC15debug4Repr4ctor("TotalLengthMismatch", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_873) }], 1));
+      const _TotalLengthMismatch = _x_928;
+      const _$42$arg_933 = _TotalLengthMismatch._0;
+      return _M0MPC15debug4Repr4ctor("TotalLengthMismatch", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_933) }], 1));
     }
     case 5: {
-      const _PayloadDigestMismatch = _x_868;
-      const _$42$arg_874 = _PayloadDigestMismatch._0;
-      return _M0MPC15debug4Repr4ctor("PayloadDigestMismatch", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_874) }], 1));
+      const _PayloadDigestMismatch = _x_928;
+      const _$42$arg_934 = _PayloadDigestMismatch._0;
+      return _M0MPC15debug4Repr4ctor("PayloadDigestMismatch", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_934) }], 1));
     }
     default: {
-      const _WaczError = _x_868;
-      const _$42$arg_875 = _WaczError._0;
-      return _M0MPC15debug4Repr4ctor("WaczError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_875) }], 1));
+      const _WaczError = _x_928;
+      const _$42$arg_935 = _WaczError._0;
+      return _M0MPC15debug4Repr4ctor("WaczError", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([{ _0: undefined, _1: _M0IPC16string6StringPC15debug5Debug8to__repr(_$42$arg_935) }], 1));
     }
   }
 }
@@ -34105,14 +34221,14 @@ function _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(s) {
   return sb.val;
 }
 function _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__path(path) {
-  if (!_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11198) || _M0MPC16string6String11has__suffix(path, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11199)) {
+  if (!_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11231) || _M0MPC16string6String11has__suffix(path, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11232)) {
     return false;
   }
   const lower = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(path);
-  return _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11200) || (_M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11201) || (_M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11202) || _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11203)));
+  return _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11233) || (_M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11234) || (_M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11235) || _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline23remote__is__index__pathN6recordS11236)));
 }
 function _M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entry(meta) {
-  return _M0MPC16string6String11has__suffix(meta.name, _M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entryN6recordS11206) && (meta.compression_method === 0 && (BigInt.asUintN(64, meta.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, meta.uncompressed_size) === BigInt.asUintN(64, 0n)));
+  return _M0MPC16string6String11has__suffix(meta.name, _M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entryN6recordS11239) && (meta.compression_method === 0 && (BigInt.asUintN(64, meta.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, meta.uncompressed_size) === BigInt.asUintN(64, 0n)));
 }
 function _M0FP39XinOrigin10moon__warc8pipeline33remote__parse__normalized__digest(raw) {
   const _bind$3 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(raw, 0, raw.length));
@@ -34150,7 +34266,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline22remote__digests__equal(a, b) {
 }
 function _M0FP39XinOrigin10moon__warc8pipeline30remote__is__valid__sha256__uri(s) {
   const lower = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(s);
-  if (!_M0MPC16string6String11has__prefix(lower, _M0FP39XinOrigin10moon__warc8pipeline30remote__is__valid__sha256__uriN6recordS11225) || lower.length !== 71) {
+  if (!_M0MPC16string6String11has__prefix(lower, _M0FP39XinOrigin10moon__warc8pipeline30remote__is__valid__sha256__uriN6recordS11258) || lower.length !== 71) {
     return false;
   }
   let _tmp = 7;
@@ -34199,7 +34315,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline36remote__has__gzip__content__enco
       const pair = _bind$4[_];
       if (_M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(pair._0) === "content-encoding") {
         const lower_val = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(pair._1);
-        const _it = _M0MPC16string6String5split(lower_val, _M0FP39XinOrigin10moon__warc8pipeline36remote__has__gzip__content__encodingN6recordS11233);
+        const _it = _M0MPC16string6String5split(lower_val, _M0FP39XinOrigin10moon__warc8pipeline36remote__has__gzip__content__encodingN6recordS11266);
         while (true) {
           const _bind$5 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
           if (_bind$5 === undefined) {
@@ -34262,7 +34378,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline29remote__format__http__headers(re
 }
 function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einner(total_size, tail_bytes, limits) {
   if (BigInt.asIntN(64, limits.max_cd_bytes) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, limits.max_manifest_bytes) < BigInt.asIntN(64, 0n) || (limits.max_manifest_requests < 0 || (limits.max_total_index_bytes < 0 || (BigInt.asIntN(64, limits.max_replay_compressed_bytes) < BigInt.asIntN(64, 0n) || (limits.max_replay_uncompressed_bytes < 0 || limits.max_http_gzip_bytes < 0)))))) {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11258;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession11new_2einnerN6constrS11291;
   }
   const _bind$3 = _M0FP39XinOrigin10moon__warc3zip25plan__tail__probe_2einner(total_size, tail_bytes);
   let tail_range;
@@ -34305,7 +34421,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession3new(total_size
   }
   let limits;
   if (limits$46$opt === undefined) {
-    limits = _M0MP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits7defaultN6recordS11180;
+    limits = _M0MP39XinOrigin10moon__warc8pipeline19RemoteSessionLimits7defaultN6recordS11213;
   } else {
     const _Some = limits$46$opt;
     limits = _Some;
@@ -34324,7 +34440,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__step(se
     case 1: {
       const _bind$4 = self.dir_plan;
       if (_bind$4 === undefined) {
-        return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11284;
+        return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11317;
       } else {
         const _Some = _bind$4;
         const _plan = _Some;
@@ -34355,7 +34471,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__step(se
     case 3: {
       const _bind$8 = self.ready_index;
       if (_bind$8 === undefined) {
-        return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11286;
+        return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession10next__stepN6constrS11319;
       } else {
         const _Some = _bind$8;
         const _idx = _Some;
@@ -34484,7 +34600,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__
       break;
     }
   }
-  let required_files_buf = [_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11319, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11320, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11321];
+  let required_files_buf = [_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11352, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11353, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN5tupleS11354];
   let required_files_len = 3;
   self.pending_manifest_reqs = new _M0TPB5ArrayGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestE([], 0);
   _M0MPB3Map5clearGszE(self.pending_manifest_tags);
@@ -34538,7 +34654,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__
         if (_M0FP39XinOrigin10moon__warc8pipeline29remote__is__empty__dir__entry(meta)) {
           break _L;
         }
-        if (_M0MPC16string6String11has__prefix(meta.name, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN6recordS11322)) {
+        if (_M0MPC16string6String11has__prefix(meta.name, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession29on__central__directory__readyN6recordS11355)) {
           const _bind$10 = _M0FP39XinOrigin10moon__warc3zip24plan__lfh__header__probe(meta, self.total_size);
           let range;
           if (_bind$10.$tag === 1) {
@@ -34640,7 +34756,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline24is__safe__bare__filename(fname) 
   return true;
 }
 function _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__path(path) {
-  if (path === "" || (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11384) || _M0MPC16string6String11has__suffix(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11385))) {
+  if (path === "" || (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11417) || _M0MPC16string6String11has__suffix(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11418))) {
     return false;
   }
   const _bind$3 = path.length;
@@ -34685,7 +34801,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__path(p
       break;
     }
   }
-  const _it = _M0MPC16string6String5split(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11386);
+  const _it = _M0MPC16string6String5split(path, _M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__pathN6recordS11419);
   while (true) {
     const _bind$4 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$4 === undefined) {
@@ -34813,8 +34929,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
   const _bind$3 = _M0MPB3Map3getGszE(self.fetched_files, "datapackage.json");
   let dp_bytes;
   if (_bind$3 === undefined) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11437);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11437);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11470);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11470);
   } else {
     const _Some = _bind$3;
     dp_bytes = _Some;
@@ -34822,8 +34938,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
   const _bind$4 = _M0MPB3Map3getGszE(self.fetched_files, "datapackage-digest.json");
   let dd_bytes;
   if (_bind$4 === undefined) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11438);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11438);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471);
   } else {
     const _Some = _bind$4;
     dd_bytes = _Some;
@@ -34843,8 +34959,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11439);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11439);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11472);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11472);
   }
   let datapackage_digest_json;
   let _try_err$2;
@@ -34861,8 +34977,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$2;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11440);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11440);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11473);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11473);
   }
   let dd_val;
   let _try_err$3;
@@ -34879,20 +34995,20 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$3;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11441);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11441);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11474);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11474);
   }
   let dd_obj;
   if (dd_val.$tag === 6) {
     const _Object = dd_val;
     dd_obj = _Object._0;
   } else {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11442);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11442);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11475);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11475);
   }
-  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dd_obj, "path"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11443)) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11444);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11444);
+  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dd_obj, "path"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11476)) {
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11477);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11477);
   }
   const _bind$5 = _M0FP39XinOrigin10moon__warc6digest6sha256(new _M0TPC15bytes9BytesView(dp_bytes, 0, dp_bytes.length));
   const expected_dp_hash = `sha256:${_M0FP39XinOrigin10moon__warc6digest11hex__encode(new _M0TPC15bytes9BytesView(_bind$5, 0, _bind$5.length))}`;
@@ -34911,8 +35027,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$4;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11445);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11445);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11478);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11478);
   }
   let dp_val;
   let _try_err$4;
@@ -34929,20 +35045,20 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$5;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11446);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11446);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11479);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11479);
   }
   let dp_obj;
   if (dp_val.$tag === 6) {
     const _Object = dp_val;
     dp_obj = _Object._0;
   } else {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11447);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11447);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11480);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11480);
   }
-  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "profile"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11448)) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11449);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11449);
+  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "profile"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11481)) {
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11482);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11482);
   }
   let wacz_version;
   _L$6: {
@@ -34961,8 +35077,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$6;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11450);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11450);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11483);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11483);
   }
   const title = _M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "title");
   let resources;
@@ -34988,8 +35104,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
       }
       break _L$7;
     }
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11451);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11451);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11484);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11484);
   }
   const archive_paths = new _M0TPB5ArrayGsE([], 0);
   const index_paths = new _M0TPB5ArrayGsE([], 0);
@@ -35016,8 +35132,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
         const _Object = item;
         robj = _Object._0;
       } else {
-        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11452);
-        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11452);
+        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11485);
+        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11485);
       }
       let path;
       _L$8: {
@@ -35036,8 +35152,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
           }
           break _L$8;
         }
-        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11453);
-        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11453);
+        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11486);
+        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11486);
       }
       if (!_M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__path(path)) {
         const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -35082,7 +35198,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
         const _Some = _bind$10;
         exp_bytes = _Some;
       }
-      if (_M0MPC16string6String11has__prefix(path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11454)) {
+      if (_M0MPC16string6String11has__prefix(path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11487)) {
         const _bind$11 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc3zip12ZipEntryMetaE(self.entries_by_name, path);
         let meta;
         if (_bind$11 === undefined) {
@@ -35189,7 +35305,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
           self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_p$2);
           return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_p$2);
         }
-        if (_M0MPC16string6String11has__prefix(path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11455)) {
+        if (_M0MPC16string6String11has__prefix(path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11488)) {
           _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(index_paths, path);
           const lower_path = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(path);
           const max_idx_i64 = BigInt.asUintN(64, BigInt(self.limits.max_total_index_bytes));
@@ -35206,7 +35322,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
             return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_p$3);
           }
           let idx_raw_opt;
-          if (_M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11456) || _M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11457)) {
+          if (_M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11489) || _M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11490)) {
             const idx_len = BigInt.asUintN(64, BigInt(data.length));
             if (BigInt.asIntN(64, idx_len) > BigInt.asIntN(64, rem_i64)) {
               const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -35222,7 +35338,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
             cumulative_index_bytes = BigInt.asUintN(64, cumulative_index_bytes + idx_len);
             idx_raw_opt = data;
           } else {
-            if (_M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11458) || _M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11459)) {
+            if (_M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11491) || _M0MPC16string6String11has__suffix(lower_path, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11492)) {
               const _bind$13 = _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(new _M0TPC15bytes9BytesView(data, 0, data.length), Number(BigInt.asIntN(32, rem_i64)) | 0);
               if (_bind$13.$tag === 1) {
                 const _Ok = _bind$13;
@@ -35321,12 +35437,12 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
                 }
                 break _L$10;
               }
-              self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11460);
-              return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11460);
+              self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11493);
+              return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11493);
             }
             pages_jsonl = pstr;
             let line_no = 0;
-            const _it = _M0MPC16string6String5split(pstr, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11461);
+            const _it = _M0MPC16string6String5split(pstr, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11494);
             while (true) {
               const _bind$13 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
               if (_bind$13 === undefined) {
@@ -35377,9 +35493,9 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
                   return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_p$3);
                 }
                 if (line_no === 0) {
-                  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(jo, "format"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11462)) {
-                    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11463);
-                    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11463);
+                  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(jo, "format"), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11495)) {
+                    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11496);
+                    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11496);
                   }
                 } else {
                   let page_url;
@@ -35442,8 +35558,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
               }
             }
             if (line_no === 0) {
-              self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11464);
-              return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11464);
+              self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11497);
+              return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11497);
             }
           }
         }
@@ -35466,7 +35582,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
         if (_M0MPB3Map8containsGsbE(accounted_paths, entry.name)) {
           break _L$8;
         }
-        const is_empty_dir = _M0MPC16string6String11has__suffix(entry.name, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11465) && (entry.compression_method === 0 && (BigInt.asUintN(64, entry.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, entry.uncompressed_size) === BigInt.asUintN(64, 0n)));
+        const is_empty_dir = _M0MPC16string6String11has__suffix(entry.name, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11498) && (entry.compression_method === 0 && (BigInt.asUintN(64, entry.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, entry.uncompressed_size) === BigInt.asUintN(64, 0n)));
         if (!is_empty_dir) {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
           const _p = "unlisted file in WACZ ZIP not accounted for in datapackage.json: ";
@@ -35485,16 +35601,16 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
     }
   }
   if (archive_paths.len === 0) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11466);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11466);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11499);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11499);
   }
   if (index_paths.len === 0 || index_texts.len === 0) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11467);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11467);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11500);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11500);
   }
   if (!has_pages_jsonl) {
-    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11468);
-    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11468);
+    self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11501);
+    return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11501);
   }
   const parsed_cdxj = new _M0TPB5ArrayGRP39XinOrigin10moon__warc4cdxj9CdxjEntryE([], 0);
   const _bind$13 = index_texts.len;
@@ -35504,7 +35620,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
     const _ = _tmp$3;
     if (_ < _bind$13) {
       const idx_body = _bind$14[_];
-      const _it = _M0MPC16string6String5split(idx_body, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11469);
+      const _it = _M0MPC16string6String5split(idx_body, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11502);
       while (true) {
         const _bind$15 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
         if (_bind$15 === undefined) {
@@ -35513,7 +35629,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
           const _Some = _bind$15;
           const _raw_line = _Some;
           const line = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_raw_line, undefined));
-          if (line === "" || _M0MPC16string6String11has__prefix(line, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11470)) {
+          if (line === "" || _M0MPC16string6String11has__prefix(line, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6recordS11503)) {
             continue;
           }
           const _bind$16 = _M0FP39XinOrigin10moon__warc4cdxj11parse__line(new _M0TPC16string10StringView(line, 0, line.length));
@@ -35534,8 +35650,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__
           }
           const _p = entry.filename;
           if (_p === "") {
-            self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471);
-            return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11471);
+            self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11504);
+            return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession25verify__and__build__indexN6constrS11504);
           }
           if (!_M0FP39XinOrigin10moon__warc8pipeline24is__safe__bare__filename(entry.filename)) {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -35615,7 +35731,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__range
       return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_err);
     }
     case 3: {
-      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11658;
+      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11691;
     }
     case 0: {
       const _p = "tail";
@@ -35693,8 +35809,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__range
         const rel_start_i64 = BigInt.asUintN(64, plan.cd_offset - range_start);
         const data_len_i64 = BigInt.asUintN(64, BigInt(data.end - data.start | 0));
         if (BigInt.asIntN(64, rel_start_i64) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, plan.cd_size) < BigInt.asIntN(64, 0n) || (BigInt.asIntN(64, rel_start_i64) > BigInt.asIntN(64, data_len_i64) || BigInt.asIntN(64, plan.cd_size) > BigInt.asIntN(64, BigInt.asUintN(64, data_len_i64 - rel_start_i64))))) {
-          self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11659);
-          return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11659);
+          self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11692);
+          return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11692);
         }
         const rel_start = Number(BigInt.asIntN(32, rel_start_i64)) | 0;
         const rel_end = Number(BigInt.asIntN(32, BigInt.asUintN(64, rel_start_i64 + plan.cd_size))) | 0;
@@ -35721,8 +35837,8 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__range
       const _bind$5 = self.dir_plan;
       let plan$2;
       if (_bind$5 === undefined) {
-        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11660);
-        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11660);
+        self.phase = new _M0DTP39XinOrigin10moon__warc8pipeline11RemotePhase11FailedState(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11693);
+        return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6constrS11693);
       } else {
         const _Some = _bind$5;
         plan$2 = _Some;
@@ -35820,7 +35936,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__range
         const _p$5 = _Some;
         cd_offset = _p$5.cd_offset;
       }
-      if (_M0MPC16string6String11has__prefix(tag, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11661)) {
+      if (_M0MPC16string6String11has__prefix(tag, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11694)) {
         const path = _M0MPC16string10StringView9to__owned(_M0MPC16string6String21clamped__view_2einner(tag, 5, tag.length));
         const _bind$8 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc3zip12ZipEntryMetaE(self.entries_by_name, path);
         let meta;
@@ -35971,7 +36087,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__range
           return new _M0DTPB6ResultGuRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_p$7);
         }
       } else {
-        if (_M0MPC16string6String11has__prefix(tag, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11662)) {
+        if (_M0MPC16string6String11has__prefix(tag, _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession13supply__rangeN6recordS11695)) {
           const path = _M0MPC16string10StringView9to__owned(_M0MPC16string6String21clamped__view_2einner(tag, 4, tag.length));
           const _bind$8 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc3zip12ZipEntryMetaE(self.entries_by_name, path);
           let meta;
@@ -36093,18 +36209,18 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__repl
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_err);
     }
     default: {
-      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11774;
+      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11807;
     }
   }
   const _bind$4 = self.pending_replay;
   if (_bind$4 === undefined) {
   } else {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11776;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11809;
   }
   const _bind$5 = self.cdxj_index;
   let idx;
   if (_bind$5 === undefined) {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11778;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11811;
   } else {
     const _Some = _bind$5;
     idx = _Some;
@@ -36144,7 +36260,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__repl
   const _bind$10 = verified_entry_opt;
   let verified_entry;
   if (_bind$10 === undefined) {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11780;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession22request__replay__entryN6constrS11813;
   } else {
     const _Some = _bind$10;
     verified_entry = _Some;
@@ -36251,13 +36367,13 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__repl
       return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline18RemoteRangeRequestRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(_err);
     }
     default: {
-      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11826;
+      return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11859;
     }
   }
   const _bind$4 = self.pending_replay;
   if (_bind$4 === undefined) {
   } else {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11828;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15request__replayN6constrS11861;
   }
   const _bind$5 = _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession15lookup__closest(self, url, timestamp);
   if (_bind$5 === undefined) {
@@ -36279,7 +36395,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline21is__http__media__type(hdr, defau
   } else {
     const _Some = _bind$3;
     const _ct = _Some;
-    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc8pipeline21is__http__media__typeN6recordS11840);
+    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc8pipeline21is__http__media__typeN6recordS11873);
     let media;
     if (_bind$4 === undefined) {
       media = _M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(_ct, undefined)));
@@ -36350,7 +36466,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline25starts__with__warc__magic(data) 
   }
 }
 function _M0FP39XinOrigin10moon__warc8pipeline19strip__mime__params(ct) {
-  const _bind$3 = _M0MPC16string6String11split__once(ct, _M0FP39XinOrigin10moon__warc8pipeline19strip__mime__paramsN6recordS11856);
+  const _bind$3 = _M0MPC16string6String11split__once(ct, _M0FP39XinOrigin10moon__warc8pipeline19strip__mime__paramsN6recordS11889);
   let mime;
   if (_bind$3 === undefined) {
     mime = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(ct, undefined));
@@ -36366,7 +36482,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__repla
   const _bind$3 = self.pending_replay;
   let pending;
   if (_bind$3 === undefined) {
-    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11864;
+    return _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11897;
   } else {
     const _Some = _bind$3;
     const _p = _Some;
@@ -36404,7 +36520,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__repla
   self.fetched_bytes = BigInt.asUintN(64, self.fetched_bytes + BigInt.asUintN(64, BigInt(data.end - data.start | 0)));
   self.request_count = self.request_count + 1 | 0;
   self.round_trips = self.round_trips + 1 | 0;
-  const is_gz_path = _M0MPC16string6String11has__suffix(_M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(pending.archive_path), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6recordS11865);
+  const is_gz_path = _M0MPC16string6String11has__suffix(_M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(pending.archive_path), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6recordS11898);
   const reader_limits = new _M0TP39XinOrigin10moon__warc5codec12ReaderLimits(65536, self.limits.max_replay_uncompressed_bytes);
   let parsed_records;
   if (is_gz_path) {
@@ -36745,7 +36861,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__repla
             } else {
               const _Some = _bind$14;
               const _cdxj_dig = _Some;
-              const entity_ok = _M0IPB6ResultPB2Eq5equalGbRP39XinOrigin10moon__warc6digest11DigestErrorE(_M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(_cdxj_dig, 0, _cdxj_dig.length), new _M0TPC15bytes9BytesView(entity, 0, entity.length)), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11866);
+              const entity_ok = _M0IPB6ResultPB2Eq5equalGbRP39XinOrigin10moon__warc6digest11DigestErrorE(_M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(_cdxj_dig, 0, _cdxj_dig.length), new _M0TPC15bytes9BytesView(entity, 0, entity.length)), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11899);
               let block_fallback_ok;
               if (entity_ok) {
                 block_fallback_ok = true;
@@ -36761,7 +36877,7 @@ function _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__repla
                     if (_M0FP39XinOrigin10moon__warc8pipeline22remote__digests__equal(_bd, _cdxj_dig)) {
                       const _tmp$3 = new _M0TPC16string10StringView(_cdxj_dig, 0, _cdxj_dig.length);
                       const _bind$17 = record.payload;
-                      block_fallback_ok = _M0IPB6ResultPB2Eq5equalGbRP39XinOrigin10moon__warc6digest11DigestErrorE(_M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(_tmp$3, new _M0TPC15bytes9BytesView(_bind$17, 0, _bind$17.length)), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11867);
+                      block_fallback_ok = _M0IPB6ResultPB2Eq5equalGbRP39XinOrigin10moon__warc6digest11DigestErrorE(_M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(_tmp$3, new _M0TPC15bytes9BytesView(_bind$17, 0, _bind$17.length)), _M0MP39XinOrigin10moon__warc8pipeline17WaczRemoteSession21supply__replay__rangeN6constrS11900);
                     } else {
                       block_fallback_ok = false;
                     }
@@ -37166,7 +37282,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline24sanitize__wacz__filename(raw) {
 function _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__name(raw) {
   const base = _M0FP39XinOrigin10moon__warc8pipeline24sanitize__wacz__basename(raw, "index.cdx");
   const lower = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(base);
-  return _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12092) || _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12093) ? base : "index.cdx";
+  return _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12125) || _M0MPC16string6String11has__suffix(lower, _M0FP39XinOrigin10moon__warc8pipeline27sanitize__wacz__index__nameN6recordS12126) ? base : "index.cdx";
 }
 function _M0FP39XinOrigin10moon__warc8pipeline12find__substr(haystack, needle, start) {
   const hlen = haystack.length;
@@ -37223,24 +37339,24 @@ function _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entities(ra
       if ((_tmp >>> 0 < raw.length ? raw.charCodeAt(_tmp) : $oob()) === 38) {
         let repl = -1;
         let adv = 0;
-        if ((i + 5 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 5 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12109)) {
-          repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12110;
+        if ((i + 5 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 5 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12142)) {
+          repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12143;
           adv = 5;
         } else {
-          if ((i + 4 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 4 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12111)) {
-            repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12112;
+          if ((i + 4 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 4 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12144)) {
+            repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12145;
             adv = 4;
           } else {
-            if ((i + 4 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 4 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12113)) {
-              repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12114;
+            if ((i + 4 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 4 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12146)) {
+              repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12147;
               adv = 4;
             } else {
-              if ((i + 6 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 6 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12115)) {
-                repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12116;
+              if ((i + 6 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 6 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12148)) {
+                repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12149;
                 adv = 6;
               } else {
-                if ((i + 5 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 5 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12117)) {
-                  repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12118;
+                if ((i + 5 | 0) <= len && _M0IPC16string10StringViewPB2Eq5equal(_M0MPC16string6String21clamped__view_2einner(raw, i, i + 5 | 0), _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6recordS12150)) {
+                  repl = _M0FP39XinOrigin10moon__warc8pipeline29decode__basic__html__entitiesN6constrS12151;
                   adv = 5;
                 }
               }
@@ -37547,7 +37663,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einner(records, w
   _M0IPB13StringBuilderPB6Logger11write__char(dp, 44);
   _M0FP39XinOrigin10moon__warc8pipeline27write__wacz__resource__json(dp, clean_index_name, index_entry_path, new _M0TPC15bytes9BytesView(cdxj_bytes, 0, cdxj_bytes.length));
   _M0IPB13StringBuilderPB6Logger11write__char(dp, 44);
-  _M0FP39XinOrigin10moon__warc8pipeline27write__wacz__resource__json(dp, "pages.jsonl", _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12212, new _M0TPC15bytes9BytesView(pages_bytes, 0, pages_bytes.length));
+  _M0FP39XinOrigin10moon__warc8pipeline27write__wacz__resource__json(dp, "pages.jsonl", _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12245, new _M0TPC15bytes9BytesView(pages_bytes, 0, pages_bytes.length));
   const _p$2 = "]}";
   dp.val = `${dp.val}${_p$2}`;
   const datapackage_json = dp.val;
@@ -37565,7 +37681,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einner(records, w
   const _bind$4 = _M0FP39XinOrigin10moon__warc8pipeline26pick__wacz__dos__timestamp(records, main_page_date);
   const _mod_time = _bind$4._0;
   const _mod_date = _bind$4._1;
-  const _bind$5 = _M0FP39XinOrigin10moon__warc3zip18encode__store__zip(new _M0TPB5ArrayGRP39XinOrigin10moon__warc3zip13ZipInputEntryE([_M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(warc_entry_path, _M0MPC15bytes9BytesView9to__owned(warc_gz_bytes), _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(index_entry_path, cdxj_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(_M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12212, pages_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner("datapackage.json", dp_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner("datapackage-digest.json", dd_bytes, _mod_time, _mod_date)], 5));
+  const _bind$5 = _M0FP39XinOrigin10moon__warc3zip18encode__store__zip(new _M0TPB5ArrayGRP39XinOrigin10moon__warc3zip13ZipInputEntryE([_M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(warc_entry_path, _M0MPC15bytes9BytesView9to__owned(warc_gz_bytes), _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(index_entry_path, cdxj_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner(_M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12245, pages_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner("datapackage.json", dp_bytes, _mod_time, _mod_date), _M0MP39XinOrigin10moon__warc3zip13ZipInputEntry11new_2einner("datapackage-digest.json", dd_bytes, _mod_time, _mod_date)], 5));
   let zip_bytes;
   if (_bind$5.$tag === 1) {
     const _Ok = _bind$5;
@@ -37579,7 +37695,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einner(records, w
     _M0MPB13StringBuilder13write__objectGsE(_string_builder, _M0IP016_24default__implPB4Show10to__stringGRPC15debug4ReprE(_M0IP39XinOrigin10moon__warc3zip8ZipErrorPC15debug5Debug8to__repr(_e)));
     return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline11WaczPackageRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError(_string_builder.val));
   }
-  return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline11WaczPackageRP39XinOrigin10moon__warc8pipeline13PipelineErrorE2Ok(new _M0TP39XinOrigin10moon__warc8pipeline11WaczPackage(zip_bytes, datapackage_json, datapackage_digest_json, cdxj_text, pages_jsonl, warc_entry_path, index_entry_path, _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12212));
+  return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline11WaczPackageRP39XinOrigin10moon__warc8pipeline13PipelineErrorE2Ok(new _M0TP39XinOrigin10moon__warc8pipeline11WaczPackage(zip_bytes, datapackage_json, datapackage_digest_json, cdxj_text, pages_jsonl, warc_entry_path, index_entry_path, _M0FP39XinOrigin10moon__warc8pipeline21package__wacz_2einnerN18pages__entry__pathS12245));
 }
 function _M0FP39XinOrigin10moon__warc8pipeline16json__get__int64(obj, key) {
   _L: {
@@ -37667,7 +37783,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12264;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12297;
   }
   let datapackage_digest_json;
   let _try_err$2;
@@ -37684,7 +37800,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$2;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12266;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12299;
   }
   let dd_val;
   let _try_err$3;
@@ -37701,17 +37817,17 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$3;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12268;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12301;
   }
   let dd_obj;
   if (dd_val.$tag === 6) {
     const _Object = dd_val;
     dd_obj = _Object._0;
   } else {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12270;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12303;
   }
-  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dd_obj, "path"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12271)) {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12273;
+  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dd_obj, "path"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12304)) {
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12306;
   }
   const _bind$6 = _M0FP39XinOrigin10moon__warc6digest6sha256(dp_bytes);
   const expected_dp_hash = `sha256:${_M0FP39XinOrigin10moon__warc6digest11hex__encode(new _M0TPC15bytes9BytesView(_bind$6, 0, _bind$6.length))}`;
@@ -37730,7 +37846,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$4;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12275;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12308;
   }
   let dp_val;
   let _try_err$4;
@@ -37747,17 +37863,17 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$5;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12277;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12310;
   }
   let dp_obj;
   if (dp_val.$tag === 6) {
     const _Object = dp_val;
     dp_obj = _Object._0;
   } else {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12279;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12312;
   }
-  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "profile"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12280)) {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12282;
+  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "profile"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12313)) {
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12315;
   }
   let wacz_version;
   _L$6: {
@@ -37776,7 +37892,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$6;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12284;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12317;
   }
   const title = _M0FP39XinOrigin10moon__warc8pipeline17json__get__string(dp_obj, "title");
   let resources;
@@ -37802,7 +37918,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
       }
       break _L$7;
     }
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12286;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12319;
   }
   const archive_paths = new _M0TPB5ArrayGsE([], 0);
   const index_paths = new _M0TPB5ArrayGsE([], 0);
@@ -37833,7 +37949,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
         const _Object = item;
         robj = _Object._0;
       } else {
-        return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12288;
+        return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12321;
       }
       let path;
       _L$8: {
@@ -37852,7 +37968,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           }
           break _L$8;
         }
-        return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12290;
+        return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12323;
       }
       if (!_M0FP39XinOrigin10moon__warc8pipeline30is__safe__wacz__resource__path(path)) {
         const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -37936,7 +38052,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
         _M0MPB13StringBuilder13write__objectGsE(_string_builder, path);
         return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError(_string_builder.val));
       }
-      if (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12291)) {
+      if (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12324)) {
         _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(archive_paths, path);
         _M0MPB3Map3setGsbE(verified_archive_paths, path, true);
         const _bind$16 = _M0MP39XinOrigin10moon__warc3zip10ZipArchive4find(archive, path);
@@ -37949,14 +38065,14 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           }
         }
       } else {
-        if (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12292)) {
+        if (_M0MPC16string6String11has__prefix(path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12325)) {
           _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(index_paths, path);
           const lower_path = _M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(path);
           let idx_raw_opt;
-          if (_M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12293) || _M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12294)) {
+          if (_M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12326) || _M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12327)) {
             idx_raw_opt = data;
           } else {
-            if (_M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12295) || _M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12296)) {
+            if (_M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12328) || _M0MPC16string6String11has__suffix(lower_path, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12329)) {
               const _bind$16 = _M0FP39XinOrigin10moon__warc4gzip18decompress_2einner(data, 67108864);
               if (_bind$16.$tag === 1) {
                 const _Ok = _bind$16;
@@ -38029,11 +38145,11 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
                 }
                 break _L$10;
               }
-              return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12298;
+              return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12331;
             }
             pages_jsonl = pstr;
             let line_no = 0;
-            const _it = _M0MPC16string6String5split(pstr, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12299);
+            const _it = _M0MPC16string6String5split(pstr, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12332);
             while (true) {
               const _bind$16 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
               if (_bind$16 === undefined) {
@@ -38080,8 +38196,8 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
                   return new _M0DTPB6ResultGRP39XinOrigin10moon__warc8pipeline14WaczInspectionRP39XinOrigin10moon__warc8pipeline13PipelineErrorE3Err(new _M0DTP39XinOrigin10moon__warc8pipeline13PipelineError9WaczError(_string_builder.val));
                 }
                 if (line_no === 0) {
-                  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(jo, "format"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12300)) {
-                    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12302;
+                  if (_M0IP016_24default__implPB2Eq10not__equalGOsE(_M0FP39XinOrigin10moon__warc8pipeline17json__get__string(jo, "format"), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12333)) {
+                    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12335;
                   }
                 } else {
                   const _bind$17 = _M0FP39XinOrigin10moon__warc8pipeline17json__get__string(jo, "url");
@@ -38118,7 +38234,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
               }
             }
             if (line_no === 0) {
-              return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12304;
+              return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12337;
             }
           }
         }
@@ -38141,7 +38257,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
         if (_M0MPB3Map8containsGsbE(accounted_paths, entry.name)) {
           break _L$8;
         }
-        const is_empty_dir = _M0MPC16string6String11has__suffix(entry.name, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12305) && (entry.compression_method === 0 && (BigInt.asUintN(64, entry.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, entry.uncompressed_size) === BigInt.asUintN(64, 0n)));
+        const is_empty_dir = _M0MPC16string6String11has__suffix(entry.name, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12338) && (entry.compression_method === 0 && (BigInt.asUintN(64, entry.compressed_size) === BigInt.asUintN(64, 0n) && BigInt.asUintN(64, entry.uncompressed_size) === BigInt.asUintN(64, 0n)));
         if (!is_empty_dir) {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
           const _p = "unlisted file in WACZ ZIP not accounted for in datapackage.json: ";
@@ -38158,13 +38274,13 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
     }
   }
   if (archive_paths.len === 0) {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12307;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12340;
   }
   if (index_paths.len === 0 || index_texts.len === 0) {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12309;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12342;
   }
   if (!has_pages_jsonl) {
-    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12311;
+    return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12344;
   }
   let cdxj_entry_count = 0;
   let range_verified_records = 0;
@@ -38175,7 +38291,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
     const _ = _tmp$3;
     if (_ < _bind$16) {
       const idx_body = _bind$17[_];
-      const _it = _M0MPC16string6String5split(idx_body, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12312);
+      const _it = _M0MPC16string6String5split(idx_body, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12345);
       while (true) {
         const _bind$18 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
         if (_bind$18 === undefined) {
@@ -38184,13 +38300,13 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           const _Some = _bind$18;
           const _raw_line = _Some;
           const line = _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_raw_line, undefined));
-          if (line === "" || _M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12313)) {
+          if (line === "" || _M0MPC16string6String11has__prefix(line, _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12346)) {
             continue;
           }
           const _bind$19 = _M0FP39XinOrigin10moon__warc8pipeline12find__substr(line, " ", 0);
           let sp1;
           if (_bind$19 === undefined) {
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12315;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12348;
           } else {
             const _Some$2 = _bind$19;
             sp1 = _Some$2;
@@ -38198,7 +38314,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           const _bind$20 = _M0FP39XinOrigin10moon__warc8pipeline12find__substr(line, " ", sp1 + 1 | 0);
           let sp2;
           if (_bind$20 === undefined) {
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12317;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12350;
           } else {
             const _Some$2 = _bind$20;
             sp2 = _Some$2;
@@ -38219,14 +38335,14 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
               }
               break _L$8;
             }
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12319;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12352;
           }
           let co;
           if (cv.$tag === 6) {
             const _Object = cv;
             co = _Object._0;
           } else {
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12321;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12354;
           }
           let fname;
           _L$9: {
@@ -38245,7 +38361,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
               }
               break _L$9;
             }
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12323;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12356;
           }
           if (!_M0FP39XinOrigin10moon__warc8pipeline24is__safe__bare__filename(fname)) {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -38277,7 +38393,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           const _bind$22 = _M0FP39XinOrigin10moon__warc8pipeline16json__get__int64(co, "offset");
           let off;
           if (_bind$22 === undefined) {
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12325;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12358;
           } else {
             const _Some$2 = _bind$22;
             off = _Some$2;
@@ -38285,7 +38401,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
           const _bind$23 = _M0FP39XinOrigin10moon__warc8pipeline16json__get__int64(co, "length");
           let len;
           if (_bind$23 === undefined) {
-            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12327;
+            return _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6constrS12360;
           } else {
             const _Some$2 = _bind$23;
             len = _Some$2;
@@ -38342,7 +38458,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline12verify__wacz(raw) {
               slice = new _M0TPC15bytes9BytesView(_full.buf, _full.start + _bind$27 | 0, _full.start + (_bind$28 > _bind$27 ? _bind$28 : _bind$27) | 0);
             }
           }
-          const is_gz_archive = _M0MPC16string6String11has__suffix(_M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(target_entry), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12328);
+          const is_gz_archive = _M0MPC16string6String11has__suffix(_M0FP39XinOrigin10moon__warc8pipeline17ascii__lower__str(target_entry), _M0FP39XinOrigin10moon__warc8pipeline12verify__waczN6recordS12361);
           if (is_gz_archive) {
             let _tmp$4;
             if ((slice.end - slice.start | 0) < 2) {
@@ -38499,8 +38615,8 @@ function _M0FP39XinOrigin10moon__warc8pipeline20sanitize__cdx__field(s) {
   return sb.val;
 }
 function _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__split(raw) {
-  const _bind$3 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12570);
-  const _bind$4 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12571);
+  const _bind$3 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12603);
+  const _bind$4 = _M0MPC15bytes9BytesView4find(raw, _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__splitN6recordS12604);
   if (_bind$3 === undefined) {
     if (_bind$4 === undefined) {
       return undefined;
@@ -38521,134 +38637,136 @@ function _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__split(raw) {
     }
   }
 }
-function _M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(b) {
-  const v = b;
-  return v >= 65 && v <= 90 ? (v + 32 | 0) & 255 : b;
-}
-function _M0FP39XinOrigin10moon__warc8pipeline27header__may__have__location(hdr) {
-  const len = hdr.end - hdr.start | 0;
-  if (len < 8) {
-    return false;
-  }
-  const limit = len - 8 | 0;
-  let _tmp = 0;
-  let _tmp$2 = 0 <= limit;
-  while (true) {
-    const i = _tmp;
-    const _more = _tmp$2;
-    if (_more) {
-      let _tmp$3;
-      if (i < 0 || i >= (hdr.end - hdr.start | 0)) {
+function _M0FP39XinOrigin10moon__warc8pipeline32starts__with__http__prefix__view(raw) {
+  if ((raw.end - raw.start | 0) >= 5) {
+    let _tmp;
+    if (0 >= (raw.end - raw.start | 0)) {
+      $panic();
+    }
+    if (raw.buf[raw.start] === 72) {
+      let _tmp$2;
+      if (1 >= (raw.end - raw.start | 0)) {
         $panic();
       }
-      if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + i | 0]) === 108) {
-        let _tmp$4;
-        const _bind$3 = i + 1 | 0;
-        if (_bind$3 < 0 || _bind$3 >= (hdr.end - hdr.start | 0)) {
+      if (raw.buf[raw.start + 1 | 0] === 84) {
+        let _tmp$3;
+        if (2 >= (raw.end - raw.start | 0)) {
           $panic();
         }
-        if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$3 | 0]) === 111) {
-          let _tmp$5;
-          const _bind$4 = i + 2 | 0;
-          if (_bind$4 < 0 || _bind$4 >= (hdr.end - hdr.start | 0)) {
+        if (raw.buf[raw.start + 2 | 0] === 84) {
+          let _tmp$4;
+          if (3 >= (raw.end - raw.start | 0)) {
             $panic();
           }
-          if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$4 | 0]) === 99) {
-            let _tmp$6;
-            const _bind$5 = i + 3 | 0;
-            if (_bind$5 < 0 || _bind$5 >= (hdr.end - hdr.start | 0)) {
+          if (raw.buf[raw.start + 3 | 0] === 80) {
+            if (4 >= (raw.end - raw.start | 0)) {
               $panic();
             }
-            if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$5 | 0]) === 97) {
-              let _tmp$7;
-              const _bind$6 = i + 4 | 0;
-              if (_bind$6 < 0 || _bind$6 >= (hdr.end - hdr.start | 0)) {
-                $panic();
-              }
-              if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$6 | 0]) === 116) {
-                let _tmp$8;
-                const _bind$7 = i + 5 | 0;
-                if (_bind$7 < 0 || _bind$7 >= (hdr.end - hdr.start | 0)) {
-                  $panic();
-                }
-                if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$7 | 0]) === 105) {
-                  let _tmp$9;
-                  const _bind$8 = i + 6 | 0;
-                  if (_bind$8 < 0 || _bind$8 >= (hdr.end - hdr.start | 0)) {
-                    $panic();
-                  }
-                  if (_M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$8 | 0]) === 111) {
-                    const _bind$9 = i + 7 | 0;
-                    if (_bind$9 < 0 || _bind$9 >= (hdr.end - hdr.start | 0)) {
-                      $panic();
-                    }
-                    _tmp$9 = _M0FP39XinOrigin10moon__warc8pipeline18ascii__lower__byte(hdr.buf[hdr.start + _bind$9 | 0]) === 110;
-                  } else {
-                    _tmp$9 = false;
-                  }
-                  _tmp$8 = _tmp$9;
-                } else {
-                  _tmp$8 = false;
-                }
-                _tmp$7 = _tmp$8;
-              } else {
-                _tmp$7 = false;
-              }
-              _tmp$6 = _tmp$7;
-            } else {
-              _tmp$6 = false;
-            }
-            _tmp$5 = _tmp$6;
+            _tmp$4 = raw.buf[raw.start + 4 | 0] === 47;
           } else {
-            _tmp$5 = false;
+            _tmp$4 = false;
           }
-          _tmp$4 = _tmp$5;
+          _tmp$3 = _tmp$4;
         } else {
-          _tmp$4 = false;
+          _tmp$3 = false;
         }
-        _tmp$3 = _tmp$4;
+        _tmp$2 = _tmp$3;
       } else {
-        _tmp$3 = false;
+        _tmp$2 = false;
       }
-      if (_tmp$3) {
-        return true;
+      _tmp = _tmp$2;
+    } else {
+      _tmp = false;
+    }
+    return _tmp;
+  } else {
+    return false;
+  }
+}
+function _M0FP39XinOrigin10moon__warc8pipeline30parse__http__response__headers(payload) {
+  let offset = 0;
+  let skips = 0;
+  while (true) {
+    if (offset < (payload.end - payload.start | 0)) {
+      const _bind$3 = offset;
+      const _bind$4 = payload.end - payload.start | 0;
+      const _bind$5 = payload.end - payload.start | 0;
+      const _bind$6 = _bind$3 < 0 ? 0 : _bind$3 > _bind$5 ? _bind$5 : _bind$3;
+      const _bind$7 = _bind$4 < 0 ? 0 : _bind$4 > _bind$5 ? _bind$5 : _bind$4;
+      const _bind$8 = payload.buf;
+      const _bind$9 = payload.start + _bind$6 | 0;
+      const _bind$10 = payload.start + (_bind$7 > _bind$6 ? _bind$7 : _bind$6) | 0;
+      const slice = new _M0TPC15bytes9BytesView(_bind$8, _bind$9, _bind$10);
+      const _bind$11 = _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__split(slice);
+      let _bind$12;
+      if (_bind$11 === undefined) {
+        return undefined;
+      } else {
+        const _Some = _bind$11;
+        _bind$12 = _Some;
       }
-      _tmp = i + 1 | 0;
-      _tmp$2 = i < limit;
-      continue;
+      const _body_start = _bind$12._1;
+      const _bind$13 = _bind$10 - _bind$9 | 0;
+      const _bind$14 = 0 > _bind$13 ? _bind$13 : 0;
+      const _bind$15 = _body_start < 0 ? 0 : _body_start > _bind$13 ? _bind$13 : _body_start;
+      const _bind$16 = _M0FP39XinOrigin10moon__warc13http__payload21parse__http__response(new _M0TPC15bytes9BytesView(_bind$8, _bind$9 + _bind$14 | 0, _bind$9 + (_bind$15 > _bind$14 ? _bind$15 : _bind$14) | 0));
+      let resp;
+      if (_bind$16.$tag === 1) {
+        const _Ok = _bind$16;
+        resp = _Ok._0;
+      } else {
+        return undefined;
+      }
+      const next_offset = offset + _body_start | 0;
+      let _tmp;
+      if (resp.status_code >= 100) {
+        let _tmp$2;
+        if (resp.status_code <= 199) {
+          let _tmp$3;
+          if (resp.status_code !== 101) {
+            let _tmp$4;
+            if (skips < 8) {
+              const _bind$17 = payload.end - payload.start | 0;
+              const _bind$18 = payload.end - payload.start | 0;
+              const _bind$19 = next_offset < 0 ? 0 : next_offset > _bind$18 ? _bind$18 : next_offset;
+              const _bind$20 = _bind$17 < 0 ? 0 : _bind$17 > _bind$18 ? _bind$18 : _bind$17;
+              _tmp$4 = _M0FP39XinOrigin10moon__warc8pipeline32starts__with__http__prefix__view(new _M0TPC15bytes9BytesView(payload.buf, payload.start + _bind$19 | 0, payload.start + (_bind$20 > _bind$19 ? _bind$20 : _bind$19) | 0));
+            } else {
+              _tmp$4 = false;
+            }
+            _tmp$3 = _tmp$4;
+          } else {
+            _tmp$3 = false;
+          }
+          _tmp$2 = _tmp$3;
+        } else {
+          _tmp$2 = false;
+        }
+        _tmp = _tmp$2;
+      } else {
+        _tmp = false;
+      }
+      if (_tmp) {
+        offset = next_offset;
+        skips = skips + 1 | 0;
+        continue;
+      }
+      return { _0: resp, _1: next_offset };
     } else {
       break;
     }
   }
-  return false;
+  return undefined;
 }
 function _M0FP39XinOrigin10moon__warc8pipeline27extract__response__location(payload) {
-  const _bind$3 = _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__split(payload);
-  let _bind$4;
+  const _bind$3 = _M0FP39XinOrigin10moon__warc8pipeline30parse__http__response__headers(payload);
   if (_bind$3 === undefined) {
     return undefined;
   } else {
     const _Some = _bind$3;
-    _bind$4 = _Some;
-  }
-  const _header_end = _bind$4._0;
-  const _body_start = _bind$4._1;
-  const _bind$5 = payload.end - payload.start | 0;
-  const _bind$6 = 0 > _bind$5 ? _bind$5 : 0;
-  const _bind$7 = _header_end < 0 ? 0 : _header_end > _bind$5 ? _bind$5 : _header_end;
-  if (!_M0FP39XinOrigin10moon__warc8pipeline27header__may__have__location(new _M0TPC15bytes9BytesView(payload.buf, payload.start + _bind$6 | 0, payload.start + (_bind$7 > _bind$6 ? _bind$7 : _bind$6) | 0))) {
-    return undefined;
-  }
-  const _bind$8 = payload.end - payload.start | 0;
-  const _bind$9 = 0 > _bind$8 ? _bind$8 : 0;
-  const _bind$10 = _body_start < 0 ? 0 : _body_start > _bind$8 ? _bind$8 : _body_start;
-  const _bind$11 = _M0FP39XinOrigin10moon__warc13http__payload21parse__http__response(new _M0TPC15bytes9BytesView(payload.buf, payload.start + _bind$9 | 0, payload.start + (_bind$10 > _bind$9 ? _bind$10 : _bind$9) | 0));
-  if (_bind$11.$tag === 1) {
-    const _Ok = _bind$11;
-    const _resp = _Ok._0;
+    const _x = _Some;
+    const _resp = _x._0;
     return _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse8location(_resp);
-  } else {
-    return undefined;
   }
 }
 function _M0FP39XinOrigin10moon__warc8pipeline18cdx__redirect__key(e) {
@@ -38867,7 +38985,7 @@ function _M0FP39XinOrigin10moon__warc8pipeline23write__json__int__field(sb, firs
   return false;
 }
 function _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mime(mime) {
-  return _M0MPC16string6String11has__prefix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12671) || (mime === "application/json" || (mime === "application/xml" || (mime === "application/warc-fields" || (mime === "application/xhtml+xml" || (_M0MPC16string6String11has__suffix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12672) || _M0MPC16string6String11has__suffix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12673))))));
+  return _M0MPC16string6String11has__prefix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12708) || (mime === "application/json" || (mime === "application/xml" || (mime === "application/warc-fields" || (mime === "application/xhtml+xml" || (_M0MPC16string6String11has__suffix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12709) || _M0MPC16string6String11has__suffix(mime, _M0FP39XinOrigin10moon__warc8pipeline17is__textual__mimeN6recordS12710))))));
 }
 function _M0FP39XinOrigin10moon__warc8pipeline17try__decode__utf8(raw) {
   let decoded;
@@ -38942,27 +39060,6 @@ function _M0FP39XinOrigin10moon__warc8pipeline15truncate__chars(s, max_chars) {
     }
   }
   return sb.val;
-}
-function _M0FP39XinOrigin10moon__warc8pipeline30parse__http__response__headers(payload) {
-  const _bind$3 = _M0FP39XinOrigin10moon__warc8pipeline25find__http__header__split(payload);
-  if (_bind$3 === undefined) {
-    return undefined;
-  } else {
-    const _Some = _bind$3;
-    const _x = _Some;
-    const _body_start = _x._1;
-    const _bind$4 = payload.end - payload.start | 0;
-    const _bind$5 = 0 > _bind$4 ? _bind$4 : 0;
-    const _bind$6 = _body_start < 0 ? 0 : _body_start > _bind$4 ? _bind$4 : _body_start;
-    const _bind$7 = _M0FP39XinOrigin10moon__warc13http__payload21parse__http__response(new _M0TPC15bytes9BytesView(payload.buf, payload.start + _bind$5 | 0, payload.start + (_bind$6 > _bind$5 ? _bind$6 : _bind$5) | 0));
-    if (_bind$7.$tag === 1) {
-      const _Ok = _bind$7;
-      const _resp = _Ok._0;
-      return { _0: _resp, _1: _body_start };
-    } else {
-      return undefined;
-    }
-  }
 }
 function _M0FP39XinOrigin10moon__warc8pipeline29extract__jsonl__payload__info(rec, include_body_text, max_chars) {
   const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader13content__type(rec.header);
@@ -39211,8 +39308,8 @@ function _M0FP39XinOrigin10moon__warc8pipeline21export__jsonl_2einner(records, o
   }
   return sb.val;
 }
-function _M0IP39XinOrigin10moon__warc8validate16RevisitMatchKindPC15debug5Debug8to__repr(_x_157) {
-  switch (_x_157) {
+function _M0IP39XinOrigin10moon__warc8validate16RevisitMatchKindPC15debug5Debug8to__repr(_x_208) {
+  switch (_x_208) {
     case 0: {
       return _M0MPC15debug4Repr4ctor("ByRecordId", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
     }
@@ -39224,8 +39321,8 @@ function _M0IP39XinOrigin10moon__warc8validate16RevisitMatchKindPC15debug5Debug8
     }
   }
 }
-function _M0IP39XinOrigin10moon__warc8validate8SeverityPC15debug5Debug8to__repr(_x_151) {
-  if (_x_151 === 0) {
+function _M0IP39XinOrigin10moon__warc8validate8SeverityPC15debug5Debug8to__repr(_x_202) {
+  if (_x_202 === 0) {
     return _M0MPC15debug4Repr4ctor("Error", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
   } else {
     return _M0MPC15debug4Repr4ctor("Warning", new _M0TPB5ArrayGUOsRPC15debug4ReprEE([], 0));
@@ -39234,7 +39331,7 @@ function _M0IP39XinOrigin10moon__warc8validate8SeverityPC15debug5Debug8to__repr(
 function _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrapped(s) {
   const clean = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(s, undefined));
   const len = clean.length;
-  if (len < 3 || (!_M0MPC16string6String11has__prefix(clean, _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12798) || !_M0MPC16string6String11has__suffix(clean, _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12799))) {
+  if (len < 3 || (!_M0MPC16string6String11has__prefix(clean, _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12824) || !_M0MPC16string6String11has__suffix(clean, _M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrappedN6recordS12825))) {
     return false;
   }
   const _bind$3 = len - 1 | 0;
@@ -39264,7 +39361,7 @@ function _M0FP39XinOrigin10moon__warc8validate21is__http__media__type(hdr, defau
   } else {
     const _Some = _bind$3;
     const _ct = _Some;
-    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc8validate21is__http__media__typeN6recordS12813);
+    const _bind$4 = _M0MPC16string6String11split__once(_ct, _M0FP39XinOrigin10moon__warc8validate21is__http__media__typeN6recordS12839);
     let media;
     if (_bind$4 === undefined) {
       media = _M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(_ct, undefined)));
@@ -39288,28 +39385,128 @@ function _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(hdr) {
     return !((_p.end - _p.start | 0) === 0);
   }
 }
-function _M0FP39XinOrigin10moon__warc8validate30has__concurrent__head__request(hdr, record_by_id) {
-  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(hdr);
-  const _bind$4 = _bind$3.len;
-  const _bind$5 = _bind$3.buf;
+function _M0FP39XinOrigin10moon__warc8validate36check__duplicate__singleton__headers(diags, idx, off, hdr) {
+  let singletons_buf = ["WARC-Type", "WARC-Record-ID", "WARC-Date", "Content-Length", "Content-Type", "WARC-Target-URI", "WARC-Block-Digest", "WARC-Payload-Digest", "WARC-IP-Address", "WARC-Refers-To", "WARC-Refers-To-Target-URI", "WARC-Refers-To-Date", "WARC-Profile", "WARC-Truncated", "WARC-Warcinfo-ID", "WARC-Filename", "WARC-Identified-Payload-Type", "WARC-Segment-Origin-ID", "WARC-Segment-Number", "WARC-Segment-Total-Length"];
+  let singletons_len = 20;
+  const _bind$3 = singletons_len;
+  const _bind$4 = singletons_buf;
   let _tmp = 0;
   while (true) {
     const _ = _tmp;
-    if (_ < _bind$4) {
-      const cid = _bind$5[_];
-      const _bind$6 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc5codec10WarcRecordE(record_by_id, cid);
-      if (_bind$6 === undefined) {
+    if (_ < _bind$3) {
+      const name = _bind$4[_];
+      if (_M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(hdr, new _M0TPC16string10StringView(name, 0, name.length)).len > 1) {
+        const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+        const _p = "duplicate non-repeatable WARC header: ";
+        _string_builder.val = `${_string_builder.val}${_p}`;
+        _M0MPB13StringBuilder13write__objectGsE(_string_builder, name);
+        _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "DUPLICATE_HEADER", idx, off, _string_builder.val);
+      }
+      _tmp = _ + 1 | 0;
+      continue;
+    } else {
+      return;
+    }
+  }
+}
+function _M0FP39XinOrigin10moon__warc8validate28report__digest__verification(diags, idx, off, header_name, invalid_code, mismatch_code, raw_digest, res) {
+  if (res.$tag === 1) {
+    const _Ok = res;
+    const _x = _Ok._0;
+    if (_x === true) {
+      return;
+    } else {
+      const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, header_name);
+      const _p = " verification failed";
+      _string_builder.val = `${_string_builder.val}${_p}`;
+      _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, mismatch_code, idx, off, _string_builder.val);
+      return;
+    }
+  } else {
+    const _Err = res;
+    const _x = _Err._0;
+    if (_x.$tag === 0) {
+      const _InvalidAlgorithm = _x;
+      const _msg = _InvalidAlgorithm._0;
+      const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, header_name);
+      const _p = " uses unsupported algorithm (";
+      _string_builder.val = `${_string_builder.val}${_p}`;
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, _msg);
+      const _p$2 = "); syntax valid";
+      _string_builder.val = `${_string_builder.val}${_p$2}`;
+      _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNSUPPORTED_DIGEST_ALGORITHM", idx, off, _string_builder.val);
+      return;
+    } else {
+      const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+      const _p = "invalid ";
+      _string_builder.val = `${_string_builder.val}${_p}`;
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, header_name);
+      const _p$2 = " header: ";
+      _string_builder.val = `${_string_builder.val}${_p$2}`;
+      _M0MPB13StringBuilder13write__objectGsE(_string_builder, raw_digest);
+      _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, invalid_code, idx, off, _string_builder.val);
+      return;
+    }
+  }
+}
+function _M0FP39XinOrigin10moon__warc8validate30classify__concurrent__requests(hdr, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids) {
+  const _bind$3 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+  let is_head;
+  if (_bind$3 === undefined) {
+    is_head = false;
+  } else {
+    const _Some = _bind$3;
+    const _rid = _Some;
+    is_head = _M0MPB3Map8containsGsbE(head_response_ids, _rid);
+  }
+  const _bind$4 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+  let is_connect;
+  if (_bind$4 === undefined) {
+    is_connect = false;
+  } else {
+    const _Some = _bind$4;
+    const _rid = _Some;
+    is_connect = _M0MPB3Map8containsGsbE(connect_response_ids, _rid);
+  }
+  const _bind$5 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+  let has_body_req;
+  if (_bind$5 === undefined) {
+    has_body_req = false;
+  } else {
+    const _Some = _bind$5;
+    const _rid = _Some;
+    has_body_req = _M0MPB3Map8containsGsbE(body_req_response_ids, _rid);
+  }
+  const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(hdr);
+  const _bind$7 = _bind$6.len;
+  const _bind$8 = _bind$6.buf;
+  let _tmp = 0;
+  while (true) {
+    const _ = _tmp;
+    if (_ < _bind$7) {
+      const cid = _bind$8[_];
+      const _bind$9 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc5codec10WarcRecordE(record_by_id, cid);
+      if (_bind$9 === undefined) {
       } else {
-        const _Some = _bind$6;
+        const _Some = _bind$9;
         const _req_rec = _Some;
         if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(_M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(_req_rec.header), _M0DTP39XinOrigin10moon__warc6header8WarcType7Request__)) {
-          const _bind$7 = _req_rec.payload;
-          const _bind$8 = _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(new _M0TPC15bytes9BytesView(_bind$7, 0, _bind$7.length));
-          if (_bind$8.$tag === 1) {
-            const _Ok = _bind$8;
+          const _bind$10 = _req_rec.payload;
+          const _bind$11 = _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(new _M0TPC15bytes9BytesView(_bind$10, 0, _bind$10.length));
+          if (_bind$11.$tag === 1) {
+            const _Ok = _bind$11;
             const _req = _Ok._0;
-            if (_M0MPC16string6String9to__upper(_req.method_name) === "HEAD") {
-              return true;
+            const m = _M0MPC16string6String9to__upper(_req.method_name);
+            if (m === "HEAD") {
+              is_head = true;
+            } else {
+              if (m === "CONNECT") {
+                is_connect = true;
+              } else {
+                has_body_req = true;
+              }
             }
           }
         }
@@ -39320,9 +39517,9 @@ function _M0FP39XinOrigin10moon__warc8validate30has__concurrent__head__request(h
       break;
     }
   }
-  return false;
+  return { _0: is_head, _1: is_connect, _2: has_body_req };
 }
-function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, off, hdr, wt_opt, payload_bytes, pd, record_by_id, head_response_ids) {
+function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, off, hdr, wt_opt, payload_bytes, pd, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids) {
   _L: {
     if (wt_opt === undefined) {
       break _L;
@@ -39339,31 +39536,46 @@ function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against
             } else {
               const _Ok = _bind$3;
               const _resp = _Ok._0;
-              let is_head_resp;
-              if (_M0FP39XinOrigin10moon__warc8validate30has__concurrent__head__request(hdr, record_by_id)) {
-                is_head_resp = true;
-              } else {
-                const _bind$4 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+              const _bind$4 = _M0FP39XinOrigin10moon__warc8validate30classify__concurrent__requests(hdr, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids);
+              const _is_head = _bind$4._0;
+              const _is_connect = _bind$4._1;
+              const _has_body_req = _bind$4._2;
+              const is_explicit_bodiless = _is_head || _is_connect && (_resp.status_code >= 200 && _resp.status_code <= 299);
+              let is_standalone_empty_ok;
+              if (!_has_body_req) {
+                const _bind$5 = _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6recordS12914);
                 let _tmp;
-                if (_bind$4 === undefined) {
-                  _tmp = false;
+                if (_bind$5.$tag === 1) {
+                  const _Ok$2 = _bind$5;
+                  const _x$2 = _Ok$2._0;
+                  if (_x$2 === true) {
+                    _tmp = true;
+                  } else {
+                    _tmp = false;
+                  }
                 } else {
-                  const _Some$2 = _bind$4;
-                  const _rid = _Some$2;
-                  _tmp = _M0MPB3Map8containsGsbE(head_response_ids, _rid);
+                  const _Err = _bind$5;
+                  const _x$2 = _Err._0;
+                  if (_x$2.$tag === 0) {
+                    _tmp = true;
+                  } else {
+                    _tmp = false;
+                  }
                 }
-                is_head_resp = _tmp;
+                is_standalone_empty_ok = _tmp;
+              } else {
+                is_standalone_empty_ok = false;
               }
               let entity_res;
               let _tmp;
               const _p = _resp.body;
               if (_p.length === 0) {
-                _tmp = _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse11is__chunked(_resp) && is_head_resp;
+                _tmp = _M0MP39XinOrigin10moon__warc13http__payload12HttpResponse11is__chunked(_resp) && (is_explicit_bodiless || is_standalone_empty_ok);
               } else {
                 _tmp = false;
               }
               if (_tmp) {
-                entity_res = _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6constrS12843;
+                entity_res = _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__againstN6constrS12915;
               } else {
                 entity_res = _M0FP39XinOrigin10moon__warc13http__payload21extract__entity__body(_resp);
               }
@@ -39373,24 +39585,8 @@ function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against
               } else {
                 const _Ok$2 = entity_res;
                 const _entity = _Ok$2._0;
-                const _bind$4 = _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(_entity, 0, _entity.length));
-                if (_bind$4.$tag === 1) {
-                  const _Ok$3 = _bind$4;
-                  const _x$2 = _Ok$3._0;
-                  if (_x$2 === true) {
-                    return;
-                  } else {
-                    _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "PAYLOAD_DIGEST_MISMATCH", idx, off, "WARC-Payload-Digest verification failed");
-                    return;
-                  }
-                } else {
-                  const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-                  const _p$2 = "invalid WARC-Payload-Digest header: ";
-                  _string_builder.val = `${_string_builder.val}${_p$2}`;
-                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, pd);
-                  _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_PAYLOAD_DIGEST", idx, off, _string_builder.val);
-                  return;
-                }
+                _M0FP39XinOrigin10moon__warc8validate28report__digest__verification(diags, idx, off, "WARC-Payload-Digest", "INVALID_PAYLOAD_DIGEST", "PAYLOAD_DIGEST_MISMATCH", pd, _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(_entity, 0, _entity.length)));
+                return;
               }
             }
           } else {
@@ -39413,24 +39609,8 @@ function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against
               } else {
                 const _Ok$2 = _bind$4;
                 const _entity = _Ok$2._0;
-                const _bind$5 = _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(_entity, 0, _entity.length));
-                if (_bind$5.$tag === 1) {
-                  const _Ok$3 = _bind$5;
-                  const _x$2 = _Ok$3._0;
-                  if (_x$2 === true) {
-                    return;
-                  } else {
-                    _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "PAYLOAD_DIGEST_MISMATCH", idx, off, "WARC-Payload-Digest verification failed");
-                    return;
-                  }
-                } else {
-                  const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-                  const _p = "invalid WARC-Payload-Digest header: ";
-                  _string_builder.val = `${_string_builder.val}${_p}`;
-                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, pd);
-                  _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_PAYLOAD_DIGEST", idx, off, _string_builder.val);
-                  return;
-                }
+                _M0FP39XinOrigin10moon__warc8validate28report__digest__verification(diags, idx, off, "WARC-Payload-Digest", "INVALID_PAYLOAD_DIGEST", "PAYLOAD_DIGEST_MISMATCH", pd, _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(_entity, 0, _entity.length)));
+                return;
               }
             }
           } else {
@@ -39443,24 +39623,7 @@ function _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against
       }
     }
   }
-  const _bind$3 = _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(payload_bytes, 0, payload_bytes.length));
-  if (_bind$3.$tag === 1) {
-    const _Ok = _bind$3;
-    const _x = _Ok._0;
-    if (_x === true) {
-      return;
-    } else {
-      _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "PAYLOAD_DIGEST_MISMATCH", idx, off, "WARC-Payload-Digest verification failed");
-      return;
-    }
-  } else {
-    const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-    const _p = "invalid WARC-Payload-Digest header: ";
-    _string_builder.val = `${_string_builder.val}${_p}`;
-    _M0MPB13StringBuilder13write__objectGsE(_string_builder, pd);
-    _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_PAYLOAD_DIGEST", idx, off, _string_builder.val);
-    return;
-  }
+  _M0FP39XinOrigin10moon__warc8validate28report__digest__verification(diags, idx, off, "WARC-Payload-Digest", "INVALID_PAYLOAD_DIGEST", "PAYLOAD_DIGEST_MISMATCH", pd, _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(new _M0TPC16string10StringView(pd, 0, pd.length), new _M0TPC15bytes9BytesView(payload_bytes, 0, payload_bytes.length)));
 }
 function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
   const diags = new _M0TPB5ArrayGRP39XinOrigin10moon__warc8validate10DiagnosticE([], 0);
@@ -39473,27 +39636,31 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
   const _bind$6 = [];
   const head_response_ids = _M0MPB3Map3MapGsbE(new _M0TPB9ArrayViewGUsbEE(_bind$6, 0, 0), undefined);
   const _bind$7 = [];
-  const cont_by_origin = _M0MPB3Map3MapGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(new _M0TPB9ArrayViewGUsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEEE(_bind$7, 0, 0), undefined);
-  const _bind$8 = records.len;
+  const connect_response_ids = _M0MPB3Map3MapGsbE(new _M0TPB9ArrayViewGUsbEE(_bind$7, 0, 0), undefined);
+  const _bind$8 = [];
+  const body_req_response_ids = _M0MPB3Map3MapGsbE(new _M0TPB9ArrayViewGUsbEE(_bind$8, 0, 0), undefined);
+  const _bind$9 = [];
+  const cont_by_origin = _M0MPB3Map3MapGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(new _M0TPB9ArrayViewGUsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEEE(_bind$9, 0, 0), undefined);
+  const _bind$10 = records.len;
   let _tmp = 0;
   while (true) {
     const idx = _tmp;
-    if (idx < _bind$8) {
+    if (idx < _bind$10) {
       if (idx < 0 || idx >= records.len) {
         $panic();
       }
       const rec = records.buf[idx];
-      const _bind$9 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(rec.header);
-      if (_bind$9 === undefined) {
+      const _bind$11 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(rec.header);
+      if (_bind$11 === undefined) {
       } else {
-        const _Some = _bind$9;
+        const _Some = _bind$11;
         const _id = _Some;
-        const _bind$10 = _M0MPB3Map3getGsiE(id_counts, _id);
+        const _bind$12 = _M0MPB3Map3getGsiE(id_counts, _id);
         let prev;
-        if (_bind$10 === undefined) {
+        if (_bind$12 === undefined) {
           prev = 0;
         } else {
-          const _Some$2 = _bind$10;
+          const _Some$2 = _bind$12;
           prev = _Some$2;
         }
         _M0MPB3Map3setGsiE(id_counts, _id, prev + 1 | 0);
@@ -39503,26 +39670,33 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
         }
       }
       if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(_M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(rec.header), _M0DTP39XinOrigin10moon__warc6header8WarcType7Request__)) {
-        const _bind$10 = rec.payload;
-        const _bind$11 = _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(new _M0TPC15bytes9BytesView(_bind$10, 0, _bind$10.length));
-        if (_bind$11.$tag === 1) {
-          const _Ok = _bind$11;
+        const _bind$12 = rec.payload;
+        const _bind$13 = _M0FP39XinOrigin10moon__warc13http__payload20parse__http__request(new _M0TPC15bytes9BytesView(_bind$12, 0, _bind$12.length));
+        if (_bind$13.$tag === 1) {
+          const _Ok = _bind$13;
           const _req = _Ok._0;
-          if (_M0MPC16string6String9to__upper(_req.method_name) === "HEAD") {
-            const _bind$12 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(rec.header);
-            const _bind$13 = _bind$12.len;
-            const _bind$14 = _bind$12.buf;
-            let _tmp$2 = 0;
-            while (true) {
-              const _ = _tmp$2;
-              if (_ < _bind$13) {
-                const cid = _bind$14[_];
+          const m = _M0MPC16string6String9to__upper(_req.method_name);
+          const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(rec.header);
+          const _bind$15 = _bind$14.len;
+          const _bind$16 = _bind$14.buf;
+          let _tmp$2 = 0;
+          while (true) {
+            const _ = _tmp$2;
+            if (_ < _bind$15) {
+              const cid = _bind$16[_];
+              if (m === "HEAD") {
                 _M0MPB3Map3setGsbE(head_response_ids, cid, true);
-                _tmp$2 = _ + 1 | 0;
-                continue;
               } else {
-                break;
+                if (m === "CONNECT") {
+                  _M0MPB3Map3setGsbE(connect_response_ids, cid, true);
+                } else {
+                  _M0MPB3Map3setGsbE(body_req_response_ids, cid, true);
+                }
               }
+              _tmp$2 = _ + 1 | 0;
+              continue;
+            } else {
+              break;
             }
           }
         }
@@ -39533,26 +39707,27 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
       break;
     }
   }
-  const _bind$9 = records.len;
+  const _bind$11 = records.len;
   let _tmp$2 = 0;
   while (true) {
     const idx = _tmp$2;
-    if (idx < _bind$9) {
+    if (idx < _bind$11) {
       if (idx < 0 || idx >= records.len) {
         $panic();
       }
       const rec = records.buf[idx];
       const hdr = rec.header;
       const off = rec.offset;
+      _M0FP39XinOrigin10moon__warc8validate36check__duplicate__singleton__headers(diags, idx, off, hdr);
       const wt_opt = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(hdr);
       if (wt_opt === undefined) {
         _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_WARC_TYPE", idx, off, "missing mandatory WARC-Type header");
       }
-      const _bind$10 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
-      if (_bind$10 === undefined) {
+      const _bind$12 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+      if (_bind$12 === undefined) {
         _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_RECORD_ID", idx, off, "missing mandatory WARC-Record-ID header");
       } else {
-        const _Some = _bind$10;
+        const _Some = _bind$12;
         const _id = _Some;
         if (!_M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrapped(_id)) {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -39561,10 +39736,10 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           _M0MPB13StringBuilder13write__objectGsE(_string_builder, _id);
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_RECORD_ID", idx, off, _string_builder.val);
         }
-        const _bind$11 = _M0MPB3Map3getGsiE(id_counts, _id);
-        if (_bind$11 === undefined) {
+        const _bind$13 = _M0MPB3Map3getGsiE(id_counts, _id);
+        if (_bind$13 === undefined) {
         } else {
-          const _Some$2 = _bind$11;
+          const _Some$2 = _bind$13;
           const _cnt = _Some$2;
           if (_cnt > 1) {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -39575,14 +39750,27 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           }
         }
       }
-      const _bind$11 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__date(hdr);
-      if (_bind$11 === undefined) {
+      const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__date(hdr);
+      if (_bind$13 === undefined) {
         _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_WARC_DATE", idx, off, "missing mandatory WARC-Date header");
       } else {
-        const _Some = _bind$11;
+        const _Some = _bind$13;
         const _d = _Some;
-        const _bind$12 = _M0MP39XinOrigin10moon__warc6header8WarcDate5parse(new _M0TPC16string10StringView(_d, 0, _d.length));
-        if (_bind$12.$tag === 1) {
+        const _bind$14 = _M0MP39XinOrigin10moon__warc6header8WarcDate5parse(new _M0TPC16string10StringView(_d, 0, _d.length));
+        if (_bind$14.$tag === 1) {
+          const _Ok = _bind$14;
+          const _wd = _Ok._0;
+          if (_M0IP39XinOrigin10moon__warc6header11WarcVersionPB2Eq5equal(hdr.version, 0)) {
+            const _bind$15 = _wd.fraction;
+            if (_bind$15 === undefined) {
+            } else {
+              const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+              const _p = "WARC/1.0 WARC-Date should not include fractional seconds (ISO 28500:2009 §5.4): ";
+              _string_builder.val = `${_string_builder.val}${_p}`;
+              _M0MPB13StringBuilder13write__objectGsE(_string_builder, _d);
+              _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "WARC10_FRACTIONAL_DATE", idx, off, _string_builder.val);
+            }
+          }
         } else {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
           const _p = "invalid ISO 28500 UTC WARC-Date: ";
@@ -39591,11 +39779,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_WARC_DATE", idx, off, _string_builder.val);
         }
       }
-      const _bind$12 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__length(hdr);
-      if (_bind$12.$tag === 0) {
+      const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22parse__content__length(hdr);
+      if (_bind$14.$tag === 0) {
         _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_CONTENT_LENGTH", idx, off, "missing or invalid Content-Length header");
       } else {
-        const _Ok = _bind$12;
+        const _Ok = _bind$14;
         const _cl = _Ok._0;
         if (BigInt.asUintN(64, _cl) !== BigInt.asUintN(64, BigInt.asUintN(64, BigInt(rec.payload.length)))) {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -39634,11 +39822,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           }
           break _L;
         }
-        const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(hdr);
-        if (_bind$13 === undefined) {
+        const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(hdr);
+        if (_bind$15 === undefined) {
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_TARGET_URI", idx, off, "missing mandatory WARC-Target-URI header");
         } else {
-          const _Some = _bind$13;
+          const _Some = _bind$15;
           const _u = _Some;
           const _p = _M0MPC16string6String4trim(_u, undefined);
           if ((_p.end - _p.start | 0) === 0) {
@@ -39655,11 +39843,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
             const _x = _Some;
             switch (_x.$tag) {
               case 5: {
-                const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader7profile(hdr);
-                if (_bind$13 === undefined) {
+                const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader7profile(hdr);
+                if (_bind$15 === undefined) {
                   _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_WARC_PROFILE", idx, off, "missing mandatory WARC-Profile for revisit record");
                 } else {
-                  const _Some$2 = _bind$13;
+                  const _Some$2 = _bind$15;
                   const _p = _Some$2;
                   const _p$2 = _M0MPC16string6String4trim(_p, undefined);
                   if ((_p$2.end - _p$2.start | 0) === 0) {
@@ -39670,11 +39858,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
               }
               case 7: {
                 let valid_oid = undefined;
-                const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__id(hdr);
-                if (_bind$14 === undefined) {
+                const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader19segment__origin__id(hdr);
+                if (_bind$16 === undefined) {
                   _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "MISSING_SEGMENT_ORIGIN_ID", idx, off, "missing mandatory WARC-Segment-Origin-ID for continuation record");
                 } else {
-                  const _Some$2 = _bind$14;
+                  const _Some$2 = _bind$16;
                   const _oid = _Some$2;
                   const _p = _M0MPC16string6String4trim(_oid, undefined);
                   if ((_p.end - _p.start | 0) === 0) {
@@ -39687,19 +39875,19 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
                       _M0MPB13StringBuilder13write__objectGsE(_string_builder, _oid);
                       _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_ORIGIN_ID", idx, off, _string_builder.val);
                     } else {
-                      const _bind$15 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc5codec10WarcRecordE(record_by_id, _oid);
-                      if (_bind$15 === undefined) {
+                      const _bind$17 = _M0MPB3Map3getGsRP39XinOrigin10moon__warc5codec10WarcRecordE(record_by_id, _oid);
+                      if (_bind$17 === undefined) {
                         const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
                         const _p$2 = "WARC-Segment-Origin-ID target not found in archive: ";
                         _string_builder.val = `${_string_builder.val}${_p$2}`;
                         _M0MPB13StringBuilder13write__objectGsE(_string_builder, _oid);
                         _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNRESOLVED_SEGMENT_ORIGIN_ID", idx, off, _string_builder.val);
                       } else {
-                        const _Some$3 = _bind$15;
+                        const _Some$3 = _bind$17;
                         const _origin_rec = _Some$3;
                         const origin_wt = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(_origin_rec.header);
                         const origin_sn = _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(_origin_rec.header);
-                        if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(origin_wt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) || _M0IP016_24default__implPB2Eq10not__equalGOiE(origin_sn, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12887)) {
+                        if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(origin_wt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) || _M0IP016_24default__implPB2Eq10not__equalGOiE(origin_sn, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12958)) {
                           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
                           const _p$2 = "WARC-Segment-Origin-ID target must be an origin record with WARC-Segment-Number: 1: ";
                           _string_builder.val = `${_string_builder.val}${_p$2}`;
@@ -39713,11 +39901,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
                   }
                 }
                 let valid_seg_num = undefined;
-                const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr);
-                if (_bind$15 === undefined) {
+                const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr);
+                if (_bind$17 === undefined) {
                   _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_NUMBER", idx, off, "missing or invalid WARC-Segment-Number for continuation record");
                 } else {
-                  const _Some$2 = _bind$15;
+                  const _Some$2 = _bind$17;
                   const _n = _Some$2;
                   if (_n < 2) {
                     _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_NUMBER", idx, off, "WARC-Segment-Number must be >= 2 for continuation record");
@@ -39725,16 +39913,16 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
                     valid_seg_num = _n;
                   }
                 }
-                const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12888);
-                if (_bind$16 === undefined) {
+                const _bind$18 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12959);
+                if (_bind$18 === undefined) {
                 } else {
                   _L$4: {
                     _L$5: {
-                      if (_M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12889).len > 1) {
+                      if (_M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12960).len > 1) {
                         break _L$5;
                       } else {
-                        const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__length(hdr);
-                        if (_bind$17 === undefined) {
+                        const _bind$19 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__length(hdr);
+                        if (_bind$19 === undefined) {
                           break _L$5;
                         }
                       }
@@ -39743,21 +39931,21 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
                     _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_TOTAL_LENGTH", idx, off, "invalid or duplicate WARC-Segment-Total-Length header on continuation record");
                   }
                 }
-                const _bind$17 = valid_oid;
-                const _bind$18 = valid_seg_num;
-                if (_bind$17 === undefined) {
+                const _bind$19 = valid_oid;
+                const _bind$20 = valid_seg_num;
+                if (_bind$19 === undefined) {
                 } else {
-                  const _Some$2 = _bind$17;
+                  const _Some$2 = _bind$19;
                   const _oid = _Some$2;
-                  if (_bind$18 === undefined) {
+                  if (_bind$20 === undefined) {
                   } else {
-                    const _Some$3 = _bind$18;
+                    const _Some$3 = _bind$20;
                     const _n = _Some$3;
-                    const _bind$19 = _M0MPB3Map3getGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(cont_by_origin, _oid);
-                    if (_bind$19 === undefined) {
+                    const _bind$21 = _M0MPB3Map3getGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(cont_by_origin, _oid);
+                    if (_bind$21 === undefined) {
                       _M0MPB3Map3setGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(cont_by_origin, _oid, new _M0TPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEE([{ _0: idx, _1: _n, _2: rec }], 1));
                     } else {
-                      const _Some$4 = _bind$19;
+                      const _Some$4 = _bind$21;
                       const _arr = _Some$4;
                       _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(_arr, { _0: idx, _1: _n, _2: rec });
                     }
@@ -39772,52 +39960,61 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           }
           break _L$2;
         }
-        const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12884);
-        if (_bind$13 === undefined) {
+        const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12953);
+        if (_bind$15 === undefined) {
         } else {
-          if (_M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12885)) {
+          _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_ORIGIN_ID", idx, off, "WARC-Segment-Origin-ID is only permitted on continuation records");
+        }
+        const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12954);
+        if (_bind$16 === undefined) {
+        } else {
+          if (_M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12955)) {
             _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_NUMBER", idx, off, "non-continuation segmented origin record must have WARC-Segment-Number: 1");
           }
         }
-        const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12886);
-        if (_bind$14 === undefined) {
+        if (_M0IPC16option6OptionPB2Eq5equalGiE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12956) && _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(hdr)) {
+          _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_TRUNCATION", idx, off, "WARC-Truncated is only permitted on the final continuation segment");
+        }
+        const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12957);
+        if (_bind$17 === undefined) {
         } else {
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_TOTAL_LENGTH", idx, off, "WARC-Segment-Total-Length is only permitted on the final continuation record");
         }
       }
-      const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digest(hdr);
-      if (_bind$13 === undefined) {
+      const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader13block__digest(hdr);
+      if (_bind$15 === undefined) {
       } else {
-        const _Some = _bind$13;
+        const _Some = _bind$15;
         const _bd = _Some;
         const _tmp$3 = new _M0TPC16string10StringView(_bd, 0, _bd.length);
-        const _bind$14 = rec.payload;
-        const _bind$15 = _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(_tmp$3, new _M0TPC15bytes9BytesView(_bind$14, 0, _bind$14.length));
-        if (_bind$15.$tag === 1) {
-          const _Ok = _bind$15;
-          const _x = _Ok._0;
-          if (_x === true) {
-          } else {
-            _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "BLOCK_DIGEST_MISMATCH", idx, off, "WARC-Block-Digest verification failed");
-          }
-        } else {
-          const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-          const _p = "invalid WARC-Block-Digest header: ";
-          _string_builder.val = `${_string_builder.val}${_p}`;
-          _M0MPB13StringBuilder13write__objectGsE(_string_builder, _bd);
-          _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_BLOCK_DIGEST", idx, off, _string_builder.val);
-        }
+        const _bind$16 = rec.payload;
+        _M0FP39XinOrigin10moon__warc8validate28report__digest__verification(diags, idx, off, "WARC-Block-Digest", "INVALID_BLOCK_DIGEST", "BLOCK_DIGEST_MISMATCH", _bd, _M0FP39XinOrigin10moon__warc6digest20verify__warc__digest(_tmp$3, new _M0TPC15bytes9BytesView(_bind$16, 0, _bind$16.length)));
       }
-      const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
-      if (_bind$14 === undefined) {
+      const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
+      if (_bind$16 === undefined) {
       } else {
-        const _Some = _bind$14;
+        const _Some = _bind$16;
         const _pd = _Some;
-        const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr);
-        const is_segmented = _bind$15 === undefined ? _M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) : true;
+        const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr);
+        const is_segmented = _bind$17 === undefined ? _M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) : true;
         if (is_segmented || (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType7Revisit__) || _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(hdr))) {
-          const _bind$16 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
-          if (_bind$16.$tag === 1) {
+          const _bind$18 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
+          if (_bind$18.$tag === 1) {
+            const _Ok = _bind$18;
+            const _x = _Ok._0;
+            if (_x.$tag === 2) {
+              const _Other = _x;
+              const _algo = _Other._0;
+              if (!is_segmented) {
+                const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+                const _p = "WARC-Payload-Digest uses unsupported algorithm (";
+                _string_builder.val = `${_string_builder.val}${_p}`;
+                _M0MPB13StringBuilder13write__objectGsE(_string_builder, _algo);
+                const _p$2 = "); syntax valid";
+                _string_builder.val = `${_string_builder.val}${_p$2}`;
+                _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNSUPPORTED_DIGEST_ALGORITHM", idx, off, _string_builder.val);
+              }
+            }
           } else {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
             const _p = "invalid WARC-Payload-Digest header: ";
@@ -39826,36 +40023,52 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
             _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_PAYLOAD_DIGEST", idx, off, _string_builder.val);
           }
         } else {
-          _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, off, hdr, wt_opt, rec.payload, _pd, record_by_id, head_response_ids);
+          _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, off, hdr, wt_opt, rec.payload, _pd, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids);
         }
       }
-      const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__to(hdr);
-      if (_bind$15 === undefined) {
+      const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10refers__to(hdr);
+      if (_bind$17 === undefined) {
       } else {
-        const _Some = _bind$15;
+        const _Some = _bind$17;
         const _ref_id = _Some;
-        if (!_M0MPB3Map8containsGsiE(id_counts, _ref_id)) {
+        if (!_M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrapped(_ref_id)) {
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-          const _p = "WARC-Refers-To target not found in archive: ";
+          const _p = "WARC-Refers-To must be enclosed in <...>: ";
           _string_builder.val = `${_string_builder.val}${_p}`;
           _M0MPB13StringBuilder13write__objectGsE(_string_builder, _ref_id);
-          _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNRESOLVED_REFERS_TO", idx, off, _string_builder.val);
+          _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_REFERS_TO", idx, off, _string_builder.val);
+        } else {
+          if (!_M0MPB3Map8containsGsiE(id_counts, _ref_id)) {
+            const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+            const _p = "WARC-Refers-To target not found in archive: ";
+            _string_builder.val = `${_string_builder.val}${_p}`;
+            _M0MPB13StringBuilder13write__objectGsE(_string_builder, _ref_id);
+            _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNRESOLVED_REFERS_TO", idx, off, _string_builder.val);
+          }
         }
       }
-      const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(hdr);
-      const _bind$17 = _bind$16.len;
-      const _bind$18 = _bind$16.buf;
+      const _bind$18 = _M0MP39XinOrigin10moon__warc6header10WarcHeader14concurrent__to(hdr);
+      const _bind$19 = _bind$18.len;
+      const _bind$20 = _bind$18.buf;
       let _tmp$3 = 0;
       while (true) {
         const _ = _tmp$3;
-        if (_ < _bind$17) {
-          const cid = _bind$18[_];
-          if (!_M0MPB3Map8containsGsiE(id_counts, cid)) {
+        if (_ < _bind$19) {
+          const cid = _bind$20[_];
+          if (!_M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrapped(cid)) {
             const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
-            const _p = "WARC-Concurrent-To target not found in archive: ";
+            const _p = "WARC-Concurrent-To must be enclosed in <...>: ";
             _string_builder.val = `${_string_builder.val}${_p}`;
             _M0MPB13StringBuilder13write__objectGsE(_string_builder, cid);
-            _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNRESOLVED_CONCURRENT_TO", idx, off, _string_builder.val);
+            _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_CONCURRENT_TO", idx, off, _string_builder.val);
+          } else {
+            if (!_M0MPB3Map8containsGsiE(id_counts, cid)) {
+              const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+              const _p = "WARC-Concurrent-To target not found in archive: ";
+              _string_builder.val = `${_string_builder.val}${_p}`;
+              _M0MPB13StringBuilder13write__objectGsE(_string_builder, cid);
+              _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 1, "UNRESOLVED_CONCURRENT_TO", idx, off, _string_builder.val);
+            }
           }
           _tmp$3 = _ + 1 | 0;
           continue;
@@ -39869,11 +40082,11 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
       break;
     }
   }
-  const _bind$10 = records.len;
+  const _bind$12 = records.len;
   let _tmp$3 = 0;
   while (true) {
     const idx = _tmp$3;
-    if (idx < _bind$10) {
+    if (idx < _bind$12) {
       _L: {
         if (idx < 0 || idx >= records.len) {
           $panic();
@@ -39881,17 +40094,17 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
         const rec = records.buf[idx];
         const hdr = rec.header;
         const wt_opt = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(hdr);
-        if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) || _M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12890)) {
+        if (_M0IPC16option6OptionPB2Eq5equalGRP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType12Continuation__) || _M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15segment__number(hdr), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12961)) {
           break _L;
         }
         let oid;
         _L$2: {
           _L$3: {
-            const _bind$11 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
-            if (_bind$11 === undefined) {
+            const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+            if (_bind$13 === undefined) {
               break _L$3;
             } else {
-              const _Some = _bind$11;
+              const _Some = _bind$13;
               const _id = _Some;
               if (_M0FP39XinOrigin10moon__warc8validate23is__uri__angle__wrapped(_id)) {
                 oid = _id;
@@ -39903,17 +40116,17 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           }
           break _L;
         }
-        if (_M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MPB3Map3getGsiE(id_counts, oid), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12891) || _M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MPB3Map3getGsiE(origin_index_by_id, oid), idx)) {
+        if (_M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MPB3Map3getGsiE(id_counts, oid), _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6constrS12962) || _M0IP016_24default__implPB2Eq10not__equalGOiE(_M0MPB3Map3getGsiE(origin_index_by_id, oid), idx)) {
           break _L;
         }
         let segs;
         _L$3: {
           _L$4: {
-            const _bind$11 = _M0MPB3Map3getGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(cont_by_origin, oid);
-            if (_bind$11 === undefined) {
+            const _bind$13 = _M0MPB3Map3getGsRPB5ArrayGUiiRP39XinOrigin10moon__warc5codec10WarcRecordEEE(cont_by_origin, oid);
+            if (_bind$13 === undefined) {
               break _L$4;
             } else {
-              const _Some = _bind$11;
+              const _Some = _bind$13;
               const _arr = _Some;
               if (!(_arr.len === 0)) {
                 segs = _arr;
@@ -39933,21 +40146,22 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INCOMPLETE_SEGMENTED_RECORD", idx, _tmp$4, _string_builder.val);
           break _L;
         }
-        let chain_ok = true;
+        let chain_ok = !_M0FP39XinOrigin10moon__warc8validate21is__truncated__header(hdr);
         let total_i64 = BigInt.asUintN(64, BigInt(rec.payload.length));
         let size_overflow = false;
-        const _bind$11 = segs.len;
+        const origin_uri = _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(hdr);
+        const _bind$13 = segs.len;
         let _tmp$4 = 0;
         while (true) {
           const j = _tmp$4;
-          if (j < _bind$11) {
+          if (j < _bind$13) {
             if (j < 0 || j >= segs.len) {
               $panic();
             }
-            const _bind$12 = segs.buf[j];
-            const _c_idx = _bind$12._0;
-            const _seg_num = _bind$12._1;
-            const _cont_rec = _bind$12._2;
+            const _bind$14 = segs.buf[j];
+            const _c_idx = _bind$14._0;
+            const _seg_num = _bind$14._1;
+            const _cont_rec = _bind$14._2;
             if (_c_idx < idx) {
               const _tmp$5 = _cont_rec.offset;
               const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -39974,11 +40188,67 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
               _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "OUT_OF_ORDER_SEGMENT", _c_idx, _tmp$5, _string_builder.val);
               chain_ok = false;
             }
+            const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(_cont_rec.header);
+            if (origin_uri === undefined) {
+              if (_bind$15 === undefined) {
+              } else {
+                const _Some = _bind$15;
+                const _cu = _Some;
+                if (!(_cu === "")) {
+                  const _tmp$5 = _cont_rec.offset;
+                  const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+                  const _p = "continuation segment carries WARC-Target-URI (";
+                  _string_builder.val = `${_string_builder.val}${_p}`;
+                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, _cu);
+                  const _p$2 = ") absent from origin";
+                  _string_builder.val = `${_string_builder.val}${_p$2}`;
+                  _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "SEGMENT_TARGET_URI_MISMATCH", _c_idx, _tmp$5, _string_builder.val);
+                  chain_ok = false;
+                }
+              }
+            } else {
+              const _Some = origin_uri;
+              const _ou = _Some;
+              if (_bind$15 === undefined) {
+                if (!(_ou === "")) {
+                  const _tmp$5 = _cont_rec.offset;
+                  const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+                  const _p = "continuation segment missing WARC-Target-URI matching origin (";
+                  _string_builder.val = `${_string_builder.val}${_p}`;
+                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, _ou);
+                  const _p$2 = ")";
+                  _string_builder.val = `${_string_builder.val}${_p$2}`;
+                  _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "SEGMENT_TARGET_URI_MISMATCH", _c_idx, _tmp$5, _string_builder.val);
+                  chain_ok = false;
+                }
+              } else {
+                const _Some$2 = _bind$15;
+                const _cu = _Some$2;
+                if (!(_ou === _cu)) {
+                  const _tmp$5 = _cont_rec.offset;
+                  const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
+                  const _p = "continuation WARC-Target-URI (";
+                  _string_builder.val = `${_string_builder.val}${_p}`;
+                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, _cu);
+                  const _p$2 = ") does not match origin (";
+                  _string_builder.val = `${_string_builder.val}${_p$2}`;
+                  _M0MPB13StringBuilder13write__objectGsE(_string_builder, _ou);
+                  const _p$3 = ")";
+                  _string_builder.val = `${_string_builder.val}${_p$3}`;
+                  _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "SEGMENT_TARGET_URI_MISMATCH", _c_idx, _tmp$5, _string_builder.val);
+                  chain_ok = false;
+                }
+              }
+            }
             if (j < (segs.len - 1 | 0)) {
-              const _bind$13 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(_cont_rec.header, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12892);
-              if (_bind$13 === undefined) {
+              const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(_cont_rec.header, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12963);
+              if (_bind$16 === undefined) {
               } else {
                 _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_TOTAL_LENGTH", _c_idx, _cont_rec.offset, "WARC-Segment-Total-Length is only permitted on the final continuation segment");
+                chain_ok = false;
+              }
+              if (_M0FP39XinOrigin10moon__warc8validate21is__truncated__header(_cont_rec.header)) {
+                _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INVALID_SEGMENT_TRUNCATION", _c_idx, _cont_rec.offset, "WARC-Truncated is only permitted on the final continuation segment");
                 chain_ok = false;
               }
             }
@@ -39992,16 +40262,16 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
             break;
           }
         }
-        const _bind$12 = segs.len - 1 | 0;
-        if (_bind$12 < 0 || _bind$12 >= segs.len) {
+        const _bind$14 = segs.len - 1 | 0;
+        if (_bind$14 < 0 || _bind$14 >= segs.len) {
           $panic();
         }
-        const _bind$13 = segs.buf[_bind$12];
-        const _last_idx = _bind$13._0;
-        const _last_rec = _bind$13._2;
+        const _bind$15 = segs.buf[_bind$14];
+        const _last_idx = _bind$15._0;
+        const _last_rec = _bind$15._2;
         const last_hdr = _last_rec.header;
-        const _bind$14 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(last_hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12893);
-        if (_bind$14 === undefined) {
+        const _bind$16 = _M0MP39XinOrigin10moon__warc6header10WarcHeader3get(last_hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12964);
+        if (_bind$16 === undefined) {
           const _tmp$5 = rec.offset;
           const _string_builder = _M0MPB13StringBuilder21StringBuilder_2einner(8);
           const _p = "segmented record ";
@@ -40012,12 +40282,12 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           _M0FP39XinOrigin10moon__warc8validate10push__diag(diags, 0, "INCOMPLETE_SEGMENTED_RECORD", idx, _tmp$5, _string_builder.val);
           chain_ok = false;
         } else {
-          if (_M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(last_hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12894).len === 1) {
-            const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__length(last_hdr);
-            if (_bind$15 === undefined) {
+          if (_M0MP39XinOrigin10moon__warc6header10WarcHeader8get__all(last_hdr, _M0FP39XinOrigin10moon__warc8validate17validate__archiveN6recordS12965).len === 1) {
+            const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader22segment__total__length(last_hdr);
+            if (_bind$17 === undefined) {
               chain_ok = false;
             } else {
-              const _Some = _bind$15;
+              const _Some = _bind$17;
               const _expected_total = _Some;
               if (BigInt.asUintN(64, _expected_total) !== BigInt.asUintN(64, total_i64)) {
                 const _tmp$5 = _last_rec.offset;
@@ -40037,37 +40307,37 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
           }
         }
         if (chain_ok && !size_overflow) {
-          const final_truncated = _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(hdr) || _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(last_hdr);
-          if (!final_truncated) {
-            const _bind$15 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
+          const final_truncated = _M0FP39XinOrigin10moon__warc8validate21is__truncated__header(last_hdr);
+          if (!final_truncated && _M0IP016_24default__implPB2Eq10not__equalGORP39XinOrigin10moon__warc6header8WarcTypeE(wt_opt, _M0DTP39XinOrigin10moon__warc6header8WarcType7Revisit__)) {
+            const _bind$17 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
             let need_digest_check;
-            if (_bind$15 === undefined) {
+            if (_bind$17 === undefined) {
               need_digest_check = false;
             } else {
-              const _Some = _bind$15;
+              const _Some = _bind$17;
               const _pd = _Some;
-              const _bind$16 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
-              if (_bind$16.$tag === 1) {
+              const _bind$18 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
+              if (_bind$18.$tag === 1) {
                 need_digest_check = true;
               } else {
                 need_digest_check = false;
               }
             }
             if (!need_digest_check) {
-              const _bind$16 = segs.len;
-              const _bind$17 = segs.buf;
+              const _bind$18 = segs.len;
+              const _bind$19 = segs.buf;
               let _tmp$5 = 0;
               while (true) {
                 const _ = _tmp$5;
-                if (_ < _bind$16) {
-                  const s = _bind$17[_];
-                  const _bind$18 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(s._2.header);
-                  if (_bind$18 === undefined) {
+                if (_ < _bind$18) {
+                  const s = _bind$19[_];
+                  const _bind$20 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(s._2.header);
+                  if (_bind$20 === undefined) {
                   } else {
-                    const _Some = _bind$18;
+                    const _Some = _bind$20;
                     const _pd = _Some;
-                    const _bind$19 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
-                    if (_bind$19.$tag === 1) {
+                    const _bind$21 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
+                    if (_bind$21.$tag === 1) {
                       need_digest_check = true;
                       break;
                     }
@@ -40081,17 +40351,17 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
             }
             if (need_digest_check) {
               const buf = _M0MPC16buffer6Buffer14Buffer_2einner(Number(BigInt.asIntN(32, total_i64)) | 0);
-              const _bind$16 = rec.payload;
-              _M0MPC16buffer6Buffer16write__bytesview(buf, new _M0TPC15bytes9BytesView(_bind$16, 0, _bind$16.length));
-              const _bind$17 = segs.len;
-              const _bind$18 = segs.buf;
+              const _bind$18 = rec.payload;
+              _M0MPC16buffer6Buffer16write__bytesview(buf, new _M0TPC15bytes9BytesView(_bind$18, 0, _bind$18.length));
+              const _bind$19 = segs.len;
+              const _bind$20 = segs.buf;
               let _tmp$5 = 0;
               while (true) {
                 const _ = _tmp$5;
-                if (_ < _bind$17) {
-                  const s = _bind$18[_];
-                  const _bind$19 = s._2.payload;
-                  _M0MPC16buffer6Buffer16write__bytesview(buf, new _M0TPC15bytes9BytesView(_bind$19, 0, _bind$19.length));
+                if (_ < _bind$19) {
+                  const s = _bind$20[_];
+                  const _bind$21 = s._2.payload;
+                  _M0MPC16buffer6Buffer16write__bytesview(buf, new _M0TPC15bytes9BytesView(_bind$21, 0, _bind$21.length));
                   _tmp$5 = _ + 1 | 0;
                   continue;
                 } else {
@@ -40099,33 +40369,33 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
                 }
               }
               const full_payload = _M0MPC16buffer6Buffer9to__bytes(buf);
-              const _bind$19 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
-              if (_bind$19 === undefined) {
+              const _bind$21 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
+              if (_bind$21 === undefined) {
               } else {
-                const _Some = _bind$19;
+                const _Some = _bind$21;
                 const _pd = _Some;
-                const _bind$20 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
-                if (_bind$20.$tag === 1) {
-                  _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, rec.offset, hdr, wt_opt, full_payload, _pd, record_by_id, head_response_ids);
+                const _bind$22 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
+                if (_bind$22.$tag === 1) {
+                  _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, idx, rec.offset, hdr, wt_opt, full_payload, _pd, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids);
                 }
               }
-              const _bind$20 = segs.len;
-              const _bind$21 = segs.buf;
+              const _bind$22 = segs.len;
+              const _bind$23 = segs.buf;
               let _tmp$6 = 0;
               while (true) {
                 const _ = _tmp$6;
-                if (_ < _bind$20) {
-                  const s = _bind$21[_];
+                if (_ < _bind$22) {
+                  const s = _bind$23[_];
                   const _c_idx = s._0;
                   const _cont_rec = s._2;
-                  const _bind$22 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(_cont_rec.header);
-                  if (_bind$22 === undefined) {
+                  const _bind$24 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(_cont_rec.header);
+                  if (_bind$24 === undefined) {
                   } else {
-                    const _Some = _bind$22;
+                    const _Some = _bind$24;
                     const _pd = _Some;
-                    const _bind$23 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
-                    if (_bind$23.$tag === 1) {
-                      _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, _c_idx, _cont_rec.offset, hdr, wt_opt, full_payload, _pd, record_by_id, head_response_ids);
+                    const _bind$25 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(_pd, 0, _pd.length));
+                    if (_bind$25.$tag === 1) {
+                      _M0FP39XinOrigin10moon__warc8validate32verify__payload__digest__against(diags, _c_idx, _cont_rec.offset, hdr, wt_opt, full_payload, _pd, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids);
                     }
                   }
                   _tmp$6 = _ + 1 | 0;
@@ -40147,15 +40417,15 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
   }
   let error_count = 0;
   let warning_count = 0;
-  const _bind$11 = diags.len;
-  const _bind$12 = diags.buf;
+  const _bind$13 = diags.len;
+  const _bind$14 = diags.buf;
   let _tmp$4 = 0;
   while (true) {
     const _ = _tmp$4;
-    if (_ < _bind$11) {
-      const d = _bind$12[_];
-      const _bind$13 = d.severity;
-      if (_bind$13 === 0) {
+    if (_ < _bind$13) {
+      const d = _bind$14[_];
+      const _bind$15 = d.severity;
+      if (_bind$15 === 0) {
         error_count = error_count + 1 | 0;
       } else {
         warning_count = warning_count + 1 | 0;
@@ -40167,6 +40437,33 @@ function _M0FP39XinOrigin10moon__warc8validate17validate__archive(records) {
     }
   }
   return new _M0TP39XinOrigin10moon__warc8validate16ValidationReport(records.len, error_count, warning_count, diags);
+}
+function _M0FP39XinOrigin10moon__warc8validate22canonical__digest__key(raw) {
+  const _bind$3 = _M0FP39XinOrigin10moon__warc6digest19parse__warc__digest(new _M0TPC16string10StringView(raw, 0, raw.length));
+  if (_bind$3.$tag === 1) {
+    const _Ok = _bind$3;
+    const _x = _Ok._0;
+    switch (_x.$tag) {
+      case 0: {
+        const _Sha1 = _x;
+        const _b = _Sha1._0;
+        return `sha1:${_M0FP39XinOrigin10moon__warc6digest11hex__encode(new _M0TPC15bytes9BytesView(_b, 0, _b.length))}`;
+      }
+      case 1: {
+        const _Sha256 = _x;
+        const _b$2 = _Sha256._0;
+        return `sha256:${_M0FP39XinOrigin10moon__warc6digest11hex__encode(new _M0TPC15bytes9BytesView(_b$2, 0, _b$2.length))}`;
+      }
+      default: {
+        const _Other = _x;
+        const _algo = _Other._0;
+        const _val = _Other._1;
+        return `other:${_algo}:${_val}`;
+      }
+    }
+  } else {
+    return undefined;
+  }
 }
 function _M0FP39XinOrigin10moon__warc8validate17resolve__revisits(records) {
   const _bind$3 = [];
@@ -40182,19 +40479,12 @@ function _M0FP39XinOrigin10moon__warc8validate17resolve__revisits(records) {
         $panic();
       }
       const hdr = records.buf[idx].header;
-      const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
-      if (_bind$6 === undefined) {
-      } else {
-        const _Some = _bind$6;
-        const _rid = _Some;
-        _M0MPB3Map3setGsiE(id_to_index, _rid, idx);
-      }
-      const _bind$7 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(hdr);
+      const _bind$6 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10warc__type(hdr);
       let is_original_payload;
-      if (_bind$7 === undefined) {
+      if (_bind$6 === undefined) {
         is_original_payload = false;
       } else {
-        const _Some = _bind$7;
+        const _Some = _bind$6;
         const _x = _Some;
         switch (_x.$tag) {
           case 1: {
@@ -40205,12 +40495,25 @@ function _M0FP39XinOrigin10moon__warc8validate17resolve__revisits(records) {
             is_original_payload = true;
             break;
           }
+          case 6: {
+            is_original_payload = true;
+            break;
+          }
           default: {
             is_original_payload = false;
           }
         }
       }
       if (is_original_payload) {
+        const _bind$7 = _M0MP39XinOrigin10moon__warc6header10WarcHeader10record__id(hdr);
+        if (_bind$7 === undefined) {
+        } else {
+          const _Some = _bind$7;
+          const _rid = _Some;
+          if (!_M0MPB3Map8containsGsiE(id_to_index, _rid)) {
+            _M0MPB3Map3setGsiE(id_to_index, _rid, idx);
+          }
+        }
         const _bind$8 = _M0MP39XinOrigin10moon__warc6header10WarcHeader11target__uri(hdr);
         const _bind$9 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
         if (_bind$8 === undefined) {
@@ -40221,9 +40524,17 @@ function _M0FP39XinOrigin10moon__warc8validate17resolve__revisits(records) {
           } else {
             const _Some$2 = _bind$9;
             const _d = _Some$2;
-            const key = `${_u}\u0000${_d}`;
-            if (!_M0MPB3Map8containsGsiE(uri_digest_to_index, key)) {
-              _M0MPB3Map3setGsiE(uri_digest_to_index, key, idx);
+            if (!(_u === "")) {
+              const _bind$10 = _M0FP39XinOrigin10moon__warc8validate22canonical__digest__key(_d);
+              if (_bind$10 === undefined) {
+              } else {
+                const _Some$3 = _bind$10;
+                const _canon_d = _Some$3;
+                const key = `${_u}\u0000${_canon_d}`;
+                if (!_M0MPB3Map8containsGsiE(uri_digest_to_index, key)) {
+                  _M0MPB3Map3setGsiE(uri_digest_to_index, key, idx);
+                }
+              }
             }
           }
         }
@@ -40277,12 +40588,51 @@ function _M0FP39XinOrigin10moon__warc8validate17resolve__revisits(records) {
             }
           }
           if (by_id === undefined) {
-            const key = `${uri}\u0000${_M0MPC16option6Option10unwrap__orGRPC16string10StringViewE(_M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr), "")}`;
-            const _bind$9 = _M0MPB3Map3getGsiE(uri_digest_to_index, key);
+            const _bind$9 = _M0MP39XinOrigin10moon__warc6header10WarcHeader15payload__digest(hdr);
+            let matched;
             if (_bind$9 === undefined) {
-              _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(out, new _M0TP39XinOrigin10moon__warc8validate15ResolvedRevisit(idx, rev_id, uri, date, 2, undefined, undefined));
+              matched = undefined;
             } else {
               const _Some$2 = _bind$9;
+              const _pd = _Some$2;
+              const _bind$10 = _M0FP39XinOrigin10moon__warc8validate22canonical__digest__key(_pd);
+              if (_bind$10 === undefined) {
+                matched = undefined;
+              } else {
+                const _Some$3 = _bind$10;
+                const _canon_d = _Some$3;
+                let by_ref_uri;
+                _L: {
+                  _L$2: {
+                    const _bind$11 = _M0MP39XinOrigin10moon__warc6header10WarcHeader23refers__to__target__uri(hdr);
+                    if (_bind$11 === undefined) {
+                      break _L$2;
+                    } else {
+                      const _Some$4 = _bind$11;
+                      const _ru = _Some$4;
+                      if (!(_ru === "")) {
+                        by_ref_uri = _M0MPB3Map3getGsiE(uri_digest_to_index, `${_ru}\u0000${_canon_d}`);
+                      } else {
+                        break _L$2;
+                      }
+                    }
+                    break _L;
+                  }
+                  by_ref_uri = undefined;
+                }
+                if (by_ref_uri === undefined) {
+                  matched = !(uri === "") ? _M0MPB3Map3getGsiE(uri_digest_to_index, `${uri}\u0000${_canon_d}`) : undefined;
+                } else {
+                  const _Some$4 = by_ref_uri;
+                  const _t_idx = _Some$4;
+                  matched = _t_idx;
+                }
+              }
+            }
+            if (matched === undefined) {
+              _M0MPC15array5Array4pushGRP39XinOrigin10moon__warc8validate10DiagnosticE(out, new _M0TP39XinOrigin10moon__warc8validate15ResolvedRevisit(idx, rev_id, uri, date, 2, undefined, undefined));
+            } else {
+              const _Some$2 = matched;
               const _t_idx = _Some$2;
               if (_t_idx < 0 || _t_idx >= records.len) {
                 $panic();
@@ -40312,7 +40662,7 @@ function _M0FP29XinOrigin10moon__warc23new__gz__reader_2einner(limits) {
 function _M0FP29XinOrigin10moon__warc15new__gz__reader(limits$46$opt) {
   let limits;
   if (limits$46$opt === undefined) {
-    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8315;
+    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8351;
   } else {
     const _Some = limits$46$opt;
     limits = _Some;
@@ -40325,7 +40675,7 @@ function _M0FP29XinOrigin10moon__warc22parse__archive_2einner(raw, limits) {
 function _M0FP29XinOrigin10moon__warc14parse__archive(raw, limits$46$opt) {
   let limits;
   if (limits$46$opt === undefined) {
-    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8315;
+    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8351;
   } else {
     const _Some = limits$46$opt;
     limits = _Some;
@@ -40341,7 +40691,7 @@ function _M0FP29XinOrigin10moon__warc26parse__archive__gz_2einner(raw, limits) {
 function _M0FP29XinOrigin10moon__warc18parse__archive__gz(raw, limits$46$opt) {
   let limits;
   if (limits$46$opt === undefined) {
-    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8315;
+    limits = _M0MP39XinOrigin10moon__warc5codec12ReaderLimits7defaultN6recordS8351;
   } else {
     const _Some = limits$46$opt;
     limits = _Some;
@@ -40366,7 +40716,7 @@ function _M0FP29XinOrigin10moon__warc21export__jsonl_2einner(records, options) {
 function _M0FP29XinOrigin10moon__warc13export__jsonl(records, options$46$opt) {
   let options;
   if (options$46$opt === undefined) {
-    options = _M0MP39XinOrigin10moon__warc8pipeline12JsonlOptions7defaultN6recordS12554;
+    options = _M0MP39XinOrigin10moon__warc8pipeline12JsonlOptions7defaultN6recordS12587;
   } else {
     const _Some = options$46$opt;
     options = _Some;
@@ -40399,13 +40749,13 @@ function _M0FP29XinOrigin10moon__warc27sample__corpus__warc__bytes() {
   return _M0FP39XinOrigin10moon__warc6corpus27sample__corpus__warc__bytes();
 }
 function _M0FP29XinOrigin10moon__warc22sample__archive__bytes() {
-  const warcinfo_rec = _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einner("<urn:uuid:00000000-0000-4000-8000-000000000001>", "2026-11-25T12:00:00Z", $bytes_literal$8, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13205, 1);
-  const req_rec = _M0FP39XinOrigin10moon__warc5codec22build__request_2einner("<urn:uuid:00000000-0000-4000-8000-000000000002>", "2026-11-25T12:00:01Z", "https://example.org/index.html", $bytes_literal$9, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13206, 1);
-  const resp_rec = _M0FP39XinOrigin10moon__warc5codec23build__response_2einner("<urn:uuid:00000000-0000-4000-8000-000000000003>", "2026-11-25T12:00:01Z", "https://example.org/index.html", _M0FP29XinOrigin10moon__warc22sample__archive__bytesN13resp__payloadS13213, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13207, 1);
-  const meta_rec = _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einner("<urn:uuid:00000000-0000-4000-8000-000000000004>", "2026-11-25T12:00:01Z", "https://example.org/index.html", $bytes_literal$10, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13208, 1);
-  const resource_base = _M0FP39XinOrigin10moon__warc5codec23build__resource_2einner("<urn:uuid:00000000-0000-4000-8000-000000000005>", "2026-11-25T12:00:05Z", "https://cdn.example.org/app.json", "application/json", _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13214, 1);
-  const resource_rec = new _M0TP39XinOrigin10moon__warc5codec10WarcRecord(_M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(resource_base.header, "WARC-Payload-Digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13214, 0, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13214.length))), resource_base.payload, resource_base.offset, resource_base.record_length);
-  const revisit_rec = _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einner("<urn:uuid:00000000-0000-4000-8000-000000000006>", "2026-11-25T12:15:00Z", "https://example.org/index.html", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13212, 0, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13212.length)), _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13209, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13210, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13211, $bytes_literal$0, 1);
+  const warcinfo_rec = _M0FP39XinOrigin10moon__warc5codec23build__warcinfo_2einner("<urn:uuid:00000000-0000-4000-8000-000000000001>", "2026-11-25T12:00:00Z", $bytes_literal$8, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13326, 1);
+  const req_rec = _M0FP39XinOrigin10moon__warc5codec22build__request_2einner("<urn:uuid:00000000-0000-4000-8000-000000000002>", "2026-11-25T12:00:01Z", "https://example.org/index.html", $bytes_literal$9, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13327, 1);
+  const resp_rec = _M0FP39XinOrigin10moon__warc5codec23build__response_2einner("<urn:uuid:00000000-0000-4000-8000-000000000003>", "2026-11-25T12:00:01Z", "https://example.org/index.html", _M0FP29XinOrigin10moon__warc22sample__archive__bytesN13resp__payloadS13334, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13328, 1);
+  const meta_rec = _M0FP39XinOrigin10moon__warc5codec23build__metadata_2einner("<urn:uuid:00000000-0000-4000-8000-000000000004>", "2026-11-25T12:00:01Z", "https://example.org/index.html", $bytes_literal$10, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13329, 1);
+  const resource_base = _M0FP39XinOrigin10moon__warc5codec23build__resource_2einner("<urn:uuid:00000000-0000-4000-8000-000000000005>", "2026-11-25T12:00:05Z", "https://cdn.example.org/app.json", "application/json", _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13335, 1);
+  const resource_rec = new _M0TP39XinOrigin10moon__warc5codec10WarcRecord(_M0MP39XinOrigin10moon__warc6header10WarcHeader11with__field(resource_base.header, "WARC-Payload-Digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13335, 0, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN17resource__payloadS13335.length))), resource_base.payload, resource_base.offset, resource_base.record_length);
+  const revisit_rec = _M0FP39XinOrigin10moon__warc5codec22build__revisit_2einner("<urn:uuid:00000000-0000-4000-8000-000000000006>", "2026-11-25T12:15:00Z", "https://example.org/index.html", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest", _M0FP39XinOrigin10moon__warc6digest28format__warc__digest__sha256(new _M0TPC15bytes9BytesView(_M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13333, 0, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN12html__entityS13333.length)), _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13330, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13331, _M0FP29XinOrigin10moon__warc22sample__archive__bytesN6constrS13332, $bytes_literal$0, 1);
   return _M0FP39XinOrigin10moon__warc5codec19encode__all_2einner(new _M0TPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordE([warcinfo_rec, req_rec, resp_rec, meta_rec, resource_rec, revisit_rec], 6), true);
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp13truncate__str(s, max_chars) {
@@ -40539,11 +40889,11 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp20last__package__error()
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__path(path) {
   const low = _M0MPC16string6String9to__lower(_M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(path, undefined)));
-  return _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13261) || _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13262);
+  return _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13382) || _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp23is__warc__archive__pathN6recordS13383);
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basename(raw) {
   let last_seg = "";
-  const _it = _M0MPC16string6String5split(raw, _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13265);
+  const _it = _M0MPC16string6String5split(raw, _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13386);
   while (true) {
     const _bind$3 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind$3 === undefined) {
@@ -40551,7 +40901,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenam
     } else {
       const _Some = _bind$3;
       const _part_slash = _Some;
-      const _it$2 = _M0MPC16string10StringView5split(_part_slash, _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13266);
+      const _it$2 = _M0MPC16string10StringView5split(_part_slash, _M0FP39XinOrigin10moon__warc17__web__build__tmp23extract__safe__basenameN6recordS13387);
       while (true) {
         const _bind$4 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it$2);
         if (_bind$4 === undefined) {
@@ -40633,17 +40983,17 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__f
     return base;
   }
   const low = _M0MPC16string6String9to__lower(base);
-  if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13290)) {
+  if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13411)) {
     return base.length > 8 ? base : "archive.warc.gz";
   } else {
-    if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13291)) {
+    if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13412)) {
       return base.length > 5 ? `${base}.gz` : "archive.warc.gz";
     } else {
-      if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13292)) {
+      if (_M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13413)) {
         const stem = base.length > 5 ? _M0MPC16string10StringView9to__owned(_M0MPC16string10StringView4trim(_M0MPC16string6String21clamped__view_2einner(base, 0, base.length - 5 | 0), undefined)) : "";
         return stem === "" || (stem === "." || stem === "..") ? "archive.warc.gz" : `${stem}.warc.gz`;
       } else {
-        return _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13293) ? (base.length > 3 ? base : "archive.warc.gz") : `${base}.warc.gz`;
+        return _M0MPC16string6String11has__suffix(low, _M0FP39XinOrigin10moon__warc17__web__build__tmp29sanitize__web__warc__filenameN6recordS13414) ? (base.length > 3 ? base : "archive.warc.gz") : `${base}.warc.gz`;
       }
     }
   }
@@ -40665,7 +41015,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytes() 
   if (_bind$3.$tag === 1) {
     const _Ok = _bind$3;
     const _recs = _Ok._0;
-    const _bind$4 = _M0FP29XinOrigin10moon__warc21package__wacz_2einner(_recs, new _M0TPC15bytes9BytesView(gz, 0, gz.length), "sample-crawl-2026.warc.gz", "index.cdx", "moon-warc v0.8.1 Sample WACZ", _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13303, _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13304);
+    const _bind$4 = _M0FP29XinOrigin10moon__warc21package__wacz_2einner(_recs, new _M0TPC15bytes9BytesView(gz, 0, gz.length), "sample-crawl-2026.warc.gz", "index.cdx", "moon-warc v0.8.2 Sample WACZ", _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13424, _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytesN6constrS13425);
     if (_bind$4.$tag === 1) {
       const _Ok$2 = _bind$4;
       const _pkg = _Ok$2._0;
@@ -40679,7 +41029,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp19sample__wacz__bytes() 
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(html) {
   const body = _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(html, 0, html.length), false);
-  const _bind$3 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${_M0MPC13int3Int18to__string_2einner(body.length, 10)}\r\nX-Archive-Engine: moon-warc/0.8.1\r\n\r\n`;
+  const _bind$3 = `HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${_M0MPC13int3Int18to__string_2einner(body.length, 10)}\r\nX-Archive-Engine: moon-warc/0.8.2\r\n\r\n`;
   const head = _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView(_bind$3, 0, _bind$3.length), false);
   const buf = _M0MPC16buffer6Buffer14Buffer_2einner(head.length + body.length | 0);
   _M0MPC16buffer6Buffer16write__bytesview(buf, new _M0TPC15bytes9BytesView(head, 0, head.length));
@@ -40698,10 +41048,10 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp31sample__corpus__warc__
   }
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytes() {
-  const r_info = _M0FP39XinOrigin10moon__warc5codec15build__warcinfo("<urn:uuid:70000000-0000-4000-8000-000000000001>", "2026-12-04T08:00:00Z", $bytes_literal$11, _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13321, undefined);
-  const r_en_old = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000002>", "2026-10-01T08:00:00Z", "https://moonbit-archive.org/index.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__old__htmlS13324), undefined, undefined);
-  const r_en_new = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000003>", "2026-12-04T08:00:00Z", "https://moonbit-archive.org/index.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__new__htmlS13325), undefined, undefined);
-  const r_zh = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000004>", "2026-12-04T08:05:00Z", "https://moonbit-archive.org/zh/guide.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN8zh__htmlS13326), undefined, undefined);
+  const r_info = _M0FP39XinOrigin10moon__warc5codec15build__warcinfo("<urn:uuid:70000000-0000-4000-8000-000000000001>", "2026-12-04T08:00:00Z", $bytes_literal$11, _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13442, undefined);
+  const r_en_old = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000002>", "2026-10-01T08:00:00Z", "https://moonbit-archive.org/index.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__old__htmlS13445), undefined, undefined);
+  const r_en_new = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000003>", "2026-12-04T08:00:00Z", "https://moonbit-archive.org/index.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN13en__new__htmlS13446), undefined, undefined);
+  const r_zh = _M0FP39XinOrigin10moon__warc5codec15build__response("<urn:uuid:70000000-0000-4000-8000-000000000004>", "2026-12-04T08:05:00Z", "https://moonbit-archive.org/zh/guide.html", _M0FP39XinOrigin10moon__warc17__web__build__tmp20http__html__response(_M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN8zh__htmlS13447), undefined, undefined);
   let lcg = 1561831875;
   const asset_buf = _M0MPC16buffer6Buffer14Buffer_2einner(49152);
   let _tmp = 0;
@@ -40724,7 +41074,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine_
   if (_bind$3.$tag === 1) {
     const _Ok = _bind$3;
     const _gz_recs = _Ok._0;
-    const _bind$4 = _M0FP29XinOrigin10moon__warc21package__wacz_2einner(_gz_recs, new _M0TPC15bytes9BytesView(gz, 0, gz.length), "timemachine-2026.warc.gz", "index.cdx", "moon-warc v0.8.1 HTTP 206 Time Machine", _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13322, _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13323);
+    const _bind$4 = _M0FP29XinOrigin10moon__warc21package__wacz_2einner(_gz_recs, new _M0TPC15bytes9BytesView(gz, 0, gz.length), "timemachine-2026.warc.gz", "index.cdx", "moon-warc v0.8.2 HTTP 206 Time Machine", _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13443, _M0FP39XinOrigin10moon__warc17__web__build__tmp34sample__time__machine__wacz__bytesN6constrS13444);
     if (_bind$4.$tag === 1) {
       const _Ok$2 = _bind$4;
       const _pkg = _Ok$2._0;
@@ -40830,7 +41180,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp24load__records__from__a
       }
     }
     if (warc_count === 0) {
-      return _M0FP39XinOrigin10moon__warc17__web__build__tmp24load__records__from__anyN6constrS13344;
+      return _M0FP39XinOrigin10moon__warc17__web__build__tmp24load__records__from__anyN6constrS13465;
     }
     return new _M0DTPB6ResultGRPB5ArrayGRP39XinOrigin10moon__warc5codec10WarcRecordEsE2Ok(records);
   }
@@ -40925,7 +41275,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp20build__corpus__bytes(r
     allowed_languages = undefined;
   } else {
     const langs = new _M0TPB5ArrayGsE([], 0);
-    const _it = _M0MPC16string6String5split(lang_norm, _M0FP39XinOrigin10moon__warc17__web__build__tmp20build__corpus__bytesN6recordS13409);
+    const _it = _M0MPC16string6String5split(lang_norm, _M0FP39XinOrigin10moon__warc17__web__build__tmp20build__corpus__bytesN6recordS13530);
     while (true) {
       const _bind$4 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
       if (_bind$4 === undefined) {
@@ -41110,7 +41460,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp22evict__remote__session
   }
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp24normalize__mime__essence(raw) {
-  const _bind$3 = _M0MPC16string6String11split__once(raw, _M0FP39XinOrigin10moon__warc17__web__build__tmp24normalize__mime__essenceN6recordS13467);
+  const _bind$3 = _M0MPC16string6String11split__once(raw, _M0FP39XinOrigin10moon__warc17__web__build__tmp24normalize__mime__essenceN6recordS13588);
   let mime;
   if (_bind$3 === undefined) {
     mime = _M0MPC16string10StringView9to__owned(_M0MPC16string6String4trim(raw, undefined));
@@ -41140,7 +41490,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp15bytes__has__nul(data) 
   return false;
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mime(mime_low) {
-  return _M0MPC16string6String11has__prefix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13478) || (mime_low === "application/xhtml+xml" || (mime_low === "application/json" || (mime_low === "application/xml" || (mime_low === "application/javascript" || (_M0MPC16string6String11has__suffix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13479) || _M0MPC16string6String11has__suffix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13480))))));
+  return _M0MPC16string6String11has__prefix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13599) || (mime_low === "application/xhtml+xml" || (mime_low === "application/json" || (mime_low === "application/xml" || (mime_low === "application/javascript" || (_M0MPC16string6String11has__suffix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13600) || _M0MPC16string6String11has__suffix(mime_low, _M0FP39XinOrigin10moon__warc17__web__build__tmp22is__text__replay__mimeN6recordS13601))))));
 }
 function _M0FP39XinOrigin10moon__warc17__web__build__tmp18cap__string__chars(s, max_chars) {
   if (max_chars <= 0) {
@@ -41988,7 +42338,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__byte
       if (_ < _bind$6) {
         const entry = _bind$7[_];
         _L: {
-          if (_M0MPC16string6String11has__suffix(entry.name, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13745)) {
+          if (_M0MPC16string6String11has__suffix(entry.name, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13866)) {
             break _L;
           }
           if (entry.compression_method === 0) {
@@ -42102,7 +42452,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__byte
           }
         }
         const part_cdx11 = _M0FP29XinOrigin10moon__warc21export__cdx11_2einner(part_recs, bare_name, false);
-        const _it = _M0MPC16string6String5split(part_cdx11, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13746);
+        const _it = _M0MPC16string6String5split(part_cdx11, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13867);
         while (true) {
           const _bind$16 = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
           if (_bind$16 === undefined) {
@@ -42180,7 +42530,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__byte
   let cdx11_str;
   if (is_wacz) {
     _M0MPC15array5Array8sort__byGUllEE(wacz_cdx11_lines, (a, b) => _M0MPC16string6String16lexical__compare(a, b));
-    cdx11_str = wacz_cdx11_lines.len === 0 ? " CDX N b a m s k r M S V g" : ` CDX N b a m s k r M S V g\n${_M0MPC15array5Array4joinGsE(wacz_cdx11_lines, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13747)}`;
+    cdx11_str = wacz_cdx11_lines.len === 0 ? " CDX N b a m s k r M S V g" : ` CDX N b a m s k r M S V g\n${_M0MPC15array5Array4joinGsE(wacz_cdx11_lines, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13868)}`;
   } else {
     cdx11_str = _M0FP29XinOrigin10moon__warc21export__cdx11_2einner(records, fname, true);
   }
@@ -42355,7 +42705,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__byte
   if (prefix_clean === "") {
     cdxj_list = _M0MP39XinOrigin10moon__warc4cdxj9CdxjIndex7entries(index);
   } else {
-    if (_M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13748) || (_M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13749) || _M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13750))) {
+    if (_M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13869) || (_M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13870) || _M0MPC16string6String11has__prefix(prefix_clean, _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__bytesN6recordS13871))) {
       const _bind$9 = _M0FP39XinOrigin10moon__warc4surt8to__surt(new _M0TPC16string10StringView(prefix_clean, 0, prefix_clean.length));
       if (_bind$9.$tag === 1) {
         const _Ok = _bind$9;
@@ -42386,7 +42736,7 @@ function _M0FP39XinOrigin10moon__warc17__web__build__tmp23inspect__archive__byte
   const _bind$11 = [];
   const out = _M0MPB3Map3MapGsRPC14json4JsonE(new _M0TPB9ArrayViewGUsRPC14json4JsonEE(_bind$11, 0, 0), undefined);
   _M0MPB3Map3setGsRPC14json4JsonE(out, "ok", _M0DTPC14json4Json4True__);
-  const _p = "0.8.1";
+  const _p = "0.8.2";
   _M0MPB3Map3setGsRPC14json4JsonE(out, "version", new _M0DTPC14json4Json6String(_p));
   const _p$2 = format_str;
   _M0MPB3Map3setGsRPC14json4JsonE(out, "format", new _M0DTPC14json4Json6String(_p$2));

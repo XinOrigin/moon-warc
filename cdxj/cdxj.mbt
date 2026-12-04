@@ -227,14 +227,7 @@ pub fn from_record(
       }
     @header.Revisit =>
       match @http_payload.parse_http_response(record.payload) {
-        Ok(resp) =>
-          (
-            match resp.content_type_mime() {
-              Some(m) => Some(m)
-              None => Some("warc/revisit")
-            },
-            Some(resp.status_code),
-          )
+        Ok(resp) => (Some("warc/revisit"), Some(resp.status_code))
         Err(_) => (Some("warc/revisit"), None)
       }
     _ =>

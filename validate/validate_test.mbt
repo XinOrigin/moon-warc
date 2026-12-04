@@ -391,3 +391,204 @@ test "validate_archive accepts valid WARC-Payload-Digest on HTTP request, non-HT
   assert_eq(report.error_count, 0)
   assert_eq(report.warning_count, 0)
 }
+
+///|
+test "validate_archive handles standalone HEAD and CONNECT 2xx chunked responses, segmented revisit, WARC/1.0 fractional warning, and canonical resolve_revisits" {
+  // 1. Standalone HEAD chunked response (no request record) with valid empty payload digest
+  let head_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let standalone_head = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:standalone-head>"),
+      ("WARC-Date", "2026-12-04T12:10:00Z"),
+      ("WARC-Target-URI", "https://example.org/head"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(head_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", head_raw.length().to_string()),
+    ],
+    head_raw,
+  )
+  // Verify encode_record(auto_digest=true) preserves empty-body chunked WARC-Payload-Digest
+  let reencoded = @codec.parse_all(@codec.encode_record(standalone_head)).unwrap()
+  assert_eq(
+    reencoded[0].header.payload_digest(),
+    Some(@digest.format_warc_digest_sha256(b"")),
+  )
+
+  // 2. Concurrent CONNECT 200 chunked response
+  let conn_req_raw = b"CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n\r\n"
+  let conn_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:conn-req>"),
+      ("WARC-Date", "2026-12-04T12:10:01Z"),
+      ("WARC-Target-URI", "https://example.org:443/"),
+      ("WARC-Concurrent-To", "<urn:uuid:conn-resp>"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", conn_req_raw.length().to_string()),
+    ],
+    conn_req_raw,
+  )
+  let conn_resp_raw = b"HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let conn_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:conn-resp>"),
+      ("WARC-Date", "2026-12-04T12:10:01Z"),
+      ("WARC-Target-URI", "https://example.org:443/"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(conn_resp_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", conn_resp_raw.length().to_string()),
+    ],
+    conn_resp_raw,
+  )
+
+  // 3. Segmented revisit carrying original payload digest (must NOT false-error)
+  let rev_s1 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:seg-rev-1>"),
+      ("WARC-Date", "2026-12-04T12:10:02Z"),
+      ("WARC-Target-URI", "https://example.org/page"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Segment-Number", "1"),
+      (
+        "WARC-Payload-Digest",
+        @digest.format_warc_digest_sha256(b"original-body"),
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "17"),
+    ],
+    b"HTTP/1.1 200 OK\r\n",
+  )
+  let rev_s2 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:seg-rev-2>"),
+      ("WARC-Date", "2026-12-04T12:10:02Z"),
+      ("WARC-Target-URI", "https://example.org/page"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:seg-rev-1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Segment-Total-Length", "19"),
+      ("Content-Length", "2"),
+    ],
+    b"\r\n",
+  )
+  let rep_ok = @validate.validate_archive([
+    standalone_head, conn_req, conn_resp, rev_s1, rev_s2,
+  ])
+  assert_true(rep_ok.is_valid())
+  assert_eq(rep_ok.error_count, 0)
+  assert_eq(rep_ok.warning_count, 0)
+
+  // 4. WARC/1.0 fractional date emits Warning("WARC10_FRACTIONAL_DATE")
+  let w10_frac = @codec.make_record(
+    @header.Warc1_0,
+    [
+      ("WARC-Type", "warcinfo"),
+      ("WARC-Record-ID", "<urn:uuid:w10-frac>"),
+      ("WARC-Date", "2026-12-04T12:10:03.123Z"),
+      ("Content-Length", "2"),
+    ],
+    b"ok",
+  )
+  let rep_w10 = @validate.validate_archive([w10_frac])
+  assert_true(rep_w10.is_valid())
+  assert_true(
+    rep_w10.diagnostics.iter().any(d => d.code == "WARC10_FRACTIONAL_DATE"),
+  )
+
+  // 5. Canonical digest matching (Base32 <-> Base64 hyphenated), WARC-Refers-To-Target-URI,
+  //    empty-digest non-match, and cycle / non-payload target rejection in resolve_revisits
+  let orig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:orig-canon>"),
+      ("WARC-Date", "2026-12-04T10:00:00Z"),
+      ("WARC-Target-URI", "<https://example.org/orig>"),
+      ("WARC-Payload-Digest", "sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ"),
+      ("Content-Length", "19"),
+    ],
+    b"HTTP/1.1 200 OK\r\n\r\n",
+  )
+  let rev_b64 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-b64>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/moved"),
+      ("WARC-Refers-To-Target-URI", "https://example.org/orig"),
+      ("WARC-Payload-Digest", "sha-1:2jmj7l5rSw0yVb/vlWAYkK/YBwk="),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rev_cycle_a = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:cyc-a>"),
+      ("WARC-Date", "2026-12-04T11:01:00Z"),
+      ("WARC-Target-URI", "https://example.org/cyc"),
+      ("WARC-Refers-To", "<urn:uuid:cyc-b>"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rev_cycle_b = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:cyc-b>"),
+      ("WARC-Date", "2026-12-04T11:02:00Z"),
+      ("WARC-Target-URI", "https://example.org/cyc"),
+      ("WARC-Refers-To", "<urn:uuid:cyc-a>"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rev_to_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-to-req>"),
+      ("WARC-Date", "2026-12-04T11:03:00Z"),
+      ("WARC-Target-URI", "https://example.org/req-ref"),
+      ("WARC-Refers-To", "<urn:uuid:conn-req>"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let resolved = @validate.resolve_revisits([
+    orig, conn_req, rev_b64, rev_cycle_a, rev_cycle_b, rev_to_req,
+  ])
+  assert_eq(resolved.length(), 4)
+  assert_eq(resolved[0].match_kind, @validate.ByUriAndDigest)
+  assert_eq(resolved[0].target_record_id, Some("<urn:uuid:orig-canon>"))
+  assert_eq(resolved[1].match_kind, @validate.Unresolved)
+  assert_eq(resolved[2].match_kind, @validate.Unresolved)
+  assert_eq(resolved[3].match_kind, @validate.Unresolved)
+}

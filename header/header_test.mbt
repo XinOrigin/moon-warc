@@ -206,3 +206,43 @@ test "WarcHeader with_field and without_field sanitize names, collapse duplicate
   assert_eq(stripped.get_all("Content-Length"), [])
   assert_eq(stripped.get_all("Content-Length:"), [])
 }
+
+///|
+test "WarcHeader rejects duplicate Content-Length, normalizes WARC/1.0 angle-bracket target_uri, and bounds WarcDate fractional digits" {
+  let dup_cl = @header.WarcHeader::new(@header.Warc1_1, [
+    ("WARC-Type", "resource"),
+    ("WARC-Record-ID", "<urn:uuid:dup-cl>"),
+    ("WARC-Date", "2026-12-04T10:00:00Z"),
+    ("Content-Length", "5"),
+    ("Content-Length", "9999"),
+  ])
+  assert_true(
+    dup_cl.parse_content_length() is Err(@header.InvalidContentLength(_)),
+  )
+  assert_eq(dup_cl.content_length(), None)
+
+  let wget_hdr = @header.WarcHeader::new(@header.Warc1_0, [
+    ("WARC-Type", "response"),
+    ("WARC-Record-ID", "<urn:uuid:wget-1>"),
+    ("WARC-Date", "2026-12-04T10:00:00Z"),
+    ("WARC-Target-URI", "<http://example.org/index.html>"),
+    ("WARC-Refers-To-Target-URI", "<http://example.org/old.html>"),
+    ("WARC-Refers-To-Date", "2026-12-01T00:00:00Z"),
+    ("Content-Length", "0"),
+  ])
+  assert_eq(wget_hdr.target_uri(), Some("http://example.org/index.html"))
+  assert_eq(
+    wget_hdr.refers_to_target_uri(),
+    Some("http://example.org/old.html"),
+  )
+  assert_eq(wget_hdr.refers_to_date(), Some("2026-12-01T00:00:00Z"))
+
+  // ISO 28500:2017 §5.4: fractional seconds must be 1..=9 digits
+  assert_true(
+    @header.WarcDate::parse("2026-12-04T10:00:00.123456789Z") is Ok(_),
+  )
+  assert_true(
+    @header.WarcDate::parse("2026-12-04T10:00:00.1234567890Z")
+    is Err(@header.InvalidDate(_)),
+  )
+}

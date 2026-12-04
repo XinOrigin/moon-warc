@@ -159,6 +159,9 @@ fn parse_single_http_response(
     Some((c, r)) => (c.to_owned(), r.trim().to_owned())
     None => (rest1, "")
   }
+  if code_str.length() != 3 {
+    return Err(InvalidStartLine(start))
+  }
   let status_code = match parse_ascii_int(code_str) {
     Some(c) =>
       if c >= 100 && c <= 599 {
@@ -206,7 +209,7 @@ pub fn parse_http_response(raw : BytesView) -> Result[HttpResponse, HttpError] {
         cur = next
         skips = skips + 1
       }
-      Err(_) => break
+      Err(e) => return Err(e)
     }
   }
   Ok(cur)
@@ -270,17 +273,19 @@ pub fn HttpResponse::location(self : HttpResponse) -> String? {
 
 ///|
 fn headers_have_chunked(headers : Array[(String, String)]) -> Bool {
+  let mut last_coding = ""
   for pair in headers {
     if pair.0.to_lower() == "transfer-encoding" {
       let lower_val = pair.1.to_lower()
       for part in lower_val.split(",") {
-        if part.trim().to_owned() == "chunked" {
-          return true
+        let token = part.trim().to_owned()
+        if !token.is_empty() {
+          last_coding = token
         }
       }
     }
   }
-  false
+  last_coding == "chunked"
 }
 
 ///|

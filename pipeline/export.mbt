@@ -61,49 +61,51 @@ fn find_http_header_split(raw : BytesView) -> (Int32, Int32)? {
 }
 
 ///|
-fn ascii_lower_byte(b : Byte) -> Byte {
-  let v = b.to_int()
-  if v >= 65 && v <= 90 {
-    (v + 32).to_byte()
-  } else {
-    b
-  }
+fn starts_with_http_prefix_view(raw : BytesView) -> Bool {
+  raw.length() >= 5 &&
+  raw[0] == b'H' &&
+  raw[1] == b'T' &&
+  raw[2] == b'T' &&
+  raw[3] == b'P' &&
+  raw[4] == b'/'
 }
 
 ///|
-fn header_may_have_location(hdr : BytesView) -> Bool {
-  let len = hdr.length()
-  if len < 8 {
-    return false
-  }
-  let limit = len - 8
-  for i in 0..<=limit {
-    if ascii_lower_byte(hdr[i]) == b'l' &&
-      ascii_lower_byte(hdr[i + 1]) == b'o' &&
-      ascii_lower_byte(hdr[i + 2]) == b'c' &&
-      ascii_lower_byte(hdr[i + 3]) == b'a' &&
-      ascii_lower_byte(hdr[i + 4]) == b't' &&
-      ascii_lower_byte(hdr[i + 5]) == b'i' &&
-      ascii_lower_byte(hdr[i + 6]) == b'o' &&
-      ascii_lower_byte(hdr[i + 7]) == b'n' {
-      return true
+fn parse_http_response_headers(
+  payload : BytesView,
+) -> (@http_payload.HttpResponse, Int32)? {
+  let mut offset = 0
+  let mut skips = 0
+  while offset < payload.length() {
+    let slice = payload[offset:payload.length()]
+    let (_, body_start) = match find_http_header_split(slice) {
+      Some(pair) => pair
+      None => return None
     }
+    let resp = match @http_payload.parse_http_response(slice[0:body_start]) {
+      Ok(r) => r
+      Err(_) => return None
+    }
+    let next_offset = offset + body_start
+    if resp.status_code >= 100 &&
+      resp.status_code <= 199 &&
+      resp.status_code != 101 &&
+      skips < 8 &&
+      starts_with_http_prefix_view(payload[next_offset:payload.length()]) {
+      offset = next_offset
+      skips = skips + 1
+      continue
+    }
+    return Some((resp, next_offset))
   }
-  false
+  None
 }
 
 ///|
 fn extract_response_location(payload : BytesView) -> String? {
-  let (header_end, body_start) = match find_http_header_split(payload) {
-    Some(pair) => pair
-    None => return None
-  }
-  if !header_may_have_location(payload[0:header_end]) {
-    return None
-  }
-  match @http_payload.parse_http_response(payload[0:body_start]) {
-    Ok(resp) => resp.location()
-    Err(_) => None
+  match parse_http_response_headers(payload) {
+    Some((resp, _)) => resp.location()
+    None => None
   }
 }
 
@@ -343,20 +345,6 @@ fn truncate_chars(s : String, max_chars : Int32) -> String {
     count = count + 1
   }
   sb.to_string()
-}
-
-///|
-fn parse_http_response_headers(
-  payload : BytesView,
-) -> (@http_payload.HttpResponse, Int32)? {
-  match find_http_header_split(payload) {
-    None => None
-    Some((_, body_start)) =>
-      match @http_payload.parse_http_response(payload[0:body_start]) {
-        Ok(resp) => Some((resp, body_start))
-        Err(_) => None
-      }
-  }
 }
 
 ///|

@@ -1282,3 +1282,184 @@ test "reassemble_segments handles HTTP request, non-HTTP DNS response, and adopt
   assert_eq(trunc_rebuilt[0].header.truncated(), Some("length"))
   assert_eq(trunc_rebuilt[0].payload, dns_raw)
 }
+
+///|
+test "segment_record and reassemble_segments harden truncation placement, invalid inputs, unsupported algorithms, HEAD/revisit segments, and 1xx exports" {
+  // 1. segment_record on WARC-Truncated record moves WARC-Truncated to final continuation ONLY
+  let trunc_orig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:seg-trunc-src>"),
+      ("WARC-Date", "2026-12-04T12:20:00Z"),
+      ("WARC-Target-URI", "https://example.org/cut"),
+      ("WARC-Truncated", "length"),
+      (
+        "WARC-Payload-Digest",
+        @digest.format_warc_digest_sha256(b"full-before-cut"),
+      ),
+      ("Content-Length", "25"),
+    ],
+    b"0123456789abcdefghijklmno",
+  )
+  let t_segs = @pipeline.segment_record(trunc_orig, max_segment_bytes=10).unwrap()
+  assert_eq(t_segs.length(), 3)
+  assert_eq(t_segs[0].header.truncated(), None)
+  assert_eq(t_segs[1].header.truncated(), None)
+  assert_eq(t_segs[2].header.truncated(), Some("length"))
+  let t_rebuilt = @pipeline.reassemble_segments(t_segs).unwrap()
+  assert_eq(t_rebuilt[0].header.truncated(), Some("length"))
+  assert_eq(t_rebuilt[0].payload, trunc_orig.payload)
+
+  // 2. segment_record rejects continuation, pre-segmented origin, and non-<...> ID; does not fabricate digest on revisit
+  assert_true(
+    @pipeline.segment_record(t_segs[1], max_segment_bytes=4)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  assert_true(
+    @pipeline.segment_record(t_segs[0], max_segment_bytes=4)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  let bad_id_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "urn:uuid:no-angles"),
+      ("WARC-Date", "2026-12-04T12:20:01Z"),
+      ("Content-Length", "12"),
+    ],
+    b"0123456789ab",
+  )
+  assert_true(
+    @pipeline.segment_record(bad_id_rec, max_segment_bytes=5)
+    is Err(@pipeline.MissingOriginRecord(_)),
+  )
+  let rev_no_pd = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:seg-rev-nopd>"),
+      ("WARC-Date", "2026-12-04T12:20:02Z"),
+      ("WARC-Target-URI", "https://example.org/rev"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "46"),
+    ],
+    b"HTTP/1.1 304 Not Modified\r\nETag: \"abc123\"\r\n\r\n",
+  )
+  let rev_segs = @pipeline.segment_record(rev_no_pd, max_segment_bytes=20).unwrap()
+  assert_eq(rev_segs[0].header.payload_digest(), None)
+  assert_true(@pipeline.reassemble_segments(rev_segs) is Ok(_))
+
+  // 3. reassemble_segments rejects illegal WARC-Truncated on seg1 or mid seg, mismatched URI, and bad Content-Length
+  let bad_s1_trunc : Array[@codec.WarcRecord] = [
+    {
+      ..t_segs[0],
+      header: t_segs[0].header.with_field("WARC-Truncated", "length"),
+    },
+    t_segs[1],
+    { ..t_segs[2], header: t_segs[2].header.without_field("WARC-Truncated"), },
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(bad_s1_trunc)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  let bad_mid_trunc : Array[@codec.WarcRecord] = [
+    t_segs[0],
+    {
+      ..t_segs[1],
+      header: t_segs[1].header.with_field("WARC-Truncated", "disconnect"),
+    },
+    { ..t_segs[2], header: t_segs[2].header.without_field("WARC-Truncated"), },
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(bad_mid_trunc)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  let bad_uri_segs : Array[@codec.WarcRecord] = [
+    t_segs[0],
+    {
+      ..t_segs[1],
+      header: t_segs[1].header.with_field(
+        "WARC-Target-URI", "https://evil.example/diff",
+      ),
+    },
+    t_segs[2],
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(bad_uri_segs)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+
+  // 4. reassemble_segments accepts syntactically valid sha512 digests and segmented HEAD chunked responses
+  let sha512_val = "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"
+  let s512_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:seg-sha512>"),
+      ("WARC-Date", "2026-12-04T12:20:03Z"),
+      ("WARC-Target-URI", "https://example.org/s512"),
+      ("WARC-Payload-Digest", sha512_val),
+      ("Content-Length", "16"),
+    ],
+    b"0123456789abcdef",
+  )
+  let s512_segs = @pipeline.segment_record(s512_rec, max_segment_bytes=8).unwrap()
+  assert_true(@pipeline.reassemble_segments(s512_segs) is Ok(_))
+
+  let head_chunk_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let head_chunk_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:seg-head-resp>"),
+      ("WARC-Date", "2026-12-04T12:20:04Z"),
+      ("WARC-Target-URI", "https://example.org/head"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", head_chunk_raw.length().to_string()),
+    ],
+    head_chunk_raw,
+  )
+  let head_segs = @pipeline.segment_record(head_chunk_rec, max_segment_bytes=20).unwrap()
+  assert_true(@pipeline.reassemble_segments(head_segs) is Ok(_))
+
+  // 5. export_jsonl & export_cdx11 handle RFC 9110 100 Continue interim headers cleanly
+  let interim_ok = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:exp-100-ok>"),
+      ("WARC-Date", "2026-12-04T12:21:00Z"),
+      ("WARC-Target-URI", "https://example.org/100ok"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "84"),
+    ],
+    b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nfinal-body",
+  )
+  let interim_302 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:exp-100-302>"),
+      ("WARC-Date", "2026-12-04T12:21:01Z"),
+      ("WARC-Target-URI", "https://example.org/100redir"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "82"),
+    ],
+    b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 302 Found\r\nLocation: https://example.org/dest\r\n\r\n",
+  )
+  let jsonl = @pipeline.export_jsonl(
+    [interim_ok],
+    options=@pipeline.JsonlOptions::default(),
+  )
+  assert_true(jsonl.contains("\"status\":200"))
+  assert_true(jsonl.contains("\"mime\":\"text/plain\""))
+  assert_true(jsonl.contains("final-body"))
+  let cdx11 = @pipeline.export_cdx11([interim_302], include_header=false)
+  assert_true(cdx11.contains("302"))
+  assert_true(cdx11.contains("https://example.org/dest"))
+}
