@@ -188,7 +188,7 @@ test "readme: chunked WarcGzReader streaming, HTTP exchange capture, and WACZ 1.
 | **HTTP/1.x 载荷与 Chunked 解码** | 基础头分离 | 二进制安全分割（`obs-fold`、多头 `Transfer-Encoding`）+ 完整 **RFC 9112 Chunked** 解码 |
 | **检索、WACZ 与远程 206 时光机** | 基础内存索引与校验 | `String::lexical_compare` SURT/CDXJ `lookup_closest`、单遍 CDX-11 & JSONL、**二进制 WACZ 1.1.1（零拷贝 `BytesView` `PKWARE STORE` `.wacz` 打包/验真 ~1× 峰值内存）**、**Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（密码学 CDXJ/WARC 绑定 + `RemoteSessionLimits` + `py-wacz` 兼容）**、§9 分片重组、`revisit` 溯源 |
 | **FineWeb 级 AI 语料清洗与去重** | 不包含 | 独立 **`corpus/`** 包：`O(N)` HTML5 加固清洗/实体解码/有界 Gzip+Adler-32 Deflate、Unicode 语种识别、窗口化 MATTR 质量打分、纯 `UInt64` **可选 SimHash (4-Band LSH) + 动态调参 MinHash LSH**（多语种 + CJK）、RFC 8259 JSONL |
-| **实战接入、基准与交互演示** | 库内基础单测 | 四端 **296 测试**（14 个包）+ **`moon bench`**（**10/10**）+ 跨平台 Python 差分预言机（含 `zipfile`、`@corpus` 独立模式、`3-RTT`/`4-RTT` 与 `P0-01` 篡改拒收）+ CPython `zlib`/`hashlib` 基准 + **`examples/crawler_to_rag`** + CSP 加固浏览器离线工作台、**三后端实时性能竞技场 (`WasmGC` vs `Wasm 1.0` vs `JS`)** 与实时 HTTPS `206` 演示 |
+| **实战接入、基准与交互演示** | 库内基础单测 | 四端 **300 测试**（14 个包）+ **`moon bench`**（**10/10**）+ 跨平台 Python 差分预言机（含 `zipfile`、`@corpus` 独立模式、`3-RTT`/`4-RTT` 与 `P0-01` 篡改拒收）+ CPython `zlib`/`hashlib` 基准 + **`examples/crawler_to_rag`** + CSP 加固浏览器离线工作台、**三后端实时性能竞技场 (`WasmGC` vs `Wasm 1.0` vs `JS`)** 与实时 HTTPS `206` 演示 |
 
 ---
 
@@ -252,14 +252,14 @@ moon bench --release --target native
 
 ## 多目标验证矩阵与基准测试 / Verification & Benchmarks
 
-本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在全部 4 个 MoonBit 目标平台（Ubuntu / macOS / Windows 3-OS CI 与腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64`）严格验证，共 **296 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/安全加固负例 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
+本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在全部 4 个 MoonBit 目标平台（Ubuntu / macOS / Windows 3-OS CI 与腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64`）严格验证，共 **300 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/安全加固负例 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
 
 | 编译目标 / 外部基线 / 门禁 | 实测结果 | 端到端稳态流水线吞吐 (`--release`, 腾讯云 CNB `16C32G` `AMD EPYC 9754`, Dynamic Huffman `BTYPE=2`, `92.37 MiB`) |
 | --- | --- | --- |
-| **`native`** (纯 MoonBit) | **296 passed** + **10/10 `moon bench`** | **`76.26 MiB/s`** (`steady 1.211 s`, `wall 1.235 s` · 压缩 `118,906 B` = **`73.7%`**) |
-| **`wasm-gc`** (纯 MoonBit) | **296 passed** | **`68.42 MiB/s`** (`steady 1.350 s`, `wall 1.393 s` · 压缩与 `native` 比特一致) |
-| **`js`** (纯 MoonBit) | **296 passed** | **`43.76 MiB/s`** (`steady 2.111 s`, `wall 2.217 s`) |
-| **`wasm`** (纯 MoonBit) | **296 passed** | **`31.74 MiB/s`** (`steady 2.910 s`, `wall 2.969 s`) |
+| **`native`** (纯 MoonBit) | **300 passed** + **10/10 `moon bench`** | **`76.26 MiB/s`** (`steady 1.211 s`, `wall 1.235 s` · 压缩 `118,906 B` = **`73.7%`**) |
+| **`wasm-gc`** (纯 MoonBit) | **300 passed** | **`68.42 MiB/s`** (`steady 1.350 s`, `wall 1.393 s` · 压缩与 `native` 比特一致) |
+| **`js`** (纯 MoonBit) | **300 passed** | **`43.76 MiB/s`** (`steady 2.111 s`, `wall 2.217 s`) |
+| **`wasm`** (纯 MoonBit) | **300 passed** | **`31.74 MiB/s`** (`steady 2.910 s`, `wall 2.969 s`) |
 | *外部基线*: CPython (`zlib` + `hashlib` C 扩展) | 同机同语料基线 | `184.19 MiB/s` (`0.501 s`, `gzip -6` `118,547 B` = **`73.4%`** · 与本库仅差 359 B / 0.3%) |
 | **浏览器三后端竞技场** (`docs/index.html` Tab 8) | 零导入 `WasmGC` vs `Wasm 1.0` vs `JS` | 5 组标准负载 + 自定义拖入文件，产物体积对比、实时 `µs/iter` & `MiB/s` 柱状图与 100% 比特级一致校验和（0 `innerHTML`） |
 | **CLI + 示例** (`cmd/main` + `crawler_to_rag`) | `native` / `js` 逐字节一致 | 含 `.warc.gz` 多成员、分片 `WarcGzReader`、HTTP 会话捕获、二进制 `.wacz` 打包验真与 RAG JSONL |

@@ -209,6 +209,48 @@ fn WarcReader::slice_bytes(
 }
 
 ///|
+fn trailing_crlfcrlf_prefix_fixed(
+  buf : FixedArray[Byte],
+  start : Int32,
+  end : Int32,
+) -> Int32 {
+  let rem = end - start
+  if rem >= 3 &&
+    buf[end - 3] == b'\r' &&
+    buf[end - 2] == b'\n' &&
+    buf[end - 1] == b'\r' {
+    3
+  } else if rem >= 2 && buf[end - 2] == b'\r' && buf[end - 1] == b'\n' {
+    2
+  } else if rem >= 1 && buf[end - 1] == b'\r' {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+fn trailing_crlfcrlf_prefix_view(
+  raw : BytesView,
+  start : Int32,
+  end : Int32,
+) -> Int32 {
+  let rem = end - start
+  if rem >= 3 &&
+    raw[end - 3] == b'\r' &&
+    raw[end - 2] == b'\n' &&
+    raw[end - 1] == b'\r' {
+    3
+  } else if rem >= 2 && raw[end - 2] == b'\r' && raw[end - 1] == b'\n' {
+    2
+  } else if rem >= 1 && raw[end - 1] == b'\r' {
+    1
+  } else {
+    0
+  }
+}
+
+///|
 fn WarcReader::find_crlfcrlf(self : WarcReader) -> Int32? {
   let limit = self.buf_len - 3
   let mut i = if self.header_scan_pos > self.cursor {
@@ -217,6 +259,11 @@ fn WarcReader::find_crlfcrlf(self : WarcReader) -> Int32? {
     self.cursor
   }
   while i < limit {
+    if self.limits.max_header_bytes >= 0 &&
+      i - self.cursor > self.limits.max_header_bytes {
+      self.header_scan_pos = i
+      return None
+    }
     if self.buf[i] == b'\r' &&
       self.buf[i + 1] == b'\n' &&
       self.buf[i + 2] == b'\r' &&
@@ -255,12 +302,17 @@ pub fn WarcReader::next_record(
         }
         match self.find_crlfcrlf() {
           None => {
+            let committed_hdr_len = self.available() -
+              trailing_crlfcrlf_prefix_fixed(
+                self.buf,
+                self.cursor,
+                self.buf_len,
+              )
             if self.limits.max_header_bytes >= 0 &&
-              self.available().to_int64() >
-              self.limits.max_header_bytes.to_int64() + 3L {
+              committed_hdr_len > self.limits.max_header_bytes {
               return self.latch_error(
                 LimitExceeded(
-                  "unterminated WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
+                  "WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
                 ),
               )
             }
@@ -409,11 +461,47 @@ pub fn WarcReader::finish(self : WarcReader) -> Result[Unit, CodecError] {
       if self.available() == 0 {
         Ok(())
       } else {
-        Err(
-          UnexpectedEof(
-            "trailing \{self.available().to_string()} bytes of incomplete WARC header at EOF",
-          ),
-        )
+        match self.find_crlfcrlf() {
+          Some(end_idx) => {
+            let hdr_body_len = end_idx - self.cursor
+            if self.limits.max_header_bytes >= 0 &&
+              hdr_body_len > self.limits.max_header_bytes {
+              let err = LimitExceeded(
+                "WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
+              )
+              self.sticky_err = Some(err)
+              Err(err)
+            } else {
+              Err(
+                UnexpectedEof(
+                  "unconsumed or incomplete WARC record remaining at EOF (\{self.available().to_string()} bytes)",
+                ),
+              )
+            }
+          }
+          None => {
+            let committed_hdr_len = self.available() -
+              trailing_crlfcrlf_prefix_fixed(
+                self.buf,
+                self.cursor,
+                self.buf_len,
+              )
+            if self.limits.max_header_bytes >= 0 &&
+              committed_hdr_len > self.limits.max_header_bytes {
+              let err = LimitExceeded(
+                "WARC header exceeds max_header_bytes (\{self.limits.max_header_bytes.to_string()})",
+              )
+              self.sticky_err = Some(err)
+              Err(err)
+            } else {
+              Err(
+                UnexpectedEof(
+                  "trailing \{self.available().to_string()} bytes of incomplete WARC header at EOF",
+                ),
+              )
+            }
+          }
+        }
       }
     ReadPayload(_, expected, _, _) =>
       Err(
@@ -475,10 +563,13 @@ pub fn scan_all(
       Ok(Some(idx)) => idx
       Ok(None) => {
         let rem = total_len - pos
-        if limits.max_header_bytes >= 0 && rem > limits.max_header_bytes {
+        let committed_hdr_len = rem -
+          trailing_crlfcrlf_prefix_view(raw, pos, total_len)
+        if limits.max_header_bytes >= 0 &&
+          committed_hdr_len > limits.max_header_bytes {
           return Err(
             LimitExceeded(
-              "unterminated WARC header exceeds max_header_bytes (\{limits.max_header_bytes.to_string()})",
+              "WARC header exceeds max_header_bytes (\{limits.max_header_bytes.to_string()})",
             ),
           )
         }
@@ -638,12 +729,23 @@ pub fn scan_all_gz(
   on_record : (WarcRecord) -> Unit,
 ) -> Result[Int64, CodecError] {
   let max_member_out = max_member_output_for_limits(limits)
+  let max_comp = max_compressed_member_for_limits(limits)
   let mut count = 0L
+  let mut last_member_end = 0L
   let mut err_opt : CodecError? = None
   let gz_res = @gzip.scan_members_while(
     raw,
     max_member_output_bytes=max_member_out,
     fn(m) {
+      if max_comp >= 0L && m.compressed_length > max_comp {
+        err_opt = Some(
+          LimitExceeded(
+            "RFC 1952 Gzip member (\{m.compressed_length.to_string()} bytes) exceeds compressed member limit (\{max_comp.to_string()})",
+          ),
+        )
+        return false
+      }
+      last_member_end = m.compressed_offset + m.compressed_length
       match
         scan_all(m.uncompressed, limits~, fn(rec) {
           on_record({
@@ -667,6 +769,19 @@ pub fn scan_all_gz(
     None =>
       match gz_res {
         Ok(_) => Ok(count)
+        Err(@gzip.LimitExceeded(msg)) => Err(LimitExceeded(msg))
+        Err(@gzip.UnexpectedEof(msg)) => {
+          let trailing_comp = raw.length().to_int64() - last_member_end
+          if max_comp >= 0L && trailing_comp > max_comp {
+            Err(
+              LimitExceeded(
+                "incomplete RFC 1952 Gzip member (\{trailing_comp.to_string()} bytes) exceeds compressed member limit (\{max_comp.to_string()})",
+              ),
+            )
+          } else {
+            Err(GzipError(@gzip.UnexpectedEof(msg)))
+          }
+        }
         Err(e) => Err(GzipError(e))
       }
   }
@@ -703,6 +818,7 @@ pub struct WarcGzReader {
   priv mut ready_idx : Int32
   priv mut compressed_consumed : Int64
   priv mut gz_output_full : Bool
+  priv mut pending_member_err : CodecError?
   priv mut sticky_err : CodecError?
 }
 
@@ -729,6 +845,7 @@ pub fn WarcGzReader::new(
     ready_idx: 0,
     compressed_consumed: 0L,
     gz_output_full: false,
+    pending_member_err: None,
     sticky_err: None,
   }
 }
@@ -841,13 +958,9 @@ pub fn WarcGzReader::next_record(
     match step.status {
       Failed(e) => {
         self.member_staging.clear()
+        self.pending_member_err = None
         let err = match e {
-          @gzip.LimitExceeded(msg) =>
-            if msg.contains("compressed member limit") {
-              LimitExceeded(msg)
-            } else {
-              GzipError(e)
-            }
+          @gzip.LimitExceeded(msg) => LimitExceeded(msg)
           _ => GzipError(e)
         }
         self.sticky_err = Some(err)
@@ -855,7 +968,7 @@ pub fn WarcGzReader::next_record(
       }
       _ => ()
     }
-    if step.produced > 0 {
+    if step.produced > 0 && self.pending_member_err is None {
       let plain_chunk = self.scratch_out.unsafe_reinterpret_as_bytes()[0:step.produced]
       self.member_reader.feed(plain_chunk)
       while true {
@@ -864,8 +977,8 @@ pub fn WarcGzReader::next_record(
           Ok(None) => break
           Err(e) => {
             self.member_staging.clear()
-            self.sticky_err = Some(e)
-            return Err(e)
+            self.pending_member_err = Some(e)
+            break
           }
         }
       }
@@ -879,6 +992,16 @@ pub fn WarcGzReader::next_record(
       }
       MemberEnd(m_offset, m_len, _crc) => {
         self.gz_output_full = false
+        match self.pending_member_err {
+          Some(e) => {
+            self.pending_member_err = None
+            self.member_staging.clear()
+            self.member_reader.reset()
+            self.sticky_err = Some(e)
+            return Err(e)
+          }
+          None => ()
+        }
         match self.member_reader.finish() {
           Ok(_) => ()
           Err(e) => {

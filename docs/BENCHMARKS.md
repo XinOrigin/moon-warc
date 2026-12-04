@@ -5,7 +5,7 @@ This report records measured end-to-end throughput across all four MoonBit compi
 ## Environment & Toolchain
 
 - **Cloud CI Runner (Primary `v0.5.0` Unthrottled Linux Baseline)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, `Node.js v22.20.0`, `Python 3.12.3`.
-- **Local Cross-Check (`v0.8.0` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **296** tests across all 4 targets & **10/10** `moon bench` in `moon_warc_bench_test.mbt`).
+- **Local Cross-Check (`v0.8.0` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **300** tests across all 4 targets & **10/10** `moon bench` in `moon_warc_bench_test.mbt`).
 - **Harness**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (`--release`, warm min-of-3 measurement eliminating cold start latency, comparing `0`-iter spawn/build baseline vs `150`-iter full workload) and native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`).
 
 ## Workload Definition (`92.37 MiB` Verified Pipeline)
@@ -72,7 +72,7 @@ Starting in `v0.8.0`, [`docs/index.html`](index.html) Tab 8 embeds an interactiv
 | HTTP/1.x Header Split & RFC 9112 Chunked Decode | Basic header parsing | Binary-safe splitter (`obs-fold`, multi-TE) + full chunked decoder for `WARC-Payload-Digest` |
 | SURT / CDXJ / ZIP / WACZ 1.1.1 / Remote 206 / §9 | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, single-pass CDX-11 & JSONL, standalone **`zip/` zero-copy `BytesView` PKWARE `STORE`/ZIP64 + Remote 206 Range Planner**, binary **WACZ 1.1.1 (`package_wacz` / ~1× peak-RAM `verify_wacz` / `WaczRemoteSession` / `simulate_remote_wacz_replay` with cryptographic CDXJ/WARC binding & `RemoteSessionLimits`)**, `resolve_revisits`, §9 split/reassembly, `record_http_exchange_gz` |
 | FineWeb-Grade AI Corpus Engine (`corpus/`) | Not included | `O(N)` HTML5-hardened boilerplate stripper + entity decoder + bounded `Content-Encoding: gzip`/Adler-32 `deflate`, Unicode script language detection, windowed MATTR quality scoring, pure `UInt64` optional 64-bit Charikar SimHash (4-Band LSH) + dynamic auto-tuned 64-perm MinHash LSH (multilingual & CJK), RFC 8259 JSONL |
-| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **296 tests** across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)** & live HTTPS 206 demo |
+| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **300 tests** across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)** & live HTTPS 206 demo |
 
 Reproduce locally:
 

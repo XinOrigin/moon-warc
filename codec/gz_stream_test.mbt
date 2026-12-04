@@ -611,3 +611,272 @@ test "WarcReader accepts 1-byte chunked header at exact max_header_bytes across 
   }
   assert_eq(reader.finish(), Ok(()))
 }
+
+///|
+fn stream_plain_with_chunk(
+  raw : BytesView,
+  limits : @codec.ReaderLimits,
+  chunk_sz : Int32,
+) -> Result[Array[@codec.WarcRecord], @codec.CodecError] {
+  let reader = @codec.WarcReader::new(limits~)
+  let out : Array[@codec.WarcRecord] = []
+  let mut pos = 0
+  let step = if chunk_sz <= 0 { raw.length() } else { chunk_sz }
+  while pos < raw.length() {
+    let end = if pos + step > raw.length() { raw.length() } else { pos + step }
+    reader.feed(raw[pos:end])
+    while true {
+      match reader.next_record() {
+        Ok(Some(rec)) => out.push(rec)
+        Ok(None) => break
+        Err(e) => return Err(e)
+      }
+    }
+    pos = end
+  }
+  match reader.finish() {
+    Ok(_) => Ok(out)
+    Err(e) => Err(e)
+  }
+}
+
+///|
+fn stream_gz_with_chunk(
+  raw : BytesView,
+  limits : @codec.ReaderLimits,
+  chunk_sz : Int32,
+) -> Result[Array[@codec.WarcRecord], @codec.CodecError] {
+  let reader = @codec.WarcGzReader::new(limits~)
+  let out : Array[@codec.WarcRecord] = []
+  let mut pos = 0
+  let step = if chunk_sz <= 0 { raw.length() } else { chunk_sz }
+  while pos < raw.length() {
+    let end = if pos + step > raw.length() { raw.length() } else { pos + step }
+    reader.feed(raw[pos:end])
+    while true {
+      match reader.next_record() {
+        Ok(Some(rec)) => out.push(rec)
+        Ok(None) => break
+        Err(e) => return Err(e)
+      }
+    }
+    pos = end
+  }
+  match reader.finish() {
+    Ok(_) => Ok(out)
+    Err(e) => Err(e)
+  }
+}
+
+///|
+test "WarcReader and parse_all match across truncated separator and overlong header boundaries" {
+  let anchors : Array[@codec.WarcRecord] = [
+    @codec.build_resource(
+      record_id="<urn:uuid:diff-anchor-res>",
+      date="2026-12-04T08:00:00Z",
+      target_uri="https://example.org/len",
+      content_type="text/plain",
+      b"HELLO",
+    ),
+    @codec.build_warcinfo(
+      record_id="<urn:uuid:diff-anchor-wi>",
+      date="2026-12-04T08:00:01Z",
+      filename="anchor.warc",
+      b"software: moon-warc\r\n",
+    ),
+  ]
+
+  for rec in anchors {
+    let wire = @codec.encode_record(rec)
+    let hdr_end = match wire[:].find(b"\r\n\r\n") {
+      Some(idx) => idx
+      None => fail("expected CRLFCRLF in encoded WARC record")
+    }
+    let lim : @codec.ReaderLimits = {
+      max_header_bytes: hdr_end,
+      max_payload_bytes: 67108864,
+    }
+
+    // 1. Truncated inside CRLFCRLF separator (hdr_body_len == max_header_bytes, k = 1..3):
+    // Header body did NOT exceed max_header_bytes; all paths must report UnexpectedEof.
+    for k in [1, 2, 3] {
+      let cut = wire[0:hdr_end + k]
+      assert_true(
+        @codec.parse_all(cut, limits=lim) is Err(@codec.UnexpectedEof(_)),
+      )
+      assert_true(
+        @codec.scan_all(cut, limits=lim, fn(_) { () })
+        is Err(@codec.UnexpectedEof(_)),
+      )
+      for chunk_sz in [1, 2, 3, cut.length()] {
+        assert_true(
+          stream_plain_with_chunk(cut, lim, chunk_sz)
+          is Err(@codec.UnexpectedEof(_)),
+        )
+      }
+    }
+
+    // 2. Unterminated header body exceeding max_header_bytes by 1..4 non-CRLF bytes:
+    // Committed header body exceeds max_header_bytes; all paths must report exact LimitExceeded.
+    for over in [1, 2, 3, 4] {
+      let extra = Bytes::make(over, b'X')
+      let raw_over = wire[0:hdr_end].to_owned() + extra
+      let oneshot = @codec.parse_all(raw_over[:], limits=lim)
+      assert_true(oneshot is Err(@codec.LimitExceeded(_)))
+      for chunk_sz in [1, 2, 3, raw_over.length()] {
+        assert_eq(stream_plain_with_chunk(raw_over[:], lim, chunk_sz), oneshot)
+      }
+    }
+
+    // 3. Direct finish() after feed() without next_record():
+    // Valid complete record > max_header_bytes must report UnexpectedEof (unconsumed), NOT LimitExceeded.
+    let unconsumed_reader = @codec.WarcReader::new(limits=lim)
+    unconsumed_reader.feed(wire[:])
+    assert_true(unconsumed_reader.finish() is Err(@codec.UnexpectedEof(_)))
+
+    let tight_lim : @codec.ReaderLimits = {
+      max_header_bytes: hdr_end - 1,
+      max_payload_bytes: 67108864,
+    }
+    let over_term_reader = @codec.WarcReader::new(limits=tight_lim)
+    over_term_reader.feed(wire[:])
+    assert_true(over_term_reader.finish() is Err(@codec.LimitExceeded(_)))
+    assert_true(over_term_reader.next_record() is Err(@codec.LimitExceeded(_)))
+  }
+
+  // 4. Zero max_header_bytes boundary across 1-byte chunks vs parse_all
+  let zero_lim : @codec.ReaderLimits = {
+    max_header_bytes: 0,
+    max_payload_bytes: 1024,
+  }
+  assert_true(
+    @codec.parse_all(b"\r\n\r\n", limits=zero_lim) is Err(@codec.HeaderError(_)),
+  )
+  assert_true(
+    stream_plain_with_chunk(b"\r\n\r\n", zero_lim, 1)
+    is Err(@codec.HeaderError(_)),
+  )
+  assert_true(
+    @codec.parse_all(b"W", limits=zero_lim) is Err(@codec.LimitExceeded(_)),
+  )
+  assert_true(
+    stream_plain_with_chunk(b"W", zero_lim, 1) is Err(@codec.LimitExceeded(_)),
+  )
+}
+
+///|
+test "WarcGzReader and parse_all_gz match on LimitExceeded mapping and compressed member caps" {
+  // 1. Oversized payload exceeding both max_payload_bytes and max_member_output_for_limits
+  let big_rec = @codec.build_resource(
+    record_id="<urn:uuid:gz-diff-lim-1>",
+    date="2026-12-04T08:10:00Z",
+    target_uri="https://example.org/big",
+    content_type="application/octet-stream",
+    Bytes::make(2000, b'A'),
+  )
+  let big_gz = @codec.encode_record_gz(big_rec)
+  let small_lim : @codec.ReaderLimits = {
+    max_header_bytes: 512,
+    max_payload_bytes: 256,
+  }
+  assert_true(
+    @codec.parse_all_gz(big_gz[:], limits=small_lim)
+    is Err(@codec.LimitExceeded(_)),
+  )
+  for chunk_sz in [1, 64, big_gz.length()] {
+    assert_true(
+      stream_gz_with_chunk(big_gz[:], small_lim, chunk_sz)
+      is Err(@codec.LimitExceeded(_)),
+    )
+  }
+
+  // 2. Incomplete Gzip member with 6000-byte FNAME exceeding compressed cap
+  let fname_lim : @codec.ReaderLimits = {
+    max_header_bytes: 64,
+    max_payload_bytes: 128,
+  }
+  let huge_fname = b"\x1f\x8b\x08\x08\x00\x00\x00\x00\x00\xff" +
+    Bytes::make(6000, b'a')
+  assert_true(
+    @codec.parse_all_gz(huge_fname[:], limits=fname_lim)
+    is Err(@codec.LimitExceeded(_)),
+  )
+  assert_true(
+    stream_gz_with_chunk(huge_fname[:], fname_lim, 37)
+    is Err(@codec.LimitExceeded(_)),
+  )
+
+  // 3. Valid Gzip member wrapping truncated/overlong WARC headers in (max, max+3]
+  let rec = @codec.build_resource(
+    record_id="<urn:uuid:gz-diff-hdr>",
+    date="2026-12-04T08:11:00Z",
+    target_uri="https://example.org/gz-hdr",
+    content_type="text/plain",
+    b"HELLO",
+  )
+  let plain = @codec.encode_record(rec)
+  let hdr_end = plain[:].find(b"\r\n\r\n").unwrap()
+  let hdr_lim : @codec.ReaderLimits = {
+    max_header_bytes: hdr_end,
+    max_payload_bytes: 65536,
+  }
+  let gz_trunc_sep = @gzip.compress(plain[0:hdr_end + 2])
+  assert_true(
+    @codec.parse_all_gz(gz_trunc_sep[:], limits=hdr_lim)
+    is Err(@codec.UnexpectedEof(_)),
+  )
+  assert_true(
+    stream_gz_with_chunk(gz_trunc_sep[:], hdr_lim, 1)
+    is Err(@codec.UnexpectedEof(_)),
+  )
+
+  let gz_over_hdr = @gzip.compress(plain[0:hdr_end].to_owned() + b"XY")
+  assert_true(
+    @codec.parse_all_gz(gz_over_hdr[:], limits=hdr_lim)
+    is Err(@codec.LimitExceeded(_)),
+  )
+  assert_true(
+    stream_gz_with_chunk(gz_over_hdr[:], hdr_lim, 1)
+    is Err(@codec.LimitExceeded(_)),
+  )
+}
+
+///|
+test "WarcGzReader 1-byte chunking preserves Gzip ChecksumMismatch and UnexpectedEof over inner HeaderError" {
+  let lim = @codec.ReaderLimits::default()
+  for lvl in [0, 6] {
+    let valid_gz = @gzip.compress(b"NOT-A-WARC\r\n\r\n", level=lvl)
+    let bad_crc_gz = Bytes::makei(valid_gz.length(), i => {
+      if i == valid_gz.length() - 8 {
+        (valid_gz[i].to_int() ^ 0xff).to_byte()
+      } else {
+        valid_gz[i]
+      }
+    })
+    for chunk_sz in [1, 2, 5, bad_crc_gz.length()] {
+      match stream_gz_with_chunk(bad_crc_gz[:], lim, chunk_sz) {
+        Err(@codec.GzipError(@gzip.ChecksumMismatch(_))) => ()
+        other =>
+          fail(
+            "expected ChecksumMismatch at chunk=\{chunk_sz.to_string()} level=\{lvl.to_string()}, got \{Debug::to_repr(other).to_string()}",
+          )
+      }
+    }
+
+    // Truncated before 8-byte Gzip trailer must report GzipError(UnexpectedEof) across all chunk sizes
+    let trunc_gz = valid_gz[0:valid_gz.length() - 4]
+    assert_true(
+      @codec.parse_all_gz(trunc_gz, limits=lim)
+      is Err(@codec.GzipError(@gzip.UnexpectedEof(_))),
+    )
+    for chunk_sz in [1, 3, trunc_gz.length()] {
+      match stream_gz_with_chunk(trunc_gz, lim, chunk_sz) {
+        Err(@codec.GzipError(@gzip.UnexpectedEof(_))) => ()
+        other =>
+          fail(
+            "expected GzipError(UnexpectedEof) at chunk=\{chunk_sz.to_string()} level=\{lvl.to_string()}, got \{Debug::to_repr(other).to_string()}",
+          )
+      }
+    }
+  }
+}

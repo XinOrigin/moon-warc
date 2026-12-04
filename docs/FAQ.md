@@ -22,7 +22,7 @@
 
 ### Q5：`sha1`、`sha256` 以及 SimHash/MinHash 在 `wasm` / `wasm-gc` / `js` / `native` 上如何保证比特级一致？
 - **确定性算术**：纯 MoonBit 实现的 FIPS 180-4 / RFC 3174 哈希器与 AI 语料指纹器在 [`digest/sha1.mbt`](../digest/sha1.mbt)、[`digest/sha256.mbt`](../digest/sha256.mbt) 与 [`corpus/dedup.mbt`](../corpus/dedup.mbt) 中显式使用 32/64 位无符号整型（`UInt32` / `UInt64`）和定长掩码位运算，完全规避 JS 53-bit float 精度截断及有符号右移语义差异。
-- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **296 个测试用例**（覆盖全部 **14 个包**）在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上实时核验 100% 比特级一致校验和。
+- **实测覆盖**：同一套包含密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **300 个测试用例**（覆盖全部 **14 个包**）在四大编译目标及 `Darwin arm64` / CNB `Linux x86_64` 双平台全部跑通（**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上实时核验 100% 比特级一致校验和。
 
 ### Q6：ISO 28500 §9 分片记录（`WARC-Segment-Number`）是如何解决 `auto_digest` 冲突的？
 - 当一条超长 HTTP `response` 被 `segment_record` 切分为第 1 段（origin）和第 `2..N` 段（`continuation`）时，第 1 段的 `payload` 仅包含前 `max_segment_bytes` 字节，但协议要求其保留整个完整逻辑实体的 `WARC-Payload-Digest`。
@@ -39,7 +39,7 @@
 
 ### Q9：如何回应大赛规则中的“AI 辅助编程必须可解释、可审查、可验证”？
 - **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.8.0` 的多轮安全与协议交叉审计、AI 语料与 HTTP `206` 远程 `.wacz` 演进、四路对抗加固、浏览器三后端竞技场与 `P2`/`P3` 零冗余拷贝优化、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
-- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（**296 项**，覆盖全部 **14 个包**）+ **10 项** `moon bench --release`、`moon coverage analyze` 分支统计（`v0.5.1` 基线全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由跨平台（Windows 兼容）[`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`zipfile`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获、WACZ 1.1.1 清单与二进制 PKWARE `STORE` `.wacz`（`zipfile.testzip()` + 零额外 RTT Range `gzip` 切片）、`@corpus` 独立 `SimHash(3)`/`MinHash(0.8)`/`ExactOnly` 去重及模板剥离，以及 `@pipeline.simulate_remote_wacz_replay` 3-RTT/4-RTT `AwaitCd` 单成员 HTTP `206` Range 解压与 `P0-01` 等长篡改切片拒收。
+- **跨后端、覆盖率与 Python 对照**：通过四编译目标全量测试（**300 项**，覆盖全部 **14 个包**）+ **10 项** `moon bench --release`、`moon coverage analyze` 分支统计（`v0.5.1` 基线全仓库未覆盖行数降至 **`286`** 行），并在 `native` & `js` 探针下由跨平台（Windows 兼容）[`scripts/verify_oracle.py`](../scripts/verify_oracle.py) 调用 Python 标准库（`hashlib`、`base64`、`zlib`、`gzip -9`、`zipfile`、`json`）核对摘要、动态哈夫曼、流式 `scan_archive_gz`、7B 分片 `WarcGzReader`、HTTP 会话捕获、WACZ 1.1.1 清单与二进制 PKWARE `STORE` `.wacz`（`zipfile.testzip()` + 零额外 RTT Range `gzip` 切片）、`@corpus` 独立 `SimHash(3)`/`MinHash(0.8)`/`ExactOnly` 去重及模板剥离，以及 `@pipeline.simulate_remote_wacz_replay` 3-RTT/4-RTT `AwaitCd` 单成员 HTTP `206` Range 解压与 `P0-01` 等长篡改切片拒收。
 - **公共契约固化**：通过 `moon info` 生成并跟踪各包 `pkg.generated.mbti` 接口文件，`v0.2.1+` 已将 `WarcReader`、`WarcGzReader`、`Sha1Hasher`、`Sha256Hasher`、`CdxjIndex`、`SimHashIndex`、`MinHashLshIndex`、`CorpusPipeline` 与 `WaczRemoteSession` 内部可变字段收紧至包内私有（`v0.6.1` 进一步将 `ReaderState` 设为 `priv`）。
 
 ### Q10：多成员 `.warc.gz` 流式解码、Dynamic Huffman 压缩与 WACZ/爬虫对接达到了什么水平？

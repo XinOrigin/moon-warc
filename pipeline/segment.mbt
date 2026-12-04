@@ -333,8 +333,7 @@ pub fn reassemble_segments(
             ),
           )
         }
-        let buf = @buffer.Buffer(capacity=rec.payload.length())
-        buf.write_bytesview(rec.payload[:])
+        let mut total_i64 = rec.payload.length().to_int64()
         for i in 0..<segs.length() {
           let expected_seg = i + 2
           let (seg_num, cont_rec) = segs[i]
@@ -345,7 +344,19 @@ pub fn reassemble_segments(
               ),
             )
           }
-          buf.write_bytesview(cont_rec.payload[:])
+          total_i64 = total_i64 + cont_rec.payload.length().to_int64()
+          if total_i64 > 2147483647L {
+            return Err(
+              InvalidSegmentSize(
+                "reassembled segmented WARC payload exceeds 2 GiB buffer limit",
+              ),
+            )
+          }
+        }
+        let buf = @buffer.Buffer(capacity=total_i64.to_int())
+        buf.write_bytesview(rec.payload[:])
+        for i in 0..<segs.length() {
+          buf.write_bytesview(segs[i].1.payload[:])
         }
         let full_payload = buf.to_bytes()
         for j in 0..<segs.length() {
