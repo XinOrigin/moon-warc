@@ -158,29 +158,31 @@ pub fn parse_uri(raw : StringView) -> Result[ParsedUri, SurtError] {
 }
 
 ///|
-fn is_ipv4(host : String) -> Bool {
+fn normalize_ipv4(host : String) -> String? {
   let parts = host.split(".").collect()
   if parts.length() != 4 {
-    return false
+    return None
   }
+  let octets : Array[String] = []
   for part_v in parts {
     let part = part_v.to_owned()
     if part.is_empty() || part.length() > 3 {
-      return false
+      return None
     }
     let mut val = 0
     for i in 0..<part.length() {
       let c = part[i].to_int()
       if c < 48 || c > 57 {
-        return false
+        return None
       }
       val = val * 10 + (c - 48)
     }
     if val > 255 {
-      return false
+      return None
     }
+    octets.push(val.to_string())
   }
-  true
+  Some(octets.join("."))
 }
 
 ///|
@@ -227,8 +229,12 @@ fn surt_host(host : String) -> String {
   } else {
     host
   }
-  if clean.has_prefix("[") || is_ipv4(clean) {
+  if clean.has_prefix("[") {
     return clean
+  }
+  match normalize_ipv4(clean) {
+    Some(norm_ip) => return norm_ip
+    None => ()
   }
   let labels : Array[String] = []
   for lbl in clean.split(".") {

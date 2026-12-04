@@ -472,6 +472,38 @@ pub fn WarcReader::finish(self : WarcReader) -> Result[Unit, CodecError] {
               self.sticky_err = Some(err)
               Err(err)
             } else {
+              let hdr_bytes = self.slice_bytes(self.cursor, end_idx)
+              let hdr = match @header.WarcHeader::parse(hdr_bytes) {
+                Ok(h) => h
+                Err(e) => {
+                  let err = HeaderError(e)
+                  self.sticky_err = Some(err)
+                  return Err(err)
+                }
+              }
+              let content_len_i64 = match hdr.parse_content_length() {
+                Ok(n) => n
+                Err(e) => {
+                  let err = HeaderError(e)
+                  self.sticky_err = Some(err)
+                  return Err(err)
+                }
+              }
+              if self.limits.max_payload_bytes >= 0 &&
+                content_len_i64 > self.limits.max_payload_bytes.to_int64() {
+                let err = LimitExceeded(
+                  "WARC Content-Length \{content_len_i64.to_string()} exceeds max_payload_bytes (\{self.limits.max_payload_bytes.to_string()})",
+                )
+                self.sticky_err = Some(err)
+                return Err(err)
+              }
+              if content_len_i64 > 2147483647L {
+                let err = LimitExceeded(
+                  "WARC payload exceeds single-record buffer capacity (2 GiB)",
+                )
+                self.sticky_err = Some(err)
+                return Err(err)
+              }
               Err(
                 UnexpectedEof(
                   "unconsumed or incomplete WARC record remaining at EOF (\{self.available().to_string()} bytes)",

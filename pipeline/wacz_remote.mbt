@@ -130,6 +130,7 @@ pub struct WaczRemoteSession {
   priv mut manifest_retry_round_counted : Bool
   priv mut remaining_manifests : Int32
   priv fetched_files : Map[String, Bytes]
+  priv verified_entry_data_offsets : Map[String, Int64]
   priv verified_archive_data_offsets : Map[String, Int64]
   priv verified_archive_sizes : Map[String, Int64]
   priv mut ready_index : WaczRemoteIndex?
@@ -350,6 +351,7 @@ pub fn WaczRemoteSession::new(
     manifest_retry_round_counted: false,
     remaining_manifests: 0,
     fetched_files: Map([]),
+    verified_entry_data_offsets: Map([]),
     verified_archive_data_offsets: Map([]),
     verified_archive_sizes: Map([]),
     ready_index: None,
@@ -924,6 +926,63 @@ fn WaczRemoteSession::verify_and_build_index(
     }
   }
 
+  // Z-OVL2: Re-verify pairwise non-overlap of all non-empty ZIP entries using
+  // actual verified LFH data offsets (prevents huge LFH extra fields from shifting
+  // one entry's payload across the next entry's local header).
+  if self.entries.length() > 1 {
+    let cd_off = match self.dir_plan {
+      Some(p) => p.cd_offset
+      None => -1L
+    }
+    let spans : Array[(Int64, Int64, String)] = []
+    for entry in self.entries {
+      let is_empty_dir = entry.name.has_suffix("/") &&
+        entry.compression_method == 0 &&
+        entry.compressed_size == 0L &&
+        entry.uncompressed_size == 0L
+      if is_empty_dir {
+        continue
+      }
+      let actual_end = match self.verified_entry_data_offsets.get(entry.name) {
+        Some(voff) => voff + entry.compressed_size
+        None =>
+          entry.local_header_offset +
+          30L +
+          @utf8.encode(entry.name).length().to_int64() +
+          entry.compressed_size
+      }
+      if cd_off >= 0L && actual_end > cd_off {
+        return self.fail_session(
+          WaczError(
+            "verified ZIP entry data exceeds Central Directory boundary: \{entry.name}",
+          ),
+        )
+      }
+      spans.push((entry.local_header_offset, actual_end, entry.name))
+    }
+    if spans.length() > 1 {
+      spans.sort_by(fn(a, b) {
+        let c = a.0.compare(b.0)
+        if c != 0 {
+          c
+        } else {
+          a.1.compare(b.1)
+        }
+      })
+      for i in 1..<spans.length() {
+        let prev = spans[i - 1]
+        let cur = spans[i]
+        if prev.1 > cur.0 {
+          return self.fail_session(
+            WaczError(
+              "overlapping ZIP entries detected after LFH verification (\{prev.2} \{prev.0.to_string()}..\{prev.1.to_string()} overlaps \{cur.2} \{cur.0.to_string()}..\{cur.1.to_string()})",
+            ),
+          )
+        }
+      }
+    }
+  }
+
   if archive_paths.is_empty() {
     return self.fail_session(
       WaczError("WACZ datapackage has no archive/ resources"),
@@ -1172,7 +1231,10 @@ pub fn WaczRemoteSession::supply_range(
             max_output_bytes=self.limits.max_total_index_bytes,
             cd_offset~,
           ) {
-          Ok((plain, _)) => self.fetched_files[path] = plain
+          Ok((plain, verified_off)) => {
+            self.fetched_files[path] = plain
+            self.verified_entry_data_offsets[path] = verified_off
+          }
           Err(@zip.TruncatedEntry(_)) if !self.retried_manifest_tags.contains(
               tag,
             ) =>
@@ -1273,6 +1335,7 @@ pub fn WaczRemoteSession::supply_range(
             }
           None => ()
         }
+        self.verified_entry_data_offsets[path] = verified_off
         self.verified_archive_data_offsets[path] = verified_off
       } else {
         return self.fail_session(

@@ -112,3 +112,13 @@ test "to_surt percent-encodes whitespace and control characters for CDXJ round-t
   )
   assert_true(@surt.parse_uri("https://[2001:db8::1]:8443/v6") is Ok(_))
 }
+
+///|
+test "S6 to_surt canonicalizes leading zeros in 4-part decimal IPv4 hosts" {
+  assert_eq(@surt.to_surt("http://192.000.002.010:80/a"), Ok("192.0.2.10)/a"))
+  assert_eq(@surt.to_surt("https://000.000.000.000/"), Ok("0.0.0.0)/"))
+  assert_eq(
+    @surt.to_surt("http://192.0.2.10/a"),
+    @surt.to_surt("http://192.000.002.010/a"),
+  )
+}

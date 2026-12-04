@@ -576,3 +576,21 @@ test "WarcGzReader incremental multi-record member offsets, unconsumed finish, a
   bad_reader.feed(bad_warc_gz)
   assert_true(bad_reader.next_record() is Err(@codec.HeaderError(_)))
 }
+
+///|
+test "WarcReader::finish parses buffered complete header and reports HeaderError instead of UnexpectedEof" {
+  let r = @codec.WarcReader::new()
+  r.feed(b"WARC/1.1\r\nWARC-Type: resource\r\nContent-Length: nope\r\n\r\n")
+  assert_true(r.finish() is Err(@codec.HeaderError(_)))
+  // Sticky error preserved on subsequent finish()
+  assert_true(r.finish() is Err(@codec.HeaderError(_)))
+
+  let r2 = @codec.WarcReader::new(limits={
+    max_header_bytes: 4096,
+    max_payload_bytes: 4,
+  })
+  r2.feed(
+    b"WARC/1.1\r\nWARC-Type: resource\r\nWARC-Record-ID: <urn:uuid:1>\r\nWARC-Date: 2026-12-04T00:00:00Z\r\nContent-Length: 100\r\n\r\n",
+  )
+  assert_true(r2.finish() is Err(@codec.LimitExceeded(_)))
+}

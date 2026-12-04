@@ -1101,3 +1101,157 @@ test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without wa
   ).unwrap()
   assert_eq(t_replay.http_status, Some(200))
 }
+
+///|
+test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra field" {
+  // Build a valid WACZ first, then craft a polyglot ZIP where archive/data.warc.gz's
+  // LFH extra pushes its actual compressed data into the next entry's LFH while CD
+  // min_end (without LFH extra) does not overlap.
+  let http_raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nhi"
+  let rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:zovl2-1>"),
+      ("WARC-Date", "2026-12-04T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/hi"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", http_raw.length().to_string()),
+    ],
+    http_raw,
+  )
+  let gz_wire = @codec.encode_record_gz(rec)
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\"}\n{\"url\":\"https://example.org/hi\",\"ts\":\"20261204120000\"}\n",
+  )
+  let cdx_bytes = @utf8.encode(
+    "org,example)/hi 20261204120000 {\"url\":\"https://example.org/hi\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(http_raw[:])) +
+    "\",\"length\":\"\{gz_wire.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let dp_bytes = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(dp_bytes[:])) +
+    "\"}",
+  )
+  // Put a 64-byte extra field on pages/pages.jsonl whose LFH starts at offset 0,
+  // and place datapackage.json's LFH starting inside pages/pages.jsonl's actual payload
+  // (after min_end = 30 + len("pages/pages.jsonl") + len(pages_bytes), before actual_end = min_end + 64).
+  let p_name = @utf8.encode("pages/pages.jsonl")
+  let p_extra = Bytes::make(64, b'\x00')
+  let p_min_end = 30 + p_name.length() + pages_bytes.length()
+  let e1_off = p_min_end // Passes CD min_end overlap check, but overlaps real data by 64 bytes!
+  // Build raw buffer manually: entry 0 at 0, entry 1 overlapping at e1_off (we'll put real entries after!)
+  // Simplest valid overlap: place entry 0 (pages/pages.jsonl) at 0 with 64-byte extra + payload,
+  // then write entry 1 (archive/data.warc.gz) at offset p_min_end + 4 (still < p_min_end + 64) by
+  // setting pages_bytes = entry 1's prefix bytes? Even simpler: entry 0 is archive/data.warc.gz
+  // (only LFH fetched via lfh:, not full body CRC verified during verify_and_build_index)!
+  let a_name = @utf8.encode("archive/data.warc.gz")
+  let a_extra = Bytes::make(64, b'\x00')
+  let a_min_end = 30 + a_name.length() + gz_wire.length()
+  let out = @buffer.Buffer()
+  // Write archive/data.warc.gz LFH at offset 0 with 64-byte extra field (header = 30 + 20 + 64 = 114 bytes)
+  remote_test_u32_le(out, 0x04034b50U)
+  remote_test_u16_le(out, 20)
+  remote_test_u16_le(out, 0x0800)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, 0)
+  remote_test_u32_le(out, @gzip.crc32(gz_wire))
+  remote_test_u32_le(out, gz_wire.length().reinterpret_as_uint())
+  remote_test_u32_le(out, gz_wire.length().reinterpret_as_uint())
+  remote_test_u16_le(out, a_name.length())
+  remote_test_u16_le(out, a_extra.length())
+  out.write_bytes(a_name)
+  out.write_bytes(a_extra)
+  // Pad up to a_min_end (which is < 114 + gz_wire.length() by 64 bytes!)
+  let pad_len = a_min_end - out.length()
+  assert_true(pad_len >= 0)
+  out.write_bytes(Bytes::make(pad_len, b'\x00'))
+
+  // Now append remaining entries starting at a_min_end (passes CD min_end check, fails Z-OVL2!)
+  let rest : Array[(String, Bytes)] = [
+    ("indexes/index.cdx", cdx_bytes),
+    ("pages/pages.jsonl", pages_bytes),
+    ("datapackage.json", dp_bytes),
+    ("datapackage-digest.json", dd_bytes),
+  ]
+  let cd_names : Array[Bytes] = [a_name]
+  let cd_crcs : Array[UInt32] = [@gzip.crc32(gz_wire)]
+  let cd_sizes : Array[UInt32] = [gz_wire.length().reinterpret_as_uint()]
+  let cd_offs : Array[UInt32] = [0U]
+  for item in rest {
+    let (nm, body) = item
+    let nb = @utf8.encode(nm)
+    let off = out.length().reinterpret_as_uint()
+    let crc = @gzip.crc32(body)
+    let sz = body.length().reinterpret_as_uint()
+    remote_test_u32_le(out, 0x04034b50U)
+    remote_test_u16_le(out, 20)
+    remote_test_u16_le(out, 0x0800)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u32_le(out, crc)
+    remote_test_u32_le(out, sz)
+    remote_test_u32_le(out, sz)
+    remote_test_u16_le(out, nb.length())
+    remote_test_u16_le(out, 0)
+    out.write_bytes(nb)
+    out.write_bytes(body)
+    cd_names.push(nb)
+    cd_crcs.push(crc)
+    cd_sizes.push(sz)
+    cd_offs.push(off)
+  }
+  let cd_start = out.length().reinterpret_as_uint()
+  for i in 0..<cd_names.length() {
+    remote_test_u32_le(out, 0x02014b50U)
+    remote_test_u16_le(out, 20)
+    remote_test_u16_le(out, 20)
+    remote_test_u16_le(out, 0x0800)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u32_le(out, cd_crcs[i])
+    remote_test_u32_le(out, cd_sizes[i])
+    remote_test_u32_le(out, cd_sizes[i])
+    remote_test_u16_le(out, cd_names[i].length())
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u32_le(out, 0U)
+    remote_test_u32_le(out, cd_offs[i])
+    out.write_bytes(cd_names[i])
+  }
+  let cd_sz = out.length().reinterpret_as_uint() - cd_start
+  remote_test_u32_le(out, 0x06054b50U)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, cd_names.length())
+  remote_test_u16_le(out, cd_names.length())
+  remote_test_u32_le(out, cd_sz)
+  remote_test_u32_le(out, cd_start)
+  remote_test_u16_le(out, 0)
+  let bad_wacz = out.to_bytes()
+  let res = @pipeline.simulate_remote_wacz_replay(
+    bad_wacz[:],
+    "https://example.org/hi",
+    "20261204120000",
+  )
+  match res {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("overlapping ZIP entries"))
+    _ => fail("expected Z-OVL2 overlap rejection")
+  }
+  ignore(p_extra)
+  ignore(e1_off)
+}

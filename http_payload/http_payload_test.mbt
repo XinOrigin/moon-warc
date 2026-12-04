@@ -210,3 +210,39 @@ test "http_payload enforces 3-digit status, rejects broken final after 1xx, and 
   ).unwrap()
   assert_true(final_chunked.is_chunked())
 }
+
+///|
+test "H1/H2 decode_chunked rejects trailing garbage after terminator and malformed trailers" {
+  assert_true(
+    @http_payload.decode_chunked(b"4\r\nWiki\r\n0\r\n\r\nEXTRA")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\n\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\nBadTrailerNoColon\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\n:empty-name\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\n folded: bad\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\nNoColon\nX:1\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\nA B :1\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_eq(
+    @http_payload.decode_chunked(b"4\r\nWiki\r\n0\r\nX-Checksum: abc\r\n\r\n"),
+    Ok(b"Wiki"),
+  )
+}

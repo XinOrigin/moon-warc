@@ -330,6 +330,41 @@ fn parse_hex_size(s : String) -> Result[Int32, HttpError] {
 }
 
 ///|
+fn is_http_tchar(c : Int32) -> Bool {
+  (c >= 48 && c <= 57) || // 0-9
+  (c >= 65 && c <= 90) || // A-Z
+  (c >= 97 && c <= 122) || // a-z
+  c == 33 || // !
+  c == 35 || // #
+  c == 36 || // $
+  c == 37 || // %
+  c == 38 || // &
+  c == 39 || // '
+  c == 42 || // *
+  c == 43 || // +
+  c == 45 || // -
+  c == 46 || // .
+  c == 94 || // ^
+  c == 95 || // _
+  c == 96 || // `
+  c == 124 || // |
+  c == 126 // ~
+}
+
+///|
+fn is_valid_http_field_name(name : String) -> Bool {
+  if name.is_empty() {
+    return false
+  }
+  for i in 0..<name.length() {
+    if !is_http_tchar(name[i].to_int()) {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Decodes an RFC 9112 `Transfer-Encoding: chunked` message body.
 pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
   let out = @buffer.Buffer(capacity=raw.length())
@@ -351,17 +386,40 @@ pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
     }
     pos = pos + line_end + 2
     if chunk_size == 0 {
-      // Consume optional trailer lines until an empty CRLF line.
+      // Consume optional trailer lines until an empty CRLF line (RFC 9112 §7.1 / §7.1.2).
       while true {
         if len - pos < 2 {
           return Err(TruncatedChunkBody)
         }
         if raw[pos] == b'\r' && raw[pos + 1] == b'\n' {
+          if pos + 2 != len {
+            return Err(
+              InvalidHeaderLine("trailing bytes after chunked body terminator"),
+            )
+          }
           return Ok(out.to_bytes())
         }
         let rem = raw[pos:len]
         match rem.find(b"\r\n") {
-          Some(rel) => pos = pos + rel + 2
+          Some(rel) => {
+            let line_bytes = raw[pos:pos + rel]
+            for bi in 0..<line_bytes.length() {
+              if line_bytes[bi] == b'\r' || line_bytes[bi] == b'\n' {
+                return Err(
+                  InvalidHeaderLine("bare CR/LF inside chunked trailer line"),
+                )
+              }
+            }
+            let trailer_line = @utf8.decode_lossy(line_bytes)
+            match trailer_line.split_once(":") {
+              None => return Err(InvalidHeaderLine(trailer_line))
+              Some((k, _)) =>
+                if !is_valid_http_field_name(k.to_owned()) {
+                  return Err(InvalidHeaderLine(trailer_line))
+                }
+            }
+            pos = pos + rel + 2
+          }
           None => return Err(MissingChunkCrlf)
         }
       }
