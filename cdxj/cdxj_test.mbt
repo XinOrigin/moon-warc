@@ -385,4 +385,11 @@ test "cdxj indexes WARC/1.0 angle-bracketed target URI and preserves warc/revisi
   assert_eq(idx.get(1).unwrap().warc_type, "revisit")
   assert_eq(idx.get(1).unwrap().mime, Some("warc/revisit"))
   assert_eq(idx.get(1).unwrap().status, Some(200))
+
+  // cdxj-indexer omits "warc-type" and signals revisits via "mime": "warc/revisit"
+  let cdxj_indexer_rev = @cdxj.parse_line(
+    "org,example)/index.html  20261125121500  {\"url\":\"https://example.org/index.html\",\"mime\":\"warc/revisit\",\"digest\":\"sha256:AAAA\",\"length\":\"390\",\"offset\":\"1698\",\"filename\":\"a.warc.gz\"}",
+  ).unwrap()
+  assert_eq(cdxj_indexer_rev.warc_type, "revisit")
+  assert_eq(cdxj_indexer_rev.mime, Some("warc/revisit"))
 }

@@ -1003,4 +1003,48 @@ test "negative validate_archive rejects duplicate singletons, illegal segment tr
   let rep_get_empty = @validate.validate_archive([get_req, get_empty_resp])
   assert_false(rep_get_empty.is_valid())
   assert_true(neg_has_code(rep_get_empty, "INVALID_HTTP_CHUNKED_BODY"))
+
+  // 6. Blank or invalid-token WARC-Type rejected with INVALID_WARC_TYPE
+  let blank_wt = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "   "),
+      ("WARC-Record-ID", "<urn:uuid:blank-wt>"),
+      ("WARC-Date", "2026-12-04T12:30:00Z"),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let bad_wt = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "bad type"),
+      ("WARC-Record-ID", "<urn:uuid:bad-wt>"),
+      ("WARC-Date", "2026-12-04T12:30:01Z"),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rep_wt = @validate.validate_archive([blank_wt, bad_wt])
+  assert_false(rep_wt.is_valid())
+  assert_eq(neg_count_code(rep_wt, "INVALID_WARC_TYPE"), 2)
+
+  // 7. Incomplete segmented chain with sha512 payload digest still emits UNSUPPORTED_DIGEST_ALGORITHM warning
+  let inc_s512 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", " <urn:uuid:inc-s512-1> "),
+      ("WARC-Date", "2026-12-04T12:30:02Z"),
+      ("WARC-Target-URI", "https://example.org/inc-s512"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Payload-Digest", "sha512:cf83e1357eefb8bdf1542850d66d8007"),
+      ("Content-Length", "3"),
+    ],
+    b"abc",
+  )
+  let rep_inc_s512 = @validate.validate_archive([inc_s512])
+  assert_false(rep_inc_s512.is_valid())
+  assert_true(neg_has_code(rep_inc_s512, "INCOMPLETE_SEGMENTED_RECORD"))
+  assert_true(neg_has_code(rep_inc_s512, "UNSUPPORTED_DIGEST_ALGORITHM"))
 }

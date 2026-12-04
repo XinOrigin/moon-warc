@@ -318,9 +318,12 @@ pub fn WarcHeader::warc_type(self : WarcHeader) -> WarcType? {
 }
 
 ///|
-/// Returns the `WARC-Record-ID` header value if present.
+/// Returns the `WARC-Record-ID` header value if present (trimmed).
 pub fn WarcHeader::record_id(self : WarcHeader) -> String? {
-  self.get("WARC-Record-ID")
+  match self.get("WARC-Record-ID") {
+    Some(v) => Some(v.trim().to_owned())
+    None => None
+  }
 }
 
 ///|
@@ -397,9 +400,12 @@ pub fn WarcHeader::payload_digest(self : WarcHeader) -> String? {
 }
 
 ///|
-/// Returns `WARC-Refers-To` if present.
+/// Returns `WARC-Refers-To` if present (trimmed).
 pub fn WarcHeader::refers_to(self : WarcHeader) -> String? {
-  self.get("WARC-Refers-To")
+  match self.get("WARC-Refers-To") {
+    Some(v) => Some(v.trim().to_owned())
+    None => None
+  }
 }
 
 ///|
@@ -418,9 +424,9 @@ pub fn WarcHeader::refers_to_date(self : WarcHeader) -> String? {
 }
 
 ///|
-/// Returns all `WARC-Concurrent-To` values.
+/// Returns all `WARC-Concurrent-To` values (trimmed).
 pub fn WarcHeader::concurrent_to(self : WarcHeader) -> Array[String] {
-  self.get_all("WARC-Concurrent-To")
+  self.get_all("WARC-Concurrent-To").map(fn(v) { v.trim().to_owned() })
 }
 
 ///|
@@ -451,9 +457,12 @@ pub fn WarcHeader::segment_number(self : WarcHeader) -> Int32? {
 }
 
 ///|
-/// Returns `WARC-Segment-Origin-ID` if present.
+/// Returns `WARC-Segment-Origin-ID` if present (trimmed).
 pub fn WarcHeader::segment_origin_id(self : WarcHeader) -> String? {
-  self.get("WARC-Segment-Origin-ID")
+  match self.get("WARC-Segment-Origin-ID") {
+    Some(v) => Some(v.trim().to_owned())
+    None => None
+  }
 }
 
 ///|

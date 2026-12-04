@@ -254,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.8.2",
+        "moon-warc v0.8.3",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -344,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.8.2 Example:",
+        "moon-warc v0.8.3 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -644,7 +644,7 @@ def run_differential_probe() -> None:
         resp_entity,
     ]
 
-    # 5. v0.8.2 ISO 28500 conformance & §9 missing-final-segment oracle archives
+    # 5. v0.8.3 ISO 28500 conformance & §9 missing-final-segment oracle archives
     post_chunked = b"POST /api HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
     post_b64_sha256 = "sha-256:" + base64.b64encode(hashlib.sha256(b"hello").digest()).decode("ascii")
     dns_payload = b"20261204120000\nexample.org.\t300\tIN\tA\t93.184.216.34\n"
@@ -1324,7 +1324,7 @@ fn main {{
       println("REMOTE_WACZ_TAMPER|unexpected_ok|" + tm_len_match.to_string() + "|ok")
   }}
 
-  // v0.8.2 ISO 28500 conformance & missing-final-segment oracle probes
+  // v0.8.3 ISO 28500 conformance & missing-final-segment oracle probes
   let conf_recs = @warc.parse_archive({mbt_bytes_expr(conformance_valid_archive)}).unwrap()
   let conf_rep = @warc.validate_archive(conf_recs)
   let conf_cdx = @warc.build_cdxj_index(conf_recs, filename="conf.warc")
@@ -1383,7 +1383,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.2"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.3"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1766,15 +1766,15 @@ fn main {{
         f"Expected cryptographic digest mismatch error (P0-01): {tamper_parts}"
     )
 
-    # Verify v0.8.2 ISO 28500 conformance, §9 missing-final-segment rejection, and duplicate Content-Length guard
+    # Verify v0.8.3 ISO 28500 conformance, §9 missing-final-segment rejection, and duplicate Content-Length guard
     assert by_prefix["V082_CONF"] == ["V082_CONF|true|0|true|true"], (
-        f"v0.8.2 conformance probe failed: {by_prefix.get('V082_CONF')}"
+        f"v0.8.3 conformance probe failed: {by_prefix.get('V082_CONF')}"
     )
     assert by_prefix["V082_MISS_FINAL"] == ["V082_MISS_FINAL|false|true|true"], (
-        f"v0.8.2 missing-final-segment probe failed: {by_prefix.get('V082_MISS_FINAL')}"
+        f"v0.8.3 missing-final-segment probe failed: {by_prefix.get('V082_MISS_FINAL')}"
     )
     assert by_prefix["V082_DUP_CL"] == ["V082_DUP_CL|true"], (
-        f"v0.8.2 duplicate Content-Length probe failed: {by_prefix.get('V082_DUP_CL')}"
+        f"v0.8.3 duplicate Content-Length probe failed: {by_prefix.get('V082_DUP_CL')}"
     )
 
 
@@ -1782,7 +1782,7 @@ def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.2, SHA-1/SHA-256 Base32 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.3, SHA-1/SHA-256 Base32 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "

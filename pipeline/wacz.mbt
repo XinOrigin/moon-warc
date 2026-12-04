@@ -350,17 +350,31 @@ pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
     }
     seen[dedup_key] = true
     let title_opt = match @http_payload.extract_entity_body(resp) {
-      Ok(ent) => extract_html_title(ent)
+      Ok(ent) => {
+        let html_bytes = if ent.length() >= 2 &&
+          ent[0] == b'\x1f' &&
+          ent[1] == b'\x8b' &&
+          remote_has_gzip_content_encoding(resp.headers) {
+          match @gzip.decompress(ent[:], max_output_bytes=16777216) {
+            Ok(plain) => plain
+            Err(_) => ent
+          }
+        } else {
+          ent
+        }
+        extract_html_title(html_bytes)
+      }
       Err(_) => None
+    }
+    let page_title = match title_opt {
+      Some(t) => t
+      None => url
     }
     sb.write_char('{')
     let mut first = true
     first = write_json_str_field(sb, first, "url", url)
     first = write_json_str_field(sb, first, "ts", ts)
-    match title_opt {
-      Some(t) => first = write_json_str_field(sb, first, "title", t)
-      None => ()
-    }
+    first = write_json_str_field(sb, first, "title", page_title)
     ignore(first)
     sb.write_string("}\n")
   }
@@ -802,7 +816,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
         Some(data)
       } else if lower_path.has_suffix(".cdx.gz") ||
         lower_path.has_suffix(".cdxj.gz") {
-        match @gzip.decompress(data) {
+        match @gzip.decompress(data, max_output_bytes=134217728) {
           Ok(plain) => Some(plain[:])
           Err(e) =>
             return Err(
@@ -930,15 +944,15 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
       if line.is_empty() || line.has_prefix("!") {
         continue
       }
-      let sp1 = match find_substr(line, " ", 0) {
+      let (_, rest1) = match line.split_once(" ") {
         Some(p) => p
         None => return Err(WaczError("malformed CDXJ line in WACZ index"))
       }
-      let sp2 = match find_substr(line, " ", sp1 + 1) {
+      let (_, json_v) = match rest1.trim_start().split_once(" ") {
         Some(p) => p
         None => return Err(WaczError("malformed CDXJ line in WACZ index"))
       }
-      let json_part = line[sp2 + 1:line.length()].to_owned()
+      let json_part = json_v.trim().to_owned()
       let cv = @json.parse(json_part) catch {
         _ => return Err(WaczError("invalid JSON payload in WACZ CDXJ line"))
       }
@@ -1003,7 +1017,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
         match verified_deflate_archives.get(target_entry) {
           Some(full) => {
             let full_len = full.length().to_int64()
-            if len > full_len - off {
+            if off > full_len || len > full_len - off {
               return Err(
                 WaczError(
                   "WACZ CDXJ range out of bounds for deflated archive \{target_entry}",

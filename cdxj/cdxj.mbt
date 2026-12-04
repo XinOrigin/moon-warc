@@ -390,15 +390,20 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
     Some(f) => f
     None => ""
   }
+  let mime = json_get_string(obj, "mime")
   let warc_type = match json_get_string(obj, "warc-type") {
     Some(t) => t
-    None => "response"
+    None =>
+      match mime {
+        Some(m) if m.trim().to_owned().to_lower() == "warc/revisit" => "revisit"
+        _ => "response"
+      }
   }
   Ok({
     surt: surt_key,
     timestamp,
     url,
-    mime: json_get_string(obj, "mime"),
+    mime,
     status,
     digest: json_get_string(obj, "digest"),
     length,

@@ -190,12 +190,49 @@ fn remote_is_empty_dir_entry(meta : @zip.ZipEntryMeta) -> Bool {
 }
 
 ///|
+
+///|
+fn is_ascii_hex_str(s : String) -> Bool {
+  if s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    let ok = (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 70) ||
+      (c >= 97 && c <= 102)
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn remote_normalize_cdxj_digest(raw : String) -> String {
+  let clean = raw.trim().to_owned()
+  if clean.contains(":") {
+    clean
+  } else if clean.length() == 32 || clean.length() == 40 {
+    "sha1:" + clean
+  } else if clean.length() == 52 || clean.length() == 56 || clean.length() == 64 {
+    "sha256:" + clean
+  } else {
+    clean
+  }
+}
+
+///|
 fn remote_parse_normalized_digest(
   raw : String,
 ) -> Result[@digest.WarcDigest, @digest.DigestError] {
-  match @digest.parse_warc_digest(raw) {
+  match @digest.parse_warc_digest(remote_normalize_cdxj_digest(raw)) {
     Ok(@digest.Other(algo, val)) =>
-      Ok(@digest.Other(algo, ascii_lower_str(val)))
+      if is_ascii_hex_str(val) {
+        Ok(@digest.Other(algo, ascii_lower_str(val)))
+      } else {
+        Ok(@digest.Other(algo, val))
+      }
     other => other
   }
 }
@@ -1594,7 +1631,17 @@ pub fn WaczRemoteSession::supply_replay_range(
   let expected_warc_type = ascii_lower_str(
     pending.cdxj_entry.warc_type.trim().to_owned(),
   )
-  if ascii_lower_str(actual_warc_type.to_wire_string()) != expected_warc_type {
+  let actual_type_str = ascii_lower_str(actual_warc_type.to_wire_string())
+  let type_compatible = actual_type_str == expected_warc_type ||
+    (
+      expected_warc_type == "response" &&
+      pending.cdxj_entry.status is None &&
+      (
+        actual_warc_type == @header.Resource ||
+        actual_warc_type == @header.Conversion
+      )
+    )
+  if !type_compatible {
     return Err(
       WaczError(
         "remote replay WARC-Type mismatch: expected \{pending.cdxj_entry.warc_type}, got \{actual_warc_type.to_wire_string()}",
@@ -1652,7 +1699,7 @@ pub fn WaczRemoteSession::supply_replay_range(
   match record.header.block_digest() {
     Some(bd) =>
       match @digest.verify_warc_digest(bd, record.payload[:]) {
-        Ok(true) => ()
+        Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
         Ok(false) =>
           return Err(
             WaczError(
@@ -1701,20 +1748,28 @@ pub fn WaczRemoteSession::supply_replay_range(
         None => warc_mime
       }
       http_headers_text = remote_format_http_headers(resp)
-      let entity = match @http_payload.extract_entity_body(resp) {
-        Ok(ent) => ent
-        Err(e) =>
-          return Err(
-            WaczError(
-              "failed decoding HTTP entity body for replay: \{Debug::to_repr(e).to_string()}",
-            ),
-          )
+      let entity = if is_truncated ||
+        (resp.body.is_empty() && resp.is_chunked()) {
+        match @http_payload.extract_entity_body(resp) {
+          Ok(ent) => ent
+          Err(_) => resp.body
+        }
+      } else {
+        match @http_payload.extract_entity_body(resp) {
+          Ok(ent) => ent
+          Err(e) =>
+            return Err(
+              WaczError(
+                "failed decoding HTTP entity body for replay: \{Debug::to_repr(e).to_string()}",
+              ),
+            )
+        }
       }
       if !is_segmented && !is_truncated {
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, entity[:]) {
-              Ok(true) => ()
+              Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
               Ok(false) =>
                 return Err(
                   WaczError(
@@ -1733,21 +1788,36 @@ pub fn WaczRemoteSession::supply_replay_range(
       }
       match pending.cdxj_entry.digest {
         Some(cdxj_dig) => {
-          let entity_ok = @digest.verify_warc_digest(cdxj_dig, entity[:]) ==
-            Ok(true)
-          let block_fallback_ok = if entity_ok {
-            true
+          let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
+          let header_match_ok = match record.header.payload_digest() {
+            Some(pd) if remote_digests_equal(pd, norm_cdxj) => true
+            _ =>
+              match record.header.block_digest() {
+                Some(bd) => remote_digests_equal(bd, norm_cdxj)
+                None => false
+              }
+          }
+          let digest_ok = if is_segmented || is_truncated {
+            header_match_ok
           } else {
-            match
-              (record.header.payload_digest(), record.header.block_digest()) {
-              (None, Some(bd)) =>
-                remote_digests_equal(bd, cdxj_dig) &&
-                @digest.verify_warc_digest(cdxj_dig, record.payload[:]) ==
-                Ok(true)
-              _ => false
+            match @digest.verify_warc_digest(norm_cdxj, entity[:]) {
+              Ok(true) => true
+              Err(@digest.InvalidAlgorithm(_)) => header_match_ok
+              _ =>
+                match
+                  (record.header.payload_digest(), record.header.block_digest()) {
+                  (None, Some(bd)) =>
+                    remote_digests_equal(bd, norm_cdxj) &&
+                    (match
+                      @digest.verify_warc_digest(norm_cdxj, record.payload[:]) {
+                      Ok(true) | Err(@digest.InvalidAlgorithm(_)) => true
+                      _ => false
+                    })
+                  _ => false
+                }
             }
           }
-          if !block_fallback_ok {
+          if !digest_ok {
             return Err(
               WaczError(
                 "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
@@ -1782,7 +1852,7 @@ pub fn WaczRemoteSession::supply_replay_range(
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, record.payload[:]) {
-              Ok(true) => ()
+              Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
               Ok(false) =>
                 return Err(
                   WaczError(
@@ -1800,16 +1870,33 @@ pub fn WaczRemoteSession::supply_replay_range(
         }
       }
       match pending.cdxj_entry.digest {
-        Some(cdxj_dig) =>
-          match @digest.verify_warc_digest(cdxj_dig, record.payload[:]) {
-            Ok(true) => ()
+        Some(cdxj_dig) => {
+          let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
+          let header_match_ok = match record.header.payload_digest() {
+            Some(pd) if remote_digests_equal(pd, norm_cdxj) => true
             _ =>
-              return Err(
-                WaczError(
-                  "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
-                ),
-              )
+              match record.header.block_digest() {
+                Some(bd) => remote_digests_equal(bd, norm_cdxj)
+                None => false
+              }
           }
+          let ok = if is_segmented || is_truncated {
+            header_match_ok
+          } else {
+            match @digest.verify_warc_digest(norm_cdxj, record.payload[:]) {
+              Ok(true) => true
+              Err(@digest.InvalidAlgorithm(_)) => header_match_ok
+              _ => false
+            }
+          }
+          if !ok {
+            return Err(
+              WaczError(
+                "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
+              ),
+            )
+          }
+        }
         None => ()
       }
     }

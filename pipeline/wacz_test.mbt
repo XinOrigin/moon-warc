@@ -630,3 +630,33 @@ test "P1-12: build_wacz_pages_jsonl preserves non-BMP Unicode with HTML entities
   assert_false(pages.contains("&lt;"))
   assert_false(pages.contains("&gt;"))
 }
+
+///|
+test "v0.8.3: build_wacz_pages_jsonl emits URL title fallback for Frictionless wacz validate and extracts gzipped HTML titles" {
+  // 1. HTML without <title> still gets non-empty "title" (prevents wacz validate blank-row failure)
+  let no_title_resp = @codec.build_response(
+    record_id="<urn:uuid:wacz-no-title>",
+    date="2026-12-04T10:00:00Z",
+    target_uri="https://example.org/notitle.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Body Only</h1>",
+  )
+  let p_no_title = @pipeline.build_wacz_pages_jsonl([no_title_resp])
+  assert_true(
+    p_no_title.contains("\"title\":\"https://example.org/notitle.html\""),
+  )
+
+  // 2. HTTP Content-Encoding: gzip HTML title extraction
+  let gz_html = @gzip.compress(
+    b"<html><head><title>Gzipped Title</title></head><body>ok</body></html>",
+  )
+  let gz_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\n\r\n" +
+    gz_html
+  let gz_resp = @codec.build_response(
+    record_id="<urn:uuid:wacz-gz-title>",
+    date="2026-12-04T10:01:00Z",
+    target_uri="https://example.org/gz.html",
+    gz_http,
+  )
+  let p_gz = @pipeline.build_wacz_pages_jsonl([gz_resp])
+  assert_true(p_gz.contains("\"title\":\"Gzipped Title\""))
+}

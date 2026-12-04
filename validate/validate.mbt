@@ -34,6 +34,38 @@ pub fn ValidationReport::is_valid(self : ValidationReport) -> Bool {
 }
 
 ///|
+fn is_valid_warc_type_token(s : String) -> Bool {
+  if s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    let ok = (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      c == 33 ||
+      c == 35 ||
+      c == 36 ||
+      c == 37 ||
+      c == 38 ||
+      c == 39 ||
+      c == 42 ||
+      c == 43 ||
+      c == 45 ||
+      c == 46 ||
+      c == 94 ||
+      c == 95 ||
+      c == 96 ||
+      c == 124 ||
+      c == 126
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn is_uri_angle_wrapped(s : String) -> Bool {
   let clean = s.trim().to_owned()
   let len = clean.length()
@@ -374,15 +406,28 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
     let off = rec.offset
     check_duplicate_singleton_headers(diags, idx, off, hdr)
     let wt_opt = hdr.warc_type()
-    if wt_opt is None {
-      push_diag(
-        diags,
-        Error,
-        "MISSING_WARC_TYPE",
-        idx,
-        off,
-        "missing mandatory WARC-Type header",
-      )
+    match wt_opt {
+      None =>
+        push_diag(
+          diags,
+          Error,
+          "MISSING_WARC_TYPE",
+          idx,
+          off,
+          "missing mandatory WARC-Type header",
+        )
+      Some(@header.Extension(ext)) =>
+        if !is_valid_warc_type_token(ext) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_WARC_TYPE",
+            idx,
+            off,
+            "WARC-Type must be a non-empty RFC 7230 token: \{ext}",
+          )
+        }
+      _ => ()
     }
     match hdr.record_id() {
       None =>
@@ -707,16 +752,14 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           is_truncated_header(hdr) {
           match @digest.parse_warc_digest(pd) {
             Ok(@digest.Other(algo, _)) =>
-              if !is_segmented {
-                push_diag(
-                  diags,
-                  Warning,
-                  "UNSUPPORTED_DIGEST_ALGORITHM",
-                  idx,
-                  off,
-                  "WARC-Payload-Digest uses unsupported algorithm (\{algo}); syntax valid",
-                )
-              }
+              push_diag(
+                diags,
+                Warning,
+                "UNSUPPORTED_DIGEST_ALGORITHM",
+                idx,
+                off,
+                "WARC-Payload-Digest uses unsupported algorithm (\{algo}); syntax valid",
+              )
             Ok(_) => ()
             Err(_) =>
               push_diag(
@@ -970,40 +1013,48 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           }
           let full_payload = buf.to_bytes()
           match hdr.payload_digest() {
-            Some(pd) if @digest.parse_warc_digest(pd) is Ok(_) =>
-              verify_payload_digest_against(
-                diags,
-                idx,
-                rec.offset,
-                hdr,
-                wt_opt,
-                full_payload,
-                pd,
-                record_by_id,
-                head_response_ids,
-                connect_response_ids,
-                body_req_response_ids,
-              )
-            _ => ()
+            Some(pd) =>
+              match @digest.parse_warc_digest(pd) {
+                Ok(@digest.Sha1(_)) | Ok(@digest.Sha256(_)) =>
+                  verify_payload_digest_against(
+                    diags,
+                    idx,
+                    rec.offset,
+                    hdr,
+                    wt_opt,
+                    full_payload,
+                    pd,
+                    record_by_id,
+                    head_response_ids,
+                    connect_response_ids,
+                    body_req_response_ids,
+                  )
+                _ => ()
+              }
+            None => ()
           }
           for s in segs {
             let (c_idx, _, cont_rec) = s
             match cont_rec.header.payload_digest() {
-              Some(pd) if @digest.parse_warc_digest(pd) is Ok(_) =>
-                verify_payload_digest_against(
-                  diags,
-                  c_idx,
-                  cont_rec.offset,
-                  hdr,
-                  wt_opt,
-                  full_payload,
-                  pd,
-                  record_by_id,
-                  head_response_ids,
-                  connect_response_ids,
-                  body_req_response_ids,
-                )
-              _ => ()
+              Some(pd) =>
+                match @digest.parse_warc_digest(pd) {
+                  Ok(@digest.Sha1(_)) | Ok(@digest.Sha256(_)) =>
+                    verify_payload_digest_against(
+                      diags,
+                      c_idx,
+                      cont_rec.offset,
+                      hdr,
+                      wt_opt,
+                      full_payload,
+                      pd,
+                      record_by_id,
+                      head_response_ids,
+                      connect_response_ids,
+                      body_req_response_ids,
+                    )
+                  _ => ()
+                }
+              None => ()
             }
           }
         }

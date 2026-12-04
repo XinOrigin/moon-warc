@@ -68,4 +68,16 @@
 
 ### 3.3 全新独立工程公共注册表消费端实测
 
-在仓库外部全新临时目录通过公开注册表 `moon add XinOrigin/moon_warc@0.8.2` 安装并编写黑盒消费端测试，覆盖 `warcio` 真实归档解析验真、完整分片重组、缺失末段双重拦截（`INCOMPLETE_SEGMENTED_RECORD` + `Err(TotalLengthMismatch)`）及二进制 `.wacz` 打包验真，4 个目标（`native`、`js`、`wasm`、`wasm-gc`）全部通过。
+在仓库外部全新临时目录通过公开注册表 `moon add XinOrigin/moon_warc@0.8.3` 安装并编写黑盒消费端测试，覆盖 `warcio` 真实归档解析验真、完整分片重组、缺失末段双重拦截（`INCOMPLETE_SEGMENTED_RECORD` + `Err(TotalLengthMismatch)`）及二进制 `.wacz` 打包验真，4 个目标（`native`、`js`、`wasm`、`wasm-gc`）全部通过。
+
+---
+
+## 4. `v0.8.3` 第三方工具链实战对标补充加固（`wacz==0.6.0` / `cdxj-indexer==1.5.0`）
+
+在 `v0.8.2` 基础上，进一步引入 WebRecorder 官方 **`wacz==0.6.0`**（含 Frictionless 校验）与 **`cdxj-indexer==1.5.0`** 开展全链路双向实战验证，发现并修复以下 5 项互操作与边界问题（总测试提升至四端 **`314/314`**）：
+
+1. **修复 `wacz validate` 校验 `pages/pages.jsonl` 的 Frictionless `blank-row` 失败 (`pipeline/wacz.mbt`)**：`build_wacz_pages_jsonl` 对无 `<title>` HTML 页面统一回退输出 URL 作为 `"title"`（并支持解压 `Content-Encoding: gzip` HTTP 响应体提取 `<title>`），使 `sample.wacz` 与 `sample-timemachine.wacz` 均通过官方 `wacz validate`（`exit 0`）。
+2. **补齐 `py-wacz` / `cdxj-indexer` 省略 `"warc-type"` 与裸 Base32 摘要的远程 HTTP 206 回放兼容 (`cdxj/cdxj.mbt`, `pipeline/wacz_remote.mbt`)**：`cdxj::parse_line` 根据 `"mime": "warc/revisit"` 自动推断 `"revisit"`；`WaczRemoteSession` 兼容 `cdxj-indexer` 无 `"warc-type"`/`"status"` 的 `resource` 记录、无前缀 Base32/Hex 摘要、大小写敏感 Base64 非 SHA 摘要、`WARC-Truncated` / 无体 chunked 响应及合法 `sha512:`/`md5:` 摘要。
+3. **压缩索引解压上限与溢出边界防护 (`pipeline/wacz.mbt`)**：为 `verify_wacz` 中 `.cdx.gz`/`.cdxj.gz` 解压加入 128 MiB `max_output_bytes` 上限、溢出安全的 `off > full_len || len > full_len - off` 切片校验及多空格 CDXJ 行解析。
+4. **残余 ISO 28500 头字段与校验一致性加固 (`header/header.mbt`, `validate/validate.mbt`)**：统一对 `record_id()` / `refers_to()` / `concurrent_to()` / `segment_origin_id()` 去首尾空白，拒绝空值或非法 RFC 7230 token 的 `WARC-Type`（`Error("INVALID_WARC_TYPE")`），并在分片链未闭合时也保留 `Warning("UNSUPPORTED_DIGEST_ALGORITHM")` 告警。
+5. **双向互操作实测通过**：`wacz validate` 对 `sample.wacz` 与 `sample-timemachine.wacz` 均返回 `Validation succeeded (exit 0)`；官方 `py-wacz 0.6.0` 生成的完整 `.wacz`（含 `index.cdx.gz`、`index.idx`、`pages.jsonl`）被 `moon-warc` 验真通过；`cdxj-indexer 1.5.0` 对 `moon_warc_sample.warc.gz` 的索引偏移/长度/MIME 与 `moon-warc` 完全一致。

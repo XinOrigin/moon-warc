@@ -5,6 +5,20 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.3] - 2026-12-04
+
+### Fixed & Hardened
+
+- **Official WebRecorder `wacz==0.6.0` & `cdxj-indexer==1.5.0` Interoperability Hardening (`pipeline/wacz.mbt`, `pipeline/wacz_remote.mbt`, `cdxj/cdxj.mbt`)**:
+  - **Frictionless `wacz validate` Conformance (`build_wacz_pages_jsonl`)**: Every row in `pages/pages.jsonl` now always emits a non-empty `"title"` field (extracting `<title>` even from HTTP `Content-Encoding: gzip` bodies and falling back to the page URL when `<title>` is absent), resolving the Frictionless `blank-row` error so both `sample.wacz` and `sample-timemachine.wacz` pass WebRecorder's official `wacz validate` with exit code `0`.
+  - **Bounded `.cdx.gz` Extraction & Overflow-Safe Slicing (`verify_wacz`)**: Added a 128 MiB `max_output_bytes` cap on `.cdx.gz`/`.cdxj.gz` decompression, overflow-safe deflated range bounds (`off > full_len || len > full_len - off`), and multi-space-tolerant CDXJ line splitting.
+  - **`cdxj-indexer` / `py-wacz` Remote 206 Replay Parity (`cdxj/cdxj.mbt`, `pipeline/wacz_remote.mbt`)**: `cdxj::parse_line` infers `"revisit"` when `"warc-type"` is omitted and `"mime"` is `"warc/revisit"`; `WaczRemoteSession` supports `cdxj-indexer` `resource`/`conversion` entries omitting `"warc-type"`/`"status"`, bare Base32/Hex CDXJ digests, case-sensitive Base64 non-SHA digests, `WARC-Truncated` & empty-body chunked HTTP responses, and valid `sha512:`/`md5:` digests without false failures.
+- **Residual ISO 28500 Header & Validator Hardening (`header/header.mbt`, `validate/validate.mbt`)**:
+  - Trimmed `record_id()`, `refers_to()`, `concurrent_to()`, and `segment_origin_id()` consistently so in-memory and wire-parsed records match identically across segmentation and revisit resolution.
+  - Rejected blank or non-RFC-7230-token `WARC-Type` values with `Error("INVALID_WARC_TYPE")`.
+  - Emitted `Warning("UNSUPPORTED_DIGEST_ALGORITHM")` in pass 1 on segmented records so unsupported-algorithm warnings are never suppressed on incomplete chains.
+- **Verification**: **314/314** tests passing across all 4 targets (`native`, `js`, `wasm`, `wasm-gc`), official WebRecorder `wacz validate` (`exit=0`) on both `sample.wacz` and `sample-timemachine.wacz`, bidirectional `warcio==1.8.2` + `py-wacz==0.6.0` + `cdxj-indexer==1.5.0` interop verified.
+
 ## [0.8.2] - 2026-12-04
 
 ### Fixed & Hardened

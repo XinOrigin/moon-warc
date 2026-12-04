@@ -995,3 +995,109 @@ test "P2-10: py-wacz indexes/index.idx interop and automatic retry for 512-byte 
   assert_eq(dp_fetches, 2)
   assert_true(retry_replay.body_text.contains("Hello py-wacz!"))
 }
+
+///|
+test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without warc-type, bare Base32 digest, and truncated/sha512 records" {
+  // 1. Resource record indexed by cdxj-indexer (no "warc-type", no "status", bare 32-char Base32 SHA-1 digest)
+  let res_body = b"{\"ok\":true,\"source\":\"py-wacz\"}"
+  let sha1_prefixed = @digest.format_warc_digest_sha1(res_body)
+  let bare_b32 = sha1_prefixed[5:sha1_prefixed.length()].to_owned()
+  let res_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:rem-res-1>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "https://cdn.example.org/data.json"),
+      ("Content-Type", "application/json"),
+      ("WARC-Block-Digest", sha1_prefixed),
+      ("WARC-Payload-Digest", sha1_prefixed),
+      ("Content-Length", res_body.length().to_string()),
+    ],
+    res_body,
+  )
+  let gz_wire = @codec.encode_record_gz(res_rec, auto_digest=false)
+  let cdx_line = "org,example,cdn)/data.json 20261204110000 {\"url\":\"https://cdn.example.org/data.json\",\"mime\":\"application/json\",\"digest\":\"\{bare_b32}\",\"length\":\"\{gz_wire.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\"}\n"
+  let cdx_bytes = @utf8.encode(cdx_line)
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+  let dp_str = remote_test_datapackage_json([
+    remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp_str)
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(dp_bytes[:])) +
+    "\"}",
+  )
+  let wacz_bytes = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", dd_bytes),
+    ],
+    [],
+  )
+  let (_idx, replay, _log) = @pipeline.simulate_remote_wacz_replay(
+    wacz_bytes[:],
+    "https://cdn.example.org/data.json",
+    "20261204110000",
+  ).unwrap()
+  assert_eq(replay.body_text, "{\"ok\":true,\"source\":\"py-wacz\"}")
+
+  // 2. Truncated HTTP response with sha512 digest replays cleanly when header digest matches CDXJ
+  let trunc_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n20\r\npartial"
+  let s512_dig = "sha512:AbCdEf0123456789+/=="
+  let trunc_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:rem-trunc-1>"),
+      ("WARC-Date", "2026-12-04T11:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/cut.txt"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(trunc_http)),
+      ("WARC-Payload-Digest", s512_dig),
+      ("Content-Length", trunc_http.length().to_string()),
+    ],
+    trunc_http,
+  )
+  let t_gz = @codec.encode_record_gz(trunc_rec, auto_digest=false)
+  let t_cdx = @utf8.encode(
+    "org,example)/cut.txt 20261204110500 {\"url\":\"https://example.org/cut.txt\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"\{s512_dig}\",\"length\":\"\{t_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"cut.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let t_dp = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json("cut.warc.gz", "archive/cut.warc.gz", t_gz),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", t_cdx),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let t_dd = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(t_dp[:])) +
+    "\"}",
+  )
+  let t_wacz = remote_test_build_zip(
+    [
+      ("archive/cut.warc.gz", t_gz),
+      ("indexes/index.cdx", t_cdx),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", t_dp),
+      ("datapackage-digest.json", t_dd),
+    ],
+    [],
+  )
+  let (_t_idx, t_replay, _t_log) = @pipeline.simulate_remote_wacz_replay(
+    t_wacz[:],
+    "https://example.org/cut.txt",
+    "20261204110500",
+  ).unwrap()
+  assert_eq(t_replay.http_status, Some(200))
+}
