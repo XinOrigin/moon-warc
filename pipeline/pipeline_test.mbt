@@ -1150,3 +1150,135 @@ test "P2-07: export_jsonl single-HTTP-parse handles include_body_text true and f
   assert_eq(lines_with[2], lines_without[2])
   assert_eq(lines_with[3], lines_without[3])
 }
+
+///|
+test "reassemble_segments rejects missing final segment even without WARC-Payload-Digest" {
+  // Construct a 3-segment resource with NO WARC-Payload-Digest, then drop segment 3
+  let res = @codec.build_resource(
+    record_id="<urn:uuid:drop-final-1>",
+    date="2026-12-04T12:00:00Z",
+    target_uri="https://example.org/stream.bin",
+    content_type="application/octet-stream",
+    b"AAAAAAAAAA_BBBBBBBBBB_CCCCCCCCCC",
+  )
+  let segs = match @pipeline.segment_record(res, max_segment_bytes=11) {
+    Ok(s) => s
+    Err(_) => fail("segment_record failed")
+  }
+  assert_eq(segs.length(), 3)
+  // Strip WARC-Payload-Digest from origin and drop final segment 3 (carrying WARC-Segment-Total-Length)
+  let origin_no_pd : @codec.WarcRecord = {
+    ..segs[0],
+    header: segs[0].header.without_field("WARC-Payload-Digest"),
+  }
+  let missing_final = [origin_no_pd, segs[1]]
+  assert_true(
+    @pipeline.reassemble_segments(missing_final)
+    is Err(@pipeline.TotalLengthMismatch(_)),
+  )
+  // Also must fail when WARC-Payload-Digest IS present and final segment is dropped
+  let missing_final_with_pd = [segs[0], segs[1]]
+  assert_true(
+    @pipeline.reassemble_segments(missing_final_with_pd)
+    is Err(@pipeline.TotalLengthMismatch(_)),
+  )
+  // Origin segment carrying WARC-Segment-Total-Length must also be rejected
+  let bad_origin_total : @codec.WarcRecord = {
+    ..segs[0],
+    header: segs[0].header.with_field("WARC-Segment-Total-Length", "32"),
+  }
+  assert_true(
+    @pipeline.reassemble_segments([bad_origin_total, segs[1], segs[2]])
+    is Err(@pipeline.TotalLengthMismatch(_)),
+  )
+  // Tampered continuation WARC-Block-Digest must be rejected even without WARC-Payload-Digest
+  let tampered_seg1 : @codec.WarcRecord = {
+    ..segs[1],
+    payload: b"XXXXXXXXXXX",
+  }
+  assert_true(
+    @pipeline.reassemble_segments([origin_no_pd, tampered_seg1, segs[2]])
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+}
+
+///|
+test "reassemble_segments handles HTTP request, non-HTTP DNS response, and adopts final WARC-Truncated" {
+  // 1. Segmented HTTP POST request
+  let post_raw = b"POST /upload HTTP/1.1\r\nHost: example.org\r\nContent-Length: 18\r\n\r\n0123456789abcdefgh"
+  let req = @codec.build_request(
+    record_id="<urn:uuid:seg-req-1>",
+    date="2026-12-04T12:01:00Z",
+    target_uri="https://example.org/upload",
+    post_raw,
+  )
+  let req_segs = match @pipeline.segment_record(req, max_segment_bytes=30) {
+    Ok(s) => s
+    Err(_) => fail("segment_record(request) failed")
+  }
+  assert_true(req_segs.length() >= 3)
+  assert_eq(
+    req_segs[0].header.payload_digest(),
+    Some(@digest.format_warc_digest_sha256(b"0123456789abcdefgh")),
+  )
+  let req_rebuilt = match @pipeline.reassemble_segments(req_segs) {
+    Ok(r) => r
+    Err(_) => fail("reassemble_segments(request) failed")
+  }
+  assert_eq(req_rebuilt.length(), 1)
+  assert_eq(req_rebuilt[0].payload, post_raw)
+
+  // 2. Segmented non-HTTP DNS response
+  let dns_raw = b"20261204120101\nexample.org.\t300\tIN\tAAAA\t2606:2800:220:1:248:1893:25c8:1946\n"
+  let dns_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:seg-dns-1>"),
+      ("WARC-Date", "2026-12-04T12:01:01Z"),
+      ("WARC-Target-URI", "dns:example.org"),
+      ("Content-Type", "text/dns"),
+      ("Content-Length", dns_raw.length().to_string()),
+    ],
+    dns_raw,
+  )
+  let dns_segs = match
+    @pipeline.segment_record(dns_resp, max_segment_bytes=28) {
+    Ok(s) => s
+    Err(_) => fail("segment_record(dns response) failed")
+  }
+  assert_true(dns_segs.length() >= 3)
+  let dns_rebuilt = match @pipeline.reassemble_segments(dns_segs) {
+    Ok(r) => r
+    Err(_) => fail("reassemble_segments(dns response) failed")
+  }
+  assert_eq(dns_rebuilt[0].payload, dns_raw)
+
+  // 3. Final continuation segment with WARC-Truncated: length adopted onto reassembled record
+  let last_i = dns_segs.length() - 1
+  let trunc_segs : Array[@codec.WarcRecord] = []
+  for i in 0..<dns_segs.length() {
+    if i == 0 {
+      trunc_segs.push({
+        ..dns_segs[0],
+        header: dns_segs[0].header.with_field(
+          "WARC-Payload-Digest",
+          @digest.format_warc_digest_sha256(b"pre-truncation-full-dns"),
+        ),
+      })
+    } else if i == last_i {
+      trunc_segs.push({
+        ..dns_segs[last_i],
+        header: dns_segs[last_i].header.with_field("WARC-Truncated", "length"),
+      })
+    } else {
+      trunc_segs.push(dns_segs[i])
+    }
+  }
+  let trunc_rebuilt = match @pipeline.reassemble_segments(trunc_segs) {
+    Ok(r) => r
+    Err(_) => fail("reassemble_segments(truncated final segment) failed")
+  }
+  assert_eq(trunc_rebuilt[0].header.truncated(), Some("length"))
+  assert_eq(trunc_rebuilt[0].payload, dns_raw)
+}

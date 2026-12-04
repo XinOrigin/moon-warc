@@ -210,9 +210,35 @@ fn has_exact_single_content_length(
 }
 
 ///|
+fn writer_is_http_media_type(
+  hdr : @header.WarcHeader,
+  default_when_absent~ : Bool,
+) -> Bool {
+  match hdr.content_type() {
+    None => default_when_absent
+    Some(ct) => {
+      let media = match ct.split_once(";") {
+        Some((m, _)) => m.trim().to_owned().to_lower()
+        None => ct.trim().to_owned().to_lower()
+      }
+      media == "application/http"
+    }
+  }
+}
+
+///|
+fn writer_is_truncated(hdr : @header.WarcHeader) -> Bool {
+  match hdr.truncated() {
+    Some(reason) => !reason.trim().is_empty()
+    None => false
+  }
+}
+
+///|
 /// Serializes a single `WarcRecord` to ISO 28500 wire bytes.
 /// When `auto_digest` is true (default), updates `Content-Length`, `WARC-Block-Digest`,
-/// and (for HTTP `response` records) `WARC-Payload-Digest` using SHA-256 Base32.
+/// and (for unsegmented, non-truncated HTTP `response` records) `WARC-Payload-Digest`
+/// using SHA-256 Base32.
 pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
   let hdr = if auto_digest {
     let mut h = record.header
@@ -221,24 +247,56 @@ pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
         "WARC-Block-Digest",
         @digest.format_warc_digest_sha256(record.payload),
       )
+    let can_recompute_payload_digest = h.get("WARC-Segment-Number") is None &&
+      !writer_is_truncated(h)
     match h.warc_type() {
       Some(@header.Response) =>
-        if h.get("WARC-Segment-Number") is None {
-          match @http_payload.parse_http_response(record.payload) {
-            Ok(resp) =>
-              match @http_payload.extract_entity_body(resp) {
-                Ok(entity) =>
-                  h = h.with_field(
-                    "WARC-Payload-Digest",
-                    @digest.format_warc_digest_sha256(entity),
-                  )
-                Err(_) => h = h.without_field("WARC-Payload-Digest")
-              }
-            Err(_) => h = h.without_field("WARC-Payload-Digest")
+        if can_recompute_payload_digest {
+          if writer_is_http_media_type(h, default_when_absent=true) {
+            match @http_payload.parse_http_response(record.payload) {
+              Ok(resp) =>
+                match @http_payload.extract_entity_body(resp) {
+                  Ok(entity) =>
+                    h = h.with_field(
+                      "WARC-Payload-Digest",
+                      @digest.format_warc_digest_sha256(entity),
+                    )
+                  Err(_) => h = h.without_field("WARC-Payload-Digest")
+                }
+              Err(_) => h = h.without_field("WARC-Payload-Digest")
+            }
+          } else if h.get("WARC-Payload-Digest") is Some(_) {
+            h = h.with_field(
+              "WARC-Payload-Digest",
+              @digest.format_warc_digest_sha256(record.payload),
+            )
           }
         }
-      Some(@header.Resource) =>
-        if h.get("WARC-Segment-Number") is None &&
+      Some(@header.Request) =>
+        if can_recompute_payload_digest &&
+          h.get("WARC-Payload-Digest") is Some(_) {
+          if writer_is_http_media_type(h, default_when_absent=true) {
+            match @http_payload.parse_http_request(record.payload) {
+              Ok(req) =>
+                match @http_payload.extract_request_entity_body(req) {
+                  Ok(entity) =>
+                    h = h.with_field(
+                      "WARC-Payload-Digest",
+                      @digest.format_warc_digest_sha256(entity),
+                    )
+                  Err(_) => h = h.without_field("WARC-Payload-Digest")
+                }
+              Err(_) => h = h.without_field("WARC-Payload-Digest")
+            }
+          } else {
+            h = h.with_field(
+              "WARC-Payload-Digest",
+              @digest.format_warc_digest_sha256(record.payload),
+            )
+          }
+        }
+      Some(@header.Resource) | Some(@header.Conversion) =>
+        if can_recompute_payload_digest &&
           h.get("WARC-Payload-Digest") is Some(_) {
           h = h.with_field(
             "WARC-Payload-Digest",

@@ -254,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.8.0",
+        "moon-warc v0.8.1",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -344,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.8.0 Example:",
+        "moon-warc v0.8.1 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -1199,7 +1199,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.0"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.1"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1587,7 +1587,7 @@ def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.0, SHA-1/SHA-256 Base32 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.1, SHA-1/SHA-256 Base32 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "

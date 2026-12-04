@@ -146,6 +146,79 @@ pub fn base32_decode(encoded : StringView) -> Result[Bytes, DigestError] {
 }
 
 ///|
+fn decode_base64_val(code : Int32) -> Int32? {
+  if code >= 65 && code <= 90 {
+    Some(code - 65)
+  } else if code >= 97 && code <= 122 {
+    Some(code - 97 + 26)
+  } else if code >= 48 && code <= 57 {
+    Some(code - 48 + 52)
+  } else if code == 43 || code == 45 {
+    // '+' (standard) or '-' (URL-safe)
+    Some(62)
+  } else if code == 47 || code == 95 {
+    // '/' (standard) or '_' (URL-safe)
+    Some(63)
+  } else {
+    None
+  }
+}
+
+///|
+/// Decodes an RFC 4648 Base64 string (standard or URL-safe, padded or unpadded).
+pub fn base64_decode(encoded : StringView) -> Result[Bytes, DigestError] {
+  let raw = encoded.to_owned()
+  let mut end = raw.length()
+  let mut pad_count = 0
+  while end > 0 && raw[end - 1].to_int() == 61 {
+    end = end - 1
+    pad_count = pad_count + 1
+  }
+  if pad_count > 0 && raw.length() % 4 != 0 {
+    return Err(InvalidEncoding("padded Base64 length must be a multiple of 4"))
+  }
+  if pad_count > 2 {
+    return Err(InvalidEncoding("too many Base64 padding characters"))
+  }
+  if end == 0 {
+    if pad_count > 0 {
+      return Err(InvalidEncoding("Base64 input cannot consist only of padding"))
+    }
+    return Ok(b"")
+  }
+  if end % 4 == 1 {
+    return Err(InvalidEncoding("invalid Base64 non-padding character count"))
+  }
+  let out = @buffer.Buffer(capacity=end * 3 / 4 + 1)
+  let mut buf_bits = 0
+  let mut bits_left = 0
+  for i in 0..<end {
+    let code = raw[i].to_int()
+    match decode_base64_val(code) {
+      Some(v) => {
+        buf_bits = (buf_bits << 6) | v
+        bits_left = bits_left + 6
+        if bits_left >= 8 {
+          bits_left = bits_left - 8
+          out.write_byte(((buf_bits >> bits_left) & 0xff).to_byte())
+        }
+      }
+      None =>
+        return Err(
+          InvalidEncoding("invalid Base64 character at index \{i.to_string()}"),
+        )
+    }
+  }
+  if bits_left > 0 {
+    let mask = (1 << bits_left) - 1
+    if (buf_bits & mask) != 0 {
+      return Err(InvalidEncoding("non-zero Base64 trailing padding bits"))
+    }
+  }
+  Ok(out.to_bytes())
+}
+
+///|
 /// Encodes raw bytes as lowercase hexadecimal.
 pub fn hex_encode(data : BytesView) -> String {
   let sb = StringBuilder()

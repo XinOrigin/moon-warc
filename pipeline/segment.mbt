@@ -37,12 +37,43 @@ fn next_segment_end(
 }
 
 ///|
+fn is_http_media_type(
+  hdr : @header.WarcHeader,
+  default_when_absent~ : Bool,
+) -> Bool {
+  match hdr.content_type() {
+    None => default_when_absent
+    Some(ct) => {
+      let media = match ct.split_once(";") {
+        Some((m, _)) => m.trim().to_owned().to_lower()
+        None => ct.trim().to_owned().to_lower()
+      }
+      media == "application/http"
+    }
+  }
+}
+
+///|
+fn is_truncated_header(hdr : @header.WarcHeader) -> Bool {
+  match hdr.truncated() {
+    Some(reason) => !reason.trim().is_empty()
+    None => false
+  }
+}
+
+///|
 fn compute_logical_payload_digest(record : @codec.WarcRecord) -> String? {
   match record.header.payload_digest() {
     Some(pd) => Some(pd)
-    None =>
+    None => {
+      if is_truncated_header(record.header) {
+        return None
+      }
       match record.header.warc_type() {
-        Some(@header.Response) =>
+        Some(@header.Response) if is_http_media_type(
+            record.header,
+            default_when_absent=true,
+          ) =>
           match @http_payload.parse_http_response(record.payload) {
             Ok(resp) =>
               match @http_payload.extract_entity_body(resp) {
@@ -51,9 +82,22 @@ fn compute_logical_payload_digest(record : @codec.WarcRecord) -> String? {
               }
             Err(_) => None
           }
+        Some(@header.Request) if is_http_media_type(
+            record.header,
+            default_when_absent=true,
+          ) =>
+          match @http_payload.parse_http_request(record.payload) {
+            Ok(req) =>
+              match @http_payload.extract_request_entity_body(req) {
+                Ok(entity) => Some(@digest.format_warc_digest_sha256(entity))
+                Err(_) => None
+              }
+            Err(_) => None
+          }
         Some(@header.WarcInfo) | Some(@header.Metadata) => None
         _ => Some(@digest.format_warc_digest_sha256(record.payload))
       }
+    }
   }
 }
 
@@ -135,53 +179,123 @@ pub fn segment_record(
 }
 
 ///|
+fn verify_segment_block_digest(
+  record : @codec.WarcRecord,
+) -> Result[Unit, PipelineError] {
+  match record.header.block_digest() {
+    None => Ok(())
+    Some(bd) =>
+      match @digest.verify_warc_digest(bd, record.payload) {
+        Ok(true) => Ok(())
+        _ =>
+          Err(
+            PayloadDigestMismatch(
+              "segment WARC-Block-Digest verification failed",
+            ),
+          )
+      }
+  }
+}
+
+///|
+fn verify_single_logical_payload_digest(
+  header : @header.WarcHeader,
+  full_payload : Bytes,
+  pd : String,
+) -> Result[Unit, PipelineError] {
+  if is_truncated_header(header) {
+    return match @digest.parse_warc_digest(pd) {
+      Ok(_) => Ok(())
+      Err(_) =>
+        Err(
+          PayloadDigestMismatch(
+            "invalid WARC-Payload-Digest header on truncated reassembled record",
+          ),
+        )
+    }
+  }
+  match header.warc_type() {
+    Some(@header.Response) if is_http_media_type(
+        header,
+        default_when_absent=true,
+      ) =>
+      match @http_payload.parse_http_response(full_payload) {
+        Err(_) =>
+          Err(
+            PayloadDigestMismatch(
+              "failed to parse HTTP response for reassembled WARC-Payload-Digest verification",
+            ),
+          )
+        Ok(resp) =>
+          match @http_payload.extract_entity_body(resp) {
+            Err(_) =>
+              Err(
+                PayloadDigestMismatch(
+                  "failed to decode chunked HTTP body for reassembled WARC-Payload-Digest verification",
+                ),
+              )
+            Ok(entity) =>
+              match @digest.verify_warc_digest(pd, entity) {
+                Ok(true) => Ok(())
+                _ =>
+                  Err(
+                    PayloadDigestMismatch(
+                      "reassembled HTTP response payload digest mismatch",
+                    ),
+                  )
+              }
+          }
+      }
+    Some(@header.Request) if is_http_media_type(
+        header,
+        default_when_absent=true,
+      ) =>
+      match @http_payload.parse_http_request(full_payload) {
+        Err(_) =>
+          Err(
+            PayloadDigestMismatch(
+              "failed to parse HTTP request for reassembled WARC-Payload-Digest verification",
+            ),
+          )
+        Ok(req) =>
+          match @http_payload.extract_request_entity_body(req) {
+            Err(_) =>
+              Err(
+                PayloadDigestMismatch(
+                  "failed to decode chunked HTTP request body for reassembled WARC-Payload-Digest verification",
+                ),
+              )
+            Ok(entity) =>
+              match @digest.verify_warc_digest(pd, entity) {
+                Ok(true) => Ok(())
+                _ =>
+                  Err(
+                    PayloadDigestMismatch(
+                      "reassembled HTTP request payload digest mismatch",
+                    ),
+                  )
+              }
+          }
+      }
+    _ =>
+      match @digest.verify_warc_digest(pd, full_payload) {
+        Ok(true) => Ok(())
+        _ =>
+          Err(
+            PayloadDigestMismatch("reassembled record payload digest mismatch"),
+          )
+      }
+  }
+}
+
+///|
 fn verify_reassembled_payload_digest(
   header : @header.WarcHeader,
   full_payload : Bytes,
 ) -> Result[Unit, PipelineError] {
   match header.payload_digest() {
     None => Ok(())
-    Some(pd) =>
-      match header.warc_type() {
-        Some(@header.Response) =>
-          match @http_payload.parse_http_response(full_payload) {
-            Err(_) =>
-              Err(
-                PayloadDigestMismatch(
-                  "failed to parse HTTP response for reassembled WARC-Payload-Digest verification",
-                ),
-              )
-            Ok(resp) =>
-              match @http_payload.extract_entity_body(resp) {
-                Err(_) =>
-                  Err(
-                    PayloadDigestMismatch(
-                      "failed to decode chunked HTTP body for reassembled WARC-Payload-Digest verification",
-                    ),
-                  )
-                Ok(entity) =>
-                  match @digest.verify_warc_digest(pd, entity) {
-                    Ok(true) => Ok(())
-                    _ =>
-                      Err(
-                        PayloadDigestMismatch(
-                          "reassembled HTTP response payload digest mismatch",
-                        ),
-                      )
-                  }
-              }
-          }
-        _ =>
-          match @digest.verify_warc_digest(pd, full_payload) {
-            Ok(true) => Ok(())
-            _ =>
-              Err(
-                PayloadDigestMismatch(
-                  "reassembled record payload digest mismatch",
-                ),
-              )
-          }
-      }
+    Some(pd) => verify_single_logical_payload_digest(header, full_payload, pd)
   }
 }
 
@@ -316,6 +430,13 @@ pub fn reassemble_segments(
     match rec.header.segment_number() {
       None => out.push(rec)
       Some(1) => {
+        if rec.header.get("WARC-Segment-Total-Length") is Some(_) {
+          return Err(
+            TotalLengthMismatch(
+              "WARC-Segment-Total-Length is only permitted on the final continuation segment",
+            ),
+          )
+        }
         let oid = rec.header.record_id().unwrap_or("")
         let segs = match cont_by_origin.get(oid) {
           Some(arr) => arr
@@ -333,6 +454,10 @@ pub fn reassemble_segments(
             ),
           )
         }
+        match verify_segment_block_digest(rec) {
+          Ok(_) => ()
+          Err(e) => return Err(e)
+        }
         let mut total_i64 = rec.payload.length().to_int64()
         for i in 0..<segs.length() {
           let expected_seg = i + 2
@@ -344,6 +469,10 @@ pub fn reassemble_segments(
               ),
             )
           }
+          match verify_segment_block_digest(cont_rec) {
+            Ok(_) => ()
+            Err(e) => return Err(e)
+          }
           total_i64 = total_i64 + cont_rec.payload.length().to_int64()
           if total_i64 > 2147483647L {
             return Err(
@@ -353,50 +482,83 @@ pub fn reassemble_segments(
             )
           }
         }
+        for j in 0..<(segs.length() - 1) {
+          let cont_hdr = segs[j].1.header
+          if cont_hdr.get("WARC-Segment-Total-Length") is Some(_) {
+            return Err(
+              TotalLengthMismatch(
+                "WARC-Segment-Total-Length is only permitted on the final continuation segment",
+              ),
+            )
+          }
+        }
+        let last_hdr = segs[segs.length() - 1].1.header
+        if last_hdr.get("WARC-Segment-Total-Length") is None {
+          return Err(
+            TotalLengthMismatch(
+              "incomplete segmented record \{oid}: missing final continuation segment with mandatory WARC-Segment-Total-Length",
+            ),
+          )
+        }
+        if last_hdr.get_all("WARC-Segment-Total-Length").length() > 1 {
+          return Err(
+            TotalLengthMismatch(
+              "duplicate WARC-Segment-Total-Length header on final continuation segment",
+            ),
+          )
+        }
+        match last_hdr.segment_total_length() {
+          Some(expected_total) =>
+            if expected_total != total_i64 {
+              return Err(
+                TotalLengthMismatch(
+                  "WARC-Segment-Total-Length \{expected_total.to_string()} != reassembled \{total_i64.to_string()}",
+                ),
+              )
+            }
+          None =>
+            return Err(
+              TotalLengthMismatch(
+                "invalid WARC-Segment-Total-Length header on continuation segment",
+              ),
+            )
+        }
         let buf = @buffer.Buffer(capacity=total_i64.to_int())
         buf.write_bytesview(rec.payload[:])
         for i in 0..<segs.length() {
           buf.write_bytesview(segs[i].1.payload[:])
         }
         let full_payload = buf.to_bytes()
-        for j in 0..<segs.length() {
-          let cont_hdr = segs[j].1.header
-          if cont_hdr.get("WARC-Segment-Total-Length") is Some(_) {
-            if j != segs.length() - 1 {
-              return Err(
-                TotalLengthMismatch(
-                  "WARC-Segment-Total-Length is only permitted on the final continuation segment",
-                ),
-              )
-            }
-            match cont_hdr.segment_total_length() {
-              Some(expected_total) =>
-                if expected_total != full_payload.length().to_int64() {
-                  return Err(
-                    TotalLengthMismatch(
-                      "WARC-Segment-Total-Length \{expected_total.to_string()} != reassembled \{full_payload.length().to_string()}",
-                    ),
-                  )
-                }
-              None =>
-                return Err(
-                  TotalLengthMismatch(
-                    "invalid WARC-Segment-Total-Length header on continuation segment",
-                  ),
-                )
-            }
-          }
-        }
-        let rebuilt_hdr = rec.header
+        let mut rebuilt_hdr = rec.header
           .without_field("WARC-Segment-Number")
+          .without_field("WARC-Segment-Origin-ID")
+          .without_field("WARC-Segment-Total-Length")
           .with_field("Content-Length", full_payload.length().to_string())
           .with_field(
             "WARC-Block-Digest",
             @digest.format_warc_digest_sha256(full_payload),
           )
+        match last_hdr.truncated() {
+          Some(reason) if !reason.trim().is_empty() =>
+            rebuilt_hdr = rebuilt_hdr.with_field("WARC-Truncated", reason)
+          _ => ()
+        }
         match verify_reassembled_payload_digest(rebuilt_hdr, full_payload) {
           Ok(_) => ()
           Err(e) => return Err(e)
+        }
+        for i in 0..<segs.length() {
+          match segs[i].1.header.payload_digest() {
+            Some(pd) =>
+              match
+                verify_single_logical_payload_digest(
+                  rebuilt_hdr, full_payload, pd,
+                ) {
+                Ok(_) => ()
+                Err(e) => return Err(e)
+              }
+            None => ()
+          }
         }
         out.push({
           header: rebuilt_hdr,

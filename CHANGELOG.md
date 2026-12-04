@@ -5,6 +5,19 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-04
+
+### Fixed
+
+- **ISO 28500 §5.10 `WARC-Payload-Digest` Conformance & False-Positive Elimination (`validate/`, `http_payload/`, `digest/`, `codec/`, `pipeline/`)**:
+  - **HTTP `request` & Non-HTTP `response` Payload Classification**: `validate_archive`, `reassemble_segments`, `segment_record`, `encode_record`, and `WaczRemoteSession` now inspect `Content-Type` (`application/http`) before invoking HTTP/1.x parsing: HTTP `request` records verify `WARC-Payload-Digest` over their HTTP request entity-body (including `Transfer-Encoding: chunked` via new `HttpRequest::is_chunked` / `extract_request_entity_body`), while non-HTTP `response` records (e.g. `Content-Type: text/dns`) verify `WARC-Payload-Digest` directly against their raw block bytes instead of falsely emitting `INVALID_HTTP_PAYLOAD`.
+  - **Truncated & Continuation Records**: `WARC-Truncated` records continue strict `WARC-Block-Digest` verification against stored bytes while syntax-validating `WARC-Payload-Digest` without false mismatches on pre-truncation digests or mid-chunk truncation; `continuation` segments carrying logical `WARC-Payload-Digest` (ISO 28500 §5.10) are syntax-checked per segment and verified against the full reassembled logical payload once complete.
+  - **HTTP Edge Cases & Digest Encodings**: Added RFC 9110 `1xx` interim response skipping (`100 Continue` -> final response), RFC 9112 bodiless `204`/`304`/bidirectional-`HEAD` empty-body tolerance with `Transfer-Encoding: chunked`, and `sha-1:`/`sha-256:` hyphenated algorithm names + strict RFC 4648 Base64 decoding (`base64_decode`) in `digest/`.
+- **ISO 28500 §9 Mandatory Final-Segment Enforcement (`pipeline/segment.mbt`, `validate/validate.mbt`)**:
+  - **`reassemble_segments` Missing-Final-Segment Guard**: Now enforces ISO 28500 §5.16/§9 mandatory `WARC-Segment-Total-Length` on the final `continuation` segment (rejecting missing final segments with `Err(TotalLengthMismatch(...))` even when `WARC-Payload-Digest` is absent, rejecting `WARC-Segment-Total-Length` on segment 1 or non-final segments, verifying per-segment `WARC-Block-Digest`, and adopting final-segment `WARC-Truncated` onto the reassembled record).
+  - **`validate_archive` Cross-Record Segment Chain Audit**: Added full §9 segment-chain verification inside `validate_archive`, flagging missing final segments / solo segment 1 (`INCOMPLETE_SEGMENTED_RECORD`), out-of-order continuations (`OUT_OF_ORDER_SEGMENT`), misplaced/duplicate/invalid total lengths (`INVALID_SEGMENT_TOTAL_LENGTH`), length mismatches (`SEGMENT_TOTAL_LENGTH_MISMATCH`), and verifying logical `WARC-Payload-Digest` over the reassembled payload for complete chains.
+- **Regression Tests & Browser Bundle**: Expanded the 4-target test suite to **306/306** passing tests across `native`, `js`, `wasm`, and `wasm-gc` and rebuilt `docs/moon_warc_web.js` + Wasm/WasmGC arena artifacts.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

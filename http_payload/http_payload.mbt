@@ -136,8 +136,9 @@ pub fn header_value(
 }
 
 ///|
-/// Parses a raw HTTP/1.x response (`status line + headers + binary body`).
-pub fn parse_http_response(raw : BytesView) -> Result[HttpResponse, HttpError] {
+fn parse_single_http_response(
+  raw : BytesView,
+) -> Result[HttpResponse, HttpError] {
   let (header_end, body_start) = match find_header_split(raw) {
     Some(pair) => pair
     None => return Err(MissingHeaderTerminator)
@@ -173,6 +174,42 @@ pub fn parse_http_response(raw : BytesView) -> Result[HttpResponse, HttpError] {
   }
   let body = raw[body_start:raw.length()].to_owned()
   Ok({ version, status_code, reason, headers, body, })
+}
+
+///|
+fn starts_with_http_prefix(raw : BytesView) -> Bool {
+  raw.length() >= 5 &&
+  raw[0] == b'H' &&
+  raw[1] == b'T' &&
+  raw[2] == b'T' &&
+  raw[3] == b'P' &&
+  raw[4] == b'/'
+}
+
+///|
+/// Parses a raw HTTP/1.x response (`status line + headers + binary body`),
+/// skipping RFC 9110 `1xx` interim responses (other than `101 Switching Protocols`)
+/// when followed by the final HTTP response.
+pub fn parse_http_response(raw : BytesView) -> Result[HttpResponse, HttpError] {
+  let mut cur = match parse_single_http_response(raw) {
+    Ok(r) => r
+    Err(e) => return Err(e)
+  }
+  let mut skips = 0
+  while cur.status_code >= 100 &&
+        cur.status_code <= 199 &&
+        cur.status_code != 101 &&
+        skips < 8 &&
+        starts_with_http_prefix(cur.body[:]) {
+    match parse_single_http_response(cur.body[:]) {
+      Ok(next) => {
+        cur = next
+        skips = skips + 1
+      }
+      Err(_) => break
+    }
+  }
+  Ok(cur)
 }
 
 ///|
@@ -232,9 +269,8 @@ pub fn HttpResponse::location(self : HttpResponse) -> String? {
 }
 
 ///|
-/// Reports whether `Transfer-Encoding` includes `chunked`.
-pub fn HttpResponse::is_chunked(self : HttpResponse) -> Bool {
-  for pair in self.headers {
+fn headers_have_chunked(headers : Array[(String, String)]) -> Bool {
+  for pair in headers {
     if pair.0.to_lower() == "transfer-encoding" {
       let lower_val = pair.1.to_lower()
       for part in lower_val.split(",") {
@@ -245,6 +281,18 @@ pub fn HttpResponse::is_chunked(self : HttpResponse) -> Bool {
     }
   }
   false
+}
+
+///|
+/// Reports whether `Transfer-Encoding` includes `chunked`.
+pub fn HttpResponse::is_chunked(self : HttpResponse) -> Bool {
+  headers_have_chunked(self.headers)
+}
+
+///|
+/// Reports whether an HTTP request's `Transfer-Encoding` includes `chunked`.
+pub fn HttpRequest::is_chunked(self : HttpRequest) -> Bool {
+  headers_have_chunked(self.headers)
 }
 
 ///|
@@ -331,10 +379,32 @@ pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
 
 ///|
 /// Returns the decoded HTTP entity body (de-chunking automatically if `chunked`).
+/// For RFC 9112 bodiless status codes (`1xx`, `204`, `304`) with empty body bytes,
+/// returns `Ok(b"")` even if `Transfer-Encoding: chunked` was echoed in headers.
 pub fn extract_entity_body(resp : HttpResponse) -> Result[Bytes, HttpError] {
+  if resp.body.is_empty() &&
+    (
+      resp.status_code == 204 ||
+      resp.status_code == 304 ||
+      (resp.status_code >= 100 && resp.status_code < 200)
+    ) {
+    return Ok(b"")
+  }
   if resp.is_chunked() {
     decode_chunked(resp.body)
   } else {
     Ok(resp.body)
+  }
+}
+
+///|
+/// Returns the decoded HTTP request entity body (de-chunking automatically if `chunked`).
+pub fn extract_request_entity_body(
+  req : HttpRequest,
+) -> Result[Bytes, HttpError] {
+  if req.is_chunked() {
+    decode_chunked(req.body)
+  } else {
+    Ok(req.body)
   }
 }

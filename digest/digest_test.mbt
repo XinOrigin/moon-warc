@@ -182,3 +182,37 @@ test "digest rejects non-zero Base32 trailing bits, accepts 52-char unpadded sha
     is Err(@digest.InvalidEncoding(_)),
   )
 }
+
+///|
+test "digest supports sha-1/sha-256 hyphenated names and RFC 4648 Base64 digests" {
+  // Known empty-string SHA-256 Base64: 47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=
+  // Known empty-string SHA-1 Base64: 2jmj7l5rSw0yVb/vlWAYkK/YBwk=
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha-256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=", b"",
+    ),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU", b"",
+    ),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest("sha-1:2jmj7l5rSw0yVb/vlWAYkK/YBwk=", b""),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest("sha1:2jmj7l5rSw0yVb_vlWAYkK_YBwk", b""),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha-256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=", b"x",
+    ),
+    Ok(false),
+  )
+  // Non-zero trailing Base64 padding bits must be rejected
+  assert_true(@digest.base64_decode("AB==") is Err(@digest.InvalidEncoding(_)))
+}

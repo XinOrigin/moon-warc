@@ -10,6 +10,8 @@ pub fn decode_chunked(BytesView) -> Result[Bytes, HttpError]
 
 pub fn extract_entity_body(HttpResponse) -> Result[Bytes, HttpError]
 
+pub fn extract_request_entity_body(HttpRequest) -> Result[Bytes, HttpError]
+
 pub fn header_value(Array[(String, String)], StringView) -> String?
 
 pub fn parse_http_request(BytesView) -> Result[HttpRequest, HttpError]
@@ -37,6 +39,7 @@ pub struct HttpRequest {
   headers : Array[(String, String)]
   body : Bytes
 }
+pub fn HttpRequest::is_chunked(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub struct HttpResponse {

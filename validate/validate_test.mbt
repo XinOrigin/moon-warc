@@ -209,3 +209,185 @@ test "validate_archive rejects WARC-Record-ID and WARC-Segment-Origin-ID with in
   assert_true(codes.contains("INVALID_RECORD_ID"))
   assert_true(codes.contains("INVALID_SEGMENT_ORIGIN_ID"))
 }
+
+///|
+test "validate_archive accepts valid WARC-Payload-Digest on HTTP request, non-HTTP DNS response, 100-Continue, 204/304/HEAD, truncated, Base64/hyphenated, and continuation records" {
+  // 1. HTTP POST request with chunked body + valid WARC-Payload-Digest over request entity body
+  let post_raw = b"POST /api HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+  let req_post = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:req-post-1>"),
+      ("WARC-Date", "2026-12-04T10:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/api"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(post_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"hello")),
+      ("Content-Length", post_raw.length().to_string()),
+    ],
+    post_raw,
+  )
+  // 2. HTTP GET request with empty entity body + sha-1 Base64 digest
+  let get_raw = b"GET /empty HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let req_get = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:req-get-1>"),
+      ("WARC-Date", "2026-12-04T10:00:01Z"),
+      ("WARC-Target-URI", "https://example.org/empty"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(get_raw)),
+      ("WARC-Payload-Digest", "sha-1:2jmj7l5rSw0yVb/vlWAYkK/YBwk="),
+      ("Content-Length", get_raw.length().to_string()),
+    ],
+    get_raw,
+  )
+  // 3. Non-HTTP DNS response (Content-Type: text/dns) with valid payload digest over raw DNS bytes
+  let dns_raw = b"20261204100002\nexample.org.\t300\tIN\tA\t93.184.216.34\n"
+  let resp_dns = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:resp-dns-1>"),
+      ("WARC-Date", "2026-12-04T10:00:02Z"),
+      ("WARC-Target-URI", "dns:example.org"),
+      ("Content-Type", "text/dns"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(dns_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(dns_raw)),
+      ("Content-Length", dns_raw.length().to_string()),
+    ],
+    dns_raw,
+  )
+  // 4. HTTP 100 Continue interim response followed by 200 OK
+  let interim_raw = b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nfinal-body"
+  let resp_interim = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:resp-100-1>"),
+      ("WARC-Date", "2026-12-04T10:00:03Z"),
+      ("WARC-Target-URI", "https://example.org/upload"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(interim_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"final-body")),
+      ("Content-Length", interim_raw.length().to_string()),
+    ],
+    interim_raw,
+  )
+  // 5. HTTP 304 Not Modified + HEAD response with empty body and Transfer-Encoding: chunked
+  let resp304_raw = b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let resp_304 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:resp-304-1>"),
+      ("WARC-Date", "2026-12-04T10:00:04Z"),
+      ("WARC-Target-URI", "https://example.org/cached"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(resp304_raw)),
+      (
+        "WARC-Payload-Digest", "sha-256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      ),
+      ("Content-Length", resp304_raw.length().to_string()),
+    ],
+    resp304_raw,
+  )
+  let head_req_raw = b"HEAD /item HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let head_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:req-head-1>"),
+      ("WARC-Date", "2026-12-04T10:00:05Z"),
+      ("WARC-Target-URI", "https://example.org/item"),
+      ("WARC-Concurrent-To", "<urn:uuid:resp-head-1>"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(head_req_raw)),
+      ("Content-Length", head_req_raw.length().to_string()),
+    ],
+    head_req_raw,
+  )
+  let head_resp_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let head_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:resp-head-1>"),
+      ("WARC-Date", "2026-12-04T10:00:05Z"),
+      ("WARC-Target-URI", "https://example.org/item"),
+      ("WARC-Concurrent-To", "<urn:uuid:req-head-1>"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(head_resp_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", head_resp_raw.length().to_string()),
+    ],
+    head_resp_raw,
+  )
+  // 6. Truncated HTTP chunked response with pre-truncation WARC-Payload-Digest (ISO 28500 §5.10/§5.13)
+  let trunc_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n20\r\npartial-chunk-cut-off"
+  let resp_trunc = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:resp-trunc-1>"),
+      ("WARC-Date", "2026-12-04T10:00:06Z"),
+      ("WARC-Target-URI", "https://example.org/huge"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(trunc_raw)),
+      (
+        "WARC-Payload-Digest",
+        @digest.format_warc_digest_sha256(b"full-untruncated-payload"),
+      ),
+      ("Content-Length", trunc_raw.length().to_string()),
+    ],
+    trunc_raw,
+  )
+  // 7. Segmented response where continuation also carries logical WARC-Payload-Digest (ISO 28500 §5.10)
+  let seg1_bytes = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nHello "
+  let seg2_bytes = b"World!"
+  let full_digest = @digest.format_warc_digest_sha256(b"Hello World!")
+  let seg_orig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:seg-cont-pd-1>"),
+      ("WARC-Date", "2026-12-04T10:00:07Z"),
+      ("WARC-Target-URI", "https://example.org/seg"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Payload-Digest", full_digest),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(seg1_bytes)),
+      ("Content-Length", seg1_bytes.length().to_string()),
+    ],
+    seg1_bytes,
+  )
+  let seg_cont = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:seg-cont-pd-2>"),
+      ("WARC-Date", "2026-12-04T10:00:07Z"),
+      ("WARC-Target-URI", "https://example.org/seg"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:seg-cont-pd-1>"),
+      ("WARC-Segment-Number", "2"),
+      (
+        "WARC-Segment-Total-Length",
+        (seg1_bytes.length() + seg2_bytes.length()).to_string(),
+      ),
+      ("WARC-Payload-Digest", full_digest),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(seg2_bytes)),
+      ("Content-Length", seg2_bytes.length().to_string()),
+    ],
+    seg2_bytes,
+  )
+  let report = @validate.validate_archive([
+    req_post, req_get, resp_dns, resp_interim, resp_304, head_req, head_resp, resp_trunc,
+    seg_orig, seg_cont,
+  ])
+  assert_true(report.is_valid())
+  assert_eq(report.error_count, 0)
+  assert_eq(report.warning_count, 0)
+}

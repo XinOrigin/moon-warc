@@ -703,3 +703,117 @@ test "negative validate_archive rejects bad non-continuation segment numbers and
   assert_true(neg_has_code(report, "INVALID_SEGMENT_NUMBER"))
   assert_true(neg_has_code(report, "INVALID_SEGMENT_ORIGIN_ID"))
 }
+
+///|
+test "negative validate_archive flags missing final segment, wrong segment total length, and tampered reassembled payload digest" {
+  let seg1 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:miss-tail-1>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/big.bin"),
+      ("Content-Type", "application/octet-stream"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(b"part1-")),
+      ("Content-Length", "6"),
+    ],
+    b"part1-",
+  )
+  let seg2_no_total = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:miss-tail-2>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/big.bin"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:miss-tail-1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(b"part2-")),
+      ("Content-Length", "6"),
+    ],
+    b"part2-",
+  )
+  // Missing final segment 3 (seg2 lacks mandatory WARC-Segment-Total-Length)
+  let rep_missing_tail = @validate.validate_archive([seg1, seg2_no_total])
+  assert_false(rep_missing_tail.is_valid())
+  assert_true(neg_has_code(rep_missing_tail, "INCOMPLETE_SEGMENTED_RECORD"))
+
+  // Solo segment 1 with no continuation records at all
+  let rep_solo = @validate.validate_archive([seg1])
+  assert_false(rep_solo.is_valid())
+  assert_true(neg_has_code(rep_solo, "INCOMPLETE_SEGMENTED_RECORD"))
+
+  // Wrong WARC-Segment-Total-Length on final segment
+  let seg2_bad_len = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:miss-tail-2>"),
+      ("WARC-Date", "2026-12-04T11:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/big.bin"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:miss-tail-1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Segment-Total-Length", "999"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(b"part2-")),
+      ("Content-Length", "6"),
+    ],
+    b"part2-",
+  )
+  let rep_bad_len = @validate.validate_archive([seg1, seg2_bad_len])
+  assert_false(rep_bad_len.is_valid())
+  assert_true(neg_has_code(rep_bad_len, "SEGMENT_TOTAL_LENGTH_MISMATCH"))
+
+  // Complete segmented record with tampered logical WARC-Payload-Digest
+  let seg1_bad_pd : @codec.WarcRecord = {
+    ..seg1,
+    header: seg1.header.with_field(
+      "WARC-Payload-Digest",
+      @digest.format_warc_digest_sha256(b"wrong-logical-payload"),
+    ),
+  }
+  let seg2_ok_len : @codec.WarcRecord = {
+    ..seg2_no_total,
+    header: seg2_no_total.header.with_field("WARC-Segment-Total-Length", "12"),
+  }
+  let rep_bad_pd = @validate.validate_archive([seg1_bad_pd, seg2_ok_len])
+  assert_false(rep_bad_pd.is_valid())
+  assert_true(neg_has_code(rep_bad_pd, "PAYLOAD_DIGEST_MISMATCH"))
+}
+
+///|
+test "negative validate_archive catches tampered WARC-Payload-Digest on HTTP request and non-HTTP DNS response" {
+  let req_raw = b"POST /x HTTP/1.1\r\nHost: example.org\r\n\r\nreal"
+  let bad_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:bad-req-pd>"),
+      ("WARC-Date", "2026-12-04T11:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/x"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(req_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"fake")),
+      ("Content-Length", req_raw.length().to_string()),
+    ],
+    req_raw,
+  )
+  let dns_raw = b"example.org. 60 IN A 1.2.3.4\n"
+  let bad_dns = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:bad-dns-pd>"),
+      ("WARC-Date", "2026-12-04T11:05:01Z"),
+      ("WARC-Target-URI", "dns:example.org"),
+      ("Content-Type", "text/dns"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(dns_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"tampered")),
+      ("Content-Length", dns_raw.length().to_string()),
+    ],
+    dns_raw,
+  )
+  let report = @validate.validate_archive([bad_req, bad_dns])
+  assert_false(report.is_valid())
+  assert_eq(neg_count_code(report, "PAYLOAD_DIGEST_MISMATCH"), 2)
+}

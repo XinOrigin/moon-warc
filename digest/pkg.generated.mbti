@@ -10,6 +10,8 @@ pub fn base32_decode(StringView) -> Result[Bytes, DigestError]
 
 pub fn base32_encode(BytesView) -> String
 
+pub fn base64_decode(StringView) -> Result[Bytes, DigestError]
+
 pub fn format_warc_digest_sha1(BytesView) -> String
 
 pub fn format_warc_digest_sha256(BytesView) -> String

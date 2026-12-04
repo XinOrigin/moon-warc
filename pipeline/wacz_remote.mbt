@@ -1670,6 +1670,7 @@ pub fn WaczRemoteSession::supply_replay_range(
   }
 
   let is_segmented = record.header.segment_number() is Some(_)
+  let is_truncated = is_truncated_header(record.header)
   let warc_mime = match record.header.content_type() {
     Some(ct) => strip_mime_params(ct)
     None => pending.cdxj_entry.mime
@@ -1681,7 +1682,10 @@ pub fn WaczRemoteSession::supply_replay_range(
   let mut body_bytes = record.payload
 
   match actual_warc_type {
-    @header.Response => {
+    @header.Response if is_http_media_type(
+        record.header,
+        default_when_absent=true,
+      ) => {
       let resp = match @http_payload.parse_http_response(record.payload) {
         Ok(r) => r
         Err(e) =>
@@ -1706,7 +1710,7 @@ pub fn WaczRemoteSession::supply_replay_range(
             ),
           )
       }
-      if !is_segmented {
+      if !is_segmented && !is_truncated {
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, entity[:]) {
@@ -1773,8 +1777,8 @@ pub fn WaczRemoteSession::supply_replay_range(
         body_bytes = entity
       }
     }
-    @header.Resource | @header.Conversion => {
-      if !is_segmented {
+    @header.Response | @header.Resource | @header.Conversion => {
+      if !is_segmented && !is_truncated {
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, record.payload[:]) {

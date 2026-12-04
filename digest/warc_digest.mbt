@@ -21,7 +21,7 @@ pub fn format_warc_digest_sha256(data : BytesView) -> String {
 
 ///|
 /// Parses a WARC digest header value (`<algorithm>:<encoded-value>`).
-/// Supports Base32 (RFC 4648) and lowercase/uppercase Hex for `sha1` and `sha256`.
+/// Supports Base32 (RFC 4648), Base64 (RFC 4648 standard/URL-safe), and Hex for `sha1`/`sha-1` and `sha256`/`sha-256`.
 pub fn parse_warc_digest(
   header_value : StringView,
 ) -> Result[WarcDigest, DigestError] {
@@ -37,7 +37,7 @@ pub fn parse_warc_digest(
           InvalidFormat("digest algorithm and value must be non-empty"),
         )
       }
-      if algo == "sha1" {
+      if algo == "sha1" || algo == "sha-1" {
         let bytes = if val.length() == 40 {
           match hex_decode(val) {
             Ok(b) => b
@@ -48,10 +48,15 @@ pub fn parse_warc_digest(
             Ok(b) => b
             Err(e) => return Err(e)
           }
+        } else if val.length() == 27 || val.length() == 28 {
+          match base64_decode(val) {
+            Ok(b) => b
+            Err(e) => return Err(e)
+          }
         } else {
           return Err(
             InvalidLength(
-              "sha1 digest expects 32 Base32 chars or 40 hex chars, got \{val.length().to_string()}",
+              "sha1 digest expects 32 Base32, 27/28 Base64, or 40 hex chars, got \{val.length().to_string()}",
             ),
           )
         }
@@ -59,7 +64,7 @@ pub fn parse_warc_digest(
           return Err(InvalidLength("decoded sha1 digest must be 20 bytes"))
         }
         Ok(Sha1(bytes))
-      } else if algo == "sha256" {
+      } else if algo == "sha256" || algo == "sha-256" {
         let bytes = if val.length() == 64 {
           match hex_decode(val) {
             Ok(b) => b
@@ -70,10 +75,15 @@ pub fn parse_warc_digest(
             Ok(b) => b
             Err(e) => return Err(e)
           }
+        } else if val.length() == 43 || val.length() == 44 {
+          match base64_decode(val) {
+            Ok(b) => b
+            Err(e) => return Err(e)
+          }
         } else {
           return Err(
             InvalidLength(
-              "sha256 digest expects 52/56 Base32 chars or 64 hex chars, got \{val.length().to_string()}",
+              "sha256 digest expects 52/56 Base32, 43/44 Base64, or 64 hex chars, got \{val.length().to_string()}",
             ),
           )
         }
