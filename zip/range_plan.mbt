@@ -849,14 +849,17 @@ fn verify_lfh_at(
           Ok(v) => v
           Err(e) => return Err(e)
         }
-        if z64_uncomp != entry.uncompressed_size {
+        let has_data_descriptor = (entry.gp_flags & 0x0008) != 0
+        if !(has_data_descriptor && z64_uncomp == 0L) &&
+          z64_uncomp != entry.uncompressed_size {
           return Err(
             InvalidArchive(
               "ZIP CDFH/LFH ZIP64 uncompressed size mismatch: \{entry.name}",
             ),
           )
         }
-        if z64_comp != entry.compressed_size {
+        if !(has_data_descriptor && z64_comp == 0L) &&
+          z64_comp != entry.compressed_size {
           return Err(
             InvalidArchive(
               "ZIP CDFH/LFH ZIP64 compressed size mismatch: \{entry.name}",

@@ -109,6 +109,26 @@ fn compare_revisit_digests(
 }
 
 ///|
+/// Verifies a `revisit` record's `WARC-Payload-Digest` directly against a
+/// payload-bearing target record when the target omits optional `WARC-Payload-Digest`.
+/// Returns `None` on malformed revisit digest syntax, `Some(false)` on a proven
+/// payload conflict, and `Some(true)` when verified or inconclusive (unsupported
+/// algorithm, truncated/segmented target, or unparseable HTTP target).
+fn verify_revisit_digest_without_target_header(
+  rev_pd : String,
+  target_rec : @codec.WarcRecord,
+) -> Bool? {
+  match @digest.parse_warc_digest(rev_pd) {
+    Err(_) => None
+    Ok(_) =>
+      match verify_digest_against_target_payload(rev_pd, target_rec) {
+        Some(matched) => Some(matched)
+        None => Some(true)
+      }
+  }
+}
+
+///|
 priv enum ByIdResolution {
   ResolvedId(Int32, String?)
   InvalidExplicitTarget
@@ -152,6 +172,12 @@ fn resolve_revisit_by_id(
           match (hdr.payload_digest(), target_rec.header.payload_digest()) {
             (Some(rev_pd), Some(target_pd)) =>
               if compare_revisit_digests(rev_pd, target_pd, target_rec) !=
+                Some(true) {
+                result = InvalidExplicitTarget
+                break
+              }
+            (Some(rev_pd), None) =>
+              if verify_revisit_digest_without_target_header(rev_pd, target_rec) !=
                 Some(true) {
                 result = InvalidExplicitTarget
                 break

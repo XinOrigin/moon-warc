@@ -74,7 +74,7 @@
 
 ## 4. `v0.8.3` 第三方工具链实战对标补充加固（`wacz==0.6.0` / `cdxj-indexer==1.5.0`）
 
-在 `v0.8.2` 基础上，进一步引入 WebRecorder 官方 **`wacz==0.6.0`**（含 Frictionless 校验）与 **`cdxj-indexer==1.5.0`** 开展全链路双向实战验证，发现并修复以下 5 项互操作与边界问题（总测试提升至四端 **`314/314`**）：
+在 `v0.8.2` 基础上，进一步引入 WebRecorder 官方 **`wacz==0.6.0`**（含 Frictionless 校验）与 **`cdxj-indexer==1.5.0`** 开展全链路双向实战验证，发现并修复以下 5 项互操作与边界问题（总测试提升至四端 **`315/315`**）：
 
 1. **修复 `wacz validate` 校验 `pages/pages.jsonl` 的 Frictionless `blank-row` 失败 (`pipeline/wacz.mbt`)**：`build_wacz_pages_jsonl` 对无 `<title>` HTML 页面统一回退输出 URL 作为 `"title"`（并支持解压 `Content-Encoding: gzip` HTTP 响应体提取 `<title>`），使 `sample.wacz` 与 `sample-timemachine.wacz` 均通过官方 `wacz validate`（`exit 0`）。
 2. **补齐 `py-wacz` / `cdxj-indexer` 省略 `"warc-type"` 与裸 Base32 摘要的远程 HTTP 206 回放兼容 (`cdxj/cdxj.mbt`, `pipeline/wacz_remote.mbt`)**：`cdxj::parse_line` 根据 `"mime": "warc/revisit"` 自动推断 `"revisit"`；`WaczRemoteSession` 兼容 `cdxj-indexer` 无 `"warc-type"`/`"status"` 的 `resource` 记录、无前缀 Base32/Hex 摘要、大小写敏感 Base64 非 SHA 摘要、`WARC-Truncated` / 无体 chunked 响应及合法 `sha512:`/`md5:` 摘要。
@@ -86,7 +86,7 @@
 
 ## 5. `v0.8.4–v0.8.5` 后续演进：5 算法全闭环验真与明确边界（Non-Goals）
 
-在 `v0.8.2–v0.8.3` 基础上，`v0.8.4` 与 `v0.8.5` 进一步将摘要验真与安全边界升级为全链路 **fail-closed** 生产级实现（四端全量测试由 `314` 提升至 **`344/344 passed`**）：
+在 `v0.8.2–v0.8.3` 基础上，`v0.8.4` 与 `v0.8.5` 进一步将摘要验真与安全边界升级为全链路 **fail-closed** 生产级实现（四端全量测试由 `315` 提升至 **`354/354 passed`**，`v0.8.4` 3-OS CI 全绿，`v0.8.5` 本地四端全绿待 PR 3-OS CI）：
 
 1. **5 算法纯 MoonBit 增量/多编码验真与 fail-closed 阻断（`digest/`, `pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/`）**：
    - 新增纯 MoonBit RFC 1321 **`MD5`**（`Md5Hasher` / `md5`）与 FIPS 180-4 **`SHA-384` / `SHA-512`**（`Sha384Hasher` / `Sha512Hasher`），覆盖 Base32（含 32 位 Hex MD5 与 `======` Base32 歧义消解）、标准/URL-safe Base64、Hex 及连字符算法名（`sha-1:` / `sha-256:` / `sha-384:` / `sha-512:`）。

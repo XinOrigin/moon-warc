@@ -1513,3 +1513,478 @@ test "streaming deflate prefix truncation, empty-stored-block bomb, chained enco
   assert_eq(lsh_low.insert(sig_low_a), 0)
   assert_eq(lsh_low.find_near_duplicate(sig_low_b), Some(0))
 }
+
+///|
+fn make_zlib_bytes(plain : Bytes, level~ : Int32 = 6) -> Bytes {
+  let raw_def = @gzip.deflate_raw(plain[:], level~)
+  let adler = test_adler32(plain)
+  Bytes::from_array([b'\x78', b'\x9c']) +
+  raw_def +
+  Bytes::from_array([
+    ((adler >> 24) & 0xffU).to_byte(),
+    ((adler >> 16) & 0xffU).to_byte(),
+    ((adler >> 8) & 0xffU).to_byte(),
+    (adler & 0xffU).to_byte(),
+  ])
+}
+
+///|
+fn make_pseudo_random_ascii(len : Int32, seed : UInt32) -> Bytes {
+  let mut state = seed
+  let arr : Array[Byte] = []
+  for _ in 0..<len {
+    state = state * 1664525U + 1013904223U
+    let v = (state >> 24) % 62U
+    let b = if v < 26U {
+      (65U + v).to_byte()
+    } else if v < 52U {
+      (97U + (v - 26U)).to_byte()
+    } else {
+      (48U + (v - 52U)).to_byte()
+    }
+    arr.push(b)
+  }
+  Bytes::from_array(arr[:])
+}
+
+///|
+test "A09-P0-02 RFC 1950 zlib 16KiB-1MiB trailer offset, checksum rejection, and chained deflate/gzip" {
+  // 17 KiB (17,408 B) HTML compressed to <16 KiB: step 1 prefetches Adler-32 into bit_buf
+  let head17 = @utf8.encode(
+    "<!DOCTYPE html><html><head><title>Zlib 17K Page</title></head><body><main>" +
+    "<p>RFC 1950 zlib trailer offset accounting validates exact post-DEFLATE Adler-32 checksums across sixteen kilobyte output chunks cleanly.</p>" +
+    "</main><!-- ",
+  )
+  let tail17 = @utf8.encode(" --></body></html>")
+  let html17 = head17 +
+    Bytes::make(17408 - head17.length() - tail17.length(), b'a') +
+    tail17
+  assert_eq(html17.length(), 17408)
+  let zlib17 = make_zlib_bytes(html17, level=6)
+  assert_true(zlib17.length() < 16384)
+
+  let rec17 = @codec.build_response(
+    record_id="<urn:uuid:a09-p0-02-zlib-17k>",
+    date="2026-12-08T01:00:00Z",
+    target_uri="https://zlib.example.org/17k",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    zlib17,
+  )
+  let pipe = @corpus.CorpusPipeline::new()
+  match pipe.feed_record(rec17) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Zlib 17K Page"))
+      assert_true(doc.text.contains("RFC 1950 zlib trailer offset accounting"))
+    }
+    _ => fail("expected 17 KiB RFC 1950 zlib HTML record to be kept")
+  }
+
+  // 1-bit flipped Adler-32 trailer on 17 KiB zlib payload must be rejected
+  let bad_arr : Array[Byte] = []
+  for idx in 0..<zlib17.length() {
+    if idx == zlib17.length() - 1 {
+      bad_arr.push((zlib17[idx].to_uint() ^ 1U).to_byte())
+    } else {
+      bad_arr.push(zlib17[idx])
+    }
+  }
+  let rec17_bad = @codec.build_response(
+    record_id="<urn:uuid:a09-p0-02-zlib-17k-bad>",
+    date="2026-12-08T01:00:01Z",
+    target_uri="https://zlib.example.org/17k-bad",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    Bytes::from_array(bad_arr[:]),
+  )
+  assert_true(
+    pipe.feed_record(rec17_bad)
+    is @corpus.DroppedLowQuality("deflate zlib Adler-32 checksum mismatch"),
+  )
+
+  // 64 KiB HTML with high-entropy comment so compressed payload also straddles 16 KiB input chunks
+  let head64 = @utf8.encode(
+    "<!DOCTYPE html><html><head><title>Zlib 64K Straddle</title></head><body><main>" +
+    "<p>Sixty-four kilobyte zlib streams straddling both compressed input and uncompressed output boundaries verify Adler-32 without truncation.</p>" +
+    "</main><!-- ",
+  )
+  let tail64 = @utf8.encode(" --></body></html>")
+  let html64 = head64 +
+    make_pseudo_random_ascii(
+      65536 - head64.length() - tail64.length(),
+      0x2468ace1U,
+    ) +
+    tail64
+  assert_eq(html64.length(), 65536)
+  let zlib64 = make_zlib_bytes(html64, level=6)
+  assert_true(zlib64.length() > 16384)
+  let rec64 = @codec.build_response(
+    record_id="<urn:uuid:a09-p0-02-zlib-64k>",
+    date="2026-12-08T01:00:02Z",
+    target_uri="https://zlib.example.org/64k",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    zlib64,
+  )
+  match pipe.feed_record(rec64) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Zlib 64K Straddle"))
+      assert_true(doc.text.contains("Sixty-four kilobyte zlib streams"))
+    }
+    _ =>
+      fail(
+        "expected 64 KiB chunk-straddling RFC 1950 zlib HTML record to be kept",
+      )
+  }
+
+  // Chained Content-Encoding: deflate, gzip (17 KiB zlib inner + gzip outer)
+  let gz_of_zlib17 = @gzip.compress(zlib17, level=1)
+  let rec_def_gz = @codec.build_response(
+    record_id="<urn:uuid:a09-p0-02-deflate-gzip>",
+    date="2026-12-08T01:00:03Z",
+    target_uri="https://zlib.example.org/deflate-gzip",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate, gzip\r\n\r\n",
+    ) +
+    gz_of_zlib17,
+  )
+  let pipe_chain = @corpus.CorpusPipeline::new()
+  match pipe_chain.feed_record(rec_def_gz) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Zlib 17K Page"))
+      assert_true(doc.text.contains("RFC 1950 zlib trailer offset accounting"))
+    }
+    _ => fail("expected chained deflate, gzip 17 KiB zlib response to be kept")
+  }
+
+  // Chained Content-Encoding: gzip, deflate where intermediate deflate layer (allow_truncate=false) is >16 KiB
+  let gz_incomp = @gzip.compress(html64, level=1)
+  assert_true(gz_incomp.length() > 16384)
+  let zlib_of_gz = make_zlib_bytes(gz_incomp, level=6)
+  let rec_gz_def = @codec.build_response(
+    record_id="<urn:uuid:a09-p0-02-gzip-deflate>",
+    date="2026-12-08T01:00:04Z",
+    target_uri="https://zlib.example.org/gzip-deflate",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip, deflate\r\n\r\n",
+    ) +
+    zlib_of_gz,
+  )
+  match pipe_chain.feed_record(rec_gz_def) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Zlib 64K Straddle"))
+      assert_true(doc.text.contains("Sixty-four kilobyte zlib streams"))
+    }
+    _ =>
+      fail(
+        "expected chained gzip, deflate (>16 KiB intermediate zlib) response to be kept",
+      )
+  }
+}
+
+///|
+test "A09-P1-02 >64KiB quoted attributes, declarations, unclosed quotes, and O(N) balanced-quote EOF" {
+  // 1) 70 KiB quoted attribute without '>' (e.g., inline data URI)
+  let b64_sb = StringBuilder()
+  for _ in 0..<70000 {
+    b64_sb.write_char('A')
+  }
+  let big_a = b64_sb.to_string()
+  let img_html = "<html><body><img src=\"data:image/png;base64," +
+    big_a +
+    "\"><p>Real</p></body></html>"
+  let img_res = @corpus.extract_html_text(@utf8.encode(img_html))
+  assert_eq(img_res.text, "Real")
+  assert_false(img_res.text.contains("AAAA"))
+  assert_false(img_res.text.contains("base64"))
+
+  // 2) 70 KiB single-quoted attribute containing '>'
+  let state_sb = StringBuilder()
+  for _ in 0..<2500 {
+    state_sb.write_string("{\"cmp\":\"a > b\",\"leak\":\"<p>No</p>\"},")
+  }
+  let state_str = state_sb.to_string()
+  assert_true(state_str.length() > 70000)
+  let state_html = "<html><body><div data-state='" +
+    state_str +
+    "'><p>Real</p></div></body></html>"
+  let state_res = @corpus.extract_html_text(@utf8.encode(state_html))
+  assert_eq(state_res.text, "Real")
+  assert_false(state_res.text.contains("leak"))
+
+  // 3) 70 KiB <!DOCTYPE ...> declaration (both without and with '>')
+  let decl_html = "<!DOCTYPE html PUBLIC \"" +
+    big_a +
+    "\"><html><body><p>Real</p></body></html>"
+  let decl_res = @corpus.extract_html_text(@utf8.encode(decl_html))
+  assert_eq(decl_res.text, "Real")
+  assert_false(decl_res.text.contains("AAAA"))
+
+  let decl_gt_html = "<!DOCTYPE html PUBLIC \"a > b " +
+    big_a +
+    "\"><html><body><p>Real</p></body></html>"
+  let decl_gt_res = @corpus.extract_html_text(@utf8.encode(decl_gt_html))
+  assert_eq(decl_gt_res.text, "Real")
+  assert_false(decl_gt_res.text.contains("AAAA"))
+
+  // 4) Truly unclosed double and single quotes still recover at first '>'
+  let unclosed_dq = @corpus.extract_html_text(
+    @utf8.encode("<a title=\"oops><p>Real</p>"),
+  )
+  assert_eq(unclosed_dq.text, "Real")
+  let unclosed_sq = @corpus.extract_html_text(
+    @utf8.encode("<a title='oops><p>Real</p>"),
+  )
+  assert_eq(unclosed_sq.text, "Real")
+
+  // 5) Adversarial balanced-quote EOF in tags and declarations runs in strict O(N) time
+  let adv_tag_sb = StringBuilder()
+  for _ in 0..<5000 {
+    adv_tag_sb.write_string("<a x=\"> y=\"\"")
+  }
+  let adv_tag_res = @corpus.extract_html_text(
+    @utf8.encode(adv_tag_sb.to_string()),
+  )
+  assert_true(adv_tag_res.text_length < 100)
+
+  let adv_decl_sb = StringBuilder()
+  for _ in 0..<5000 {
+    adv_decl_sb.write_string("<!\">\"")
+  }
+  let adv_decl_res = @corpus.extract_html_text(
+    @utf8.encode(adv_decl_sb.to_string()),
+  )
+  assert_true(adv_decl_res.text_length < 100)
+}
+
+///|
+test "A09-P1-03 foreign <svg/>/<math/> self-closing and implicit <head> bare-text exit" {
+  // 1) Self-closing <svg/> and <math/> do not swallow following body content
+  let svg_sc = @corpus.extract_html_text(
+    @utf8.encode("<p>Before</p><svg class=\"icon\"/><p>After</p>"),
+  )
+  assert_eq(svg_sc.text, "Before\nAfter")
+
+  let math_sc = @corpus.extract_html_text(
+    @utf8.encode("<p>Before</p><math/><p>After</p>"),
+  )
+  assert_eq(math_sc.text, "Before\nAfter")
+
+  // Non-self-closing <svg> still skips its subtree, and unquoted trailing slash <svg id=foo/> does not self-close
+  let svg_pair = @corpus.extract_html_text(
+    @utf8.encode(
+      "<p>Before</p><svg><title>Hidden</title><path d=\"M0 0\"/></svg><p>After</p>",
+    ),
+  )
+  assert_eq(svg_pair.title, None)
+  assert_eq(svg_pair.text, "Before\nAfter")
+  assert_false(svg_pair.text.contains("Hidden"))
+
+  let svg_unquoted = @corpus.extract_html_text(
+    @utf8.encode("<svg id=foo/>HiddenInSvg</svg><p>After</p>"),
+  )
+  assert_eq(svg_unquoted.text, "After")
+  assert_false(svg_unquoted.text.contains("HiddenInSvg"))
+
+  // HTML non-void elements remain strictly non-self-closing
+  let html_non_void = @corpus.extract_html_text(
+    @utf8.encode("<script/>x</script><nav/>y</nav><p>Visible</p>"),
+  )
+  assert_eq(html_non_void.text, "Visible")
+
+  // 2) Implicit <head> exit on bare text before tag
+  let head_lead = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title>Lead text<p>Body</p></html>"),
+  )
+  assert_eq(head_lead.title, Some("T"))
+  assert_eq(head_lead.text, "Lead text\nBody")
+
+  // 3) Implicit <head> exit on bare text before </html>
+  let head_plain = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title>Plain text</html>"),
+  )
+  assert_eq(head_plain.title, Some("T"))
+  assert_eq(head_plain.text, "Plain text")
+
+  // 4) Implicit <head> exit on trailing EOF bare text
+  let head_eof = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title>EOF bare text"),
+  )
+  assert_eq(head_eof.title, Some("T"))
+  assert_eq(head_eof.text, "EOF bare text")
+
+  // 5) Implicit <head> exit on bare non-close '<' not starting a tag name
+  let head_bare_lt = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title>< 5 items</html>"),
+  )
+  assert_eq(head_bare_lt.title, Some("T"))
+  assert_eq(head_bare_lt.text, "< 5 items")
+
+  // 6) Implicit <head> exit on trailing bare '<' at EOF
+  let head_eof_lt = @corpus.extract_html_text(
+    @utf8.encode("<html><head><title>T</title><"),
+  )
+  assert_eq(head_eof_lt.title, Some("T"))
+  assert_eq(head_eof_lt.text, "<")
+
+  // 7) ASCII whitespace inside <head> preserves in_head until real content or </head>
+  let head_ws = @corpus.extract_html_text(
+    @utf8.encode(
+      "<html><head>\n  \t <meta charset=\"utf-8\">\r\n  <title>KeptTitle</title>\n</head><body><p>Body</p></body></html>",
+    ),
+  )
+  assert_eq(head_ws.title, Some("KeptTitle"))
+  assert_eq(head_ws.text, "Body")
+}
+
+///|
+test "A09-P1-05 multi-member empty-gzip DoS, stored-block gzip bomb, and chained gzip budget bounds" {
+  let pipe = @corpus.CorpusPipeline::new()
+
+  // 1) 200 concatenated 20-byte empty gzip members rejected (>64 consecutive empty members)
+  let empty_gz = @gzip.compress(b"", level=1)
+  assert_eq(empty_gz.length(), 20)
+  let many_empty_arr : Array[Byte] = []
+  for _ in 0..<200 {
+    for b in empty_gz {
+      many_empty_arr.push(b)
+    }
+  }
+  let rec_many_empty = @codec.build_response(
+    record_id="<urn:uuid:a09-p1-05-many-empty-gz>",
+    date="2026-12-08T01:10:00Z",
+    target_uri="https://dos.example.org/empty-gz",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n",
+    ) +
+    Bytes::from_array(many_empty_arr[:]),
+  )
+  assert_true(
+    pipe.feed_record(rec_many_empty)
+    is @corpus.DroppedLowQuality(
+      "gzip content-encoding contains too many empty members",
+    ),
+  )
+
+  // 2) Interleaved [60 empty members + 1-byte member] x 10 (>256 total empty members) rejected
+  let one_byte_gz = @gzip.compress(b"a", level=1)
+  let interleaved_arr : Array[Byte] = []
+  for _ in 0..<10 {
+    for _ in 0..<60 {
+      for b in empty_gz {
+        interleaved_arr.push(b)
+      }
+    }
+    for b in one_byte_gz {
+      interleaved_arr.push(b)
+    }
+  }
+  let rec_interleaved = @codec.build_response(
+    record_id="<urn:uuid:a09-p1-05-interleaved-empty-gz>",
+    date="2026-12-08T01:10:01Z",
+    target_uri="https://dos.example.org/interleaved-empty-gz",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n",
+    ) +
+    Bytes::from_array(interleaved_arr[:]),
+  )
+  assert_true(
+    pipe.feed_record(rec_interleaved)
+    is @corpus.DroppedLowQuality(
+      "gzip content-encoding contains too many empty members",
+    ),
+  )
+
+  // 3) Empty-stored-block gzip bomb (8000 * 5 zero-output bytes in valid RFC 1952 wrapper)
+  //    sent as Content-Encoding: gzip, gzip with small max_html_scan_bytes=4096 is stopped early
+  let bomb_gz_arr : Array[Byte] = [
+    b'\x1f', b'\x8b', b'\x08', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
+    b'\xff',
+  ]
+  for _ in 0..<8000 {
+    bomb_gz_arr.push(b'\x00')
+    bomb_gz_arr.push(b'\x00')
+    bomb_gz_arr.push(b'\x00')
+    bomb_gz_arr.push(b'\xff')
+    bomb_gz_arr.push(b'\xff')
+  }
+  bomb_gz_arr.push(b'\x01')
+  bomb_gz_arr.push(b'\x00')
+  bomb_gz_arr.push(b'\x00')
+  bomb_gz_arr.push(b'\xff')
+  bomb_gz_arr.push(b'\xff')
+  // CRC-32(0) = 0, ISIZE(0) = 0
+  for _ in 0..<8 {
+    bomb_gz_arr.push(b'\x00')
+  }
+  let rec_gz_bomb = @codec.build_response(
+    record_id="<urn:uuid:a09-p1-05-chained-gz-bomb>",
+    date="2026-12-08T01:10:02Z",
+    target_uri="https://dos.example.org/chained-gz-bomb",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip, gzip\r\n\r\n",
+    ) +
+    Bytes::from_array(bomb_gz_arr[:]),
+  )
+  let base = @corpus.CorpusConfig::default()
+  let pipe_small = @corpus.CorpusPipeline::new(config={
+    ..base,
+    max_html_scan_bytes: 4096,
+  })
+  assert_true(
+    pipe_small.feed_record(rec_gz_bomb)
+    is @corpus.DroppedLowQuality("gzip content-encoding produces no output"),
+  )
+
+  // 4) Chained Content-Encoding: gzip, gzip exact-boundary check (inner == max_scan + 65536 vs +1)
+  let chain_head = @utf8.encode(
+    "<!DOCTYPE html><html><head><title>Exact Chained Gzip</title></head><body><main>" +
+    "<p>Chained gzip layers enforce proportional intermediate limits while validating exact boundary CRC-32 and ISIZE trailers cleanly without false rejections.</p>" +
+    "</main><!-- ",
+  )
+  let chain_tail = @utf8.encode(" --></body></html>")
+  let big_incomp_html = chain_head +
+    make_pseudo_random_ascii(96000, 0x9e3779b9U) +
+    chain_tail
+  let gz_inner = @gzip.compress(big_incomp_html, level=1)
+  assert_true(gz_inner.length() > 67000)
+  let gz_outer = @gzip.compress(gz_inner, level=1)
+  let rec_exact = @codec.build_response(
+    record_id="<urn:uuid:a09-p1-05-chained-exact>",
+    date="2026-12-08T01:10:03Z",
+    target_uri="https://dos.example.org/chained-exact",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip, gzip\r\n\r\n",
+    ) +
+    gz_outer,
+  )
+
+  // Exact limit: inter_limit = max_scan + 65536 == gz_inner.length() -> Kept
+  let exact_scan = gz_inner.length() - 65536
+  let pipe_exact = @corpus.CorpusPipeline::new(config={
+    ..base,
+    max_html_scan_bytes: exact_scan,
+  })
+  match pipe_exact.feed_record(rec_exact) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Exact Chained Gzip"))
+      assert_true(doc.text.contains("Chained gzip layers enforce proportional"))
+    }
+    _ => fail("expected exact-limit chained gzip, gzip record to be kept")
+  }
+
+  // Over limit by 1 byte: inter_limit = gz_inner.length() - 1 -> DroppedLowQuality
+  let pipe_over = @corpus.CorpusPipeline::new(config={
+    ..base,
+    max_html_scan_bytes: exact_scan - 1,
+  })
+  assert_true(
+    pipe_over.feed_record(rec_exact)
+    is @corpus.DroppedLowQuality(
+      "gzip content-encoding exceeds maximum output size",
+    ),
+  )
+}

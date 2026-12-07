@@ -1476,6 +1476,202 @@ test "negative circular revisits, non-payload targets, and conflicting digests f
   let res_dup = @validate.resolve_revisits([orig_resp, dup_rev])
   assert_eq(res_dup.length(), 1)
   assert_eq(res_dup[0].match_kind, @validate.Unresolved)
+
+  // 5. Target payload-bearing records omitting optional WARC-Payload-Digest (A08-03)
+  let orig_nodig_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:orig-nodig-resp>"),
+      ("WARC-Date", "2026-12-07T12:23:00Z"),
+      ("WARC-Target-URI", "https://example.org/nodig"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", orig_resp_raw.length().to_string()),
+    ],
+    orig_resp_raw,
+  )
+  let rev_nodig_bad = @codec.build_revisit(
+    record_id="<urn:uuid:rev-nodig-bad>",
+    date="2026-12-07T12:23:01Z",
+    target_uri="https://example.org/nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"FakeBody"),
+    refers_to="<urn:uuid:orig-nodig-resp>",
+  )
+  let rev_nodig_malformed = @codec.build_revisit(
+    record_id="<urn:uuid:rev-nodig-malformed>",
+    date="2026-12-07T12:23:02Z",
+    target_uri="https://example.org/nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest="sha256:!!!",
+    refers_to="<urn:uuid:orig-nodig-resp>",
+  )
+  let rev_nodig_mid = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-nodig-mid>"),
+      ("WARC-Date", "2026-12-07T12:23:03Z"),
+      ("WARC-Target-URI", "https://example.org/nodig"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("WARC-Refers-To", "<urn:uuid:orig-nodig-resp>"),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rev_nodig_good = @codec.build_revisit(
+    record_id="<urn:uuid:rev-nodig-good>",
+    date="2026-12-07T12:23:04Z",
+    target_uri="https://example.org/nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"RealBody"),
+    refers_to="<urn:uuid:orig-nodig-resp>",
+  )
+  let rev_nodig_chain_good = @codec.build_revisit(
+    record_id="<urn:uuid:rev-nodig-chain-good>",
+    date="2026-12-07T12:23:05Z",
+    target_uri="https://example.org/nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"RealBody"),
+    refers_to="<urn:uuid:rev-nodig-mid>",
+  )
+  let rev_nodig_chain_bad = @codec.build_revisit(
+    record_id="<urn:uuid:rev-nodig-chain-bad>",
+    date="2026-12-07T12:23:06Z",
+    target_uri="https://example.org/nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"FakeBody"),
+    refers_to="<urn:uuid:rev-nodig-mid>",
+  )
+
+  // (5a) Conflicting digest -> PAYLOAD_DIGEST_MISMATCH + Unresolved (direct and chained)
+  let rep_nodig_bad = @validate.validate_archive([
+    orig_nodig_resp, rev_nodig_mid, rev_nodig_bad, rev_nodig_chain_bad,
+  ])
+  assert_false(rep_nodig_bad.is_valid())
+  assert_eq(neg_count_code(rep_nodig_bad, "PAYLOAD_DIGEST_MISMATCH"), 2)
+  let res_nodig_bad = @validate.resolve_revisits([
+    orig_nodig_resp, rev_nodig_mid, rev_nodig_bad, rev_nodig_chain_bad,
+  ])
+  assert_eq(res_nodig_bad.length(), 3)
+  assert_eq(res_nodig_bad[0].match_kind, @validate.ByRecordId)
+  assert_eq(res_nodig_bad[1].match_kind, @validate.Unresolved)
+  assert_eq(res_nodig_bad[2].match_kind, @validate.Unresolved)
+
+  // (5b) Malformed digest -> INVALID_PAYLOAD_DIGEST only (no duplicate PAYLOAD_DIGEST_MISMATCH) + Unresolved
+  let rep_nodig_mal = @validate.validate_archive([
+    orig_nodig_resp, rev_nodig_malformed,
+  ])
+  assert_false(rep_nodig_mal.is_valid())
+  assert_eq(neg_count_code(rep_nodig_mal, "INVALID_PAYLOAD_DIGEST"), 1)
+  assert_eq(neg_count_code(rep_nodig_mal, "PAYLOAD_DIGEST_MISMATCH"), 0)
+  let res_nodig_mal = @validate.resolve_revisits([
+    orig_nodig_resp, rev_nodig_malformed,
+  ])
+  assert_eq(res_nodig_mal.length(), 1)
+  assert_eq(res_nodig_mal[0].match_kind, @validate.Unresolved)
+
+  // (5c) Matching digest (direct + chained via intermediate revisit) -> valid + ByRecordId
+  let rep_nodig_good = @validate.validate_archive([
+    orig_nodig_resp, rev_nodig_mid, rev_nodig_good, rev_nodig_chain_good,
+  ])
+  assert_true(rep_nodig_good.is_valid())
+  assert_eq(rep_nodig_good.error_count, 0)
+  let res_nodig_good = @validate.resolve_revisits([
+    orig_nodig_resp, rev_nodig_mid, rev_nodig_good, rev_nodig_chain_good,
+  ])
+  assert_eq(res_nodig_good.length(), 3)
+  assert_eq(res_nodig_good[1].match_kind, @validate.ByRecordId)
+  assert_eq(
+    res_nodig_good[1].target_record_id,
+    Some("<urn:uuid:orig-nodig-resp>"),
+  )
+  assert_eq(res_nodig_good[2].match_kind, @validate.ByRecordId)
+  assert_eq(
+    res_nodig_good[2].target_record_id,
+    Some("<urn:uuid:orig-nodig-resp>"),
+  )
+
+  // (5d) Resource target omitting WARC-Payload-Digest checks raw payload directly
+  let res_body = b"ResourceBody"
+  let orig_nodig_res = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:orig-nodig-res>"),
+      ("WARC-Date", "2026-12-07T12:23:10Z"),
+      ("WARC-Target-URI", "https://example.org/nodig.bin"),
+      ("Content-Type", "application/octet-stream"),
+      ("Content-Length", res_body.length().to_string()),
+    ],
+    res_body,
+  )
+  let rev_res_bad = @codec.build_revisit(
+    record_id="<urn:uuid:rev-res-bad>",
+    date="2026-12-07T12:23:11Z",
+    target_uri="https://example.org/nodig.bin",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"FakeBody"),
+    refers_to="<urn:uuid:orig-nodig-res>",
+  )
+  let rev_res_good = @codec.build_revisit(
+    record_id="<urn:uuid:rev-res-good>",
+    date="2026-12-07T12:23:12Z",
+    target_uri="https://example.org/nodig.bin",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(res_body),
+    refers_to="<urn:uuid:orig-nodig-res>",
+  )
+  let rep_res_mix = @validate.validate_archive([
+    orig_nodig_res, rev_res_bad, rev_res_good,
+  ])
+  assert_eq(neg_count_code(rep_res_mix, "PAYLOAD_DIGEST_MISMATCH"), 1)
+  let res_res_mix = @validate.resolve_revisits([
+    orig_nodig_res, rev_res_bad, rev_res_good,
+  ])
+  assert_eq(res_res_mix.length(), 2)
+  assert_eq(res_res_mix[0].match_kind, @validate.Unresolved)
+  assert_eq(res_res_mix[1].match_kind, @validate.ByRecordId)
+  assert_eq(res_res_mix[1].target_record_id, Some("<urn:uuid:orig-nodig-res>"))
+
+  // (5e) Truncated target omitting WARC-Payload-Digest must not false-positive
+  let orig_trunc_nodig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:orig-trunc-nodig>"),
+      ("WARC-Date", "2026-12-07T12:23:20Z"),
+      ("WARC-Target-URI", "https://example.org/trunc-nodig"),
+      ("WARC-Truncated", "length"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", orig_resp_raw.length().to_string()),
+    ],
+    orig_resp_raw,
+  )
+  let rev_trunc_target = @codec.build_revisit(
+    record_id="<urn:uuid:rev-trunc-target>",
+    date="2026-12-07T12:23:21Z",
+    target_uri="https://example.org/trunc-nodig",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=@digest.format_warc_digest_sha256(b"FullUntruncatedBody"),
+    refers_to="<urn:uuid:orig-trunc-nodig>",
+  )
+  let rep_trunc_nodig = @validate.validate_archive([
+    orig_trunc_nodig, rev_trunc_target,
+  ])
+  assert_eq(neg_count_code(rep_trunc_nodig, "PAYLOAD_DIGEST_MISMATCH"), 0)
+  assert_eq(rep_trunc_nodig.error_count, 0)
+  let res_trunc_nodig = @validate.resolve_revisits([
+    orig_trunc_nodig, rev_trunc_target,
+  ])
+  assert_eq(res_trunc_nodig.length(), 1)
+  assert_eq(res_trunc_nodig[0].match_kind, @validate.ByRecordId)
+  assert_eq(
+    res_trunc_nodig[0].target_record_id,
+    Some("<urn:uuid:orig-trunc-nodig>"),
+  )
 }
 
 ///|

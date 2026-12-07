@@ -529,7 +529,7 @@ fn sanitize_header_name(name : StringView) -> String {
   let sb = StringBuilder()
   for ch in name {
     let c = ch.to_int()
-    if c > 32 && c != 127 && ch != ':' {
+    if is_warc_token_char(c) {
       sb.write_char(ch)
     }
   }
@@ -551,7 +551,8 @@ fn sanitize_header_value(value : String) -> String {
 
 ///|
 /// Serializes the WARC header block including its terminating blank line (`\r\n\r\n`).
-/// Sanitizes `\r` / `\n` inside field names and values so callers cannot inject raw frame breaks.
+/// Strips non-ISO-28500 token characters from field names and sanitizes `\r` / `\n` / NUL
+/// inside field values so callers cannot inject raw frame breaks or invalid field tokens.
 pub fn WarcHeader::serialize(self : WarcHeader) -> Bytes {
   let sb = StringBuilder()
   sb.write_string(self.version.to_wire_string())

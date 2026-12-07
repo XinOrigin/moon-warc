@@ -241,52 +241,99 @@ fn adler32(data : BytesView) -> UInt32 {
 fn decompress_gzip_prefix(
   src : BytesView,
   max_scan : Int32,
+  allow_truncate~ : Bool = true,
 ) -> Result[Bytes, String] {
   let total_in = src.length()
   if total_in == 0 {
     return Ok(b"")
   }
-  let scaled_comp = max_scan.to_int64() * 4L
+  let limit = if max_scan > 0 { max_scan } else { 1048576 }
+  let scaled_comp = limit.to_int64() * 4L
   let max_comp64 = if scaled_comp < 65536L { 65536L } else { scaled_comp }
   let stream = @gzip.GzipMemberStream::new(
     max_member_output_bytes=-1L,
     max_compressed_bytes=max_comp64,
   )
-  let chunk_size = if max_scan < 16384 { max_scan } else { 16384 }
+  let chunk_size = if limit < 16384 { limit } else { 16384 }
   let dst = FixedArray::make(chunk_size, b'\x00')
   let out : Array[Byte] = []
   let mut in_pos = 0
+  let mut zero_prod_bytes = 0L
+  let mut member_produced = 0
+  let mut consecutive_empty_members = 0
+  let mut total_empty_members = 0
   let mut truncated_prefix = false
   while in_pos < total_in || !stream.is_idle() {
-    let rem = max_scan - out.length()
-    if rem <= 0 {
+    let rem = limit - out.length()
+    if rem <= 0 && allow_truncate {
       truncated_prefix = true
       break
     }
-    let want = if rem < chunk_size { rem } else { chunk_size }
-    let step = stream.step(src[in_pos:total_in], dst, 0, want)
+    let want = if rem <= 0 {
+      1
+    } else if rem < chunk_size {
+      rem
+    } else {
+      chunk_size
+    }
+    let in_end = if total_in - in_pos > 16384 {
+      in_pos + 16384
+    } else {
+      total_in
+    }
+    let step = stream.step(src[in_pos:in_end], dst, 0, want)
     in_pos = in_pos + step.consumed
+    if in_pos.to_int64() > max_comp64 {
+      return Err("gzip content-encoding exceeds maximum compressed size")
+    }
     if step.produced > 0 {
+      if !allow_truncate && step.produced > rem {
+        return Err("gzip content-encoding exceeds maximum output size")
+      }
       let take = if step.produced < rem { step.produced } else { rem }
-      out.append(dst[0:take])
+      if take > 0 {
+        out.append(dst[0:take])
+      }
+      member_produced = member_produced + step.produced
+      zero_prod_bytes = 0L
+    } else {
+      zero_prod_bytes = zero_prod_bytes + step.consumed.to_int64()
+      if zero_prod_bytes > 32768L {
+        return Err("gzip content-encoding produces no output")
+      }
     }
     match step.status {
       Failed(_) => return Err("failed to decompress gzip content-encoding")
-      MemberEnd(_, _, _) =>
-        if out.length() >= max_scan {
+      MemberEnd(_, _, _) => {
+        if member_produced == 0 {
+          consecutive_empty_members = consecutive_empty_members + 1
+          total_empty_members = total_empty_members + 1
+          if consecutive_empty_members > 64 || total_empty_members > 256 {
+            return Err("gzip content-encoding contains too many empty members")
+          }
+        } else {
+          consecutive_empty_members = 0
+        }
+        member_produced = 0
+        if allow_truncate && out.length() >= limit {
           if in_pos < total_in {
             truncated_prefix = true
           }
           break
         }
+      }
       OutputFull =>
-        if out.length() >= max_scan {
-          truncated_prefix = true
-          break
+        if out.length() >= limit {
+          if allow_truncate {
+            truncated_prefix = true
+            break
+          } else if rem <= 0 {
+            return Err("gzip content-encoding exceeds maximum output size")
+          }
         }
       NeedMoreInput =>
         if in_pos >= total_in {
-          if out.length() >= max_scan {
+          if allow_truncate && out.length() >= limit {
             truncated_prefix = true
             break
           }
@@ -389,14 +436,24 @@ fn inflate_raw_prefix(
         }
     }
   }
+  let end_pos = if reached_end {
+    let adjusted = in_pos - stream.trailing_bytes_count()
+    if adjusted < start {
+      start
+    } else {
+      adjusted
+    }
+  } else {
+    in_pos
+  }
   let raw = Bytes::from_array(out[:])
   if truncated_prefix {
     let cut = align_utf8_cut(raw[:], raw.length())
     if cut < raw.length() {
-      return Ok((raw[0:cut].to_owned(), in_pos, true))
+      return Ok((raw[0:cut].to_owned(), end_pos, true))
     }
   }
-  Ok((raw, in_pos, truncated_prefix))
+  Ok((raw, end_pos, truncated_prefix))
 }
 
 ///|
@@ -507,26 +564,22 @@ fn decode_http_content_encoding(
       Err(msg) => Err(DecodeFailed(msg))
     }
   }
-  let inter_limit = if max_scan < 1048576 { 1048576 } else { max_scan }
+  let inter_limit = if max_scan > 2147483647 - 65536 {
+    2147483647
+  } else {
+    max_scan + 65536
+  }
   let mut cur = entity
   let mut idx = encodings.length() - 1
   while idx >= 0 {
     let enc = encodings[idx]
     let is_outermost = idx == 0
     let out = if enc == "gzip" || enc == "x-gzip" {
-      if is_outermost {
-        match decompress_gzip_prefix(cur[:], max_scan) {
-          Ok(b) => b
-          Err(msg) => return Err(DecodeFailed(msg))
-        }
-      } else {
-        match @gzip.decompress(cur, max_output_bytes=inter_limit) {
-          Ok(b) => b
-          Err(_) =>
-            return Err(
-              DecodeFailed("failed to decompress gzip content-encoding"),
-            )
-        }
+      let layer_limit = if is_outermost { max_scan } else { inter_limit }
+      match
+        decompress_gzip_prefix(cur[:], layer_limit, allow_truncate=is_outermost) {
+        Ok(b) => b
+        Err(msg) => return Err(DecodeFailed(msg))
       }
     } else {
       let layer_limit = if is_outermost { max_scan } else { inter_limit }

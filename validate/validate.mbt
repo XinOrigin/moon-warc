@@ -876,6 +876,20 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                               "revisit WARC-Payload-Digest conflicts with referenced record \{cur_ref}",
                             )
                           }
+                        (Some(rev_pd), None) =>
+                          if verify_revisit_digest_without_target_header(
+                              rev_pd, target_rec,
+                            ) ==
+                            Some(false) {
+                            push_diag(
+                              diags,
+                              Error,
+                              "PAYLOAD_DIGEST_MISMATCH",
+                              idx,
+                              off,
+                              "revisit WARC-Payload-Digest conflicts with referenced record \{cur_ref}",
+                            )
+                          }
                         _ => ()
                       }
                     }

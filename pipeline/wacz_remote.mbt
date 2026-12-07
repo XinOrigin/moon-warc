@@ -131,7 +131,10 @@ pub struct WaczRemoteSession {
   priv mut remaining_manifests : Int32
   priv mut planned_manifest_compressed_bytes : Int64
   priv mut planned_manifest_uncompressed_bytes : Int64
+  priv mut planned_manifest_wire_bytes : Int64
   priv mut fetched_manifest_bytes : Int64
+  priv mut fetched_manifest_wire_bytes : Int64
+  priv mut planned_manifest_request_count : Int32
   priv fetched_files : Map[String, Bytes]
   priv verified_entry_data_offsets : Map[String, Int64]
   priv verified_archive_data_offsets : Map[String, Int64]
@@ -271,13 +274,13 @@ fn remote_verify_warc_payload_digest(
   data : BytesView,
   is_truncated : Bool,
   archive_path : String,
-) -> Result[Bool, PipelineError] {
+) -> Result[Unit, PipelineError] {
   match hdr.payload_digest() {
-    None => Ok(false)
+    None => Ok(())
     Some(pd) =>
       if is_truncated {
         match remote_validate_warc_digest_header(pd) {
-          Ok(_) => Ok(false)
+          Ok(_) => Ok(())
           Err(@digest.InvalidAlgorithm(msg)) =>
             Err(
               WaczError(
@@ -293,7 +296,7 @@ fn remote_verify_warc_payload_digest(
         }
       } else {
         match @digest.verify_warc_digest(pd, data) {
-          Ok(true) => Ok(true)
+          Ok(true) => Ok(())
           Ok(false) =>
             Err(
               WaczError(
@@ -310,6 +313,48 @@ fn remote_verify_warc_payload_digest(
             Err(
               WaczError(
                 "remote replay cryptographic digest mismatch: invalid WARC-Payload-Digest (\{Debug::to_repr(e).to_string()})",
+              ),
+            )
+        }
+      }
+  }
+}
+
+///|
+fn remote_verify_cdxj_mime(
+  expected_opt : String?,
+  actual_opt : String?,
+  archive_path : String,
+  allow_revisit_marker~ : Bool = false,
+) -> Result[Unit, PipelineError] {
+  let expected_norm = match expected_opt {
+    Some(raw) => strip_mime_params(raw)
+    None => None
+  }
+  match expected_norm {
+    None => Ok(())
+    Some(exp_m) =>
+      if exp_m == "-" ||
+        exp_m == "unk" ||
+        (allow_revisit_marker && exp_m == "warc/revisit") {
+        Ok(())
+      } else {
+        let actual_norm = match actual_opt {
+          Some(raw) => strip_mime_params(raw)
+          None => None
+        }
+        match actual_norm {
+          Some(act_m) if act_m == exp_m => Ok(())
+          Some(act_m) =>
+            Err(
+              WaczError(
+                "remote replay MIME mismatch: expected \{exp_m}, got \{act_m} for \{archive_path}",
+              ),
+            )
+          None =>
+            Err(
+              WaczError(
+                "remote replay MIME mismatch: expected \{exp_m}, got <missing> for \{archive_path}",
               ),
             )
         }
@@ -423,7 +468,10 @@ pub fn WaczRemoteSession::new(
     remaining_manifests: 0,
     planned_manifest_compressed_bytes: 0L,
     planned_manifest_uncompressed_bytes: 0L,
+    planned_manifest_wire_bytes: 0L,
     fetched_manifest_bytes: 0L,
+    fetched_manifest_wire_bytes: 0L,
+    planned_manifest_request_count: 0,
     fetched_files: Map([]),
     verified_entry_data_offsets: Map([]),
     verified_archive_data_offsets: Map([]),
@@ -504,13 +552,33 @@ fn WaczRemoteSession::add_manifest_request(
   req : RemoteRangeRequest,
 ) -> Result[Unit, PipelineError] {
   if !self.pending_manifest_tags.contains(req.tag) {
-    if self.pending_manifest_reqs.length() >= self.limits.max_manifest_requests {
+    if self.planned_manifest_request_count >= self.limits.max_manifest_requests {
       return self.fail_session(
         WaczError(
           "remote WACZ manifest/LFH request count exceeds max_manifest_requests limit (\{self.limits.max_manifest_requests.to_string()})",
         ),
       )
     }
+    let wire_len = req.range.length()
+    if wire_len > self.limits.max_manifest_bytes {
+      return self.fail_session(
+        WaczError(
+          "remote WACZ manifest/LFH range fetch for \{req.tag} (\{wire_len.to_string()} bytes) exceeds max_manifest_bytes limit (\{self.limits.max_manifest_bytes.to_string()})",
+        ),
+      )
+    }
+    let max_total_manifest = self.max_total_manifest_bytes()
+    if wire_len > max_total_manifest - self.planned_manifest_wire_bytes {
+      return self.fail_session(
+        WaczError(
+          "cumulative remote WACZ manifest/LFH wire bytes exceed total_manifest_bytes limit (\{max_total_manifest.to_string()})",
+        ),
+      )
+    }
+    self.planned_manifest_wire_bytes = self.planned_manifest_wire_bytes +
+      wire_len
+    self.planned_manifest_request_count = self.planned_manifest_request_count +
+      1
     self.pending_manifest_reqs.push(req)
     self.pending_manifest_tags[req.tag] = req
   }
@@ -571,8 +639,37 @@ fn WaczRemoteSession::queue_manifest_file_fetch(
       ),
     )
   }
+  let hdr_est = 30L +
+    @utf8.encode(meta.name).length().to_int64() +
+    meta.extra_field_length.to_int64()
+  let per_req_rem = if hdr_est > self.limits.max_manifest_bytes ||
+    meta.compressed_size > self.limits.max_manifest_bytes - hdr_est {
+    0L
+  } else {
+    self.limits.max_manifest_bytes - hdr_est - meta.compressed_size
+  }
+  let cum_budget = max_total_manifest - self.planned_manifest_wire_bytes
+  let cum_rem = if hdr_est > cum_budget ||
+    meta.compressed_size > cum_budget - hdr_est {
+    0L
+  } else {
+    cum_budget - hdr_est - meta.compressed_size
+  }
+  let min_rem = if per_req_rem < cum_rem { per_req_rem } else { cum_rem }
+  let lfh_extra_slack = if min_rem >= 256L {
+    256L
+  } else if min_rem > 0L {
+    min_rem
+  } else {
+    0L
+  }
   let range = match
-    @zip.plan_entry_fetch(meta, self.total_size, cd_offset=plan.cd_offset) {
+    @zip.plan_entry_fetch(
+      meta,
+      self.total_size,
+      lfh_extra_slack~,
+      cd_offset=plan.cd_offset,
+    ) {
     Ok(r) => r
     Err(e) =>
       return self.fail_session(
@@ -631,7 +728,10 @@ fn WaczRemoteSession::on_central_directory_ready(
   self.manifest_retry_round_counted = false
   self.planned_manifest_compressed_bytes = 0L
   self.planned_manifest_uncompressed_bytes = 0L
+  self.planned_manifest_wire_bytes = 0L
   self.fetched_manifest_bytes = 0L
+  self.fetched_manifest_wire_bytes = 0L
+  self.planned_manifest_request_count = 0
   for pair in required_files {
     let path = pair.0
     let purpose = pair.1
@@ -1214,6 +1314,7 @@ fn WaczRemoteSession::verify_and_build_index(
   }
   self.fetched_files.clear()
   self.fetched_manifest_bytes = 0L
+  self.fetched_manifest_wire_bytes = 0L
   self.ready_index = Some(remote_index)
   self.phase = Ready
   Ok(())
@@ -1353,6 +1454,17 @@ pub fn WaczRemoteSession::supply_range(
       }
       self.fetched_bytes = self.fetched_bytes + data.length().to_int64()
       self.request_count = self.request_count + 1
+      let max_total_manifest_wire = self.max_total_manifest_bytes()
+      if data.length().to_int64() >
+        max_total_manifest_wire - self.fetched_manifest_wire_bytes {
+        return self.fail_session(
+          WaczError(
+            "cumulative fetched remote WACZ manifest/LFH wire bytes exceed total_manifest_bytes limit (\{max_total_manifest_wire.to_string()})",
+          ),
+        )
+      }
+      self.fetched_manifest_wire_bytes = self.fetched_manifest_wire_bytes +
+        data.length().to_int64()
       let cd_offset = match self.dir_plan {
         Some(p) => p.cd_offset
         None => -1L
@@ -1456,6 +1568,14 @@ pub fn WaczRemoteSession::supply_range(
                           ),
                         )
                     }
+                    if self.planned_manifest_request_count >=
+                      self.limits.max_manifest_requests {
+                      return self.fail_session(
+                        WaczError(
+                          "remote WACZ manifest/LFH request count with retry for \{path} exceeds max_manifest_requests limit (\{self.limits.max_manifest_requests.to_string()})",
+                        ),
+                      )
+                    }
                     if retry_range.length() > self.limits.max_manifest_bytes {
                       return self.fail_session(
                         WaczError(
@@ -1463,6 +1583,18 @@ pub fn WaczRemoteSession::supply_range(
                         ),
                       )
                     }
+                    if retry_range.length() >
+                      max_total_manifest - self.planned_manifest_wire_bytes {
+                      return self.fail_session(
+                        WaczError(
+                          "cumulative remote WACZ manifest/LFH wire bytes with retry for \{path} exceed total_manifest_bytes limit (\{max_total_manifest.to_string()})",
+                        ),
+                      )
+                    }
+                    self.planned_manifest_wire_bytes = self.planned_manifest_wire_bytes +
+                      retry_range.length()
+                    self.planned_manifest_request_count = self.planned_manifest_request_count +
+                      1
                     let retry_req : RemoteRangeRequest = {
                       tag,
                       range: retry_range,
@@ -1546,6 +1678,14 @@ pub fn WaczRemoteSession::supply_range(
                         ),
                       )
                   }
+                  if self.planned_manifest_request_count >=
+                    self.limits.max_manifest_requests {
+                    return self.fail_session(
+                      WaczError(
+                        "remote WACZ manifest/LFH request count with retry for \{path} exceeds max_manifest_requests limit (\{self.limits.max_manifest_requests.to_string()})",
+                      ),
+                    )
+                  }
                   if retry_range.length() > self.limits.max_manifest_bytes {
                     return self.fail_session(
                       WaczError(
@@ -1553,6 +1693,19 @@ pub fn WaczRemoteSession::supply_range(
                       ),
                     )
                   }
+                  let max_total_manifest = self.max_total_manifest_bytes()
+                  if retry_range.length() >
+                    max_total_manifest - self.planned_manifest_wire_bytes {
+                    return self.fail_session(
+                      WaczError(
+                        "cumulative remote WACZ manifest/LFH wire bytes with retry for \{path} exceed total_manifest_bytes limit (\{max_total_manifest.to_string()})",
+                      ),
+                    )
+                  }
+                  self.planned_manifest_wire_bytes = self.planned_manifest_wire_bytes +
+                    retry_range.length()
+                  self.planned_manifest_request_count = self.planned_manifest_request_count +
+                    1
                   let retry_req : RemoteRangeRequest = {
                     tag,
                     range: retry_range,
@@ -2074,8 +2227,22 @@ pub fn WaczRemoteSession::supply_replay_range(
       ),
     )
   }
-  let warc_mime = match record.header.content_type() {
+  let cdxj_dig = match pending.cdxj_entry.digest {
+    Some(d) if !d.trim().is_empty() => d
+    _ =>
+      return Err(
+        WaczError(
+          "remote replay cryptographic digest missing: CDXJ entry lacks authenticated digest anchor for \{pending.archive_path}",
+        ),
+      )
+  }
+  let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
+  let record_warc_mime = match record.header.content_type() {
     Some(ct) => strip_mime_params(ct)
+    None => None
+  }
+  let warc_mime = match record_warc_mime {
+    Some(m) => Some(m)
     None => pending.cdxj_entry.mime
   }
 
@@ -2097,6 +2264,28 @@ pub fn WaczRemoteSession::supply_replay_range(
               "failed parsing HTTP response in remote replay: \{Debug::to_repr(e).to_string()}",
             ),
           )
+      }
+      match pending.cdxj_entry.status {
+        Some(exp_status) if resp.status_code != exp_status =>
+          return Err(
+            WaczError(
+              "remote replay HTTP status mismatch: expected \{exp_status.to_string()}, got \{resp.status_code.to_string()} for \{pending.archive_path}",
+            ),
+          )
+        _ => ()
+      }
+      let actual_http_mime = match resp.content_type_mime() {
+        Some(m) => Some(m)
+        None => record_warc_mime
+      }
+      match
+        remote_verify_cdxj_mime(
+          pending.cdxj_entry.mime,
+          actual_http_mime,
+          pending.archive_path,
+        ) {
+        Ok(_) => ()
+        Err(e) => return Err(e)
       }
       http_status = Some(resp.status_code)
       mime = match resp.content_type_mime() {
@@ -2121,63 +2310,43 @@ pub fn WaczRemoteSession::supply_replay_range(
             )
         }
       }
-      let payload_digest_verified = match
+      match
         remote_verify_warc_payload_digest(
           record.header,
           entity[:],
           is_truncated,
           pending.archive_path,
         ) {
-        Ok(v) => v
+        Ok(_) => ()
         Err(e) => return Err(e)
       }
-      match pending.cdxj_entry.digest {
-        Some(cdxj_dig) => {
-          let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
-          let header_match_ok = match record.header.payload_digest() {
-            Some(pd) if remote_digests_equal(pd, norm_cdxj) => true
-            _ =>
-              match record.header.block_digest() {
-                Some(bd) => remote_digests_equal(bd, norm_cdxj)
-                None => false
-              }
-          }
-          let digest_ok = if is_truncated {
-            block_digest_verified &&
-            (
-              header_match_ok ||
-              @digest.verify_warc_digest(norm_cdxj, entity[:]) == Ok(true)
-            )
-          } else {
-            match @digest.verify_warc_digest(norm_cdxj, entity[:]) {
-              Ok(true) => true
-              _ =>
-                match
-                  (record.header.payload_digest(), record.header.block_digest()) {
-                  (None, Some(bd)) =>
-                    remote_digests_equal(bd, norm_cdxj) &&
-                    @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
-                    Ok(true)
-                  _ => false
-                }
+      let digest_ok = if is_truncated {
+        block_digest_verified &&
+        (
+          @digest.verify_warc_digest(norm_cdxj, entity[:]) == Ok(true) ||
+          @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
+        )
+      } else {
+        match @digest.verify_warc_digest(norm_cdxj, entity[:]) {
+          Ok(true) => true
+          _ =>
+            match
+              (record.header.payload_digest(), record.header.block_digest()) {
+              (None, Some(bd)) =>
+                block_digest_verified &&
+                remote_digests_equal(bd, norm_cdxj) &&
+                @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
+                Ok(true)
+              _ => false
             }
-          }
-          if !digest_ok {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
-              ),
-            )
-          }
         }
-        None =>
-          if !block_digest_verified && !payload_digest_verified {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest missing: neither CDXJ digest nor WARC block/payload digest present for \{pending.archive_path}",
-              ),
-            )
-          }
+      }
+      if !digest_ok {
+        return Err(
+          WaczError(
+            "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
+          ),
+        )
       }
       if !entity.is_empty() &&
         remote_has_gzip_content_encoding(resp.headers) &&
@@ -2200,53 +2369,42 @@ pub fn WaczRemoteSession::supply_replay_range(
       }
     }
     @header.Response | @header.Resource | @header.Conversion => {
-      let payload_digest_verified = match
+      if actual_warc_type == @header.Response {
+        match pending.cdxj_entry.status {
+          Some(exp_status) =>
+            return Err(
+              WaczError(
+                "remote replay HTTP status mismatch: expected \{exp_status.to_string()}, got non-HTTP response for \{pending.archive_path}",
+              ),
+            )
+          None => ()
+        }
+      }
+      match
+        remote_verify_cdxj_mime(
+          pending.cdxj_entry.mime,
+          record_warc_mime,
+          pending.archive_path,
+        ) {
+        Ok(_) => ()
+        Err(e) => return Err(e)
+      }
+      match
         remote_verify_warc_payload_digest(
           record.header,
           record.payload[:],
           is_truncated,
           pending.archive_path,
         ) {
-        Ok(v) => v
+        Ok(_) => ()
         Err(e) => return Err(e)
       }
-      match pending.cdxj_entry.digest {
-        Some(cdxj_dig) => {
-          let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
-          let header_match_ok = match record.header.payload_digest() {
-            Some(pd) if remote_digests_equal(pd, norm_cdxj) => true
-            _ =>
-              match record.header.block_digest() {
-                Some(bd) => remote_digests_equal(bd, norm_cdxj)
-                None => false
-              }
-          }
-          let ok = if is_truncated {
-            block_digest_verified &&
-            (
-              header_match_ok ||
-              @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
-              Ok(true)
-            )
-          } else {
-            @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
-          }
-          if !ok {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
-              ),
-            )
-          }
-        }
-        None =>
-          if !block_digest_verified && !payload_digest_verified {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest missing: neither CDXJ digest nor WARC block/payload digest present for \{pending.archive_path}",
-              ),
-            )
-          }
+      if @digest.verify_warc_digest(norm_cdxj, record.payload[:]) != Ok(true) {
+        return Err(
+          WaczError(
+            "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
+          ),
+        )
       }
     }
     @header.Revisit => {
@@ -2269,36 +2427,64 @@ pub fn WaczRemoteSession::supply_replay_range(
           }
         None => ()
       }
-      match pending.cdxj_entry.digest {
-        Some(cdxj_dig) => {
-          let revisit_ok = match record.header.payload_digest() {
-            Some(pd) if remote_digests_equal(pd, cdxj_dig) => true
-            _ =>
-              match record.header.block_digest() {
-                Some(bd) =>
-                  block_digest_verified && remote_digests_equal(bd, cdxj_dig)
-                None => false
-              }
+      match record.header.get("WARC-Profile") {
+        Some(p) if !p.trim().is_empty() => ()
+        _ =>
+          return Err(
+            WaczError(
+              "remote replay revisit record missing required WARC-Profile header for \{pending.archive_path}",
+            ),
+          )
+      }
+      if is_truncated &&
+        @digest.verify_warc_digest(norm_cdxj, record.payload[:]) != Ok(true) {
+        return Err(
+          WaczError(
+            "remote replay cryptographic digest mismatch: truncated revisit record does not match CDXJ digest for \{pending.archive_path}",
+          ),
+        )
+      }
+      let revisit_ok = match record.header.payload_digest() {
+        Some(pd) if remote_digests_equal(pd, cdxj_dig) => true
+        _ =>
+          match record.header.block_digest() {
+            Some(bd) =>
+              block_digest_verified && remote_digests_equal(bd, cdxj_dig)
+            None => false
           }
-          if !revisit_ok {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest mismatch against CDXJ revisit digest for \{pending.archive_path}",
-              ),
-            )
-          }
-        }
-        None =>
-          if !block_digest_verified {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest missing: revisit record has neither CDXJ digest nor verified WARC-Block-Digest for \{pending.archive_path}",
-              ),
-            )
-          }
+      }
+      if !revisit_ok {
+        return Err(
+          WaczError(
+            "remote replay cryptographic digest mismatch against CDXJ revisit digest for \{pending.archive_path}",
+          ),
+        )
       }
       match @http_payload.parse_http_response(record.payload) {
         Ok(resp) => {
+          match pending.cdxj_entry.status {
+            Some(exp_status) if resp.status_code != exp_status =>
+              return Err(
+                WaczError(
+                  "remote replay HTTP status mismatch: expected \{exp_status.to_string()}, got \{resp.status_code.to_string()} for \{pending.archive_path}",
+                ),
+              )
+            _ => ()
+          }
+          let actual_http_mime = match resp.content_type_mime() {
+            Some(m) => Some(m)
+            None => record_warc_mime
+          }
+          match
+            remote_verify_cdxj_mime(
+              pending.cdxj_entry.mime,
+              actual_http_mime,
+              pending.archive_path,
+              allow_revisit_marker=true,
+            ) {
+            Ok(_) => ()
+            Err(e) => return Err(e)
+          }
           http_status = Some(resp.status_code)
           mime = match resp.content_type_mime() {
             Some(m) => Some(m)
@@ -2313,57 +2499,54 @@ pub fn WaczRemoteSession::supply_replay_range(
                 ),
               )
             }
-            match pending.cdxj_entry.digest {
-              Some(cdxj_dig) => {
-                let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
-                let body_matches_cdxj = @digest.verify_warc_digest(
-                    norm_cdxj,
-                    resp.body[:],
-                  ) ==
-                  Ok(true) ||
-                  @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
-                  Ok(true) ||
-                  (match @http_payload.extract_entity_body(resp) {
-                    Ok(ent) =>
-                      @digest.verify_warc_digest(norm_cdxj, ent[:]) == Ok(true)
-                    Err(_) => false
-                  })
-                if !body_matches_cdxj {
-                  return Err(
-                    WaczError(
-                      "remote replay cryptographic digest mismatch: revisit non-empty body does not match CDXJ digest for \{pending.archive_path}",
-                    ),
-                  )
-                }
-              }
-              None =>
-                match record.header.payload_digest() {
-                  Some(pd) if !is_truncated => {
-                    let body_matches_pd = @digest.verify_warc_digest(
-                        pd,
-                        resp.body[:],
-                      ) ==
-                      Ok(true) ||
-                      (match @http_payload.extract_entity_body(resp) {
-                        Ok(ent) =>
-                          @digest.verify_warc_digest(pd, ent[:]) == Ok(true)
-                        Err(_) => false
-                      })
-                    if !body_matches_pd {
-                      return Err(
-                        WaczError(
-                          "remote replay cryptographic digest mismatch: revisit non-empty body does not match WARC-Payload-Digest for \{pending.archive_path}",
-                        ),
-                      )
-                    }
-                  }
-                  _ => ()
-                }
+            let body_matches_cdxj = @digest.verify_warc_digest(
+                norm_cdxj,
+                resp.body[:],
+              ) ==
+              Ok(true) ||
+              @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
+              Ok(true) ||
+              (match @http_payload.extract_entity_body(resp) {
+                Ok(ent) =>
+                  @digest.verify_warc_digest(norm_cdxj, ent[:]) == Ok(true)
+                Err(_) => false
+              })
+            if !body_matches_cdxj {
+              return Err(
+                WaczError(
+                  "remote replay cryptographic digest mismatch: revisit non-empty body does not match CDXJ digest for \{pending.archive_path}",
+                ),
+              )
             }
+          } else if !record.payload.is_empty() && !block_digest_verified {
+            return Err(
+              WaczError(
+                "remote replay cryptographic digest mismatch: revisit headers require verified WARC-Block-Digest for \{pending.archive_path}",
+              ),
+            )
           }
           body_bytes = resp.body
         }
-        Err(_) =>
+        Err(_) => {
+          match pending.cdxj_entry.status {
+            Some(exp_status) =>
+              return Err(
+                WaczError(
+                  "remote replay HTTP status mismatch: expected \{exp_status.to_string()}, got non-HTTP revisit payload for \{pending.archive_path}",
+                ),
+              )
+            None => ()
+          }
+          match
+            remote_verify_cdxj_mime(
+              pending.cdxj_entry.mime,
+              record_warc_mime,
+              pending.archive_path,
+              allow_revisit_marker=true,
+            ) {
+            Ok(_) => ()
+            Err(e) => return Err(e)
+          }
           if record.payload.is_empty() {
             body_bytes = b""
           } else {
@@ -2374,71 +2557,44 @@ pub fn WaczRemoteSession::supply_replay_range(
                 ),
               )
             }
-            match pending.cdxj_entry.digest {
-              Some(cdxj_dig) => {
-                let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
-                if @digest.verify_warc_digest(norm_cdxj, record.payload[:]) !=
-                  Ok(true) {
-                  return Err(
-                    WaczError(
-                      "remote replay cryptographic digest mismatch: revisit non-empty payload does not match CDXJ digest for \{pending.archive_path}",
-                    ),
-                  )
-                }
-              }
-              None => ()
+            if @digest.verify_warc_digest(norm_cdxj, record.payload[:]) !=
+              Ok(true) {
+              return Err(
+                WaczError(
+                  "remote replay cryptographic digest mismatch: revisit non-empty payload does not match CDXJ digest for \{pending.archive_path}",
+                ),
+              )
             }
           }
+        }
       }
     }
     _ => {
-      let payload_digest_verified = match
+      match
+        remote_verify_cdxj_mime(
+          pending.cdxj_entry.mime,
+          record_warc_mime,
+          pending.archive_path,
+        ) {
+        Ok(_) => ()
+        Err(e) => return Err(e)
+      }
+      match
         remote_verify_warc_payload_digest(
           record.header,
           record.payload[:],
           is_truncated,
           pending.archive_path,
         ) {
-        Ok(v) => v
+        Ok(_) => ()
         Err(e) => return Err(e)
       }
-      match pending.cdxj_entry.digest {
-        Some(cdxj_dig) => {
-          let norm_cdxj = remote_normalize_cdxj_digest(cdxj_dig)
-          let header_match_ok = match record.header.payload_digest() {
-            Some(pd) if remote_digests_equal(pd, norm_cdxj) => true
-            _ =>
-              match record.header.block_digest() {
-                Some(bd) => remote_digests_equal(bd, norm_cdxj)
-                None => false
-              }
-          }
-          let ok = if is_truncated {
-            block_digest_verified &&
-            (
-              header_match_ok ||
-              @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
-              Ok(true)
-            )
-          } else {
-            @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
-          }
-          if !ok {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
-              ),
-            )
-          }
-        }
-        None =>
-          if !block_digest_verified && !payload_digest_verified {
-            return Err(
-              WaczError(
-                "remote replay cryptographic digest missing: neither CDXJ digest nor WARC block/payload digest present for \{pending.archive_path}",
-              ),
-            )
-          }
+      if @digest.verify_warc_digest(norm_cdxj, record.payload[:]) != Ok(true) {
+        return Err(
+          WaczError(
+            "remote replay cryptographic digest mismatch against CDXJ digest for \{pending.archive_path}",
+          ),
+        )
       }
     }
   }

@@ -403,6 +403,21 @@ fn is_html_void_tag(tag : String) -> Bool {
 }
 
 ///|
+fn is_foreign_self_closing_tag(tag : String) -> Bool {
+  tag == "svg" || tag == "math"
+}
+
+///|
+fn has_non_ascii_ws(src : String, start : Int32, end : Int32) -> Bool {
+  for k in start..<end {
+    if !is_ascii_ws_code(src[k].to_int()) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn is_block_tag(tag : String) -> Bool {
   tag == "p" ||
   tag == "div" ||
@@ -579,6 +594,9 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   let mut link_count = 0
   let mut no_more_title_close = false
   let mut no_more_textarea_close = false
+  let mut no_more_dquote = false
+  let mut no_more_squote = false
+  let mut balanced_eof_rewound = false
 
   let mut text_start = 0
   let mut i = 0
@@ -607,12 +625,18 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     }
 
     // Flush visible text before '<' (decode HTML entities before appending)
-    if i > text_start && skip_stack.is_empty() && !in_head {
-      append_decoded_view(raw_text, src[text_start:i])
+    if i > text_start && skip_stack.is_empty() {
+      if in_head && has_non_ascii_ws(src, text_start, i) {
+        in_head = false
+      }
+      if !in_head {
+        append_decoded_view(raw_text, src[text_start:i])
+      }
     }
 
     if i + 1 >= len {
-      if skip_stack.is_empty() && !in_head {
+      if skip_stack.is_empty() {
+        in_head = false
         raw_text.write_char('<')
       }
       text_start = len
@@ -690,9 +714,7 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     if next_code == 33 {
       let mut j = i + 2
       let mut quote = 0
-      let mut quote_len = 0
       let mut first_gt = -1
-      let mut fallback = false
       while j < len {
         let c = src[j].to_int()
         if c == 62 && first_gt < 0 {
@@ -701,24 +723,31 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         if quote != 0 {
           if c == quote {
             quote = 0
-            quote_len = 0
-          } else {
-            quote_len = quote_len + 1
-            if quote_len > 65536 {
-              fallback = true
-              break
-            }
           }
-        } else if c == 34 || c == 39 {
-          quote = c
-          quote_len = 0
+        } else if c == 34 && !no_more_dquote {
+          quote = 34
+        } else if c == 39 && !no_more_squote {
+          quote = 39
         } else if c == 62 {
           break
         }
         j = j + 1
       }
-      if (fallback || j >= len) && first_gt >= 0 {
-        j = first_gt
+      if j >= len {
+        if quote == 34 {
+          no_more_dquote = true
+          if first_gt >= 0 {
+            j = first_gt
+          }
+        } else if quote == 39 {
+          no_more_squote = true
+          if first_gt >= 0 {
+            j = first_gt
+          }
+        } else if first_gt >= 0 && !balanced_eof_rewound {
+          balanced_eof_rewound = true
+          j = first_gt
+        }
       }
       i = if j < len { j + 1 } else { len }
       text_start = i
@@ -749,8 +778,13 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     let name_start = if is_close { i + 2 } else { i + 1 }
     if name_start >= len || !is_ascii_alpha_code(src[name_start].to_int()) {
       // Bare '<' not starting a valid tag name: preserve literally
-      if skip_stack.is_empty() && !in_head {
-        raw_text.write_char('<')
+      if skip_stack.is_empty() {
+        if !is_close {
+          in_head = false
+        }
+        if !in_head {
+          raw_text.write_char('<')
+        }
       }
       i = i + 1
       text_start = i
@@ -767,10 +801,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     // 0=normal/attr-name, 1=after '=', 2=unquoted value, 3=double-quoted, 4=single-quoted
     let mut j = name_end
     let mut attr_state = 0
-    let mut quote_len = 0
     let mut first_gt = -1
     let mut saw_trailing_slash = false
-    let mut fallback_unclosed = false
     while j < len {
       let c = src[j].to_int()
       if c == 62 && first_gt < 0 {
@@ -779,37 +811,21 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       if attr_state == 3 {
         if c == 34 {
           attr_state = 0
-          quote_len = 0
           saw_trailing_slash = false
-        } else {
-          quote_len = quote_len + 1
-          if quote_len > 65536 {
-            fallback_unclosed = true
-            break
-          }
         }
       } else if attr_state == 4 {
         if c == 39 {
           attr_state = 0
-          quote_len = 0
           saw_trailing_slash = false
-        } else {
-          quote_len = quote_len + 1
-          if quote_len > 65536 {
-            fallback_unclosed = true
-            break
-          }
         }
       } else if attr_state == 1 {
         if is_ascii_ws_code(c) {
           ()
-        } else if c == 34 {
+        } else if c == 34 && !no_more_dquote {
           attr_state = 3
-          quote_len = 0
           saw_trailing_slash = false
-        } else if c == 39 {
+        } else if c == 39 && !no_more_squote {
           attr_state = 4
-          quote_len = 0
           saw_trailing_slash = false
         } else if c == 62 {
           break
@@ -836,14 +852,29 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       }
       j = j + 1
     }
-    if (fallback_unclosed || j >= len) && first_gt >= 0 {
-      j = first_gt
-      saw_trailing_slash = false
+    if j >= len {
+      if attr_state == 3 {
+        no_more_dquote = true
+        if first_gt >= 0 {
+          j = first_gt
+          saw_trailing_slash = false
+        }
+      } else if attr_state == 4 {
+        no_more_squote = true
+        if first_gt >= 0 {
+          j = first_gt
+          saw_trailing_slash = false
+        }
+      } else if first_gt >= 0 && !balanced_eof_rewound {
+        balanced_eof_rewound = true
+        j = first_gt
+        saw_trailing_slash = false
+      }
     }
     let self_closing = !is_close &&
       j < len &&
       saw_trailing_slash &&
-      is_html_void_tag(tag_name)
+      (is_html_void_tag(tag_name) || is_foreign_self_closing_tag(tag_name))
     i = if j < len { j + 1 } else { len }
     text_start = i
 
@@ -1012,8 +1043,13 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   }
 
   // Flush trailing visible text
-  if raw_tag.is_empty() && text_start < len && skip_stack.is_empty() && !in_head {
-    append_decoded_view(raw_text, src[text_start:len])
+  if raw_tag.is_empty() && text_start < len && skip_stack.is_empty() {
+    if in_head && has_non_ascii_ws(src, text_start, len) {
+      in_head = false
+    }
+    if !in_head {
+      append_decoded_view(raw_text, src[text_start:len])
+    }
   }
 
   let raw_str = raw_text.to_string()

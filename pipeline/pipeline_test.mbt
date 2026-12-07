@@ -1809,3 +1809,216 @@ test "Bee06: duplicate normal/segment IDs, truncated/revisit sha999, empty chunk
     ),
   )
 }
+
+///|
+test "export_jsonl fails closed on unsupported Content-Encoding and boundedly prefix-decodes >16 MiB gzip and oversized UTF-8" {
+  // (a) Unsupported or stacked Content-Encoding never leaks ASCII/UTF-8 wire bytes into "text"
+  let br_empty = @codec.build_response(
+    record_id="<urn:uuid:a08-br-empty>",
+    date="2026-12-07T13:00:00Z",
+    target_uri="https://example.org/br-empty",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: br\r\n\r\n\x06",
+  )
+  let br_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-br-ascii>",
+    date="2026-12-07T13:00:01Z",
+    target_uri="https://example.org/br-ascii",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: br\r\n\r\nASCII_BROTLI",
+  )
+  let deflate_empty = @codec.build_response(
+    record_id="<urn:uuid:a08-deflate>",
+    date="2026-12-07T13:00:02Z",
+    target_uri="https://example.org/deflate",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: deflate\r\n\r\n\x03\x00",
+  )
+  let zstd_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-zstd>",
+    date="2026-12-07T13:00:03Z",
+    target_uri="https://example.org/zstd",
+    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: zstd\r\n\r\nRAW_ZSTD_ASCII",
+  )
+  let stacked_gz_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-stacked>",
+    date="2026-12-07T13:00:04Z",
+    target_uri="https://example.org/stacked",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip, gzip\r\n\r\nRAW_STACKED",
+  )
+  let dup_ce_hdr = @codec.build_response(
+    record_id="<urn:uuid:a08-dup-ce>",
+    date="2026-12-07T13:00:05Z",
+    target_uri="https://example.org/dup-ce",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Encoding: gzip\r\n\r\nRAW_DUP_CE",
+  )
+
+  // (b) identity and x-gzip emit decoded "text"
+  let id_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-identity>",
+    date="2026-12-07T13:00:06Z",
+    target_uri="https://example.org/identity",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Encoding: identity\r\n\r\nIdentityText",
+  )
+  let xgz_body = @gzip.compress(b"XGzipText", level=6)
+  let xgz_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-xgzip>",
+    date="2026-12-07T13:00:07Z",
+    target_uri="https://example.org/xgzip",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: x-gzip\r\n\r\n" +
+    xgz_body,
+  )
+
+  let out_enc = @pipeline.export_jsonl([
+    br_empty, br_ascii, deflate_empty, zstd_ascii, stacked_gz_ascii, dup_ce_hdr,
+    id_resp, xgz_resp,
+  ])
+  let enc_lines : Array[String] = []
+  for lv in out_enc.split("\n") {
+    enc_lines.push(lv.to_owned())
+  }
+  assert_eq(enc_lines.length(), 8)
+  for i in 0..<6 {
+    assert_false(enc_lines[i].contains("\"text\":"))
+  }
+  assert_true(enc_lines[6].contains("\"text\":\"IdentityText\""))
+  assert_true(enc_lines[7].contains("\"text\":\"XGzipText\""))
+
+  // (c) >16 MiB uncompressed gzipped UTF-8/CJK HTML succeeds boundedly with exact max_body_chars prefix
+  // Build a 256 KiB CJK/HTML member and repeat 66x (> 16.5 MiB total uncompressed, ~25 KiB compressed)
+  let prefix_str = "a中中中中中中中文结尾HTML"
+  let chunk_sb = StringBuilder()
+  chunk_sb.write_string(prefix_str)
+  for _ in 0..<87380 {
+    chunk_sb.write_string("中")
+  }
+  let cjk_member = @gzip.compress(
+    @utf8.encode(chunk_sb.to_string())[:],
+    level=1,
+  )
+  let huge_gz_buf = @buffer.Buffer(capacity=cjk_member.length() * 66)
+  for _ in 0..<66 {
+    huge_gz_buf.write_bytesview(cjk_member[:])
+  }
+  let huge_gz_bytes = huge_gz_buf.to_bytes()
+  let huge_gz_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-huge-gz>",
+    date="2026-12-07T13:00:08Z",
+    target_uri="https://example.org/huge-cjk.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n" +
+    huge_gz_bytes,
+  )
+  // max_body_chars = 5 => max_bytes = 24; byte 22..24 is 3-byte '文' straddling byte 24!
+  let huge_small = @pipeline.export_jsonl([huge_gz_resp], options={
+    include_body_text: true,
+    max_body_chars: 5,
+  })
+  assert_true(huge_small.contains("\"text\":\"a中中中中\""))
+  // Also succeeds with default 4096-char budget (16,388-byte streaming cap, never hits 16 MiB limit)
+  let huge_default = @pipeline.export_jsonl([huge_gz_resp])
+  assert_true(
+    huge_default.contains("\"text\":\"a中中中中中中中文结尾HTML中"),
+  )
+
+  // (d) Oversized uncompressed non-chunked UTF-8 straddling max_body_chars * 4 + 4 aligns cleanly,
+  //     while short body with incomplete/invalid UTF-8 at true EOF still omits "text"
+  let plain_big_body = @utf8.encode(
+    "a中中中中中中中文更多文本内容测试截断边界",
+  )
+  let plain_big_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-plain-straddle>",
+    date="2026-12-07T13:00:09Z",
+    target_uri="https://example.org/straddle",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " +
+    @utf8.encode(plain_big_body.length().to_string()) +
+    b"\r\n\r\n" +
+    plain_big_body,
+  )
+  let short_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-bad-eof>",
+    date="2026-12-07T13:00:10Z",
+    target_uri="https://example.org/bad-eof",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nHi\xe4\xb8",
+  )
+  let overlong_lead_at_cut = @codec.build_response(
+    record_id="<urn:uuid:a08-overlong-cut>",
+    date="2026-12-07T13:00:11Z",
+    target_uri="https://example.org/overlong-cut",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n01234567890123456789012\xc0tail-exceeds-24",
+  )
+  let non_resp_straddle = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:a08-res-straddle>"),
+      ("WARC-Date", "2026-12-07T13:00:12Z"),
+      ("WARC-Target-URI", "https://example.org/res.txt"),
+      ("Content-Type", "text/plain; charset=utf-8"),
+      ("Content-Length", plain_big_body.length().to_string()),
+    ],
+    plain_big_body,
+  )
+  let out_utf8 = @pipeline.export_jsonl(
+    [plain_big_resp, short_bad_eof, overlong_lead_at_cut, non_resp_straddle],
+    options={ include_body_text: true, max_body_chars: 5, },
+  )
+  let utf8_lines : Array[String] = []
+  for lv in out_utf8.split("\n") {
+    utf8_lines.push(lv.to_owned())
+  }
+  assert_eq(utf8_lines.length(), 4)
+  assert_true(utf8_lines[0].contains("\"text\":\"a中中中中\""))
+  assert_false(utf8_lines[1].contains("\"text\":"))
+  assert_false(utf8_lines[2].contains("\"text\":"))
+  assert_true(utf8_lines[3].contains("\"text\":\"a中中中中\""))
+
+  // Verify large max_body_chars (Int32 max) does not overflow byte budget
+  let max_i32_out = @pipeline.export_jsonl([id_resp], options={
+    include_body_text: true,
+    max_body_chars: 2147483647,
+  })
+  assert_true(max_i32_out.contains("\"text\":\"IdentityText\""))
+
+  // (e) Exact-budget EOF boundary guards (max_body_chars=5 => max_bytes=24):
+  //     1) Content-Length == 24 ending with incomplete UTF-8 + trailing bytes still omits "text"
+  //     2) Gzipped 24-byte body ending with incomplete UTF-8 at true EOF still omits "text"
+  //     3) Empty-member gzip bomb (>64 consecutive empty members) is rejected boundedly
+  let exact_cl_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-exact-cl-bad-eof>",
+    date="2026-12-07T13:00:13Z",
+    target_uri="https://example.org/exact-cl-bad",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n0123456789012345678901\xe4\xb8TRAILING_GARBAGE",
+  )
+  let exact_gz_bad_body = @gzip.compress(
+    b"0123456789012345678901\xe4\xb8",
+    level=6,
+  )
+  let exact_gz_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-exact-gz-bad-eof>",
+    date="2026-12-07T13:00:14Z",
+    target_uri="https://example.org/exact-gz-bad",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n" +
+    exact_gz_bad_body,
+  )
+  let empty_gz_member = @gzip.compress(b"", level=1)
+  let empty_bomb_buf = @buffer.Buffer(capacity=empty_gz_member.length() * 80)
+  for _ in 0..<80 {
+    empty_bomb_buf.write_bytesview(empty_gz_member[:])
+  }
+  let empty_gz_bomb = @codec.build_response(
+    record_id="<urn:uuid:a08-empty-gz-bomb>",
+    date="2026-12-07T13:00:15Z",
+    target_uri="https://example.org/empty-gz-bomb",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n" +
+    empty_bomb_buf.to_bytes(),
+  )
+  let out_exact = @pipeline.export_jsonl(
+    [exact_cl_bad_eof, exact_gz_bad_eof, empty_gz_bomb],
+    options={ include_body_text: true, max_body_chars: 5, },
+  )
+  let exact_lines : Array[String] = []
+  for lv in out_exact.split("\n") {
+    exact_lines.push(lv.to_owned())
+  }
+  assert_eq(exact_lines.length(), 3)
+  assert_false(exact_lines[0].contains("\"text\":"))
+  assert_false(exact_lines[1].contains("\"text\":"))
+  assert_false(exact_lines[2].contains("\"text\":"))
+}

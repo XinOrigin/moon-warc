@@ -2886,7 +2886,7 @@ function pushWasmInput(exports, u8) {
     if node_proc.returncode != 0:
         print(node_proc.stderr, file=sys.stderr)
         return node_proc.returncode
-    print(f"Wrote {out_path} ({len(wrapped)} bytes)")
+    print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)")
     print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
     print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")
     if sample_tm_path.exists():
