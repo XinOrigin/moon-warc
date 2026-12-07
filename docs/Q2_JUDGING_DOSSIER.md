@@ -13,9 +13,9 @@
 **`moon-warc` 是纯 MoonBit、零第三方依赖的生产级网页归档与大模型语料数据基础设施**——从底层 RFC 1951/1952 压缩流与密码学摘要，到 ISO 28500 WARC 1.0/1.1、零拷贝二进制 WebRecorder WACZ 1.1.1、Sans-IO HTTP `206 Range` 远程时光机与 FineWeb 级 AI 语料清洗去重引擎，**一套源码原生编译覆盖 `wasm`、`wasm-gc`、`js`、`native` 四大目标并保持比特级一致**。
 
 ### 填补 MoonBit 生态空白（对比既有库）
-`mooncakes.io` 上唯一既有同类包 `xiaojing012/moon-warc@0.1.0` 在其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 中明确聚焦于基础 `WARC/1.1` 帧解析，尚未实现 `.warc.gz`（Gzip/DEFLATE）、密码学 SHA 摘要计算、HTTP Chunked 拆解及下游归档/语料生态。`XinOrigin/moon_warc@0.8.0` 在完全原创、零外部 `[deps]` 的前提下，补齐了**从采集、压缩、验真、索引、打包、按需回放到 LLM 语料清洗去重**的端到端生产能力：
+`mooncakes.io` 上唯一既有同类包 `xiaojing012/moon-warc@0.1.0` 在其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 中明确聚焦于基础 `WARC/1.1` 帧解析，尚未实现 `.warc.gz`（Gzip/DEFLATE）、密码学 SHA 摘要计算、HTTP Chunked 拆解及下游归档/语料生态。`XinOrigin/moon_warc@0.8.4` 在完全原创、零外部 `[deps]` 的前提下，补齐了**从采集、压缩、验真、索引、打包、按需回放到 LLM 语料清洗去重**的端到端生产能力：
 
-| 对比维度 | `xiaojing012/moon-warc@0.1.0` | `XinOrigin/moon_warc@0.8.0`（本项目） |
+| 对比维度 | `xiaojing012/moon-warc@0.1.0` | `XinOrigin/moon_warc@0.8.4`（本项目） |
 | --- | --- | --- |
 | **WARC 协议与大文件安全** | 基础 `WARC/1.1` 帧解析 | **WARC 1.0 & 1.1**、严格闰年日历、`Int64` >2 GiB 偏移、`ReaderLimits`（2 GiB 溢出 `sticky_err` 零 `abort()` + `WarcReader::reset` 复用）、CRLF 头注入防护 |
 | **`.warc.gz` 多成员流式编解码** | 未实现 | 纯 MoonBit **Dynamic Huffman (`BTYPE=2`)** 压缩（`73.7%`，距 C `gzip -6` 仅差 `359 B`）、RFC 1951 §3.2.2 完整/空动态哈夫曼校验、恒定 32 KiB 滑窗可挂起 `InflateStream` / `WarcGzReader` |
@@ -36,13 +36,13 @@
 
 ## 二、《章程 5.1 阶段三》9/9 硬指标验收证据表
 
-截至 `v0.8.0`（commit `f553f3c`），本项目已 **9/9（100%）** 满足 MoonBit 2026 开源大赛结项与季度评优全部硬指标，每一项均对应公开可核验实证：
+截至 `v0.8.4`，本项目已 **9/9（100%）** 满足 MoonBit 2026 开源大赛结项与季度评优全部硬指标，每一项均对应公开可核验实证：
 
 | # | 《章程 5.1 阶段三》硬指标 | 达标状态 | 可点击实证链接与实测数据 |
 | :-: | --- | :-: | --- |
 | **1** | **公开开源仓库、原创实现与合规协议** | ✅ 已达成 | [`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc) · [`LICENSE`](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)（`Apache-2.0`）· [`moon.mod`](https://github.com/XinOrigin/moon-warc/blob/main/moon.mod) 零外部 `[deps]`，纯原创非移植（见 [`PROJECT_PROPOSAL.md`](https://github.com/XinOrigin/moon-warc/blob/main/PROJECT_PROPOSAL.md)） |
-| **2** | **`mooncakes.io` 正式发版且构建洁净** | ✅ 已达成 | [`mooncakes.io/docs/XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc) 已上线 **`XinOrigin/moon_warc@0.8.0`**（`build_status: success`）；[`.moonignore`](https://github.com/XinOrigin/moon-warc/blob/main/.moonignore) + CI `moon package --list` 断言零非包文件泄漏 |
-| **3** | **语义化正式版本与完整变更日志** | ✅ 已达成 | GitHub Release [`v0.8.0`](https://github.com/XinOrigin/moon-warc/releases/tag/v0.8.0)（commit `f553f3c`），[`CHANGELOG.md`](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md) 完整记录 `v0.1.0` → `v0.8.0` 全部 14 个迭代版本 |
+| **2** | **`mooncakes.io` 正式发版且构建洁净** | ✅ 已达成 | [`mooncakes.io/docs/XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc) 已上线 **`XinOrigin/moon_warc@0.8.4`**（`build_status: success`）；[`.moonignore`](https://github.com/XinOrigin/moon-warc/blob/main/.moonignore) + CI `moon package --list` 断言零非包文件泄漏 |
+| **3** | **语义化正式版本与完整变更日志** | ✅ 已达成 | GitHub Release [`v0.8.4`](https://github.com/XinOrigin/moon-warc/releases/tag/v0.8.4)，[`CHANGELOG.md`](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md) 完整记录 `v0.1.0` → `v0.8.4` 全部 18 个迭代版本 |
 | **4** | **严格静态检查、格式规范与 `.mbti` 公共接口契约** | ✅ 已达成 | `moon check --deny-warn --target all` **0 错误 0 告警**；`moon fmt --check` 与 `moon info` 校验全部 14 个包 `pkg.generated.mbti` 零漂移；双兼容 `moonc v0.10.22` 与 `v1.0.0-rc1` |
 | **5** | **全目标自动化测试与可执行文档测试** | ✅ 已达成 | `moon test --deny-warn --target all` 在 **`wasm` / `wasm-gc` / `js` / `native`** 全部四端 **325/325 通过**（覆盖 14 个包，含 [`README.mbt.md`](https://github.com/XinOrigin/moon-warc/blob/main/README.mbt.md) 中 3 项 `` ```moonbit check `` 文档测试） |
 | **6** | **多平台自动化 CI 全绿** | ✅ 已达成 | [`.github/workflows/ci.yml`](https://github.com/XinOrigin/moon-warc/blob/main/.github/workflows/ci.yml) 在 **`ubuntu-latest`、`macos-latest`、`windows-latest`** 三系统（`moonc v1.0.0-rc1`）全绿：[`Actions Run #47279002755`](https://github.com/XinOrigin/moon-warc/actions/runs/47279002755) |
@@ -203,9 +203,9 @@ flowchart TD
 
 ---
 
-## 五、版本演进里程碑（`v0.1.0` → `v0.8.0`）
+## 五、版本演进里程碑（`v0.1.0` → `v0.8.4`）
 
-项目在 10 天高密度迭代中保持清晰语义化发版与全量门禁零回退，累计交付 **14 个语义化版本**（`v0.1.0` → `v0.8.0`）：
+项目在高密度迭代中保持清晰语义化发版与全量门禁零回退，累计交付 **18 个语义化版本**（`v0.1.0` → `v0.8.4`）：
 
 | 版本 | 日期 | 核心交付与工程跃迁 |
 | --- | --- | --- |
@@ -245,19 +245,19 @@ moon-warc(v0.8.4)纯MoonBit零依赖网页归档与AI语料库，四大亮点：
 
 ### 6.3 核心指标与验收链接速查清单（可直接粘贴至附件/补充说明栏）
 
-- **项目名称 / 包名**：`moon-warc` / `XinOrigin/moon_warc@0.8.0`（`Apache-2.0`，纯原创，零外部依赖）
+- **项目名称 / 包名**：`moon-warc` / `XinOrigin/moon_warc@0.8.4`（`Apache-2.0`，纯原创，零外部依赖）
 - **GitHub 仓库**：`https://github.com/XinOrigin/moon-warc`
-- **GitHub Release (`v0.8.0`, commit `f553f3c`)**：`https://github.com/XinOrigin/moon-warc/releases/tag/v0.8.0`
-- **`mooncakes.io` 包页面**：`https://mooncakes.io/docs/XinOrigin/moon_warc`（`0.8.0`，`build_status: success`）
-- **3-OS GitHub Actions CI 全绿记录**：`https://github.com/XinOrigin/moon-warc/actions/runs/47279002755`（`ubuntu-latest` / `macos-latest` / `windows-latest`，`moonc v1.0.0-rc1`）
-- **在线零安装演示 & 三后端实时性能竞技场**：`https://xinorigin.github.io/moon-warc/`（GitHub Pages Run `#47279001161`）
+- **GitHub Release (`v0.8.4`)**：`https://github.com/XinOrigin/moon-warc/releases/tag/v0.8.4`
+- **`mooncakes.io` 包页面**：`https://mooncakes.io/docs/XinOrigin/moon_warc`（`0.8.4`，`build_status: success`）
+- **3-OS GitHub Actions CI 全绿记录**：`https://github.com/XinOrigin/moon-warc/actions`（`ubuntu-latest` / `macos-latest` / `windows-latest`，`moonc v1.0.0-rc1`）
+- **在线零安装演示 & 三后端实时性能竞技场**：`https://xinorigin.github.io/moon-warc/`
 - **线上真实 HTTP 206 远程 `.wacz` 样本**：`https://xinorigin.github.io/moon-warc/sample-timemachine.wacz`（`56,106 B`，`accept-ranges: bytes`，HTML 回放实测节省 `88.6%` 带宽）
 - **核心量化指标**：
   - 代码架构：**14 个零外部依赖包**（严格无环 Sans-IO）
-  - 自动化验证：四编译目标（`wasm` / `wasm-gc` / `js` / `native`）**300/300 测试通过（`--deny-warn`, 0 告警）** + **10/10 原生 `@bench.T` 基准** + 跨平台 Python 差分预言机全绿
+  - 自动化验证：四编译目标（`wasm` / `wasm-gc` / `js` / `native`）**325/325 测试通过（`--deny-warn`, 0 告警）** + **10/10 原生 `@bench.T` 基准** + 跨平台 Python 差分预言机 + 官方 `warcio`/`py-wacz`/`cdxj-indexer` 双向互操作全绿
   - 浏览器三后端产物：`WasmGC` **`292.0 KB`**（`299,041 B`, `IMPORTS: []`, `6.3×` 小于 JS）/ `Wasm 1.0` **`370.9 KB`**（`379,761 B`, `IMPORTS: []`, `5.0×` 小于 JS）/ `JS` **`1841.8 KB`**（`1,885,976 B`），Node 24 实测 **7/7 负载 `BIT_EXACT`**，全程 **0 `innerHTML`**
   - 吞吐性能（CNB `16C32G` Linux `x86_64`, `92.37 MiB`）：`native` **`76.26 MiB/s`** / `wasm-gc` **`68.42 MiB/s`** / `js` **`43.76 MiB/s`** / `wasm` **`31.74 MiB/s`**；Dynamic Huffman 压缩率 **`73.7%`**（距 C `gzip -6` 仅差 `359 B`）
-  - 安全纵深：两轮 8 路对抗红队审查闭环（`v0.6.1`: 4 P0 + 15 P1；`v0.7.1`: 3 P0 + 23 P1）+ `v0.8.0` `P2-01`..`P2-07`/`P3-02` 鲁棒性与零冗余拷贝清零
+  - 安全纵深：三轮对抗红队审查闭环（`v0.6.1`: 4 P0 + 15 P1；`v0.7.1`: 3 P0 + 23 P1；`v0.8.2–v0.8.3`: 6 P0 + 5 P1 + 3 P2）+ `v0.8.0` 零拷贝加固 + `v0.8.4` 29-PoC 高危/中危缺陷（5 算法 fail-closed、RFC 9112/3986）清零
 - **关键文档**：
   - 架构设计：`https://github.com/XinOrigin/moon-warc/blob/main/docs/ARCHITECTURE.md`
   - 基准报告：`https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md`
