@@ -252,14 +252,14 @@ moon bench --release --target native
 
 ## 多目标验证矩阵与基准测试 / Verification & Benchmarks
 
-本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在全部 4 个 MoonBit 目标平台（Ubuntu / macOS / Windows 3-OS CI 与腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64`）严格验证，共 **315 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
+本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在全部 4 个 MoonBit 目标平台（Ubuntu / macOS / Windows 3-OS CI 与腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64`）严格验证，共 **325 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
 
 | 编译目标 / 外部基线 / 门禁 | 实测结果 | 端到端稳态流水线吞吐 (`--release`, 腾讯云 CNB `16C32G` `AMD EPYC 9754`, Dynamic Huffman `BTYPE=2`, `92.37 MiB`) |
 | --- | --- | --- |
-| **`native`** (纯 MoonBit) | **315 passed** + **10/10 `moon bench`** | **`76.26 MiB/s`** (`steady 1.211 s`, `wall 1.235 s` · 压缩 `118,906 B` = **`73.7%`**) |
-| **`wasm-gc`** (纯 MoonBit) | **315 passed** | **`68.42 MiB/s`** (`steady 1.350 s`, `wall 1.393 s` · 压缩与 `native` 比特一致) |
-| **`js`** (纯 MoonBit) | **315 passed** | **`43.76 MiB/s`** (`steady 2.111 s`, `wall 2.217 s`) |
-| **`wasm`** (纯 MoonBit) | **315 passed** | **`31.74 MiB/s`** (`steady 2.910 s`, `wall 2.969 s`) |
+| **`native`** (纯 MoonBit) | **325 passed** + **10/10 `moon bench`** | **`76.26 MiB/s`** (`steady 1.211 s`, `wall 1.235 s` · 压缩 `118,906 B` = **`73.7%`**) |
+| **`wasm-gc`** (纯 MoonBit) | **325 passed** | **`68.42 MiB/s`** (`steady 1.350 s`, `wall 1.393 s` · 压缩与 `native` 比特一致) |
+| **`js`** (纯 MoonBit) | **325 passed** | **`43.76 MiB/s`** (`steady 2.111 s`, `wall 2.217 s`) |
+| **`wasm`** (纯 MoonBit) | **325 passed** | **`31.74 MiB/s`** (`steady 2.910 s`, `wall 2.969 s`) |
 | *外部基线*: CPython (`zlib` + `hashlib` C 扩展) | 同机同语料基线 | `184.19 MiB/s` (`0.501 s`, `gzip -6` `118,547 B` = **`73.4%`** · 与本库仅差 359 B / 0.3%) |
 | **浏览器三后端竞技场** (`docs/index.html` Tab 8) | 零导入 `WasmGC` vs `Wasm 1.0` vs `JS` | 5 组标准负载 + 自定义拖入文件，产物体积对比、实时 `µs/iter` & `MiB/s` 柱状图与 100% 比特级一致校验和（0 `innerHTML`） |
 | **CLI + 示例** (`cmd/main` + `crawler_to_rag`) | `native` / `js` 逐字节一致 | 含 `.warc.gz` 多成员、分片 `WarcGzReader`、HTTP 会话捕获、二进制 `.wacz` 打包验真与 RAG JSONL |
