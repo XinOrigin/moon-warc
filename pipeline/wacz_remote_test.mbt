@@ -1169,12 +1169,12 @@ test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra 
   remote_test_u32_le(out, gz_wire.length().reinterpret_as_uint())
   remote_test_u16_le(out, a_name.length())
   remote_test_u16_le(out, a_extra.length())
-  out.write_bytes(a_name)
-  out.write_bytes(a_extra)
+  out.write_bytesview(a_name[:])
+  out.write_bytesview(a_extra[:])
   // Pad up to a_min_end (which is < 114 + gz_wire.length() by 64 bytes!)
   let pad_len = a_min_end - out.length()
   assert_true(pad_len >= 0)
-  out.write_bytes(Bytes::make(pad_len, b'\x00'))
+  out.write_bytesview(Bytes::make(pad_len, b'\x00')[:])
 
   // Now append remaining entries starting at a_min_end (passes CD min_end check, fails Z-OVL2!)
   let rest : Array[(String, Bytes)] = [
@@ -1204,8 +1204,8 @@ test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra 
     remote_test_u32_le(out, sz)
     remote_test_u16_le(out, nb.length())
     remote_test_u16_le(out, 0)
-    out.write_bytes(nb)
-    out.write_bytes(body)
+    out.write_bytesview(nb[:])
+    out.write_bytesview(body[:])
     cd_names.push(nb)
     cd_crcs.push(crc)
     cd_sizes.push(sz)
@@ -1230,7 +1230,7 @@ test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra 
     remote_test_u16_le(out, 0)
     remote_test_u32_le(out, 0U)
     remote_test_u32_le(out, cd_offs[i])
-    out.write_bytes(cd_names[i])
+    out.write_bytesview(cd_names[i][:])
   }
   let cd_sz = out.length().reinterpret_as_uint() - cd_start
   remote_test_u32_le(out, 0x06054b50U)
