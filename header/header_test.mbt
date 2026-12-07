@@ -246,3 +246,52 @@ test "WarcHeader rejects duplicate Content-Length, normalizes WARC/1.0 angle-bra
     is Err(@header.InvalidDate(_)),
   )
 }
+
+///|
+test "WarcHeader rejects invalid field name tokens, bare LF/CR, and whitespace-padded version lines" {
+  // WarcVersion::parse rejects leading/trailing whitespace
+  assert_true(
+    @header.WarcVersion::parse(" WARC/1.0") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("WARC/1.0 ") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("WARC/1.1\t") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("\rWARC/1.1") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcHeader::parse(b" WARC/1.1\r\nContent-Length: 0")
+    is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcHeader::parse(b"WARC/1.1 \r\nContent-Length: 0")
+    is Err(@header.InvalidVersion(_)),
+  )
+
+  // Invalid header field-name tokens (NUL, CTL, SP, HT, DEL, separators, empty)
+  for
+    bad_name in [
+      b"WARC/1.1\r\nContent-\x00Length: 0", b"WARC/1.1\r\nContent-Length : 0", b"WARC/1.1\r\nContent-Length\t: 0",
+      b"WARC/1.1\r\nX-\x01Bad: 0", b"WARC/1.1\r\nX-\x7fBad: 0", b"WARC/1.1\r\nX(Bad): 0",
+      b"WARC/1.1\r\n: 0",
+    ] {
+    assert_true(
+      @header.WarcHeader::parse(bad_name) is Err(@header.InvalidHeaderLine(_)),
+    )
+  }
+
+  // Strict CRLF enforcement: reject bare LF and bare CR inside header lines/values
+  for
+    bad_eol in [
+      b"WARC/1.1\nContent-Length: 0", b"WARC/1.1\r\nWARC-Type: warcinfo\nContent-Length: 0",
+      b"WARC/1.1\r\nWARC-Type: warcinfo\rinjected\r\nContent-Length: 0", b"WARC/1.1\r\nContent-Length: 0\r",
+      b"WARC/1.1\r\nContent-Length: 0\n",
+    ] {
+    assert_true(
+      @header.WarcHeader::parse(bad_eol) is Err(@header.InvalidHeaderLine(_)),
+    )
+  }
+}

@@ -5,6 +5,32 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] - 2026-12-07
+
+### Security, Spec & Arena Hardening (Multi-Agent Audit & Verification Sync)
+
+- **Gzip & Streaming Codec Hardening (`gzip/`, `codec/`)**:
+  - Fixed RFC 1951 length `258` encoding in `deflate_raw` (`build_len_packed_lut` now emits symbol `285` with `0` extra bits instead of `284` + `5` extra bits), extracted `acquire_deflate_scratch` / `release_deflate_scratch`, and lowered `deflate_scratch_shrink_threshold` to `65536` (`64 KiB`).
+  - Enforced `max_compressed_bytes` inside `gzip::parse_member_at` / `gzip::scan_members_while` and wired `codec::scan_all_gz` to pass `max_compressed_bytes`, ensuring oversized/unterminated `FNAME`/`FEXTRA`/`FCOMMENT` members fail fast with `LimitExceeded`.
+- **WARC & HTTP Header/Framing Smuggling Defenses (`header/`, `http_payload/`)**:
+  - `WarcVersion::parse` and `WarcHeader::parse` now reject leading/trailing whitespace on the version line, reject bare LF or bare CR inside WARC headers, and enforce strict RFC 7230 token characters (`is_valid_header_name`) on field names.
+  - `http_payload` rejects bare CR in HTTP start lines and headers, enforces RFC 7230 `is_valid_http_field_name`, validates RFC 9112 §6.3 `Transfer-Encoding` (`parse_transfer_encoding` rejects duplicate `chunked` tokens, empty tokens, and non-chunked `Transfer-Encoding` on HTTP requests while ignoring `Content-Length` on non-chunked `Transfer-Encoding` responses), and rejects control chars / whitespace padding in RFC 9112 §7.1 chunk-size lines and extensions.
+- **RFC 3986 / RFC 5952 URI & IPv6 Canonicalization (`surt/`)**:
+  - `parse_uri` accepts empty ports (`http://example.com:/`) as `None` per RFC 3986 §3.2.3, strictly validates bracketed IPv6 literals while rejecting unbracketed multi-colon hosts, and applies RFC 5952 lowercase + longest/leftmost `::` zero-compression (`canonicalize_ipv6_literal`).
+  - `to_surt` now normalizes percent-encoding on host, path (including `%2e` dot-segment resolution), and query parameters.
+- **ISO 28500 Validation, §9 Segmentation, Revisit Chains & Export Hardening (`validate/`, `pipeline/segment.mbt`, `pipeline/export.mbt`)**:
+  - `validate_archive` now audits orphan continuation chains (missing segment 1 origin) for `INCOMPLETE_SEGMENTED_RECORD`, `OUT_OF_ORDER_SEGMENT`, `INVALID_SEGMENT_TOTAL_LENGTH`, `INVALID_SEGMENT_TRUNCATION`, `SEGMENT_TARGET_URI_MISMATCH`, and `SEGMENT_TOTAL_LENGTH_MISMATCH`, rejects self-referential, circular, or non-payload-targeting `revisit` chains (`INVALID_REFERS_TO`, `PAYLOAD_DIGEST_MISMATCH`), and restricts empty chunked `WARC-Payload-Digest` tolerance strictly to bodiless statuses (`1xx`/`204`/`304`) or concurrent `HEAD`/`CONNECT 2xx` requests.
+  - `resolve_revisits` (`validate/revisit.mbt`) walks multi-hop `revisit` chains with cycle detection, enforces digest compatibility, and treats invalid explicit `WARC-Refers-To` targets as `Unresolved` instead of silently falling back.
+  - `reassemble_segments` rejects duplicate `WARC-Record-ID`s across normal/origin/continuation records, fails closed on unknown digest algorithms (`sha999:`) on truncated/revisit segments, and drops the standalone empty chunked `200 OK` bypass; `export_jsonl` honors `Content-Length` framing via `extract_entity_body` and boundedly decompresses single-layer `Content-Encoding: gzip` HTML (`max_output_bytes=16777216`).
+- **Fail-Closed WACZ Verification, Remote HTTP 206 & ZIP64 LFH Hardening (`zip/range_plan.mbt`, `pipeline/wacz.mbt`, `pipeline/wacz_remote.mbt`)**:
+  - `verify_wacz` enforces a cumulative 128 MiB (`134,217,728 B`) uncompressed limit across all `indexes/*` files, caps per-entry extraction, rejects multi-member or trailing-byte gzip slices in CDXJ Range checks via `try_decompress_member`, and deduplicates repeated slice checks.
+  - `zip::verify_lfh_at` rejects truncated LFH ZIP64 extra fields instead of skipping verification; `WaczRemoteSession` enforces cumulative `total_manifest_bytes` (`4 * max_manifest_bytes`) across planned and fetched manifest/auxiliary files, retries truncated `lfh:` probes on ZIP64 `0xffffffffU` sentinels, rejects segmented (`WARC-Segment-Number` / `Continuation`) remote replay, requires verified `WARC-Block-Digest` on `WARC-Truncated` and non-empty `revisit` payloads, and fails closed when all digests are missing or use unknown algorithms (`sha999:`).
+- **AI Corpus HTML5 Cleaning, Bounded Streaming Deflate & LSH (`corpus/`)**:
+  - `corpus/html.mbt` prevents non-void HTML5 tags from self-closing on `/>`, raises the quoted-attribute scan cap from `4096` to `65536` bytes, preserves pre-`<body>` text instead of wiping on implicit `</head>`, strips leading UTF-8 BOM (`\u{FEFF}`), and decodes explicit `ISO-8859-1` / `Windows-1252` `Content-Type` charsets.
+  - `corpus/corpus.mbt` introduces streaming `InflateStream`-based `inflate_raw_prefix` (supporting >1.2 MiB prefix-decoded raw/zlib `deflate` HTML pages and halting empty-stored-block bombs after `32 KiB` zero output), fixes chained `Content-Encoding` outer budget accounting, tracks unsupported encodings (`CorpusPipeline::unsupported_encoding_counts`), and guards `select_lsh_bands` against degenerate `r = 1` LSH buckets on low thresholds.
+- **Web Workbench, 3-Backend Arena & Documentation Sync (`docs/`, `scripts/build_web_demo.py`)**:
+  - Rebuilt 3-backend browser artifacts (`docs/moon_warc_arena_gc.wasm` `325,205 B`, `docs/moon_warc_arena_wasm.wasm` `414,316 B`, `docs/moon_warc_web.js` `2,186,602 B`, `docs/sample-timemachine.wacz` `56,115 B` with `88.5%` saved bandwidth; `ARENA_3BACKEND_OK parity=BIT_EXACT`), refreshed Apple M4 `10/10` `moon bench --release --target native` timings, aligned diagnostic code count (**34** unique codes in `validate/validate.mbt`), and reached **344/344** passing tests across all 4 targets (`wasm`, `wasm-gc`, `js`, `native`).
+
 ## [0.8.4] - 2026-12-07
 
 ### Security & Conformance Hardening (29-PoC Adversarial Triage)

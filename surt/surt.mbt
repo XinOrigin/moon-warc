@@ -43,9 +43,9 @@ fn is_valid_scheme(s : String) -> Bool {
 }
 
 ///|
-fn parse_port(s : String) -> Result[Int32, SurtError] {
+fn parse_port(s : String) -> Result[Int32?, SurtError] {
   if s.is_empty() {
-    return Err(InvalidPort("empty port"))
+    return Ok(None)
   }
   let mut acc = 0
   for i in 0..<s.length() {
@@ -61,7 +61,7 @@ fn parse_port(s : String) -> Result[Int32, SurtError] {
   if acc == 0 {
     return Err(InvalidPort(s))
   }
-  Ok(acc)
+  Ok(Some(acc))
 }
 
 ///|
@@ -116,13 +116,17 @@ pub fn parse_uri(raw : StringView) -> Result[ParsedUri, SurtError] {
     match host_port.find("]") {
       None => return Err(MissingHost)
       Some(rb) => {
-        let h = substr(host_port, 0, rb + 1).to_lower()
+        let inner = substr(host_port, 1, rb)
+        let h = match canonicalize_ipv6_literal(inner) {
+          Some(canon) => canon
+          None => return Err(MissingHost)
+        }
         let rest_hp = substr(host_port, rb + 1, host_port.length())
         if rest_hp.is_empty() {
           (h, None)
         } else if rest_hp[0].to_int() == 58 {
           match parse_port(substr(rest_hp, 1, rest_hp.length())) {
-            Ok(p) => (h, Some(p))
+            Ok(p) => (h, p)
             Err(e) => return Err(e)
           }
         } else {
@@ -132,14 +136,25 @@ pub fn parse_uri(raw : StringView) -> Result[ParsedUri, SurtError] {
     }
   } else {
     match host_port.rev_split_once(":") {
-      Some((h, p_str)) => {
+      Some((h_v, p_str)) => {
+        let h = h_v.to_owned()
+        if h.find(":") is Some(_) ||
+          h.find("[") is Some(_) ||
+          h.find("]") is Some(_) {
+          return Err(MissingHost)
+        }
         let p_owned = p_str.to_owned()
         match parse_port(p_owned) {
-          Ok(p) => (h.to_owned().to_lower(), Some(p))
+          Ok(p) => (h.to_lower(), p)
           Err(e) => return Err(e)
         }
       }
-      None => (host_port.to_lower(), None)
+      None => {
+        if host_port.find("[") is Some(_) || host_port.find("]") is Some(_) {
+          return Err(MissingHost)
+        }
+        (host_port.to_lower(), None)
+      }
     }
   }
   if host.is_empty() {
@@ -330,6 +345,223 @@ fn is_unreserved_byte(b : Int32) -> Bool {
 }
 
 ///|
+fn hex_lower_nibble(n : Int32) -> Char {
+  let v = n & 0x0f
+  if v < 10 {
+    (48 + v).to_char().unwrap()
+  } else {
+    (97 + v - 10).to_char().unwrap()
+  }
+}
+
+///|
+fn write_hex_u16_lower(sb : StringBuilder, val : Int32) -> Unit {
+  if val == 0 {
+    sb.write_char('0')
+    return
+  }
+  let mut started = false
+  let mut shift = 12
+  while shift >= 0 {
+    let nib = (val >> shift) & 0x0f
+    if nib != 0 || started {
+      sb.write_char(hex_lower_nibble(nib))
+      started = true
+    }
+    shift = shift - 4
+  }
+}
+
+///|
+fn parse_ipv4_strict_octets(s : String) -> (Int32, Int32)? {
+  let parts = s.split(".").collect()
+  if parts.length() != 4 {
+    return None
+  }
+  let octets : Array[Int32] = []
+  for part_v in parts {
+    let part = part_v.to_owned()
+    if part.is_empty() || part.length() > 3 {
+      return None
+    }
+    if part.length() > 1 && part[0].to_int() == 48 {
+      return None
+    }
+    let mut val = 0
+    for i in 0..<part.length() {
+      let c = part[i].to_int()
+      if c < 48 || c > 57 {
+        return None
+      }
+      val = val * 10 + (c - 48)
+    }
+    if val > 255 {
+      return None
+    }
+    octets.push(val)
+  }
+  let hi = (octets[0] << 8) | octets[1]
+  let lo = (octets[2] << 8) | octets[3]
+  Some((hi, lo))
+}
+
+///|
+fn parse_ipv6_hextet(s : String) -> Int32? {
+  if s.is_empty() || s.length() > 4 {
+    return None
+  }
+  let mut val = 0
+  for i in 0..<s.length() {
+    match decode_hex_nibble(s[i].to_int()) {
+      Some(nib) => val = (val << 4) | nib
+      None => return None
+    }
+  }
+  Some(val)
+}
+
+///|
+fn parse_ipv6_side(s : String, allow_ipv4~ : Bool) -> Array[Int32]? {
+  let out : Array[Int32] = []
+  if s.is_empty() {
+    return Some(out)
+  }
+  if s.has_prefix(":") || s.has_suffix(":") {
+    return None
+  }
+  let parts = s.split(":").collect()
+  let n = parts.length()
+  for i in 0..<n {
+    let seg = parts[i].to_owned()
+    if seg.is_empty() {
+      return None
+    }
+    if seg.find(".") is Some(_) {
+      if !allow_ipv4 || i != n - 1 {
+        return None
+      }
+      match parse_ipv4_strict_octets(seg) {
+        Some((hi, lo)) => {
+          out.push(hi)
+          out.push(lo)
+        }
+        None => return None
+      }
+    } else {
+      match parse_ipv6_hextet(seg) {
+        Some(v) => out.push(v)
+        None => return None
+      }
+    }
+  }
+  Some(out)
+}
+
+///|
+fn canonicalize_ipv6_literal(inner : String) -> String? {
+  if inner.is_empty() || inner.find(":::") is Some(_) {
+    return None
+  }
+  let groups : Array[Int32] = []
+  match inner.split_once("::") {
+    Some((left_v, right_v)) => {
+      let left_s = left_v.to_owned()
+      let right_s = right_v.to_owned()
+      if right_s.find("::") is Some(_) {
+        return None
+      }
+      let left = match parse_ipv6_side(left_s, allow_ipv4=false) {
+        Some(g) => g
+        None => return None
+      }
+      let right = match parse_ipv6_side(right_s, allow_ipv4=true) {
+        Some(g) => g
+        None => return None
+      }
+      let total = left.length() + right.length()
+      if total >= 8 {
+        return None
+      }
+      for g in left {
+        groups.push(g)
+      }
+      let missing = 8 - total
+      let mut z = 0
+      while z < missing {
+        groups.push(0)
+        z = z + 1
+      }
+      for g in right {
+        groups.push(g)
+      }
+    }
+    None => {
+      let all = match parse_ipv6_side(inner, allow_ipv4=true) {
+        Some(g) => g
+        None => return None
+      }
+      if all.length() != 8 {
+        return None
+      }
+      for g in all {
+        groups.push(g)
+      }
+    }
+  }
+  let mut best_start = -1
+  let mut best_len = 0
+  let mut cur_start = -1
+  let mut cur_len = 0
+  for i in 0..<8 {
+    if groups[i] == 0 {
+      if cur_start == -1 {
+        cur_start = i
+        cur_len = 1
+      } else {
+        cur_len = cur_len + 1
+      }
+      if cur_len > best_len {
+        best_start = cur_start
+        best_len = cur_len
+      }
+    } else {
+      cur_start = -1
+      cur_len = 0
+    }
+  }
+  if best_len < 2 {
+    best_start = -1
+    best_len = 0
+  }
+  let sb = StringBuilder()
+  sb.write_char('[')
+  let mut i = 0
+  while i < 8 {
+    if i == best_start {
+      sb.write_string("::")
+      i = i + best_len
+      continue
+    }
+    if i > 0 && !(best_start != -1 && i == best_start + best_len) {
+      sb.write_char(':')
+    }
+    write_hex_u16_lower(sb, groups[i])
+    i = i + 1
+  }
+  sb.write_char(']')
+  Some(sb.to_string())
+}
+
+///|
+fn normalize_host_component(host : String) -> String {
+  if host.has_prefix("[") {
+    host
+  } else {
+    normalize_percent_encoding(host, lowercase_decoded=true)
+  }
+}
+
+///|
 fn decode_hex_nibble(c : Int32) -> Int32? {
   if c >= 48 && c <= 57 {
     Some(c - 48)
@@ -447,13 +679,10 @@ pub fn normalize_uri(raw : StringView) -> Result[String, SurtError] {
         }
         None => ()
       }
-      if uri.host.has_prefix("[") {
-        sb.write_string(uri.host)
+      let norm_host = normalize_host_component(uri.host)
+      if norm_host.has_prefix("[") {
+        sb.write_string(norm_host)
       } else {
-        let norm_host = normalize_percent_encoding(
-          uri.host,
-          lowercase_decoded=true,
-        )
         match normalize_ipv4(norm_host) {
           Some(ip) => sb.write_string(ip)
           None => sb.write_string(norm_host)
@@ -531,7 +760,8 @@ pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
     Err(e) => Err(e)
     Ok(uri) => {
       let sb = StringBuilder()
-      sb.write_string(percent_encode_surt_component(surt_host(uri.host)))
+      let norm_host = normalize_host_component(uri.host)
+      sb.write_string(percent_encode_surt_component(surt_host(norm_host)))
       match uri.port {
         Some(p) =>
           if !is_default_port(uri.scheme, p) {
@@ -541,10 +771,11 @@ pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
         None => ()
       }
       sb.write_char(')')
-      sb.write_string(percent_encode_surt_component(normalize_path(uri.path)))
+      let norm_path = normalize_path(normalize_percent_encoding(uri.path))
+      sb.write_string(percent_encode_surt_component(norm_path))
       match uri.query {
         Some(q) => {
-          let sq = sort_query(q)
+          let sq = sort_query(normalize_percent_encoding(q))
           if !sq.is_empty() {
             sb.write_char('?')
             sb.write_string(percent_encode_surt_component(sq))

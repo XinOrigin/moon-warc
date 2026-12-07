@@ -545,14 +545,20 @@ fn pow_int(base : Double, exp : Int32) -> Double {
 }
 
 ///|
+/// Selects the smallest band count `b` with `rows_per_band >= 2` achieving >= 99.5%
+/// theoretical recall at `threshold`. Returns `0` when no `r >= 2` configuration
+/// satisfies the recall target (e.g., low thresholds or tiny `num_perm`), causing
+/// `MinHashLshIndex` to fall back safely to exact linear scan instead of creating
+/// degenerate `r = 1` single-row buckets.
 fn select_lsh_bands(num_perm : Int32, threshold : Double) -> Int32 {
-  if threshold <= 0.25 {
+  if num_perm < 2 || threshold <= 0.25 {
     return 0
   }
   if threshold >= 1.0 {
     return 1
   }
-  for b in 1..<=num_perm {
+  let max_bands = num_perm / 2
+  for b in 1..<=max_bands {
     let base_r = num_perm / b
     let rem = num_perm % b
     let p_miss_long = 1.0 - pow_int(threshold, base_r + 1)

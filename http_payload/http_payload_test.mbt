@@ -316,3 +316,95 @@ test "extract_entity_body enforces RFC 9112 Content-Length truncation, conflict 
     is Err(@http_payload.InvalidHeaderLine(_)),
   )
 }
+
+///|
+test "RFC 9112 smuggling: reject invalid field names and bare CR inside header lines" {
+  for
+    bad_resp in [
+      b"HTTP/1.1 200 OK\r\nContent-Length : 5\r\n\r\nhello", b"HTTP/1.1 200 OK\r\nX\x00-Bad: 1\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nX\x07-Bad: 1\r\n\r\n", b"HTTP/1.1 200 OK\r\nHost: a\rX-Evil: b\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nHost: a\r\r\n\r\n", b"HTTP/1.1 200 OK\r\nX-Fold: 1\r\n \rbad\r\n\r\n",
+    ] {
+    assert_true(
+      @http_payload.parse_http_response(bad_resp)
+      is Err(@http_payload.InvalidHeaderLine(_)),
+    )
+  }
+  for
+    bad_req in [
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nContent-Length : 5\r\n\r\nhello",
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nX-Bad\x1f: 1\r\n\r\n", b"POST / HTTP/1.1\r\nHost: example.org\rX-Evil: 1\r\n\r\n",
+    ] {
+    assert_true(
+      @http_payload.parse_http_request(bad_req)
+      is Err(@http_payload.InvalidHeaderLine(_)),
+    )
+  }
+  assert_true(
+    @http_payload.parse_http_request(
+      b"GET / HTTP/1.1\rX-Evil\r\nHost: example.org\r\n\r\n",
+    )
+    is Err(@http_payload.InvalidStartLine(_)),
+  )
+}
+
+///|
+test "RFC 9112 §6.3 TE + CL smuggling: duplicate chunked, trailing empty tokens, and non-chunked TE" {
+  for
+    bad_te_resp in [
+      b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, \r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\n\r\nhello",
+    ] {
+    let resp = @http_payload.parse_http_response(bad_te_resp).unwrap()
+    assert_false(resp.is_chunked())
+    assert_true(
+      @http_payload.extract_entity_body(resp)
+      is Err(@http_payload.InvalidHeaderLine(_)),
+    )
+  }
+  for
+    bad_te_req in [
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked,\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: gzip\r\nContent-Length: 2\r\n\r\nHelloWorld",
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: gzip\r\n\r\nHelloWorld",
+      b"POST / HTTP/1.1\r\nHost: example.org\r\nTransfer-Encoding: chunked, gzip\r\n\r\nraw",
+    ] {
+    let req = @http_payload.parse_http_request(bad_te_req).unwrap()
+    assert_false(req.is_chunked())
+    assert_true(
+      @http_payload.extract_request_entity_body(req)
+      is Err(@http_payload.InvalidHeaderLine(_)),
+    )
+  }
+  // Non-chunked TE + CL in response ignores CL and does not truncate by CL
+  let resp_te_gzip_cl = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 2\r\n\r\nHelloWorld",
+  ).unwrap()
+  assert_false(resp_te_gzip_cl.is_chunked())
+  assert_eq(
+    @http_payload.extract_entity_body(resp_te_gzip_cl),
+    Ok(b"HelloWorld"),
+  )
+}
+
+///|
+test "RFC 9112 §7.1 chunk-size whitespace and chunk-extension control char hardening" {
+  for
+    bad_chunk in [
+      b" 5\r\nhello\r\n0\r\n\r\n", b"5 \r\nhello\r\n0\r\n\r\n", b"\t5\r\nhello\r\n0\r\n\r\n",
+      b"5 ;ext=1\r\nhello\r\n0\r\n\r\n", b"5;ext=1\n\r\nhello\r\n0\r\n\r\n", b"5;ext=1\r\r\nhello\r\n0\r\n\r\n",
+      b"5;ext=\x00\r\nhello\r\n0\r\n\r\n", b"5;ext=\x7f\r\nhello\r\n0\r\n\r\n",
+    ] {
+    assert_true(
+      @http_payload.decode_chunked(bad_chunk)
+      is Err(@http_payload.InvalidChunkSize(_)),
+    )
+  }
+  assert_eq(
+    @http_payload.decode_chunked(b"5;ext=\t1\r\nhello\r\n0\r\n\r\n"),
+    Ok(b"hello"),
+  )
+}

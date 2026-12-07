@@ -1,6 +1,6 @@
 name = "XinOrigin/moon_warc"
 
-version = "0.8.4"
+version = "0.8.5"
 
 supported_targets = [ "wasm", "wasm-gc", "js", "native" ]
 

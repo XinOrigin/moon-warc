@@ -660,3 +660,57 @@ test "v0.8.3: build_wacz_pages_jsonl emits URL title fallback for Frictionless w
   let p_gz = @pipeline.build_wacz_pages_jsonl([gz_resp])
   assert_true(p_gz.contains("\"title\":\"Gzipped Title\""))
 }
+
+///|
+test "W5 P0: verify_wacz rejects multi-member gzip bomb in CDXJ Range slice and deduplicates identical slices" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:wacz-w5-multimember>",
+    date="2026-12-07T14:00:00Z",
+    target_uri="https://example.org/w5",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>W5</title></head><body>ok</body></html>",
+  )
+  let m1 = @codec.encode_record_gz(resp, level=6)
+  let m2 = @gzip.compress(b"second-gzip-member-bomb-payload", level=6)
+  let bomb_buf = @buffer.Buffer(capacity=m1.length() + m2.length())
+  bomb_buf.write_bytesview(m1[:])
+  bomb_buf.write_bytesview(m2[:])
+  let combined = bomb_buf.to_bytes()
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n{\"url\":\"https://example.org/w5\",\"ts\":\"2026-12-07T14:00:00Z\"}\n",
+  )
+
+  // 1. Single CDXJ Range slice spanning two concatenated gzip members MUST be rejected
+  let bomb_cdx = "org,example)/w5 20261207140000 {\"url\":\"https://example.org/w5\",\"mime\":\"text/html\",\"status\":\"200\",\"filename\":\"data.warc.gz\",\"offset\":\"0\",\"length\":\"\{combined.length().to_string()}\"}\n"
+  let bomb_cdx_bytes = @utf8.encode(bomb_cdx)
+  let dp_bomb = wacz_test_datapackage_json([
+    wacz_test_resource_json("data.warc.gz", "archive/data.warc.gz", combined),
+    wacz_test_resource_json("index.cdx", "indexes/index.cdx", bomb_cdx_bytes),
+    wacz_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let bomb_wacz = wacz_test_resign(dp_bomb, [
+    ("archive/data.warc.gz", combined),
+    ("indexes/index.cdx", bomb_cdx_bytes),
+    ("pages/pages.jsonl", pages_bytes),
+  ])
+  wacz_test_assert_err(
+    @pipeline.verify_wacz(bomb_wacz),
+    "multiple gzip members",
+  )
+
+  // 2. Duplicate CDXJ rows pointing to the same valid single gzip member succeed cleanly
+  let single_row = "org,example)/w5 20261207140000 {\"url\":\"https://example.org/w5\",\"mime\":\"text/html\",\"status\":\"200\",\"filename\":\"data.warc.gz\",\"offset\":\"0\",\"length\":\"\{m1.length().to_string()}\"}\n"
+  let dup_cdx_bytes = @utf8.encode(single_row + single_row)
+  let dp_dup = wacz_test_datapackage_json([
+    wacz_test_resource_json("data.warc.gz", "archive/data.warc.gz", m1),
+    wacz_test_resource_json("index.cdx", "indexes/index.cdx", dup_cdx_bytes),
+    wacz_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dup_wacz = wacz_test_resign(dp_dup, [
+    ("archive/data.warc.gz", m1),
+    ("indexes/index.cdx", dup_cdx_bytes),
+    ("pages/pages.jsonl", pages_bytes),
+  ])
+  let insp = @pipeline.verify_wacz(dup_wacz).unwrap()
+  assert_eq(insp.cdxj_entry_count, 2)
+  assert_eq(insp.range_verified_records, 2)
+}

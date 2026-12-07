@@ -594,3 +594,59 @@ test "WarcReader::finish parses buffered complete header and reports HeaderError
   )
   assert_true(r2.finish() is Err(@codec.LimitExceeded(_)))
 }
+
+///|
+test "scan_all_gz and parse_all_gz enforce real-time compressed member limits and codec rejects smuggled headers" {
+  let lim : @codec.ReaderLimits = {
+    max_header_bytes: 64,
+    max_payload_bytes: 128,
+  }
+  // Unterminated FNAME exceeding compressed member limit
+  let unterminated_fname = b"\x1f\x8b\x08\x08\x00\x00\x00\x00\x00\xff" +
+    Bytes::make(6000, b'a')
+  assert_true(
+    @codec.parse_all_gz(unterminated_fname, limits=lim)
+    is Err(@codec.LimitExceeded(_)),
+  )
+  assert_true(
+    @codec.scan_all_gz(unterminated_fname, limits=lim, fn(_) { () })
+    is Err(@codec.LimitExceeded(_)),
+  )
+
+  // Oversized FNAME followed by invalid DEFLATE bytes past the cap must abort early with LimitExceeded (not GzipError)
+  let oversized_corrupt = unterminated_fname + b"\x00\xff\xff\xff\xff"
+  assert_true(
+    @codec.parse_all_gz(oversized_corrupt, limits=lim)
+    is Err(@codec.LimitExceeded(_)),
+  )
+  assert_true(
+    @codec.scan_all_gz(oversized_corrupt, limits=lim, fn(_) { () })
+    is Err(@codec.LimitExceeded(_)),
+  )
+
+  // Codec rejects field-name smuggling, bare LF, and bare CR
+  assert_true(
+    @codec.parse_all(
+      b"WARC/1.1\r\nWARC-Type: resource\r\nContent-Length : 0\r\n\r\n\r\n\r\n",
+    )
+    is Err(@codec.HeaderError(@header.InvalidHeaderLine(_))),
+  )
+  assert_true(
+    @codec.parse_all(
+      b"WARC/1.1\r\nWARC-Type: resource\r\nContent-\x00Length: 0\r\n\r\n\r\n\r\n",
+    )
+    is Err(@codec.HeaderError(@header.InvalidHeaderLine(_))),
+  )
+  assert_true(
+    @codec.parse_all(
+      b"WARC/1.1\nWARC-Type: resource\r\nContent-Length: 0\r\n\r\n\r\n\r\n",
+    )
+    is Err(@codec.HeaderError(@header.InvalidHeaderLine(_))),
+  )
+  assert_true(
+    @codec.parse_all(
+      b"WARC/1.1\r\nWARC-Type: resource\rsmuggled\r\nContent-Length: 0\r\n\r\n\r\n\r\n",
+    )
+    is Err(@codec.HeaderError(@header.InvalidHeaderLine(_))),
+  )
+}

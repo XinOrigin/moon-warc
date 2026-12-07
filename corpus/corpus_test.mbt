@@ -29,7 +29,7 @@ test "extract_html_text strips boilerplate, handles quoted attributes, and guard
     "<template><title>Template Title</title>Hidden template</template>" +
     "<svg><title>SVG Icon Title</title><path d=\"M0 0\"/></svg>" +
     "<title-bar>Custom Element Not Title</title-bar>" +
-    "<title/>" +
+    "<title></title>" +
     "<title>Real &amp; Clean &mdash; Page Title</title>" +
     "</head><body>" +
     "<header><nav><a href=\"/\">Nav Link</a></nav></header>" +
@@ -49,7 +49,8 @@ test "extract_html_text strips boilerplate, handles quoted attributes, and guard
     Some("Real & Clean \u{2014} Page Title"),
   )
   assert_eq(res.link_count, 2)
-  assert_eq(res.paragraph_count, 2)
+  // HTML5 implicit head closure keeps `<title-bar>` text rather than wiping on `<body>`
+  assert_eq(res.paragraph_count, 3)
   assert_true(
     res.text.contains(
       "First paragraph with quoted > link and raw <cdata> text.",
@@ -1239,4 +1240,276 @@ test "v0.7.1 P1-09..P1-14 P2-06 P3-04 P3-05 HTML parser hardening and exact Int6
     _ => fail("Int64 JSONL line must remain valid RFC 8259 JSON")
   }
   assert_true(parsed is Object(_))
+}
+
+///|
+test "HTML5 self-closing void guard, >4KiB attribute, head wipe guard, BOM & Latin-1/Win1252" {
+  // Non-void tags must NEVER self-close on trailing '/>'
+  let non_void_html = "<html><body>" +
+    "<script src='a.js'/>alert(1);</script>" +
+    "<style/>.x{color:red;}</style>" +
+    "<nav/>Hidden Nav</nav>" +
+    "<iframe/>Hidden Frame</iframe>" +
+    "<noscript/>Hidden Noscript</noscript>" +
+    "<template/>Hidden Template</template>" +
+    "<textarea/>TextareaText</textarea>" +
+    "<p>Visible<br/>Line<img src='x.png'/>Done</p>" +
+    "</body></html>"
+  let non_void = @corpus.extract_html_text(@utf8.encode(non_void_html))
+  assert_false(non_void.text.contains("alert(1)"))
+  assert_false(non_void.text.contains(".x{color:red;}"))
+  assert_false(non_void.text.contains("Hidden Nav"))
+  assert_false(non_void.text.contains("Hidden Frame"))
+  assert_false(non_void.text.contains("Hidden Noscript"))
+  assert_false(non_void.text.contains("Hidden Template"))
+  assert_true(non_void.text.contains("TextareaText"))
+  assert_true(non_void.text.contains("Visible\nLineDone"))
+
+  // <title/> must not self-close into body text
+  let title_slash = @corpus.extract_html_text(
+    @utf8.encode(
+      "<html><head><title/>Real Title</title></head><body><p>Body</p></body></html>",
+    ),
+  )
+  assert_eq(title_slash.title, Some("Real Title"))
+  assert_eq(title_slash.text, "Body")
+
+  // >4096-byte quoted attribute (e.g. data-state JSON with '>') must not rewind to first_gt
+  let pad_sb = StringBuilder()
+  for _ in 0..<250 {
+    pad_sb.write_string("{\"k\":\"a > b\",\"html\":\"<p>leaked</p>\"},")
+  }
+  let long_json = "{\"items\":[" + pad_sb.to_string() + "{\"end\":true}]}"
+  assert_true(long_json.length() > 8192)
+  let attr_html = "<html><body><div id=\"app\" data-state='" +
+    long_json +
+    "'><p>Clean Body</p></div></body></html>"
+  let attr_res = @corpus.extract_html_text(@utf8.encode(attr_html))
+  assert_eq(attr_res.text, "Clean Body")
+  assert_false(attr_res.text.contains("leaked"))
+
+  // head_implicit_exit + </head> + <body> must never wipe accumulated body text
+  let head_body = @corpus.extract_html_text(
+    @utf8.encode(
+      "<html><head><p>Early Intro</p></head><body><p>Main Body</p></body></html>",
+    ),
+  )
+  assert_eq(head_body.text, "Early Intro\nMain Body")
+
+  // Leading UTF-8 BOM stripped cleanly
+  let bom_plain = @corpus.extract_html_text(
+    @utf8.encode("\u{FEFF}Hello BOM World"),
+  )
+  assert_eq(bom_plain.text, "Hello BOM World")
+  assert_false(bom_plain.text.contains("\u{FEFF}"))
+
+  // Explicit Windows-1252 / ISO-8859-1 Content-Type charset fallback
+  let win_body = b"<html><head><title>Caf\xe9</title></head><body><p>\x93MoonBit\x94 r\xe9sum\xe9 \x97 archival corpus extraction for European legacy documents works cleanly without replacement characters.</p></body></html>"
+  let win_rec = @codec.build_response(
+    record_id="<urn:uuid:win1252-1>",
+    date="2026-12-07T10:00:00Z",
+    target_uri="https://legacy.example.org/cafe",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=windows-1252\r\n\r\n" +
+    win_body,
+  )
+  let pipe = @corpus.CorpusPipeline::new()
+  match pipe.feed_record(win_rec) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Café"))
+      assert_true(
+        doc.text.contains("\u{201C}MoonBit\u{201D} résumé \u{2014}"),
+      )
+      assert_false(doc.text.contains("\u{FFFD}"))
+    }
+    _ => fail("expected windows-1252 response to be kept")
+  }
+}
+
+///|
+test "streaming deflate prefix truncation, empty-stored-block bomb, chained encoding, br/zstd, and low-threshold LSH" {
+  // >1.2 MiB raw deflate and RFC 1950 zlib HTML pages are prefix-decoded and kept
+  let big_prefix = @utf8.encode(
+    "<!DOCTYPE html><html><head><title>Large Deflate Page</title></head><body><main>" +
+    "<p>Streaming deflate prefix decompression preserves clean editorial text from oversized deflated HTML documents exceeding one point two megabytes without dropping the record.</p>" +
+    "</main><!-- ",
+  )
+  let big_html = big_prefix +
+    Bytes::make(1300000, b'a') +
+    @utf8.encode(" --></body></html>")
+  assert_true(big_html.length() > 1258291)
+
+  let big_raw_def = @gzip.deflate_raw(big_html, level=1)
+  let rec_big_raw = @codec.build_response(
+    record_id="<urn:uuid:big-deflate-raw>",
+    date="2026-12-07T11:00:00Z",
+    target_uri="https://enc.example.org/big-raw-deflate",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    big_raw_def,
+  )
+
+  let big_adler = test_adler32(big_html)
+  let big_zlib = Bytes::from_array([b'\x78', b'\x9c']) +
+    big_raw_def +
+    Bytes::from_array([
+      ((big_adler >> 24) & 0xffU).to_byte(),
+      ((big_adler >> 16) & 0xffU).to_byte(),
+      ((big_adler >> 8) & 0xffU).to_byte(),
+      (big_adler & 0xffU).to_byte(),
+    ])
+  let rec_big_zlib = @codec.build_response(
+    record_id="<urn:uuid:big-deflate-zlib>",
+    date="2026-12-07T11:01:00Z",
+    target_uri="https://enc.example.org/big-zlib-deflate",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    big_zlib,
+  )
+
+  let pipe_raw = @corpus.CorpusPipeline::new()
+  match pipe_raw.feed_record(rec_big_raw) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Large Deflate Page"))
+      assert_true(doc.text.contains("Streaming deflate prefix decompression"))
+    }
+    _ => fail("expected >1.2 MiB raw deflate page to be prefix-decoded")
+  }
+
+  let pipe_zlib = @corpus.CorpusPipeline::new()
+  match pipe_zlib.feed_record(rec_big_zlib) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Large Deflate Page"))
+      assert_true(doc.text.contains("Streaming deflate prefix decompression"))
+    }
+    _ => fail("expected >1.2 MiB zlib deflate page to be prefix-decoded")
+  }
+
+  // Empty-stored-block deflate bomb (>32 KiB zero-output input) is stopped
+  let bomb_arr : Array[Byte] = []
+  for _ in 0..<8000 {
+    bomb_arr.push(b'\x00')
+    bomb_arr.push(b'\x00')
+    bomb_arr.push(b'\x00')
+    bomb_arr.push(b'\xff')
+    bomb_arr.push(b'\xff')
+  }
+  bomb_arr.push(b'\x01')
+  bomb_arr.push(b'\x00')
+  bomb_arr.push(b'\x00')
+  bomb_arr.push(b'\xff')
+  bomb_arr.push(b'\xff')
+  let rec_bomb = @codec.build_response(
+    record_id="<urn:uuid:deflate-bomb>",
+    date="2026-12-07T11:02:00Z",
+    target_uri="https://enc.example.org/bomb",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: deflate\r\n\r\n",
+    ) +
+    Bytes::from_array(bomb_arr[:]),
+  )
+  assert_true(pipe_raw.feed_record(rec_bomb) is @corpus.DroppedLowQuality(_))
+
+  // Chained Content-Encoding: inner compressed size does not eat outer scan budget
+  let sb_chain = StringBuilder()
+  sb_chain.write_string(
+    "<!DOCTYPE html><html><head><title>Chained</title></head><body><p>",
+  )
+  let nouns = [
+    "archive", "crawler", "dataset", "envelope", "fragment", "gateway", "harness",
+    "indexer",
+  ]
+  let verbs = [
+    "preserves", "validates", "decodes", "streams", "collects", "verifies", "inspects",
+    "extracts",
+  ]
+  for i in 0..<40 {
+    let n = nouns[i % nouns.length()]
+    let v = verbs[i / nouns.length() % verbs.length()]
+    sb_chain.write_string(
+      "Clause" +
+      i.to_string() +
+      " " +
+      n +
+      i.to_string() +
+      " " +
+      v +
+      " chained" +
+      i.to_string() +
+      " payload" +
+      i.to_string() +
+      " cleanly. ",
+    )
+  }
+  sb_chain.write_string("FinalTailBudgetMarker.</p></body></html>")
+  let chain_html = @utf8.encode(sb_chain.to_string())
+  let gz_inner = @gzip.compress(chain_html, level=1)
+  assert_true(gz_inner.length() > 32)
+  let gz_outer = @gzip.compress(gz_inner, level=1)
+  let rec_chain = @codec.build_response(
+    record_id="<urn:uuid:chained-gzip>",
+    date="2026-12-07T11:03:00Z",
+    target_uri="https://enc.example.org/chained",
+    @utf8.encode(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip, gzip\r\n\r\n",
+    ) +
+    gz_outer,
+  )
+  let base = @corpus.CorpusConfig::default()
+  let tight_limit = chain_html.length() + 32
+  let pipe_chain = @corpus.CorpusPipeline::new(config={
+    ..base,
+    max_html_scan_bytes: tight_limit,
+  })
+  match pipe_chain.feed_record(rec_chain) {
+    @corpus.Kept(doc) => {
+      assert_eq(doc.title, Some("Chained"))
+      assert_true(doc.text.contains("FinalTailBudgetMarker"))
+    }
+    _ => fail("expected chained gzip response to keep full outer budget")
+  }
+
+  // Unsupported encodings (br, zstd) are dropped and tracked cleanly
+  let rec_br = @codec.build_response(
+    record_id="<urn:uuid:enc-br>",
+    date="2026-12-07T11:04:00Z",
+    target_uri="https://enc.example.org/br",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: br\r\n\r\nrawbr",
+  )
+  let rec_zstd = @codec.build_response(
+    record_id="<urn:uuid:enc-zstd>",
+    date="2026-12-07T11:05:00Z",
+    target_uri="https://enc.example.org/zstd",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: zstd\r\n\r\nrawzstd",
+  )
+  assert_true(
+    pipe_chain.feed_record(rec_br)
+    is @corpus.DroppedLowQuality("unsupported content-encoding: br"),
+  )
+  assert_true(
+    pipe_chain.feed_record(rec_zstd)
+    is @corpus.DroppedLowQuality("unsupported content-encoding: zstd"),
+  )
+  let unsup = pipe_chain.unsupported_encoding_counts()
+  assert_eq(unsup.get("br"), Some(1))
+  assert_eq(unsup.get("zstd"), Some(1))
+
+  // Low-threshold MinHashLshIndex avoids r=1 degenerate buckets and preserves recall
+  let low_a : Array[UInt64] = []
+  let low_b : Array[UInt64] = []
+  for i in 0..<64 {
+    low_a.push((100 + i).to_uint64())
+    if i < 20 {
+      low_b.push((100 + i).to_uint64())
+    } else {
+      low_b.push((9000 + i).to_uint64())
+    }
+  }
+  let sig_low_a : @corpus.MinHashSignature = { hashes: low_a, }
+  let sig_low_b : @corpus.MinHashSignature = { hashes: low_b, }
+  assert_true(@corpus.minhash_jaccard(sig_low_a, sig_low_b) >= 0.3)
+  let lsh_low = @corpus.MinHashLshIndex::new(threshold=0.3, num_perm=64)
+  assert_eq(lsh_low.insert(sig_low_a), 0)
+  assert_eq(lsh_low.find_near_duplicate(sig_low_b), Some(0))
 }

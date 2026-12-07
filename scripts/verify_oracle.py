@@ -254,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.8.4",
+        "moon-warc v0.8.5",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -344,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.8.4 Example:",
+        "moon-warc v0.8.5 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -699,10 +699,23 @@ def run_differential_probe() -> None:
             ),
             py_build_warc_record(
                 [
+                    ("WARC-Type", "request"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v082-head-req>"),
+                    ("WARC-Date", "2026-12-04T12:00:03Z"),
+                    ("WARC-Target-URI", "https://example.org/head"),
+                    ("Content-Type", "application/http; msgtype=request"),
+                    ("WARC-Block-Digest", py_warc_sha256(b"HEAD /head HTTP/1.1\r\nHost: example.org\r\n\r\n")),
+                    ("Content-Length", str(len(b"HEAD /head HTTP/1.1\r\nHost: example.org\r\n\r\n"))),
+                ],
+                b"HEAD /head HTTP/1.1\r\nHost: example.org\r\n\r\n",
+            ),
+            py_build_warc_record(
+                [
                     ("WARC-Type", "response"),
                     ("WARC-Record-ID", "<urn:uuid:ora-v082-head>"),
                     ("WARC-Date", "2026-12-04T12:00:03Z"),
                     ("WARC-Target-URI", "https://example.org/head"),
+                    ("WARC-Concurrent-To", "<urn:uuid:ora-v082-head-req>"),
                     ("Content-Type", "application/http; msgtype=response"),
                     ("WARC-Block-Digest", py_warc_sha256(head_chunked)),
                     ("WARC-Payload-Digest", py_warc_sha256(b"")),
@@ -1465,7 +1478,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.4"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.5"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1873,7 +1886,7 @@ def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.4, MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.5, MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "

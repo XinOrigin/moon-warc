@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.8.0`)
+# moon-warc Architecture Guide (`v0.8.5`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-grade AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.0`, **300 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`).
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-grade AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.5`, **344 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`).
 
 ---
 
@@ -13,11 +13,11 @@ flowchart TD
   EX --> PIPE
   ROOT --> CODEC["codec (Sans-IO Stream Reader, Limits & .warc.gz)"]
   ROOT --> CDXJ["cdxj (Private Sorted Index & Binary Search)"]
-  ROOT --> VAL["validate (22 Diagnostic Codes & Revisit Resolver)"]
+  ROOT --> VAL["validate (34 Diagnostic Codes & Revisit Resolver)"]
   ROOT --> PIPE["pipeline (§9, Filter, CDX-11, WACZ 1.1.1, Remote 206 & JSONL)"]
   ROOT --> CORPUS["corpus (FineWeb HTML Cleaner, Lang/Quality, SimHash/MinHash LSH)"]
   ROOT --> HDR["header (WARC 1.0/1.1 Headers & UTC Date)"]
-  ROOT --> DIG["digest (FIPS 180-4 SHA-1/256 & Base32/Hex)"]
+  ROOT --> DIG["digest (RFC 1321 MD5, FIPS 180-4 SHA-1/256/384/512 & Base32/64/Hex)"]
 
   CORPUS --> CODEC
   CORPUS --> HDR
@@ -31,14 +31,15 @@ flowchart TD
   PIPE --> DIG
   PIPE --> GZIP
   PIPE --> ZIP["zip (PKWARE STORE/ZIP64 Container & Remote 206 Range Planner)"]
-  PIPE --> HTTP["http_payload (HTTP/1.x & RFC 9112 Chunked)"]
-  PIPE --> SURT["surt (URI Parser & SURT Canonicalizer)"]
+  PIPE --> HTTP["http_payload (HTTP/1.x, RFC 9112 Chunked & Content-Length)"]
+  PIPE --> SURT["surt (RFC 3986/5952 URI Parser & SURT Canonicalizer)"]
   PIPE --> CDXJ
 
   VAL --> CODEC
   VAL --> HDR
   VAL --> DIG
   VAL --> HTTP
+  VAL --> SURT
 
   CDXJ --> CODEC
   CDXJ --> HDR
@@ -127,8 +128,8 @@ flowchart LR
 ## 3. Block Digest vs. De-Chunked Payload Digest Closed Loop
 
 ISO 28500 distinguishes two cryptographic integrity levels on HTTP captures:
-- **`WARC-Block-Digest`**: SHA-1 or SHA-256 (Base32 or Hex) over the raw WARC record payload bytes (`HTTP/1.x status line + headers + body`, including chunked framing).
-- **`WARC-Payload-Digest`**: Digest over the **logical entity payload** inside the record. For HTTP `response` records encoded with `Transfer-Encoding: chunked`, RFC 9112 chunk sizes, `;ext=val` extensions, CRLFs, and trailers must be stripped first via `http_payload::extract_entity_body()`.
+- **`WARC-Block-Digest`**: MD5, SHA-1, SHA-256, SHA-384, or SHA-512 (Base32, Base64, or Hex) over the raw WARC record payload bytes (`HTTP/1.x status line + headers + body`, including chunked framing).
+- **`WARC-Payload-Digest`**: Digest over the **logical entity payload** inside the record. For HTTP `response` records encoded with `Transfer-Encoding: chunked`, RFC 9112 chunk sizes, `;ext=val` extensions, CRLFs, and trailers must be stripped first via `http_payload::extract_entity_body()` (which also enforces RFC 9112 §6.3 `Content-Length` truncation and bodiless `1xx`/`204`/`304` handling).
 
 Both `codec::encode_record(..., auto_digest=true)` and `validate::validate_archive()` apply this same HTTP parser + chunk decoder, and `scripts/verify_oracle.py` cross-checks both digests against Python's `hashlib` + `base64.b32encode`.
 
@@ -159,7 +160,7 @@ flowchart TD
 1. **Digest Preservation Across Wire Re-Encoding**: `codec::encode_record` checks `if h.get("WARC-Segment-Number") is None` before recomputing `WARC-Payload-Digest` on `Response` records, ensuring segmented origin records retain their full logical entity digest while per-segment `Content-Length` and `WARC-Block-Digest` are recomputed automatically.
 2. **Validation Rules in `validate`**: `continuation` records require `<...>` wrapped `WARC-Segment-Origin-ID` (`MISSING_SEGMENT_ORIGIN_ID` / `INVALID_SEGMENT_ORIGIN_ID` Errors; `UNRESOLVED_SEGMENT_ORIGIN_ID` Warning if origin missing in stream) and `WARC-Segment-Number >= 2` (`INVALID_SEGMENT_NUMBER` Error). Segmented origin records (`WARC-Segment-Number: 1`) syntax-check `WARC-Payload-Digest`, delegating byte-level entity verification to `reassemble_segments()`.
 3. **Zero-Copy WebRecorder WACZ 1.1.1, Single-Pass Exporters & Sans-IO HTTP `206` Time Machine (`zip/zip.mbt`, `zip/range_plan.mbt`, `pipeline/wacz.mbt`, `pipeline/wacz_remote.mbt`, `pipeline/export.mbt`)**: Packages deterministic `PKWARE STORE` (`Method=0`, `GPFlag=0x0800`, `extra_field_length=0`) binary `.wacz` archives directly playable in `ReplayWeb.page` alongside Frictionless Data `datapackage.json`, `datapackage-digest.json`, `pages/pages.jsonl` (`json-pages-1.0`), and `indexes/index.cdx`/`index.cdxj`. In `v0.8.0`, `ZipArchive` stores zero-copy `BytesView` slices (`extract_view` / `read_range_view`) and `verify_wacz` uses zero-copy views for `STORE` archives (cutting peak RAM from 2×–4× to ~1×), while `export_cdx11` runs in a single pass and `export_jsonl` runs a single HTTP parse into a single `StringBuilder` with byte-identical output. For remote archives, `zip/range_plan.mbt` plans suffix EOCD/ZIP64 tail probes, Central Directory slices, LFH probes (with automatic non-zero `extra_field_length` retry and `py-wacz` directory-entry interop), overlapping-ZIP rejection, and single-member `STORE` byte ranges while `WaczRemoteSession` enforces `RemoteSessionLimits` across `AwaitTail -> (optional AwaitCd) -> batched AwaitManifests -> IndexReady -> request_replay/supply_replay_range`, binding replayed `.warc.gz` slices cryptographically to CDXJ & WARC digests, URL, timestamp, and `WARC-Type` without ever downloading the full archive.
-4. **FineWeb-Grade AI Corpus Engine (`corpus/html.mbt`, `corpus/dedup.mbt`, `corpus/corpus.mbt`)**: `CorpusPipeline` / `build_corpus` decodes HTTP `Content-Encoding: gzip`/`deflate` bodies with bounded prefix streaming and RFC 1950 Adler-32 checksum verification, runs linear `O(N)` HTML5-hardened boilerplate stripping (RCDATA `<title>`/`<textarea>`, nested skip stacks, omitted-`</head>`, quoted/unquoted attributes, short comments, UTF-8 cut alignment) and entity decoding (`18` named + numeric decimal/hex entities), detects Unicode script languages (`en`, `zh`, `ja`, `ko`, `ru`, `ar`, etc.), filters by FineWeb heuristics (`alpha_ratio`, `duplicate_line_ratio`, windowed MATTR `unique_token_ratio`, `quality_score`), removes exact duplicates by normalized SHA-256 and near-duplicates via pure `UInt64` optional 64-bit Charikar SimHash (`simhash64_opt`, 4-Band 16-bit pigeonhole LSH) and/or dynamically auto-tuned 64-permutation MinHash LSH with unified multilingual + CJK shingling, and exports clean RFC 8259 JSONL (`export_corpus_jsonl`).
+4. **FineWeb-Grade AI Corpus Engine (`corpus/html.mbt`, `corpus/dedup.mbt`, `corpus/corpus.mbt`)**: `CorpusPipeline` / `build_corpus` decodes HTTP `Content-Encoding: gzip`/`deflate` bodies with bounded streaming prefix decompression (`inflate_raw_prefix` / `decompress_gzip_prefix`) and RFC 1950 Adler-32 checksum verification, runs linear `O(N)` HTML5-hardened boilerplate stripping (RCDATA `<title>`/`<textarea>`, non-void self-closing guard, nested skip stacks, `<=65536`-byte attribute quoting, short comments, UTF-8 BOM stripping, explicit `ISO-8859-1`/`Windows-1252` charset decoding, UTF-8 cut alignment) and entity decoding (`18` named + numeric decimal/hex entities), detects Unicode script languages (`en`, `zh`, `ja`, `ko`, `ru`, `ar`, etc.), filters by FineWeb heuristics (`alpha_ratio`, `duplicate_line_ratio`, windowed MATTR `unique_token_ratio`, `quality_score`), removes exact duplicates by normalized SHA-256 and near-duplicates via pure `UInt64` optional 64-bit Charikar SimHash (`simhash64_opt`, 4-Band 16-bit pigeonhole LSH) and/or dynamically auto-tuned 64-permutation MinHash LSH (falling back safely to exact scan rather than degenerate `r=1` buckets) with unified multilingual + CJK shingling, and exports clean RFC 8259 JSONL (`export_corpus_jsonl`).
 
 ---
 
@@ -168,6 +169,6 @@ flowchart TD
 | Decision | Problem Prevented | Implementation |
 | --- | --- | --- |
 | Explicit `String::lexical_compare` | MoonBit `String::compare` is shortlex (length-first: `"z"` < `"aa"`), breaking canonical SURT queries and binary search | Used in [`surt/surt.mbt`](../surt/surt.mbt), [`cdxj/cdxj.mbt`](../cdxj/cdxj.mbt), and [`pipeline/filter.mbt`](../pipeline/filter.mbt) (`date_from` / `date_to` normalized to `YYYYMMDDhhmmss`) |
-| Unsigned 32/64-bit arithmetic (`UInt32`/`UInt64`) | JS numbers vs 32-bit Wasm / Native signed overflow divergence in bitwise digest rounds & SimHash/MinHash | [`digest/sha1.mbt`](../digest/sha1.mbt), [`digest/sha256.mbt`](../digest/sha256.mbt), and [`corpus/dedup.mbt`](../corpus/dedup.mbt) verified bit-identical across `wasm`, `wasm-gc`, `js`, `native` |
+| Unsigned 32/64-bit arithmetic (`UInt32`/`UInt64`) | JS numbers vs 32-bit Wasm / Native signed overflow divergence in bitwise digest rounds & SimHash/MinHash | [`digest/md5.mbt`](../digest/md5.mbt), [`digest/sha1.mbt`](../digest/sha1.mbt), [`digest/sha256.mbt`](../digest/sha256.mbt), [`digest/sha512.mbt`](../digest/sha512.mbt), and [`corpus/dedup.mbt`](../corpus/dedup.mbt) verified bit-identical across `wasm`, `wasm-gc`, `js`, `native` |
 | `Bytes` / `BytesView` zero-copy slicing | UTF-8 normalization or NUL termination mangling binary HTTP bodies (`\x00\r\n\r\n\xff`) and 2×–4× ZIP/WACZ verification copies | [`http_payload/http_payload.mbt`](../http_payload/http_payload.mbt), [`codec/reader.mbt`](../codec/reader.mbt), [`zip/zip.mbt`](../zip/zip.mbt), and [`pipeline/wacz.mbt`](../pipeline/wacz.mbt) (`ZipArchive::extract_view` / `read_range_view`) operate over zero-copy `BytesView` slices without converting arbitrary bodies to `String` unless verified valid UTF-8 for textual `export_jsonl` / `corpus` |
 | Minimal core-only `.moon` dependency footprint & Zero-Import Browser Wasm | Host/FFI incompatibilities blocking browser Wasm or Mooncakes reuse | Zero `[deps]` in [`moon.mod`](../moon.mod); all crypto, Base32/Hex, URI, HTTP, WARC, ZIP/WACZ, Remote 206 Range planning, SimHash/MinHash LSH, CDX/CDXJ, and JSONL logic lives inside the repository and compiles directly to zero-import `docs/moon_warc_arena_gc.wasm` (`wasm-gc`), `docs/moon_warc_arena_wasm.wasm` (`wasm`), and `docs/moon_warc_web.js` (`js`) powering the `docs/index.html` Tab 8 3-Backend Live Performance Arena |

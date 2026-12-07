@@ -768,6 +768,7 @@ pub fn scan_all_gz(
   let gz_res = @gzip.scan_members_while(
     raw,
     max_member_output_bytes=max_member_out,
+    max_compressed_bytes=max_comp,
     fn(m) {
       if max_comp >= 0L && m.compressed_length > max_comp {
         err_opt = Some(

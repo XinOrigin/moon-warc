@@ -195,18 +195,13 @@ fn classify_concurrent_requests(
   record_by_id : Map[String, @codec.WarcRecord],
   head_response_ids : Map[String, Bool],
   connect_response_ids : Map[String, Bool],
-  body_req_response_ids : Map[String, Bool],
-) -> (Bool, Bool, Bool) {
+) -> (Bool, Bool) {
   let mut is_head = match hdr.record_id() {
     Some(rid) => head_response_ids.contains(rid)
     None => false
   }
   let mut is_connect = match hdr.record_id() {
     Some(rid) => connect_response_ids.contains(rid)
-    None => false
-  }
-  let mut has_body_req = match hdr.record_id() {
-    Some(rid) => body_req_response_ids.contains(rid)
     None => false
   }
   for cid in hdr.concurrent_to() {
@@ -220,8 +215,6 @@ fn classify_concurrent_requests(
                 is_head = true
               } else if m == "CONNECT" {
                 is_connect = true
-              } else {
-                has_body_req = true
               }
             }
             Err(_) => ()
@@ -230,7 +223,7 @@ fn classify_concurrent_requests(
       None => ()
     }
   }
-  (is_head, is_connect, has_body_req)
+  (is_head, is_connect)
 }
 
 ///|
@@ -245,7 +238,6 @@ fn verify_payload_digest_against(
   record_by_id : Map[String, @codec.WarcRecord],
   head_response_ids : Map[String, Bool],
   connect_response_ids : Map[String, Bool],
-  body_req_response_ids : Map[String, Bool],
 ) -> Unit {
   match wt_opt {
     Some(@header.Response) if is_http_media_type(hdr, default_when_absent=true) =>
@@ -260,19 +252,18 @@ fn verify_payload_digest_against(
             "failed to parse HTTP response for WARC-Payload-Digest verification",
           )
         Ok(resp) => {
-          let (is_head, is_connect, has_body_req) = classify_concurrent_requests(
-            hdr, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids,
+          let (is_head, is_connect) = classify_concurrent_requests(
+            hdr, record_by_id, head_response_ids, connect_response_ids,
           )
-          let is_explicit_bodiless = is_head ||
+          let is_bodiless_status = resp.status_code == 204 ||
+            resp.status_code == 304 ||
+            (resp.status_code >= 100 && resp.status_code < 200)
+          let is_explicit_bodiless = is_bodiless_status ||
+            is_head ||
             (is_connect && resp.status_code >= 200 && resp.status_code <= 299)
-          let is_standalone_empty_ok = !has_body_req &&
-            (match @digest.verify_warc_digest(pd, b"") {
-              Ok(true) => true
-              _ => false
-            })
           let entity_res = if resp.body.is_empty() &&
             resp.is_chunked() &&
-            (is_explicit_bodiless || is_standalone_empty_ok) {
+            is_explicit_bodiless {
             Ok(b"")
           } else {
             @http_payload.extract_entity_body(resp)
@@ -380,9 +371,9 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
   let origin_index_by_id : Map[String, Int32] = Map([])
   let head_response_ids : Map[String, Bool] = Map([])
   let connect_response_ids : Map[String, Bool] = Map([])
-  let body_req_response_ids : Map[String, Bool] = Map([])
   let cont_by_origin : Map[String, Array[(Int32, Int32, @codec.WarcRecord)]] = Map([],
   )
+  let orphan_origin_order : Array[String] = []
   for idx in 0..<records.length() {
     let rec = records[idx]
     match rec.header.record_id() {
@@ -408,8 +399,6 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
               head_response_ids[cid] = true
             } else if m == "CONNECT" {
               connect_response_ids[cid] = true
-            } else {
-              body_req_response_ids[cid] = true
             }
           }
         }
@@ -626,7 +615,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
               )
             } else {
               match record_by_id.get(oid) {
-                None =>
+                None => {
                   push_diag(
                     diags,
                     Warning,
@@ -635,6 +624,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                     off,
                     "WARC-Segment-Origin-ID target not found in archive: \{oid}",
                   )
+                  valid_oid = Some(oid)
+                }
                 Some(origin_rec) => {
                   let origin_wt = origin_rec.header.warc_type()
                   let origin_sn = origin_rec.header.segment_number()
@@ -697,7 +688,12 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           (Some(oid), Some(n)) =>
             match cont_by_origin.get(oid) {
               Some(arr) => arr.push((idx, n, rec))
-              None => cont_by_origin[oid] = [(idx, n, rec)]
+              None => {
+                cont_by_origin[oid] = [(idx, n, rec)]
+                if !record_by_id.contains(oid) {
+                  orphan_origin_order.push(oid)
+                }
+              }
             }
           _ => ()
         }
@@ -800,7 +796,6 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             record_by_id,
             head_response_ids,
             connect_response_ids,
-            body_req_response_ids,
           )
         }
       }
@@ -826,6 +821,129 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             off,
             "WARC-Refers-To target not found in archive: \{ref_id}",
           )
+        } else if wt_opt == Some(@header.Revisit) {
+          if hdr.record_id() == Some(ref_id) ||
+            origin_index_by_id.get(ref_id) == Some(idx) {
+            push_diag(
+              diags,
+              Error,
+              "INVALID_REFERS_TO",
+              idx,
+              off,
+              "revisit WARC-Refers-To cannot reference itself: \{ref_id}",
+            )
+          } else {
+            let visited_idx : Map[Int32, Bool] = Map([])
+            visited_idx[idx] = true
+            let mut cur_ref = ref_id
+            let mut digest_conflict_reported = false
+            while true {
+              match origin_index_by_id.get(cur_ref) {
+                None => break
+                Some(t_idx) => {
+                  if visited_idx.contains(t_idx) {
+                    push_diag(
+                      diags,
+                      Error,
+                      "INVALID_REFERS_TO",
+                      idx,
+                      off,
+                      "revisit WARC-Refers-To forms a circular reference chain: \{ref_id}",
+                    )
+                    break
+                  }
+                  visited_idx[t_idx] = true
+                  let target_rec = records[t_idx]
+                  let target_wt = target_rec.header.warc_type()
+                  if is_payload_bearing_type(target_wt) {
+                    if !digest_conflict_reported {
+                      match
+                        (
+                          hdr.payload_digest(),
+                          target_rec.header.payload_digest(),
+                        ) {
+                        (Some(rev_pd), Some(target_pd)) =>
+                          if compare_revisit_digests(
+                              rev_pd, target_pd, target_rec,
+                            ) ==
+                            Some(false) {
+                            push_diag(
+                              diags,
+                              Error,
+                              "PAYLOAD_DIGEST_MISMATCH",
+                              idx,
+                              off,
+                              "revisit WARC-Payload-Digest conflicts with referenced record \{cur_ref}",
+                            )
+                          }
+                        _ => ()
+                      }
+                    }
+                    break
+                  } else if target_wt == Some(@header.Revisit) {
+                    if !digest_conflict_reported {
+                      match
+                        (
+                          hdr.payload_digest(),
+                          target_rec.header.payload_digest(),
+                        ) {
+                        (Some(rev_pd), Some(target_pd)) =>
+                          if compare_revisit_digests(
+                              rev_pd, target_pd, target_rec,
+                            ) ==
+                            Some(false) {
+                            push_diag(
+                              diags,
+                              Error,
+                              "PAYLOAD_DIGEST_MISMATCH",
+                              idx,
+                              off,
+                              "revisit WARC-Payload-Digest conflicts with referenced record \{cur_ref}",
+                            )
+                            digest_conflict_reported = true
+                          }
+                        _ => ()
+                      }
+                    }
+                    match target_rec.header.refers_to() {
+                      Some(next_ref) =>
+                        if !is_uri_angle_wrapped(next_ref) {
+                          break
+                        } else if target_rec.header.record_id() ==
+                          Some(next_ref) {
+                          push_diag(
+                            diags,
+                            Error,
+                            "INVALID_REFERS_TO",
+                            idx,
+                            off,
+                            "revisit WARC-Refers-To leads into a circular reference chain: \{ref_id}",
+                          )
+                          break
+                        } else {
+                          cur_ref = next_ref
+                        }
+                      None => break
+                    }
+                  } else {
+                    let target_kind = match target_wt {
+                      Some(wt) => wt.to_wire_string()
+                      None => "unknown"
+                    }
+                    push_diag(
+                      diags,
+                      Error,
+                      "INVALID_REFERS_TO",
+                      idx,
+                      off,
+                      "revisit WARC-Refers-To cannot target non-payload record (\{target_kind}): \{cur_ref}",
+                    )
+                    break
+                  }
+                }
+              }
+            }
+          }
         }
       None => ()
     }
@@ -1048,7 +1166,6 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                     record_by_id,
                     head_response_ids,
                     connect_response_ids,
-                    body_req_response_ids,
                   )
                 _ => ()
               }
@@ -1075,7 +1192,6 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                       record_by_id,
                       head_response_ids,
                       connect_response_ids,
-                      body_req_response_ids,
                     )
                   _ => ()
                 }
@@ -1083,6 +1199,137 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             }
           }
         }
+      }
+    }
+  }
+  // Cross-record ISO 28500 §9 verification for orphan continuation chains (missing origin)
+  for oid in orphan_origin_order {
+    let segs = match cont_by_origin.get(oid) {
+      Some(arr) if !arr.is_empty() => arr
+      _ => continue
+    }
+    let (first_idx, _, first_rec) = segs[0]
+    let (last_idx, _, last_rec) = segs[segs.length() - 1]
+    let last_hdr = last_rec.header
+    if last_hdr.get("WARC-Segment-Total-Length") is None {
+      push_diag(
+        diags,
+        Error,
+        "INCOMPLETE_SEGMENTED_RECORD",
+        first_idx,
+        first_rec.offset,
+        "orphan continuation chain for \{oid} is missing origin record (segment 1) and final WARC-Segment-Total-Length",
+      )
+    } else {
+      push_diag(
+        diags,
+        Error,
+        "INCOMPLETE_SEGMENTED_RECORD",
+        first_idx,
+        first_rec.offset,
+        "orphan continuation chain for \{oid} is missing origin record (segment 1)",
+      )
+    }
+    let seen_seg_nums : Map[Int32, Bool] = Map([])
+    let mut prev_seg_num = 0
+    let mut observed_sum = 0L
+    let first_uri = first_rec.header.target_uri()
+    for j in 0..<segs.length() {
+      let (c_idx, seg_num, cont_rec) = segs[j]
+      if seen_seg_nums.contains(seg_num) {
+        push_diag(
+          diags,
+          Error,
+          "OUT_OF_ORDER_SEGMENT",
+          c_idx,
+          cont_rec.offset,
+          "duplicate WARC-Segment-Number \{seg_num.to_string()} for orphan continuation chain \{oid}",
+        )
+      } else {
+        seen_seg_nums[seg_num] = true
+        if j > 0 && seg_num != prev_seg_num + 1 {
+          push_diag(
+            diags,
+            Error,
+            "OUT_OF_ORDER_SEGMENT",
+            c_idx,
+            cont_rec.offset,
+            "expected WARC-Segment-Number \{(prev_seg_num + 1).to_string()} after \{prev_seg_num.to_string()} for orphan continuation chain \{oid}, got \{seg_num.to_string()}",
+          )
+        }
+      }
+      prev_seg_num = seg_num
+      if j > 0 {
+        match (first_uri, cont_rec.header.target_uri()) {
+          (Some(fu), Some(cu)) if !@surt.uris_equivalent(fu, cu) =>
+            push_diag(
+              diags,
+              Error,
+              "SEGMENT_TARGET_URI_MISMATCH",
+              c_idx,
+              cont_rec.offset,
+              "continuation WARC-Target-URI (\{cu}) does not match earlier continuation (\{fu})",
+            )
+          (Some(fu), None) if !fu.trim().is_empty() =>
+            push_diag(
+              diags,
+              Error,
+              "SEGMENT_TARGET_URI_MISMATCH",
+              c_idx,
+              cont_rec.offset,
+              "continuation segment missing WARC-Target-URI matching earlier continuation (\{fu})",
+            )
+          (None, Some(cu)) if !cu.trim().is_empty() =>
+            push_diag(
+              diags,
+              Error,
+              "SEGMENT_TARGET_URI_MISMATCH",
+              c_idx,
+              cont_rec.offset,
+              "continuation segment carries WARC-Target-URI (\{cu}) absent from earlier continuation",
+            )
+          _ => ()
+        }
+      }
+      if j < segs.length() - 1 {
+        if cont_rec.header.get("WARC-Segment-Total-Length") is Some(_) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_TOTAL_LENGTH",
+            c_idx,
+            cont_rec.offset,
+            "WARC-Segment-Total-Length is only permitted on the final continuation segment",
+          )
+        }
+        if is_truncated_header(cont_rec.header) {
+          push_diag(
+            diags,
+            Error,
+            "INVALID_SEGMENT_TRUNCATION",
+            c_idx,
+            cont_rec.offset,
+            "WARC-Truncated is only permitted on the final continuation segment",
+          )
+        }
+      }
+      observed_sum = observed_sum + cont_rec.payload.length().to_int64()
+    }
+    if last_hdr.get("WARC-Segment-Total-Length") is Some(_) &&
+      last_hdr.get_all("WARC-Segment-Total-Length").length() == 1 {
+      match last_hdr.segment_total_length() {
+        Some(expected_total) =>
+          if expected_total < observed_sum {
+            push_diag(
+              diags,
+              Error,
+              "SEGMENT_TOTAL_LENGTH_MISMATCH",
+              last_idx,
+              last_rec.offset,
+              "WARC-Segment-Total-Length \{expected_total.to_string()} < observed orphan continuation length \{observed_sum.to_string()}",
+            )
+          }
+        None => ()
       }
     }
   }

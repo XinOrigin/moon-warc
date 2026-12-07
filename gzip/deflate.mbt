@@ -100,9 +100,8 @@ let fixed_dist_rev : FixedArray[Int32] = build_fixed_dist_rev()
 ///|
 fn build_len_packed_lut() -> FixedArray[Int32] {
   let lut = FixedArray::make(259, 0)
-  for length in 3..<=258 {
-    let mut matched = false
-    for idx in 0..<29 {
+  for length in 3..<=257 {
+    for idx in 0..<28 {
       let base = len_base[idx]
       let extra_bits = len_extra[idx]
       let span = 1 << extra_bits
@@ -110,14 +109,11 @@ fn build_len_packed_lut() -> FixedArray[Int32] {
         let sym = 257 + idx
         let extra = length - base
         lut[length] = sym | (extra << 9) | (extra_bits << 16)
-        matched = true
         break
       }
     }
-    if !matched {
-      lut[length] = 285
-    }
   }
+  lut[258] = 285
   lut
 }
 
@@ -281,23 +277,29 @@ fn DeflateScratch::new() -> DeflateScratch {
 }
 
 ///|
+let deflate_scratch_shrink_threshold : Int32 = 65536
+
+///|
 fn DeflateScratch::ensure_capacity(
   self : DeflateScratch,
   total : Int32,
 ) -> Unit {
   if total > self.prev.length() {
-    self.prev = FixedArray::make(total, -1)
-    self.tok_l = FixedArray::make(total, 0)
-    self.tok_d = FixedArray::make(total, -1)
+    let cap = if total < 4096 { 4096 } else { total }
+    self.prev = FixedArray::make(cap, -1)
+    self.tok_l = FixedArray::make(cap, 0)
+    self.tok_d = FixedArray::make(cap, -1)
   }
 }
 
 ///|
 fn DeflateScratch::shrink_if_huge(self : DeflateScratch) -> Unit {
-  if self.prev.length() > 1048576 {
-    self.prev = FixedArray::make(4096, -1)
-    self.tok_l = FixedArray::make(4096, 0)
-    self.tok_d = FixedArray::make(4096, -1)
+  if self.prev.length() > deflate_scratch_shrink_threshold ||
+    self.tok_l.length() > deflate_scratch_shrink_threshold ||
+    self.tok_d.length() > deflate_scratch_shrink_threshold {
+    self.prev = FixedArray::make(0, -1)
+    self.tok_l = FixedArray::make(0, 0)
+    self.tok_d = FixedArray::make(0, -1)
   }
 }
 
@@ -311,6 +313,24 @@ priv struct DeflateScratchSlot {
 let deflate_scratch_slot : DeflateScratchSlot = {
   in_use: false,
   scratch: DeflateScratch::new(),
+}
+
+///|
+fn acquire_deflate_scratch() -> (DeflateScratch, Bool) {
+  if !deflate_scratch_slot.in_use {
+    deflate_scratch_slot.in_use = true
+    (deflate_scratch_slot.scratch, true)
+  } else {
+    (DeflateScratch::new(), false)
+  }
+}
+
+///|
+fn release_deflate_scratch(sc : DeflateScratch, owns_slot : Bool) -> Unit {
+  if owns_slot {
+    sc.shrink_if_huge()
+    deflate_scratch_slot.in_use = false
+  }
 }
 
 ///|
@@ -893,13 +913,7 @@ pub fn deflate_raw(data : BytesView, level~ : Int32 = 6) -> Bytes {
     bw.flush_bytes()
     return bw.buf.to_bytes()
   }
-  let owns_slot = !deflate_scratch_slot.in_use
-  let sc = if owns_slot {
-    deflate_scratch_slot.in_use = true
-    deflate_scratch_slot.scratch
-  } else {
-    DeflateScratch::new()
-  }
+  let (sc, owns_slot) = acquire_deflate_scratch()
   let tok_cnt = collect_lz77_tokens(data, level, sc)
   let extra_bits = compute_extra_bits(sc.lit_freq, sc.dist_freq)
   let fixed_bits = compute_fixed_bits(sc.lit_freq, sc.dist_freq, extra_bits)
@@ -934,9 +948,6 @@ pub fn deflate_raw(data : BytesView, level~ : Int32 = 6) -> Bytes {
   } else {
     encode_fixed_tokens(sc, tok_cnt, clamp_capacity_i32(fixed_bytes_i64 + 4L))
   }
-  if owns_slot {
-    sc.shrink_if_huge()
-    deflate_scratch_slot.in_use = false
-  }
+  release_deflate_scratch(sc, owns_slot)
   out
 }

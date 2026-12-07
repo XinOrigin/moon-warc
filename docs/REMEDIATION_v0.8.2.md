@@ -81,3 +81,19 @@
 3. **压缩索引解压上限与溢出边界防护 (`pipeline/wacz.mbt`)**：为 `verify_wacz` 中 `.cdx.gz`/`.cdxj.gz` 解压加入 128 MiB `max_output_bytes` 上限、溢出安全的 `off > full_len || len > full_len - off` 切片校验及多空格 CDXJ 行解析。
 4. **残余 ISO 28500 头字段与校验一致性加固 (`header/header.mbt`, `validate/validate.mbt`)**：统一对 `record_id()` / `refers_to()` / `concurrent_to()` / `segment_origin_id()` 去首尾空白，拒绝空值或非法 RFC 7230 token 的 `WARC-Type`（`Error("INVALID_WARC_TYPE")`），并在分片链未闭合时也保留 `Warning("UNSUPPORTED_DIGEST_ALGORITHM")` 告警。
 5. **双向互操作实测通过**：`wacz validate` 对 `sample.wacz` 与 `sample-timemachine.wacz` 均返回 `Validation succeeded (exit 0)`；官方 `py-wacz 0.6.0` 生成的完整 `.wacz`（含 `index.cdx.gz`、`index.idx`、`pages.jsonl`）被 `moon-warc` 验真通过；`cdxj-indexer 1.5.0` 对 `moon_warc_sample.warc.gz` 的索引偏移/长度/MIME 与 `moon-warc` 完全一致。
+
+---
+
+## 5. `v0.8.4–v0.8.5` 后续演进：5 算法全闭环验真与明确边界（Non-Goals）
+
+在 `v0.8.2–v0.8.3` 基础上，`v0.8.4` 与 `v0.8.5` 进一步将摘要验真与安全边界升级为全链路 **fail-closed** 生产级实现（四端全量测试由 `314` 提升至 **`344/344 passed`**）：
+
+1. **5 算法纯 MoonBit 增量/多编码验真与 fail-closed 阻断（`digest/`, `pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/`）**：
+   - 新增纯 MoonBit RFC 1321 **`MD5`**（`Md5Hasher` / `md5`）与 FIPS 180-4 **`SHA-384` / `SHA-512`**（`Sha384Hasher` / `Sha512Hasher`），覆盖 Base32（含 32 位 Hex MD5 与 `======` Base32 歧义消解）、标准/URL-safe Base64、Hex 及连字符算法名（`sha-1:` / `sha-256:` / `sha-384:` / `sha-512:`）。
+   - `reassemble_segments` 与 `WaczRemoteSession` 彻底移除 `Err(@digest.InvalidAlgorithm(_)) => Ok(())` 降级放行，对未知或伪造算法（如 `sha999:`）在正常、截断及 `revisit` 路径一律 fail-closed 拒收；`validate_archive` 则继续按 ISO 28500 对语法合法但未内置的扩展算法输出 `Warning("UNSUPPORTED_DIGEST_ALGORITHM")`，对畸形或失配摘要报 `Error`。
+2. **协议与容器纵深补齐（`v0.8.4–v0.8.5`）**：
+   - 补齐 RFC 3986 §6.2.2/§6.2.3 & RFC 5952 URI/IPv6 等价归一化服务 `revisit` 与 §9 分片校验、孤立 `continuation` 分片链巡检、`revisit` 环路与非载荷目标拦截、RFC 9112 §6.3 `Content-Length` 截断/冲突与 `Transfer-Encoding` 走私拦截、WARC/HTTP RFC 7230 字段名与裸 CR/LF 拒绝、`verify_wacz` 128 MiB 累计索引上限与单成员 Range 切片校验，以及 `WaczRemoteSession` 累计清单字节上限、ZIP64 `0xffffffffU` LFH 自动重试和分段/未验块摘要截断/带体 `revisit` 回放拒收。
+3. **明确范围与非目标（Honest Non-Goals）**：
+   - **字符集解码（`corpus/`）**：支持 UTF-8（含 BOM 剥离）及显式声明的 `ISO-8859-1` / `Windows-1252`（`latin1` / `cp1252`）`Content-Type` 字符集；**不包含**任意遗留区域编码转码（如 `GBK`、`Big5`、`Shift_JIS`、`EUC-KR` 等回退为 lossy UTF-8 解码）。
+   - **HTTP `Content-Encoding`**：支持有界流式 `gzip`（`x-gzip`）与 `deflate`（RFC 1950 zlib + raw RFC 1951 回退）；**不包含** `br`（Brotli）或 `zstd` 解码（`CorpusPipeline::unsupported_encoding_counts()` 会单独计数并丢弃）。
+   - **远程 HTTP `206` `.wacz` 回放（`WaczRemoteSession`）**：面向 `PKWARE STORE` `.wacz` 归档提供单 WARC 成员、单条非分段记录的按需 `Range` 回放与密码学验真；**不包含**跨多个 HTTP `206` 分片的 §9 分段重组，也不支持直接对 `DEFLATE` 压缩态 `archive/*.warc.gz` ZIP 条目做单记录局部 `Range` 解压。

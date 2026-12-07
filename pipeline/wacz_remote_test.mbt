@@ -1422,3 +1422,598 @@ test "WaczRemoteSession verifies sha512 cryptographically and rejects unknown di
     _ => fail("expected fail-closed rejection for sha999 WARC-Payload-Digest")
   }
 }
+
+///|
+fn remote_test_u64_le(buf : @buffer.Buffer, v : Int64) -> Unit {
+  let u = v.reinterpret_as_uint64()
+  for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
+    buf.write_byte(((u >> shift) & 0xffUL).to_int().to_byte())
+  }
+}
+
+///|
+fn remote_test_make_single_wacz(gz_wire : Bytes, cdx_line : String) -> Bytes {
+  let cdx_bytes = @utf8.encode(cdx_line)
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+  let dp_bytes = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"\{remote_test_sha256_uri(dp_bytes[:])}\"}",
+  )
+  remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", dd_bytes),
+    ],
+    [],
+  )
+}
+
+///|
+test "W5 P0-01: supply_replay_range rejects WARC-Segment-Number, truncated without block digest, revisit body injection, sha999, and zero-digest replay" {
+  let orig_pd = @digest.format_warc_digest_sha256(b"trusted-original-entity"[:])
+
+  // 1. WARC-Segment-Number: 1 bypass attempt MUST be rejected even with matching WARC-Payload-Digest & valid WARC-Block-Digest
+  let seg_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>FORGED-SEGMENT</html>"
+  let seg_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:w5-seg-1>"),
+      ("WARC-Date", "2026-12-07T15:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/seg"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(seg_http[:])),
+      ("WARC-Payload-Digest", orig_pd),
+      ("Content-Length", seg_http.length().to_string()),
+    ],
+    seg_http,
+  )
+  let seg_gz = @codec.encode_record_gz(seg_rec, auto_digest=false)
+  let seg_wacz = remote_test_make_single_wacz(
+    seg_gz,
+    "org,example)/seg 20261207150000 {\"url\":\"https://example.org/seg\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"\{orig_pd}\",\"length\":\"\{seg_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      seg_wacz[:],
+      "https://example.org/seg",
+      "20261207150000",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("WARC-Segment-Number"))
+    _ =>
+      fail("expected rejection of WARC-Segment-Number: 1 single-record replay")
+  }
+
+  // 2. WARC-Truncated: length WITHOUT verified WARC-Block-Digest MUST be rejected even if WARC-Payload-Digest matches CDXJ
+  let trunc_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>FORGED-TRUNCATED</html>"
+  let trunc_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:w5-trunc-nobd>"),
+      ("WARC-Date", "2026-12-07T15:01:00Z"),
+      ("WARC-Target-URI", "https://example.org/trunc"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Payload-Digest", orig_pd),
+      ("Content-Length", trunc_http.length().to_string()),
+    ],
+    trunc_http,
+  )
+  let trunc_gz = @codec.encode_record_gz(trunc_rec, auto_digest=false)
+  let trunc_wacz = remote_test_make_single_wacz(
+    trunc_gz,
+    "org,example)/trunc 20261207150100 {\"url\":\"https://example.org/trunc\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"\{orig_pd}\",\"length\":\"\{trunc_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      trunc_wacz[:],
+      "https://example.org/trunc",
+      "20261207150100",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("WARC-Block-Digest"))
+    _ =>
+      fail(
+        "expected rejection of WARC-Truncated: length without verified WARC-Block-Digest",
+      )
+  }
+
+  // 3a. Revisit body injection WITHOUT WARC-Block-Digest MUST be rejected
+  let rev_evil = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<script>alert('xss')</script>"
+  let rev_evil_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:w5-rev-evil-1>"),
+      ("WARC-Date", "2026-12-07T15:02:00Z"),
+      ("WARC-Target-URI", "https://example.org/rev"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", orig_pd),
+      ("Content-Length", rev_evil.length().to_string()),
+    ],
+    rev_evil,
+  )
+  let rev_evil_gz = @codec.encode_record_gz(rev_evil_rec, auto_digest=false)
+  let rev_evil_wacz = remote_test_make_single_wacz(
+    rev_evil_gz,
+    "org,example)/rev 20261207150200 {\"url\":\"https://example.org/rev\",\"mime\":\"warc/revisit\",\"status\":\"200\",\"digest\":\"\{orig_pd}\",\"length\":\"\{rev_evil_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"revisit\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      rev_evil_wacz[:],
+      "https://example.org/rev",
+      "20261207150200",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("revisit body injection"))
+    _ =>
+      fail("expected rejection of revisit body injection without block digest")
+  }
+
+  // 3b. Revisit body injection WITH self-forged WARC-Block-Digest MUST still be rejected when body != CDXJ digest
+  let rev_forged_bd_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:w5-rev-evil-2>"),
+      ("WARC-Date", "2026-12-07T15:02:30Z"),
+      ("WARC-Target-URI", "https://example.org/rev2"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(rev_evil[:])),
+      ("WARC-Payload-Digest", orig_pd),
+      ("Content-Length", rev_evil.length().to_string()),
+    ],
+    rev_evil,
+  )
+  let rev_forged_bd_gz = @codec.encode_record_gz(
+    rev_forged_bd_rec,
+    auto_digest=false,
+  )
+  let rev_forged_bd_wacz = remote_test_make_single_wacz(
+    rev_forged_bd_gz,
+    "org,example)/rev2 20261207150230 {\"url\":\"https://example.org/rev2\",\"mime\":\"warc/revisit\",\"status\":\"200\",\"digest\":\"\{orig_pd}\",\"length\":\"\{rev_forged_bd_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"revisit\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      rev_forged_bd_wacz[:],
+      "https://example.org/rev2",
+      "20261207150230",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("cryptographic digest mismatch"))
+    _ =>
+      fail(
+        "expected rejection of revisit body injection with self-forged block digest",
+      )
+  }
+
+  // 3c. Legitimate ISO 28500 Revisit with headers-only empty body replays cleanly
+  let rev_ok_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"
+  let rev_ok_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:w5-rev-ok>"),
+      ("WARC-Date", "2026-12-07T15:03:00Z"),
+      ("WARC-Target-URI", "https://example.org/rev-ok"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(rev_ok_http[:])),
+      ("WARC-Payload-Digest", orig_pd),
+      ("Content-Length", rev_ok_http.length().to_string()),
+    ],
+    rev_ok_http,
+  )
+  let rev_ok_gz = @codec.encode_record_gz(rev_ok_rec, auto_digest=false)
+  let rev_ok_wacz = remote_test_make_single_wacz(
+    rev_ok_gz,
+    "org,example)/rev-ok 20261207150300 {\"url\":\"https://example.org/rev-ok\",\"mime\":\"warc/revisit\",\"status\":\"200\",\"digest\":\"\{orig_pd}\",\"length\":\"\{rev_ok_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"revisit\"}\n",
+  )
+  let (_, rev_ok_replay, _) = @pipeline.simulate_remote_wacz_replay(
+    rev_ok_wacz[:],
+    "https://example.org/rev-ok",
+    "20261207150300",
+  ).unwrap()
+  assert_eq(rev_ok_replay.http_status, Some(200))
+  assert_eq(rev_ok_replay.body_bytes, b"")
+
+  // 4a. Unknown algorithm sha999: in truncated record + CDXJ MUST fail closed (never match via remote_digests_equal)
+  let s999_trunc_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:w5-s999-trunc>"),
+      ("WARC-Date", "2026-12-07T15:04:00Z"),
+      ("WARC-Target-URI", "https://example.org/s999t"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(trunc_http[:])),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", trunc_http.length().to_string()),
+    ],
+    trunc_http,
+  )
+  let s999_trunc_gz = @codec.encode_record_gz(s999_trunc_rec, auto_digest=false)
+  let s999_trunc_wacz = remote_test_make_single_wacz(
+    s999_trunc_gz,
+    "org,example)/s999t 20261207150400 {\"url\":\"https://example.org/s999t\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"sha999:deadbeef\",\"length\":\"\{s999_trunc_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      s999_trunc_wacz[:],
+      "https://example.org/s999t",
+      "20261207150400",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("unsupported WARC-Payload-Digest algorithm"))
+    _ => fail("expected fail-closed rejection for sha999: in truncated replay")
+  }
+
+  // 4b. Unknown algorithm sha999: in Revisit + CDXJ MUST fail closed
+  let s999_rev_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:w5-s999-rev>"),
+      ("WARC-Date", "2026-12-07T15:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/s999r"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(rev_ok_http[:])),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", rev_ok_http.length().to_string()),
+    ],
+    rev_ok_http,
+  )
+  let s999_rev_gz = @codec.encode_record_gz(s999_rev_rec, auto_digest=false)
+  let s999_rev_wacz = remote_test_make_single_wacz(
+    s999_rev_gz,
+    "org,example)/s999r 20261207150500 {\"url\":\"https://example.org/s999r\",\"mime\":\"warc/revisit\",\"status\":\"200\",\"digest\":\"sha999:deadbeef\",\"length\":\"\{s999_rev_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"revisit\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      s999_rev_wacz[:],
+      "https://example.org/s999r",
+      "20261207150500",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("unsupported WARC-Payload-Digest algorithm"))
+    _ => fail("expected fail-closed rejection for sha999: in revisit replay")
+  }
+
+  // 5. Missing BOTH CDXJ digest AND WARC block/payload digests MUST fail closed
+  let nod_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nunverified-body"
+  let nod_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:w5-nodigest>"),
+      ("WARC-Date", "2026-12-07T15:06:00Z"),
+      ("WARC-Target-URI", "https://example.org/nodigest"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", nod_http.length().to_string()),
+    ],
+    nod_http,
+  )
+  let nod_gz = @codec.encode_record_gz(nod_rec, auto_digest=false)
+  let nod_wacz = remote_test_make_single_wacz(
+    nod_gz,
+    "org,example)/nodigest 20261207150600 {\"url\":\"https://example.org/nodigest\",\"mime\":\"text/plain\",\"status\":\"200\",\"length\":\"\{nod_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      nod_wacz[:],
+      "https://example.org/nodigest",
+      "20261207150600",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("cryptographic digest missing"))
+    _ => fail("expected fail-closed rejection when all digests are missing")
+  }
+
+  // 6. Default `_` WARC-Type branch (metadata) normalizes bare Base32 CDXJ digest cleanly
+  let meta_payload = b"outlink: https://example.org/linked\r\n"
+  let meta_sha1 = @digest.format_warc_digest_sha1(meta_payload[:])
+  let meta_bare = meta_sha1[5:meta_sha1.length()].to_owned()
+  let meta_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "metadata"),
+      ("WARC-Record-ID", "<urn:uuid:w5-meta-bare>"),
+      ("WARC-Date", "2026-12-07T15:07:00Z"),
+      ("WARC-Target-URI", "https://example.org/meta"),
+      ("Content-Type", "application/warc-fields"),
+      ("WARC-Block-Digest", meta_sha1),
+      ("Content-Length", meta_payload.length().to_string()),
+    ],
+    meta_payload,
+  )
+  let meta_gz = @codec.encode_record_gz(meta_rec, auto_digest=false)
+  let meta_wacz = remote_test_make_single_wacz(
+    meta_gz,
+    "org,example)/meta 20261207150700 {\"url\":\"https://example.org/meta\",\"mime\":\"application/warc-fields\",\"digest\":\"\{meta_bare}\",\"length\":\"\{meta_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"metadata\"}\n",
+  )
+  let (_, meta_replay, _) = @pipeline.simulate_remote_wacz_replay(
+    meta_wacz[:],
+    "https://example.org/meta",
+    "20261207150700",
+  ).unwrap()
+  assert_eq(meta_replay.body_bytes, meta_payload)
+}
+
+///|
+fn remote_test_build_z64_lfh_wacz(
+  gz_wire : Bytes,
+  cdx_bytes : Bytes,
+  pages_bytes : Bytes,
+  dp_bytes : Bytes,
+  dd_bytes : Bytes,
+  archive_lfh_extra : Bytes,
+) -> Bytes {
+  let entries : Array[(String, Bytes)] = [
+    ("archive/data.warc.gz", gz_wire),
+    ("indexes/index.cdx", cdx_bytes),
+    ("pages/pages.jsonl", pages_bytes),
+    ("datapackage.json", dp_bytes),
+    ("datapackage-digest.json", dd_bytes),
+  ]
+  let out = @buffer.Buffer()
+  let cd_names : Array[Bytes] = []
+  let cd_crcs : Array[UInt32] = []
+  let cd_sizes : Array[UInt32] = []
+  let cd_offs : Array[UInt32] = []
+  for idx in 0..<entries.length() {
+    let (nm, body) = entries[idx]
+    let nb = @utf8.encode(nm)
+    let off = out.length().reinterpret_as_uint()
+    let crc = @gzip.crc32(body)
+    let sz = body.length().reinterpret_as_uint()
+    let is_arch = idx == 0
+    let lfh_sz = if is_arch { 0xffffffffU } else { sz }
+    let lfh_extra = if is_arch { archive_lfh_extra } else { b"" }
+    remote_test_u32_le(out, 0x04034b50U)
+    remote_test_u16_le(out, 45)
+    remote_test_u16_le(out, 0x0800)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0x0021)
+    remote_test_u32_le(out, crc)
+    remote_test_u32_le(out, lfh_sz)
+    remote_test_u32_le(out, lfh_sz)
+    remote_test_u16_le(out, nb.length())
+    remote_test_u16_le(out, lfh_extra.length())
+    out.write_bytesview(nb[:])
+    out.write_bytesview(lfh_extra[:])
+    out.write_bytesview(body[:])
+    cd_names.push(nb)
+    cd_crcs.push(crc)
+    cd_sizes.push(sz)
+    cd_offs.push(off)
+  }
+  let cd_start = out.length().reinterpret_as_uint()
+  for i in 0..<cd_names.length() {
+    remote_test_u32_le(out, 0x02014b50U)
+    remote_test_u16_le(out, 0x032d)
+    remote_test_u16_le(out, 45)
+    remote_test_u16_le(out, 0x0800)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0x0021)
+    remote_test_u32_le(out, cd_crcs[i])
+    remote_test_u32_le(out, cd_sizes[i])
+    remote_test_u32_le(out, cd_sizes[i])
+    remote_test_u16_le(out, cd_names[i].length())
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u16_le(out, 0)
+    remote_test_u32_le(out, 0x81a40000U)
+    remote_test_u32_le(out, cd_offs[i])
+    out.write_bytesview(cd_names[i][:])
+  }
+  let cd_sz = out.length().reinterpret_as_uint() - cd_start
+  remote_test_u32_le(out, 0x06054b50U)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, 0)
+  remote_test_u16_le(out, cd_names.length())
+  remote_test_u16_le(out, cd_names.length())
+  remote_test_u32_le(out, cd_sz)
+  remote_test_u32_le(out, cd_start)
+  remote_test_u16_le(out, 0)
+  out.to_bytes()
+}
+
+///|
+test "W5 P0-02: ZIP64 LFH 0xffffffffU sentinel triggers lfh: retry and rejects missing or mismatched 0x0001 extra" {
+  let http_body = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nz64-verified"
+  let rec = @codec.build_response(
+    record_id="<urn:uuid:w5-z64-lfh>",
+    date="2026-12-07T16:00:00Z",
+    target_uri="https://example.org/z64",
+    http_body,
+  )
+  let gz_wire = @codec.encode_record_gz(rec, level=6)
+  let pd = @digest.format_warc_digest_sha256(b"z64-verified"[:])
+  let cdx_bytes = @utf8.encode(
+    "org,example)/z64 20261207160000 {\"url\":\"https://example.org/z64\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"\{pd}\",\"length\":\"\{gz_wire.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+  let dp_bytes = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"\{remote_test_sha256_uri(dp_bytes[:])}\"}",
+  )
+
+  // 1. Valid 20-byte 0x0001 ZIP64 extra field triggers automatic lfh: retry and succeeds
+  let z64_ok_buf = @buffer.Buffer()
+  remote_test_u16_le(z64_ok_buf, 0x0001)
+  remote_test_u16_le(z64_ok_buf, 16)
+  remote_test_u64_le(z64_ok_buf, gz_wire.length().to_int64())
+  remote_test_u64_le(z64_ok_buf, gz_wire.length().to_int64())
+  let ok_wacz = remote_test_build_z64_lfh_wacz(
+    gz_wire,
+    cdx_bytes,
+    pages_bytes,
+    dp_bytes,
+    dd_bytes,
+    z64_ok_buf.to_bytes(),
+  )
+  let (_, ok_replay, ok_log) = @pipeline.simulate_remote_wacz_replay(
+    ok_wacz[:],
+    "https://example.org/z64",
+    "20261207160000",
+  ).unwrap()
+  assert_eq(ok_replay.body_text, "z64-verified")
+  let mut lfh_fetches = 0
+  for r in ok_log {
+    if r.tag == "lfh:archive/data.warc.gz" {
+      lfh_fetches = lfh_fetches + 1
+    }
+  }
+  assert_eq(lfh_fetches, 2)
+
+  // 2. Mismatched 64-bit size in 0x0001 extra field MUST be rejected after lfh: retry
+  let z64_bad_buf = @buffer.Buffer()
+  remote_test_u16_le(z64_bad_buf, 0x0001)
+  remote_test_u16_le(z64_bad_buf, 16)
+  remote_test_u64_le(z64_bad_buf, 999999L)
+  remote_test_u64_le(z64_bad_buf, gz_wire.length().to_int64())
+  let bad_size_wacz = remote_test_build_z64_lfh_wacz(
+    gz_wire,
+    cdx_bytes,
+    pages_bytes,
+    dp_bytes,
+    dd_bytes,
+    z64_bad_buf.to_bytes(),
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      bad_size_wacz[:],
+      "https://example.org/z64",
+      "20261207160000",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("ZIP64 uncompressed size mismatch"))
+    _ => fail("expected rejection of mismatched LFH ZIP64 0x0001 size")
+  }
+
+  // 3. 20-byte bogus extra field lacking 0x0001 block MUST be rejected after lfh: retry
+  let bogus_extra_wacz = remote_test_build_z64_lfh_wacz(
+    gz_wire,
+    cdx_bytes,
+    pages_bytes,
+    dp_bytes,
+    dd_bytes,
+    Bytes::make(20, b'\x00'),
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      bogus_extra_wacz[:],
+      "https://example.org/z64",
+      "20261207160000",
+    ) {
+    Err(@pipeline.WaczError(msg)) => assert_true(msg.contains("0x0001"))
+    _ => fail("expected rejection of LFH ZIP64 sentinel without 0x0001 block")
+  }
+}
+
+///|
+test "W5 P0-03: WaczRemoteSession enforces cumulative total_manifest_bytes cap across auxiliary files before NeedRanges" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:w5-oom-cap>",
+    date="2026-12-07T16:30:00Z",
+    target_uri="https://example.org/oom",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nok",
+  )
+  let gz_wire = @codec.encode_record_gz(resp, level=6)
+  let pd = @digest.format_warc_digest_sha256(b"ok"[:])
+  let cdx_bytes = @utf8.encode(
+    "org,example)/oom 20261207163000 {\"url\":\"https://example.org/oom\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"\{pd}\",\"length\":\"\{gz_wire.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+  let aux_blob = Bytes::make(1500, b'M')
+  let resources : Array[String] = [
+    remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ]
+  let zip_entries : Array[(String, Bytes)] = [
+    ("archive/data.warc.gz", gz_wire),
+    ("indexes/index.cdx", cdx_bytes),
+    ("pages/pages.jsonl", pages_bytes),
+  ]
+  for i in 0..<6 {
+    let fname = "aux\{i.to_string()}.bin"
+    let fpath = "extra/" + fname
+    resources.push(remote_test_resource_json(fname, fpath, aux_blob[:]))
+    zip_entries.push((fpath, aux_blob))
+  }
+  let dp_bytes = @utf8.encode(remote_test_datapackage_json(resources))
+  let dd_bytes = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"\{remote_test_sha256_uri(dp_bytes[:])}\"}",
+  )
+  zip_entries.push(("datapackage.json", dp_bytes))
+  zip_entries.push(("datapackage-digest.json", dd_bytes))
+  let oom_wacz = remote_test_build_zip(zip_entries, [])
+
+  // Each individual file is <= 2000 bytes (passes per-file max_manifest_bytes),
+  // but cumulative manifest/auxiliary bytes (>9000) exceeds total_manifest_bytes (4 * 2000 = 8000)
+  let limits : @pipeline.RemoteSessionLimits = {
+    ..@pipeline.RemoteSessionLimits::default(),
+    max_manifest_bytes: 2000L,
+  }
+  let sess = @pipeline.WaczRemoteSession::new(
+    oom_wacz.length().to_int64(),
+    limits~,
+  ).unwrap()
+  match sess.next_step() {
+    @pipeline.NeedRanges(reqs) => {
+      assert_eq(reqs.length(), 1)
+      assert_eq(reqs[0].tag, "tail")
+      let slice = remote_test_slice(oom_wacz, reqs[0].range)
+      match sess.supply_range("tail", reqs[0].range.start, slice) {
+        Err(@pipeline.WaczError(msg)) =>
+          assert_true(msg.contains("total_manifest_bytes"))
+        _ =>
+          fail(
+            "expected cumulative total_manifest_bytes error before manifest NeedRanges",
+          )
+      }
+      assert_true(sess.next_step() is @pipeline.Failed(@pipeline.WaczError(_)))
+    }
+    _ => fail("expected initial tail NeedRanges")
+  }
+}

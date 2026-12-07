@@ -348,6 +348,23 @@ fn truncate_chars(s : String, max_chars : Int32) -> String {
 }
 
 ///|
+fn is_single_gzip_content_encoding(headers : Array[(String, String)]) -> Bool {
+  let encodings : Array[String] = []
+  for pair in headers {
+    if pair.0.trim().to_owned().to_lower() == "content-encoding" {
+      for part in pair.1.split(",") {
+        let tok = part.trim().to_owned().to_lower()
+        if !tok.is_empty() && tok != "identity" {
+          encodings.push(tok)
+        }
+      }
+    }
+  }
+  encodings.length() == 1 &&
+  (encodings[0] == "gzip" || encodings[0] == "x-gzip")
+}
+
+///|
 fn extract_jsonl_payload_info(
   rec : @codec.WarcRecord,
   include_body_text : Bool,
@@ -361,32 +378,41 @@ fn extract_jsonl_payload_info(
   match rec.header.warc_type() {
     Some(@header.Response) =>
       match parse_http_response_headers(rec.payload) {
-        Some((resp, body_start)) => {
+        Some((resp, _)) => {
           let mime_opt = match resp.content_type_mime() {
             Some(m) => Some(m)
             None => warc_mime
           }
           let text_opt = if want_text {
             match mime_opt {
-              Some(m) if is_textual_mime(m) => {
-                let raw_body = rec.payload[body_start:rec.payload.length()]
-                let body_view : BytesView? = if resp.is_chunked() {
-                  match @http_payload.decode_chunked(raw_body) {
-                    Ok(ent) => Some(ent[:])
-                    Err(_) => None
-                  }
-                } else {
-                  Some(raw_body)
-                }
-                match body_view {
-                  Some(b) =>
-                    match try_decode_utf8(b) {
-                      Some(text) => Some(truncate_chars(text, max_chars))
+              Some(m) if is_textual_mime(m) =>
+                match @http_payload.parse_http_response(rec.payload) {
+                  Ok(full_resp) => {
+                    let entity_opt : Bytes? = match
+                      @http_payload.extract_entity_body(full_resp) {
+                      Ok(ent) =>
+                        if is_single_gzip_content_encoding(full_resp.headers) {
+                          match
+                            @gzip.decompress(ent[:], max_output_bytes=16777216) {
+                            Ok(plain) => Some(plain)
+                            Err(_) => None
+                          }
+                        } else {
+                          Some(ent)
+                        }
+                      Err(_) => None
+                    }
+                    match entity_opt {
+                      Some(b) =>
+                        match try_decode_utf8(b[:]) {
+                          Some(text) => Some(truncate_chars(text, max_chars))
+                          None => None
+                        }
                       None => None
                     }
-                  None => None
+                  }
+                  Err(_) => None
                 }
-              }
               _ => None
             }
           } else {

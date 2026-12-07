@@ -385,6 +385,24 @@ fn is_head_content_tag(tag : String) -> Bool {
 }
 
 ///|
+fn is_html_void_tag(tag : String) -> Bool {
+  tag == "area" ||
+  tag == "base" ||
+  tag == "br" ||
+  tag == "col" ||
+  tag == "embed" ||
+  tag == "hr" ||
+  tag == "img" ||
+  tag == "input" ||
+  tag == "link" ||
+  tag == "meta" ||
+  tag == "param" ||
+  tag == "source" ||
+  tag == "track" ||
+  tag == "wbr"
+}
+
+///|
 fn is_block_tag(tag : String) -> Bool {
   tag == "p" ||
   tag == "div" ||
@@ -448,37 +466,114 @@ fn align_utf8_cut(data : BytesView, cut : Int32) -> Int32 {
 }
 
 ///|
+fn has_utf8_bom(data : BytesView) -> Bool {
+  data.length() >= 3 &&
+  data[0] == b'\xef' &&
+  data[1] == b'\xbb' &&
+  data[2] == b'\xbf'
+}
+
+///|
+fn is_win1252_charset(charset : String) -> Bool {
+  charset == "iso-8859-1" ||
+  charset == "iso_8859-1" ||
+  charset == "windows-1252" ||
+  charset == "cp1252" ||
+  charset == "latin1" ||
+  charset == "latin-1"
+}
+
+///|
+fn decode_win1252_bytes(data : BytesView) -> String {
+  let sb = StringBuilder()
+  for i in 0..<data.length() {
+    let b = data[i].to_int()
+    if b >= 0x80 && b <= 0x9F {
+      match map_win1252_entity(b) {
+        Emit(ch) => sb.write_char(ch)
+        Omit | Invalid =>
+          match b.to_char() {
+            Some(ch) => sb.write_char(ch)
+            None => ()
+          }
+      }
+    } else {
+      match b.to_char() {
+        Some(ch) => sb.write_char(ch)
+        None => ()
+      }
+    }
+  }
+  sb.to_string()
+}
+
+///|
 /// Extracts cleaned plain text, document `<title>`, link count, and non-empty block
 /// paragraph count from raw HTML bytes in a single linear `O(N)` state-machine pass.
 ///
-/// Strips comments (including HTML5 short forms `<!-->`, `<!--->`, and `--!>`),
-/// declarations, processing instructions, raw `<script>`/`<style>`/`<iframe>`/`<noscript>`
-/// blocks, and boilerplate subtrees (`<template>`, `<svg>`, `<nav>`, `<footer>`,
-/// `<aside>`, `<header>`), handles HTML5 RCDATA `<title>` and `<textarea>`, preserves
-/// literal `<![CDATA[...]]>` payloads without double-decoding entities, respects
-/// HTML5 attribute quoting rules, aligns `max_scan_bytes` to UTF-8 scalar boundaries,
-/// decodes HTML entities, and collapses whitespace per paragraph line.
+/// Strips leading UTF-8 BOM (`\u{FEFF}`), comments (including HTML5 short forms
+/// `<!-->`, `<!--->`, and `--!>`), declarations, processing instructions, raw
+/// `<script>`/`<style>`/`<iframe>`/`<noscript>` blocks, and boilerplate subtrees
+/// (`<template>`, `<svg>`, `<nav>`, `<footer>`, `<aside>`, `<header>`), handles
+/// HTML5 RCDATA `<title>` and `<textarea>`, preserves literal `<![CDATA[...]]>`
+/// payloads without double-decoding entities, respects HTML5 attribute quoting and
+/// void-element self-closing rules, aligns `max_scan_bytes` to UTF-8 scalar
+/// boundaries, decodes HTML entities, and collapses whitespace per paragraph line.
 pub fn extract_html_text(
   html_bytes : BytesView,
   max_scan_bytes~ : Int32 = 1048576,
 ) -> ExtractedHtml {
   let effective_max = if max_scan_bytes > 0 { max_scan_bytes } else { 1048576 }
-  let bounded = if html_bytes.length() > effective_max {
-    let cut = align_utf8_cut(html_bytes, effective_max)
-    html_bytes[0:cut]
+  let unbommed = if has_utf8_bom(html_bytes) {
+    html_bytes[3:html_bytes.length()]
   } else {
     html_bytes
   }
-  let src = @utf8.decode_lossy(bounded)
+  let bounded = if unbommed.length() > effective_max {
+    let cut = align_utf8_cut(unbommed, effective_max)
+    unbommed[0:cut]
+  } else {
+    unbommed
+  }
+  extract_html_text_from_str(@utf8.decode_lossy(bounded))
+}
+
+///|
+fn extract_html_text_with_charset(
+  html_bytes : BytesView,
+  charset : String?,
+  max_scan_bytes~ : Int32 = 1048576,
+) -> ExtractedHtml {
+  if !has_utf8_bom(html_bytes) {
+    match charset {
+      Some(cs) =>
+        if is_win1252_charset(cs) {
+          let effective_max = if max_scan_bytes > 0 {
+            max_scan_bytes
+          } else {
+            1048576
+          }
+          let bounded = if html_bytes.length() > effective_max {
+            html_bytes[0:effective_max]
+          } else {
+            html_bytes
+          }
+          return extract_html_text_from_str(decode_win1252_bytes(bounded))
+        }
+      None => ()
+    }
+  }
+  extract_html_text(html_bytes, max_scan_bytes~)
+}
+
+///|
+fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   let len = src.length()
 
-  let mut raw_text = StringBuilder()
+  let raw_text = StringBuilder()
   let mut title_opt : String? = None
   let mut title_done = false
   let mut in_head = false
-  let mut head_implicit_exit = false
-  let mut saw_head_close = false
-  let mut saw_body = false
   let mut raw_tag = ""
   let skip_stack : Array[String] = []
   let mut link_count = 0
@@ -609,7 +704,7 @@ pub fn extract_html_text(
             quote_len = 0
           } else {
             quote_len = quote_len + 1
-            if quote_len > 4096 {
+            if quote_len > 65536 {
               fallback = true
               break
             }
@@ -688,7 +783,7 @@ pub fn extract_html_text(
           saw_trailing_slash = false
         } else {
           quote_len = quote_len + 1
-          if quote_len > 4096 {
+          if quote_len > 65536 {
             fallback_unclosed = true
             break
           }
@@ -700,7 +795,7 @@ pub fn extract_html_text(
           saw_trailing_slash = false
         } else {
           quote_len = quote_len + 1
-          if quote_len > 4096 {
+          if quote_len > 65536 {
             fallback_unclosed = true
             break
           }
@@ -745,7 +840,10 @@ pub fn extract_html_text(
       j = first_gt
       saw_trailing_slash = false
     }
-    let self_closing = !is_close && j < len && saw_trailing_slash
+    let self_closing = !is_close &&
+      j < len &&
+      saw_trailing_slash &&
+      is_html_void_tag(tag_name)
     i = if j < len { j + 1 } else { len }
     text_start = i
 
@@ -755,22 +853,13 @@ pub fn extract_html_text(
       if tag_name == "head" {
         if !is_close && !self_closing {
           in_head = true
-          head_implicit_exit = false
         } else if is_close {
           in_head = false
-          saw_head_close = true
         }
       } else if !is_close && tag_name == "body" {
-        if head_implicit_exit && saw_head_close && !saw_body {
-          raw_text = StringBuilder()
-          link_count = 0
-        }
         in_head = false
-        head_implicit_exit = false
-        saw_body = true
       } else if in_head && !is_close && !is_head_content_tag(tag_name) {
         in_head = false
-        head_implicit_exit = true
       }
     }
 

@@ -96,6 +96,7 @@ pub fn CorpusPipeline::feed_record(Self, @codec.WarcRecord) -> CorpusDecision
 pub fn CorpusPipeline::finish(Self) -> CorpusResult
 pub fn CorpusPipeline::new(config? : CorpusConfig) -> Self
 pub fn CorpusPipeline::stats(Self) -> CorpusStats
+pub fn CorpusPipeline::unsupported_encoding_counts(Self) -> Map[String, Int32]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct CorpusResult {
