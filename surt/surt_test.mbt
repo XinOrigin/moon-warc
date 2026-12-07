@@ -122,3 +122,52 @@ test "S6 to_surt canonicalizes leading zeros in 4-part decimal IPv4 hosts" {
     @surt.to_surt("http://192.000.002.010/a"),
   )
 }
+
+///|
+test "RFC 3986 normalize_uri and uris_equivalent preserve scheme/host identity while normalizing syntax" {
+  assert_eq(
+    @surt.normalize_uri("HTTP://Example.COM:80/a/b/c/./../../g?x=%7e1&b=%2f"),
+    Ok("http://example.com/a/g?x=~1&b=%2F"),
+  )
+  assert_eq(
+    @surt.normalize_uri("HTTPS://Example.ORG:443"),
+    Ok("https://example.org/"),
+  )
+  assert_eq(
+    @surt.normalize_uri("http://example.org/a/b/.."),
+    Ok("http://example.org/a/"),
+  )
+  assert_eq(
+    @surt.normalize_uri("http://example.org/a//b"),
+    Ok("http://example.org/a//b"),
+  )
+  assert_eq(
+    @surt.normalize_uri("http://%45xample.com:08080/%2e%2e/%7euser"),
+    Ok("http://example.com:8080/~user"),
+  )
+  assert_eq(
+    @surt.normalize_uri("http://192.000.002.010:80/status"),
+    Ok("http://192.0.2.10/status"),
+  )
+  assert_true(
+    @surt.uris_equivalent(
+      "HTTP://Example.ORG:80/docs/./guide/../index.html?k=%7ev", "http://example.org/docs/index.html?k=~v",
+    ),
+  )
+  assert_true(
+    @surt.uris_equivalent("https://example.org:443", "https://example.org/"),
+  )
+  assert_true(@surt.uris_equivalent("DNS:example.org", "dns:example.org"))
+  // Distinct schemes, hosts, ports, and query orders remain distinct under RFC 3986
+  assert_false(
+    @surt.uris_equivalent("http://example.org/a", "https://example.org/a"),
+  )
+  assert_false(
+    @surt.uris_equivalent("https://www.example.org/a", "https://example.org/a"),
+  )
+  assert_false(
+    @surt.uris_equivalent(
+      "https://example.org/a?a=1&b=2", "https://example.org/a?b=2&a=1",
+    ),
+  )
+}

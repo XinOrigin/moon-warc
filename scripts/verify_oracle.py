@@ -254,7 +254,7 @@ def verify_cli_outputs() -> None:
         raise AssertionError("CLI stdout differs between native and js targets")
 
     required_markers = [
-        "moon-warc v0.8.3",
+        "moon-warc v0.8.4",
         "Sample archive size: 3188 bytes",
         "=== Records (6) ===",
         "type=warcinfo",
@@ -344,7 +344,7 @@ def verify_cli_outputs() -> None:
     if ex_native != ex_js:
         raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in [
-        "moon-warc v0.8.3 Example:",
+        "moon-warc v0.8.4 Example:",
         "records=5 valid=true errors=0",
         "WACZ 1.1.1 datapackage bytes=",
         "WACZ binary .wacz: bytes=",
@@ -792,6 +792,73 @@ def run_differential_probe() -> None:
             ("Content-Length", "9999"),
         ],
         b"hello",
+    )
+
+    # 6. v0.8.4 security hardening probes (MD5/SHA-384/SHA-512 vs Python hashlib, sha999 fail-closed,
+    #    RFC 9112 Content-Length truncation, and RFC 3986 URI equivalence on revisit + segments)
+    v084_hash_sample = b"moon-warc v0.8.4 cryptographic parity payload!\x00\xff"
+    v084_md5_hex = hashlib.md5(v084_hash_sample).hexdigest()
+    v084_sha384_hex = hashlib.sha384(v084_hash_sample).hexdigest()
+    v084_sha512_hex = hashlib.sha512(v084_hash_sample).hexdigest()
+    v084_sha999_seg_archive = b"".join(
+        [
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "resource"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-sha999-1>"),
+                    ("WARC-Date", "2026-12-07T12:00:00Z"),
+                    ("WARC-Target-URI", "https://example.org/sha999"),
+                    ("WARC-Segment-Number", "1"),
+                    ("WARC-Block-Digest", "sha999:deadbeef"),
+                    ("Content-Length", "6"),
+                ],
+                b"TAMPER",
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "continuation"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-sha999-2>"),
+                    ("WARC-Date", "2026-12-07T12:00:00Z"),
+                    ("WARC-Target-URI", "https://example.org/sha999"),
+                    ("WARC-Segment-Origin-ID", "<urn:uuid:ora-sha999-1>"),
+                    ("WARC-Segment-Number", "2"),
+                    ("WARC-Segment-Total-Length", "10"),
+                    ("WARC-Block-Digest", py_warc_sha256(b"tail")),
+                    ("Content-Length", "4"),
+                ],
+                b"tail",
+            ),
+        ]
+    )
+    v084_cl_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nHelloEXTRA"
+    v084_equiv_archive = b"".join(
+        [
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "response"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v084-cl>"),
+                    ("WARC-Date", "2026-12-07T12:01:00Z"),
+                    ("WARC-Target-URI", "https://example.org/docs/page?k=~1"),
+                    ("Content-Type", "application/http; msgtype=response"),
+                    ("WARC-Block-Digest", "sha384:" + hashlib.sha384(v084_cl_http).hexdigest()),
+                    ("WARC-Payload-Digest", "md5:" + hashlib.md5(b"Hello").hexdigest()),
+                    ("Content-Length", str(len(v084_cl_http))),
+                ],
+                v084_cl_http,
+            ),
+            py_build_warc_record(
+                [
+                    ("WARC-Type", "revisit"),
+                    ("WARC-Record-ID", "<urn:uuid:ora-v084-rev>"),
+                    ("WARC-Date", "2026-12-07T12:02:00Z"),
+                    ("WARC-Target-URI", "HTTPS://Example.ORG:443/docs/./sub/../page?k=%7e1"),
+                    ("WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest"),
+                    ("WARC-Payload-Digest", "md5:" + base64.b32encode(hashlib.md5(b"Hello").digest()).decode("ascii")),
+                    ("Content-Length", "0"),
+                ],
+                b"",
+            ),
+        ]
     )
 
     probe_dir = REPO_ROOT / PROBE_DIR_NAME
@@ -1357,6 +1424,21 @@ fn main {{
     Ok(_) => false
   }}
   println("V082_DUP_CL|" + dup_parse_err.to_string())
+
+  // v0.8.4 cryptographic hash parity (MD5/SHA-384/SHA-512), sha999 fail-closed, Content-Length truncation & RFC 3986 URI equivalence
+  let h84 = {mbt_bytes_expr(v084_hash_sample)}
+  println("V084_HASH|" + @digest.hex_encode(@digest.md5(h84)) + "|" + @digest.hex_encode(@digest.sha384(h84)) + "|" + @digest.hex_encode(@digest.sha512(h84)))
+  let sha999_recs = @warc.parse_archive({mbt_bytes_expr(v084_sha999_seg_archive)}).unwrap()
+  let sha999_rejected = match @warc.reassemble_segments(sha999_recs) {{
+    Err(@pipeline.PayloadDigestMismatch(_)) => true
+    _ => false
+  }}
+  println("V084_SHA999_FAILCLOSED|" + sha999_rejected.to_string())
+  let eq_recs = @warc.parse_archive({mbt_bytes_expr(v084_equiv_archive)}).unwrap()
+  let eq_rep = @warc.validate_archive(eq_recs)
+  let eq_revs = @warc.resolve_revisits(eq_recs)
+  let eq_rev_ok = eq_revs.length() == 1 && eq_revs[0].target_record_id == Some("<urn:uuid:ora-v084-cl>")
+  println("V084_CL_URI|" + eq_rep.is_valid().to_string() + "|" + eq_rep.error_count.to_string() + "|" + eq_rep.warning_count.to_string() + "|" + eq_rev_ok.to_string())
 }}
 '''
         (probe_dir / "main.mbt").write_text(main_mbt, encoding="utf-8")
@@ -1383,7 +1465,7 @@ fn main {{
         by_prefix.setdefault(key, []).append(line)
 
     # Verify library_version()
-    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.3"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
+    assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.4"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
 
     # Verify digests
     dig_lines = by_prefix.get("DIG", [])
@@ -1776,13 +1858,22 @@ fn main {{
     assert by_prefix["V082_DUP_CL"] == ["V082_DUP_CL|true"], (
         f"v0.8.3 duplicate Content-Length probe failed: {by_prefix.get('V082_DUP_CL')}"
     )
+    assert by_prefix["V084_HASH"] == [
+        f"V084_HASH|{v084_md5_hex}|{v084_sha384_hex}|{v084_sha512_hex}"
+    ], f"v0.8.4 MD5/SHA-384/SHA-512 parity failed: {by_prefix.get('V084_HASH')}"
+    assert by_prefix["V084_SHA999_FAILCLOSED"] == ["V084_SHA999_FAILCLOSED|true"], (
+        f"v0.8.4 sha999 fail-closed probe failed: {by_prefix.get('V084_SHA999_FAILCLOSED')}"
+    )
+    assert by_prefix["V084_CL_URI"] == ["V084_CL_URI|true|0|0|true"], (
+        f"v0.8.4 Content-Length & RFC 3986 URI probe failed: {by_prefix.get('V084_CL_URI')}"
+    )
 
 
 def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print(
-        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.3, SHA-1/SHA-256 Base32 digests, "
+        "PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.4, MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests, "
         "chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, "
         "byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), "
         "streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, "

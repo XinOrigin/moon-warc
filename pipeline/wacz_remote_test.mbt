@@ -1050,9 +1050,9 @@ test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without wa
   ).unwrap()
   assert_eq(replay.body_text, "{\"ok\":true,\"source\":\"py-wacz\"}")
 
-  // 2. Truncated HTTP response with sha512 digest replays cleanly when header digest matches CDXJ
+  // 2. Truncated HTTP response with valid Base64 sha512 digest replays cleanly when header digest matches CDXJ
   let trunc_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n20\r\npartial"
-  let s512_dig = "sha512:AbCdEf0123456789+/=="
+  let s512_dig = "sha512:z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=="
   let trunc_rec = @codec.make_record(
     @header.Warc1_1,
     [
@@ -1254,4 +1254,171 @@ test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra 
   }
   ignore(p_extra)
   ignore(e1_off)
+}
+
+///|
+test "WaczRemoteSession verifies sha512 cryptographically and rejects unknown digest algorithms (sha999)" {
+  let body = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nverified-512"
+  let good_s512_pd = "sha512:" +
+    @digest.hex_encode(@digest.sha512(b"verified-512"))
+  let good_s512_bd = @digest.format_warc_digest_sha512(body)
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+
+  // 1. Valid SHA-512 block + payload + CDXJ digest replays cleanly
+  let ok_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:rem-s512-ok>"),
+      ("WARC-Date", "2026-12-07T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/s512"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", good_s512_bd),
+      ("WARC-Payload-Digest", good_s512_pd),
+      ("Content-Length", body.length().to_string()),
+    ],
+    body,
+  )
+  let ok_gz = @codec.encode_record_gz(ok_rec, auto_digest=false)
+  let ok_cdx = @utf8.encode(
+    "org,example)/s512 20261207120000 {\"url\":\"https://example.org/s512\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"\{good_s512_pd}\",\"length\":\"\{ok_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let ok_dp = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json("data.warc.gz", "archive/data.warc.gz", ok_gz),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", ok_cdx),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let ok_dd = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(ok_dp[:])) +
+    "\"}",
+  )
+  let ok_wacz = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", ok_gz),
+      ("indexes/index.cdx", ok_cdx),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", ok_dp),
+      ("datapackage-digest.json", ok_dd),
+    ],
+    [],
+  )
+  let (_, ok_replay, _) = @pipeline.simulate_remote_wacz_replay(
+    ok_wacz[:],
+    "https://example.org/s512",
+    "20261207120000",
+  ).unwrap()
+  assert_eq(ok_replay.body_text, "verified-512")
+
+  // 2. Unknown algorithm (sha999) in WARC-Block-Digest MUST be rejected fail-closed
+  let bad_bd_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:rem-sha999-bd>"),
+      ("WARC-Date", "2026-12-07T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/s512"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", "sha999:deadbeef"),
+      ("WARC-Payload-Digest", good_s512_pd),
+      ("Content-Length", body.length().to_string()),
+    ],
+    body,
+  )
+  let bad_bd_gz = @codec.encode_record_gz(bad_bd_rec, auto_digest=false)
+  let bad_bd_cdx = @utf8.encode(
+    "org,example)/s512 20261207120000 {\"url\":\"https://example.org/s512\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"\{good_s512_pd}\",\"length\":\"\{bad_bd_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let bad_bd_dp = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json(
+        "data.warc.gz", "archive/data.warc.gz", bad_bd_gz,
+      ),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", bad_bd_cdx),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let bad_bd_dd = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(bad_bd_dp[:])) +
+    "\"}",
+  )
+  let bad_bd_wacz = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", bad_bd_gz),
+      ("indexes/index.cdx", bad_bd_cdx),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", bad_bd_dp),
+      ("datapackage-digest.json", bad_bd_dd),
+    ],
+    [],
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      bad_bd_wacz[:],
+      "https://example.org/s512",
+      "20261207120000",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("unsupported WARC-Block-Digest algorithm"))
+    _ => fail("expected fail-closed rejection for sha999 WARC-Block-Digest")
+  }
+
+  // 3. Unknown algorithm (sha999) in WARC-Payload-Digest & CDXJ MUST be rejected fail-closed
+  let bad_pd_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:rem-sha999-pd>"),
+      ("WARC-Date", "2026-12-07T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/s512"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", good_s512_bd),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", body.length().to_string()),
+    ],
+    body,
+  )
+  let bad_pd_gz = @codec.encode_record_gz(bad_pd_rec, auto_digest=false)
+  let bad_pd_cdx = @utf8.encode(
+    "org,example)/s512 20261207120000 {\"url\":\"https://example.org/s512\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"sha999:deadbeef\",\"length\":\"\{bad_pd_gz.length().to_string()}\",\"offset\":\"0\",\"filename\":\"data.warc.gz\",\"warc-type\":\"response\"}\n",
+  )
+  let bad_pd_dp = @utf8.encode(
+    remote_test_datapackage_json([
+      remote_test_resource_json(
+        "data.warc.gz", "archive/data.warc.gz", bad_pd_gz,
+      ),
+      remote_test_resource_json("index.cdx", "indexes/index.cdx", bad_pd_cdx),
+      remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+    ]),
+  )
+  let bad_pd_dd = @utf8.encode(
+    "{\"path\":\"datapackage.json\",\"hash\":\"sha256:" +
+    @digest.hex_encode(@digest.sha256(bad_pd_dp[:])) +
+    "\"}",
+  )
+  let bad_pd_wacz = remote_test_build_zip(
+    [
+      ("archive/data.warc.gz", bad_pd_gz),
+      ("indexes/index.cdx", bad_pd_cdx),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", bad_pd_dp),
+      ("datapackage-digest.json", bad_pd_dd),
+    ],
+    [],
+  )
+  match
+    @pipeline.simulate_remote_wacz_replay(
+      bad_pd_wacz[:],
+      "https://example.org/s512",
+      "20261207120000",
+    ) {
+    Err(@pipeline.WaczError(msg)) =>
+      assert_true(msg.contains("unsupported WARC-Payload-Digest algorithm"))
+    _ => fail("expected fail-closed rejection for sha999 WARC-Payload-Digest")
+  }
 }

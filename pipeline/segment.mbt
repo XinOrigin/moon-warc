@@ -247,7 +247,12 @@ fn verify_segment_block_digest(
     Some(bd) =>
       match @digest.verify_warc_digest(bd, record.payload) {
         Ok(true) => Ok(())
-        Err(@digest.InvalidAlgorithm(_)) => Ok(())
+        Err(@digest.InvalidAlgorithm(msg)) =>
+          Err(
+            PayloadDigestMismatch(
+              "unsupported segment WARC-Block-Digest algorithm: \{msg}",
+            ),
+          )
         _ =>
           Err(
             PayloadDigestMismatch(
@@ -344,7 +349,6 @@ fn verify_single_logical_payload_digest(
           let is_standalone_empty_ok = !has_body_req &&
             (match @digest.verify_warc_digest(pd, b"") {
               Ok(true) => true
-              Err(@digest.InvalidAlgorithm(_)) => true
               _ => false
             })
           let entity_res = if resp.body.is_empty() &&
@@ -363,7 +367,13 @@ fn verify_single_logical_payload_digest(
               )
             Ok(entity) =>
               match @digest.verify_warc_digest(pd, entity) {
-                Ok(true) | Err(@digest.InvalidAlgorithm(_)) => Ok(())
+                Ok(true) => Ok(())
+                Err(@digest.InvalidAlgorithm(msg)) =>
+                  Err(
+                    PayloadDigestMismatch(
+                      "unsupported reassembled HTTP response WARC-Payload-Digest algorithm: \{msg}",
+                    ),
+                  )
                 _ =>
                   Err(
                     PayloadDigestMismatch(
@@ -395,7 +405,13 @@ fn verify_single_logical_payload_digest(
               )
             Ok(entity) =>
               match @digest.verify_warc_digest(pd, entity) {
-                Ok(true) | Err(@digest.InvalidAlgorithm(_)) => Ok(())
+                Ok(true) => Ok(())
+                Err(@digest.InvalidAlgorithm(msg)) =>
+                  Err(
+                    PayloadDigestMismatch(
+                      "unsupported reassembled HTTP request WARC-Payload-Digest algorithm: \{msg}",
+                    ),
+                  )
                 _ =>
                   Err(
                     PayloadDigestMismatch(
@@ -407,7 +423,13 @@ fn verify_single_logical_payload_digest(
       }
     _ =>
       match @digest.verify_warc_digest(pd, full_payload) {
-        Ok(true) | Err(@digest.InvalidAlgorithm(_)) => Ok(())
+        Ok(true) => Ok(())
+        Err(@digest.InvalidAlgorithm(msg)) =>
+          Err(
+            PayloadDigestMismatch(
+              "unsupported reassembled WARC-Payload-Digest algorithm: \{msg}",
+            ),
+          )
         _ =>
           Err(
             PayloadDigestMismatch("reassembled record payload digest mismatch"),
@@ -695,7 +717,7 @@ pub fn reassemble_segments(
             Err(e) => return Err(e)
           }
           match (origin_uri, cont_rec.header.target_uri()) {
-            (Some(ou), Some(cu)) if ou != cu =>
+            (Some(ou), Some(cu)) if !@surt.uris_equivalent(ou, cu) =>
               return Err(
                 OutOfOrderSegment(
                   "continuation WARC-Target-URI (\{cu}) does not match origin (\{ou})",

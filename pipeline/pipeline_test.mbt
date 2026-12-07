@@ -1393,8 +1393,9 @@ test "segment_record and reassemble_segments harden truncation placement, invali
     is Err(@pipeline.OutOfOrderSegment(_)),
   )
 
-  // 4. reassemble_segments accepts syntactically valid sha512 digests and segmented HEAD chunked responses
-  let sha512_val = "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"
+  // 4. reassemble_segments cryptographically verifies md5/sha384/sha512 digests and segmented HEAD chunked responses
+  let s512_payload = b"0123456789abcdef"
+  let sha512_val = "sha512:" + @digest.hex_encode(@digest.sha512(s512_payload))
   let s512_rec = @codec.make_record(
     @header.Warc1_1,
     [
@@ -1405,7 +1406,7 @@ test "segment_record and reassemble_segments harden truncation placement, invali
       ("WARC-Payload-Digest", sha512_val),
       ("Content-Length", "16"),
     ],
-    b"0123456789abcdef",
+    s512_payload,
   )
   let s512_segs = @pipeline.segment_record(s512_rec, max_segment_bytes=8).unwrap()
   assert_true(@pipeline.reassemble_segments(s512_segs) is Ok(_))
@@ -1462,4 +1463,112 @@ test "segment_record and reassemble_segments harden truncation placement, invali
   let cdx11 = @pipeline.export_cdx11([interim_302], include_header=false)
   assert_true(cdx11.contains("302"))
   assert_true(cdx11.contains("https://example.org/dest"))
+}
+
+///|
+test "reassemble_segments fails closed on unknown digest algorithms (sha999) and tampered md5/sha384/sha512, and normalizes RFC 3986 URIs" {
+  let payload = b"0123456789abcdef"
+  let base_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:sec-seg-1>"),
+      ("WARC-Date", "2026-12-07T12:00:00Z"),
+      ("WARC-Target-URI", "HTTPS://Example.ORG:443/a/b/../c?k=%7e1"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha512(payload)),
+      ("Content-Length", payload.length().to_string()),
+    ],
+    payload,
+  )
+  let segs = @pipeline.segment_record(base_rec, max_segment_bytes=8).unwrap()
+
+  // 1. Unknown algorithm (sha999) on WARC-Block-Digest MUST fail closed (no silent bypass / sha256 laundering)
+  let tampered_bd_segs = [
+    {
+      ..segs[0],
+      header: segs[0].header.with_field("WARC-Block-Digest", "sha999:deadbeef"),
+      payload: b"TAMPERED",
+    },
+    segs[1],
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(tampered_bd_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+
+  // 2. Unknown algorithm (sha999) on logical WARC-Payload-Digest MUST fail closed (resource & HTTP response)
+  let unknown_pd_segs = [
+    {
+      ..segs[0],
+      header: segs[0].header.with_field(
+        "WARC-Payload-Digest", "sha999:deadbeef",
+      ),
+    },
+    segs[1],
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(unknown_pd_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+  let http_raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nhello world!"
+  let http_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:sec-http-seg>"),
+      ("WARC-Date", "2026-12-07T12:00:01Z"),
+      ("WARC-Target-URI", "https://example.org/http"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", http_raw.length().to_string()),
+    ],
+    http_raw,
+  )
+  let http_segs = @pipeline.segment_record(http_rec, max_segment_bytes=20).unwrap()
+  assert_true(
+    @pipeline.reassemble_segments(http_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+
+  // 3. Tampered sha512/md5/sha384 payload digests are caught cryptographically
+  let wrong_s512_segs = [
+    {
+      ..segs[0],
+      header: segs[0].header.with_field(
+        "WARC-Payload-Digest",
+        @digest.format_warc_digest_sha512(b"different"),
+      ),
+    },
+    segs[1],
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(wrong_s512_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+
+  // 4. Continuation with RFC 3986 equivalent WARC-Target-URI succeeds; scheme change fails
+  let equiv_uri_segs = [
+    segs[0],
+    {
+      ..segs[1],
+      header: segs[1].header.with_field(
+        "WARC-Target-URI", "https://example.org/a/c?k=~1",
+      ),
+    },
+  ]
+  assert_true(@pipeline.reassemble_segments(equiv_uri_segs) is Ok(_))
+
+  let diff_scheme_segs = [
+    segs[0],
+    {
+      ..segs[1],
+      header: segs[1].header.with_field(
+        "WARC-Target-URI", "http://example.org/a/c?k=~1",
+      ),
+    },
+  ]
+  assert_true(
+    @pipeline.reassemble_segments(diff_scheme_segs)
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
 }

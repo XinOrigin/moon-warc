@@ -441,33 +441,109 @@ pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
 }
 
 ///|
-/// Returns the decoded HTTP entity body (de-chunking automatically if `chunked`).
-/// For RFC 9112 bodiless status codes (`1xx`, `204`, `304`) with empty body bytes,
-/// returns `Ok(b"")` even if `Transfer-Encoding: chunked` was echoed in headers.
+fn parse_nonneg_int64_ascii(s : String) -> Int64? {
+  if s.is_empty() {
+    return None
+  }
+  let mut acc = 0L
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if c < 48 || c > 57 {
+      return None
+    }
+    let digit = (c - 48).to_int64()
+    if acc > 922337203685477580L || (acc == 922337203685477580L && digit > 7L) {
+      return None
+    }
+    acc = acc * 10L + digit
+  }
+  Some(acc)
+}
+
+///|
+fn parse_http_content_length(
+  headers : Array[(String, String)],
+) -> Result[Int64?, HttpError] {
+  let mut found : Int64? = None
+  for pair in headers {
+    if pair.0.to_lower() == "content-length" {
+      let raw_val = pair.1
+      let mut saw_part = false
+      for part_v in raw_val.split(",") {
+        saw_part = true
+        let token = part_v.trim().to_owned()
+        match parse_nonneg_int64_ascii(token) {
+          None =>
+            return Err(
+              InvalidHeaderLine("invalid HTTP Content-Length: \{raw_val}"),
+            )
+          Some(n) =>
+            match found {
+              None => found = Some(n)
+              Some(prev) =>
+                if prev != n {
+                  return Err(
+                    InvalidHeaderLine(
+                      "conflicting HTTP Content-Length values: \{prev.to_string()} vs \{n.to_string()}",
+                    ),
+                  )
+                }
+            }
+        }
+      }
+      if !saw_part {
+        return Err(InvalidHeaderLine("empty HTTP Content-Length header"))
+      }
+    }
+  }
+  Ok(found)
+}
+
+///|
+/// Returns the decoded HTTP entity body per RFC 9112 §6.3:
+/// - Bodiless status codes (`1xx`, `204`, `304`) always yield `Ok(b"")`.
+/// - `Transfer-Encoding: chunked` takes precedence over `Content-Length` and is de-chunked.
+/// - Otherwise, validates any `Content-Length` header(s) (rejecting malformed or conflicting
+///   values) and truncates excess trailing bytes to `Content-Length` while preserving short
+///   bodies (e.g., `HEAD` responses or truncated captures).
 pub fn extract_entity_body(resp : HttpResponse) -> Result[Bytes, HttpError] {
-  if resp.body.is_empty() &&
-    (
-      resp.status_code == 204 ||
-      resp.status_code == 304 ||
-      (resp.status_code >= 100 && resp.status_code < 200)
-    ) {
+  if resp.status_code == 204 ||
+    resp.status_code == 304 ||
+    (resp.status_code >= 100 && resp.status_code < 200) {
     return Ok(b"")
   }
   if resp.is_chunked() {
-    decode_chunked(resp.body)
-  } else {
-    Ok(resp.body)
+    return decode_chunked(resp.body)
+  }
+  match parse_http_content_length(resp.headers) {
+    Err(e) => Err(e)
+    Ok(Some(cl)) =>
+      if resp.body.length().to_int64() > cl {
+        Ok(resp.body[0:cl.to_int()].to_owned())
+      } else {
+        Ok(resp.body)
+      }
+    Ok(None) => Ok(resp.body)
   }
 }
 
 ///|
-/// Returns the decoded HTTP request entity body (de-chunking automatically if `chunked`).
+/// Returns the decoded HTTP request entity body per RFC 9112 §6.3 (de-chunking
+/// if `chunked`, or validating/truncating excess trailing bytes to `Content-Length`).
 pub fn extract_request_entity_body(
   req : HttpRequest,
 ) -> Result[Bytes, HttpError] {
   if req.is_chunked() {
-    decode_chunked(req.body)
-  } else {
-    Ok(req.body)
+    return decode_chunked(req.body)
+  }
+  match parse_http_content_length(req.headers) {
+    Err(e) => Err(e)
+    Ok(Some(cl)) =>
+      if req.body.length().to_int64() > cl {
+        Ok(req.body[0:cl.to_int()].to_owned())
+      } else {
+        Ok(req.body)
+      }
+    Ok(None) => Ok(req.body)
   }
 }

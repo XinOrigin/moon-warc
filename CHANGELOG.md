@@ -5,6 +5,21 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.4] - 2026-12-07
+
+### Security & Conformance Hardening (29-PoC Adversarial Triage)
+
+- **Fail-Closed Digest Integrity & Pure-MoonBit `MD5` / `SHA-384` / `SHA-512` (`digest/`, `pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/`)**:
+  - **Pure-MoonBit RFC 1321 `MD5` & FIPS 180-4 `SHA-384` / `SHA-512` (`digest/md5.mbt`, `digest/sha512.mbt`, `digest/warc_digest.mbt`)**: Added incremental & one-shot `Md5Hasher`/`md5`, `Sha384Hasher`/`sha384`, `Sha512Hasher`/`sha512`, `format_warc_digest_{md5,sha384,sha512}`, and multi-encoding parsing (Base32 padded/unpadded with exact 32-char MD5 hex vs `======`-padded Base32 disambiguation, Base64 standard/URL-safe, Hex, and hyphenated `sha-384`/`sha-512`) so real-world ISO 28500 archives using `md5:`, `sha384:`, or `sha512:` are cryptographically verified end-to-end.
+  - **Eliminated `InvalidAlgorithm => Ok(())` Integrity Bypass (`pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/validate.mbt`)**: Removed all silent `Err(@digest.InvalidAlgorithm(_)) => Ok(())` / `true` bypass branches in `verify_segment_block_digest`, `verify_single_logical_payload_digest`, `WaczRemoteSession::supply_replay_range` (non-segmented/non-truncated block, payload, and CDXJ checks), and `is_standalone_empty_ok`. Unknown/forged algorithms such as `sha999:` now fail closed immediately (preventing tampered segments from being laundered into fresh `sha256` digests on reassembly).
+- **RFC 9112 §6.3 HTTP `Content-Length` Framing & Bodiless Status Codes (`http_payload/http_payload.mbt`, `validate/validate.mbt`)**:
+  - `extract_entity_body` and `extract_request_entity_body` now enforce `Transfer-Encoding: chunked` precedence, always return `Ok(b"")` on RFC 9112 bodiless status codes (`1xx`, `204`, `304`) even when trailing smuggled bytes are present, reject malformed or conflicting multiple `Content-Length` headers (reporting `INVALID_HTTP_PAYLOAD` in `validate_archive`), and truncate excess trailing bytes when `body.length() > Content-Length` while preserving short bodies (`HEAD` responses and unflagged truncated captures).
+- **RFC 3986 §6.2.2/§6.2.3 URI Equivalence for Revisit Resolution & §9 Segmentation (`surt/surt.mbt`, `validate/revisit.mbt`, `validate/validate.mbt`, `pipeline/segment.mbt`)**:
+  - Added `surt::normalize_uri`, `surt::canonical_uri`, and `surt::uris_equivalent` implementing RFC 3986 scheme/host case-folding, IPv4 octet normalization, default port removal, unreserved percent-encoding decoding & uppercase hex, and RFC 3986 §5.2.4 dot-segment resolution while preserving distinct schemes, hosts, queries, and empty path segments.
+  - Wired `resolve_revisits` (exact-URI priority followed by RFC 3986 normalized fallback, plus `Md5`/`Sha384`/`Sha512` canonical cross-encoding keys) and `validate_archive`/`reassemble_segments` continuation `WARC-Target-URI` verification to use RFC 3986 equivalence.
+- **ZIP Duplicate Entry Rejection Retained as `P0-02` Security Invariant**: Explicitly preserved strict duplicate ZIP entry rejection in `zip/` and `pipeline/wacz_remote.mbt` to block ZIP entry-shadowing / parser-differential attacks against signed WACZ containers.
+- **Verification**: **325/325** tests passing across all 4 targets (`wasm`, `wasm-gc`, `js`, `native`) with `--deny-warn`, extended `scripts/verify_oracle.py` (`V084_HASH`, `V084_SHA999_FAILCLOSED`, `V084_CL_URI`) passing identically on `native` & `js`, and rebuilt 3-backend browser bundle (`WEB_BUNDLE_OK` + `ARENA_3BACKEND_OK parity=BIT_EXACT`).
+
 ## [0.8.3] - 2026-12-04
 
 ### Fixed & Hardened

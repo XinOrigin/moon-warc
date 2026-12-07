@@ -12,19 +12,31 @@ pub fn base32_encode(BytesView) -> String
 
 pub fn base64_decode(StringView) -> Result[Bytes, DigestError]
 
+pub fn format_warc_digest_md5(BytesView) -> String
+
 pub fn format_warc_digest_sha1(BytesView) -> String
 
 pub fn format_warc_digest_sha256(BytesView) -> String
 
+pub fn format_warc_digest_sha384(BytesView) -> String
+
+pub fn format_warc_digest_sha512(BytesView) -> String
+
 pub fn hex_decode(StringView) -> Result[Bytes, DigestError]
 
 pub fn hex_encode(BytesView) -> String
+
+pub fn md5(BytesView) -> Bytes
 
 pub fn parse_warc_digest(StringView) -> Result[WarcDigest, DigestError]
 
 pub fn sha1(BytesView) -> Bytes
 
 pub fn sha256(BytesView) -> Bytes
+
+pub fn sha384(BytesView) -> Bytes
+
+pub fn sha512(BytesView) -> Bytes
 
 pub fn verify_warc_digest(StringView, BytesView) -> Result[Bool, DigestError]
 
@@ -38,6 +50,13 @@ pub(all) enum DigestError {
   InvalidFormat(String)
   InvalidLength(String)
 }
+
+pub struct Md5Hasher {
+  // private fields
+}
+pub fn Md5Hasher::finalize(Self) -> Bytes
+pub fn Md5Hasher::new() -> Self
+pub fn Md5Hasher::update(Self, BytesView) -> Unit
 
 pub struct Sha1Hasher {
   // private fields
@@ -53,10 +72,27 @@ pub fn Sha256Hasher::finalize(Self) -> Bytes
 pub fn Sha256Hasher::new() -> Self
 pub fn Sha256Hasher::update(Self, BytesView) -> Unit
 
+pub struct Sha384Hasher {
+  // private fields
+}
+pub fn Sha384Hasher::finalize(Self) -> Bytes
+pub fn Sha384Hasher::new() -> Self
+pub fn Sha384Hasher::update(Self, BytesView) -> Unit
+
+pub struct Sha512Hasher {
+  // private fields
+}
+pub fn Sha512Hasher::finalize(Self) -> Bytes
+pub fn Sha512Hasher::new() -> Self
+pub fn Sha512Hasher::update(Self, BytesView) -> Unit
+
 #derive(Eq, @debug.Debug)
 pub(all) enum WarcDigest {
+  Md5(Bytes)
   Sha1(Bytes)
   Sha256(Bytes)
+  Sha384(Bytes)
+  Sha512(Bytes)
   Other(String, String)
 }
 

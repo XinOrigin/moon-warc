@@ -1762,11 +1762,17 @@ pub fn WaczRemoteSession::supply_replay_range(
   match record.header.block_digest() {
     Some(bd) =>
       match @digest.verify_warc_digest(bd, record.payload[:]) {
-        Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
+        Ok(true) => ()
         Ok(false) =>
           return Err(
             WaczError(
               "remote replay cryptographic digest mismatch: WARC-Block-Digest failed for \{pending.archive_path}",
+            ),
+          )
+        Err(@digest.InvalidAlgorithm(msg)) =>
+          return Err(
+            WaczError(
+              "remote replay unsupported WARC-Block-Digest algorithm: \{msg}",
             ),
           )
         Err(e) =>
@@ -1832,11 +1838,17 @@ pub fn WaczRemoteSession::supply_replay_range(
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, entity[:]) {
-              Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
+              Ok(true) => ()
               Ok(false) =>
                 return Err(
                   WaczError(
                     "remote replay cryptographic digest mismatch: WARC-Payload-Digest failed for \{pending.archive_path}",
+                  ),
+                )
+              Err(@digest.InvalidAlgorithm(msg)) =>
+                return Err(
+                  WaczError(
+                    "remote replay unsupported WARC-Payload-Digest algorithm: \{msg}",
                   ),
                 )
               Err(e) =>
@@ -1865,17 +1877,13 @@ pub fn WaczRemoteSession::supply_replay_range(
           } else {
             match @digest.verify_warc_digest(norm_cdxj, entity[:]) {
               Ok(true) => true
-              Err(@digest.InvalidAlgorithm(_)) => header_match_ok
               _ =>
                 match
                   (record.header.payload_digest(), record.header.block_digest()) {
                   (None, Some(bd)) =>
                     remote_digests_equal(bd, norm_cdxj) &&
-                    (match
-                      @digest.verify_warc_digest(norm_cdxj, record.payload[:]) {
-                      Ok(true) | Err(@digest.InvalidAlgorithm(_)) => true
-                      _ => false
-                    })
+                    @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
+                    Ok(true)
                   _ => false
                 }
             }
@@ -1915,11 +1923,17 @@ pub fn WaczRemoteSession::supply_replay_range(
         match record.header.payload_digest() {
           Some(pd) =>
             match @digest.verify_warc_digest(pd, record.payload[:]) {
-              Ok(true) | Err(@digest.InvalidAlgorithm(_)) => ()
+              Ok(true) => ()
               Ok(false) =>
                 return Err(
                   WaczError(
                     "remote replay cryptographic digest mismatch: WARC-Payload-Digest failed for \{pending.archive_path}",
+                  ),
+                )
+              Err(@digest.InvalidAlgorithm(msg)) =>
+                return Err(
+                  WaczError(
+                    "remote replay unsupported WARC-Payload-Digest algorithm: \{msg}",
                   ),
                 )
               Err(e) =>
@@ -1946,11 +1960,7 @@ pub fn WaczRemoteSession::supply_replay_range(
           let ok = if is_segmented || is_truncated {
             header_match_ok
           } else {
-            match @digest.verify_warc_digest(norm_cdxj, record.payload[:]) {
-              Ok(true) => true
-              Err(@digest.InvalidAlgorithm(_)) => header_match_ok
-              _ => false
-            }
+            @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
           }
           if !ok {
             return Err(

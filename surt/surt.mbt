@@ -319,6 +319,212 @@ fn percent_encode_surt_component(s : String) -> String {
 }
 
 ///|
+fn is_unreserved_byte(b : Int32) -> Bool {
+  (b >= 65 && b <= 90) ||
+  (b >= 97 && b <= 122) ||
+  (b >= 48 && b <= 57) ||
+  b == 45 ||
+  b == 46 ||
+  b == 95 ||
+  b == 126
+}
+
+///|
+fn decode_hex_nibble(c : Int32) -> Int32? {
+  if c >= 48 && c <= 57 {
+    Some(c - 48)
+  } else if c >= 65 && c <= 70 {
+    Some(c - 65 + 10)
+  } else if c >= 97 && c <= 102 {
+    Some(c - 97 + 10)
+  } else {
+    None
+  }
+}
+
+///|
+fn normalize_percent_encoding(
+  s : String,
+  lowercase_decoded~ : Bool = false,
+) -> String {
+  let chars : Array[Char] = []
+  for ch in s {
+    chars.push(ch)
+  }
+  let len = chars.length()
+  let sb = StringBuilder()
+  let mut i = 0
+  while i < len {
+    let ch = chars[i]
+    let code = ch.to_int()
+    if code == 37 && i + 2 < len {
+      match
+        (
+          decode_hex_nibble(chars[i + 1].to_int()),
+          decode_hex_nibble(chars[i + 2].to_int()),
+        ) {
+        (Some(hi), Some(lo)) => {
+          let byte = (hi << 4) | lo
+          if is_unreserved_byte(byte) {
+            let out_code = if lowercase_decoded && byte >= 65 && byte <= 90 {
+              byte + 32
+            } else {
+              byte
+            }
+            sb.write_char(out_code.to_char().unwrap())
+          } else {
+            sb.write_char('%')
+            sb.write_char(hex_upper_nibble(hi))
+            sb.write_char(hex_upper_nibble(lo))
+          }
+          i = i + 3
+          continue
+        }
+        _ => ()
+      }
+    }
+    if lowercase_decoded && code >= 65 && code <= 90 {
+      sb.write_char((code + 32).to_char().unwrap())
+    } else {
+      sb.write_char(ch)
+    }
+    i = i + 1
+  }
+  sb.to_string()
+}
+
+///|
+fn remove_dot_segments_rfc3986(path : String) -> String {
+  if path.is_empty() || path == "/" {
+    return "/"
+  }
+  let body = if path.has_prefix("/") {
+    substr(path, 1, path.length())
+  } else {
+    path
+  }
+  let parts : Array[String] = []
+  for seg_v in body.split("/") {
+    parts.push(seg_v.to_owned())
+  }
+  let out : Array[String] = []
+  let n = parts.length()
+  for i in 0..<n {
+    let seg = parts[i]
+    let is_last = i == n - 1
+    if seg == "." {
+      if is_last {
+        out.push("")
+      }
+    } else if seg == ".." {
+      ignore(out.pop())
+      if is_last {
+        out.push("")
+      }
+    } else {
+      out.push(seg)
+    }
+  }
+  "/" + out.join("/")
+}
+
+///|
+/// Normalizes a hierarchical URI according to RFC 3986 §6.2.2 / §6.2.3
+/// (case-folded scheme and host, normalized IPv4 octets, default port removal,
+/// percent-encoding normalization, and dot-segment resolution) while preserving
+/// distinct schemes, hosts, queries, and empty path segments.
+pub fn normalize_uri(raw : StringView) -> Result[String, SurtError] {
+  match parse_uri(raw) {
+    Err(e) => Err(e)
+    Ok(uri) => {
+      let sb = StringBuilder()
+      sb.write_string(uri.scheme)
+      sb.write_string("://")
+      match uri.userinfo {
+        Some(u) => {
+          sb.write_string(normalize_percent_encoding(u))
+          sb.write_char('@')
+        }
+        None => ()
+      }
+      if uri.host.has_prefix("[") {
+        sb.write_string(uri.host)
+      } else {
+        let norm_host = normalize_percent_encoding(
+          uri.host,
+          lowercase_decoded=true,
+        )
+        match normalize_ipv4(norm_host) {
+          Some(ip) => sb.write_string(ip)
+          None => sb.write_string(norm_host)
+        }
+      }
+      match uri.port {
+        Some(p) =>
+          if !is_default_port(uri.scheme, p) {
+            sb.write_char(':')
+            sb.write_string(p.to_string())
+          }
+        None => ()
+      }
+      let norm_path = remove_dot_segments_rfc3986(
+        normalize_percent_encoding(uri.path),
+      )
+      sb.write_string(norm_path)
+      match uri.query {
+        Some(q) => {
+          sb.write_char('?')
+          sb.write_string(normalize_percent_encoding(q))
+        }
+        None => ()
+      }
+      match uri.fragment {
+        Some(f) => {
+          sb.write_char('#')
+          sb.write_string(normalize_percent_encoding(f))
+        }
+        None => ()
+      }
+      Ok(sb.to_string())
+    }
+  }
+}
+
+///|
+/// Returns a canonical RFC 3986 equivalence key for any URI string,
+/// falling back to scheme lowercasing + percent-encoding normalization for
+/// non-hierarchical URIs (e.g. `dns:`, `urn:`).
+pub fn canonical_uri(raw : StringView) -> String {
+  let trimmed = raw.trim().to_owned()
+  match normalize_uri(trimmed) {
+    Ok(norm) => norm
+    Err(_) =>
+      match trimmed.split_once(":") {
+        Some((scheme_v, rest_v)) => {
+          let scheme = scheme_v.to_owned().to_lower()
+          if is_valid_scheme(scheme) {
+            scheme + ":" + normalize_percent_encoding(rest_v.to_owned())
+          } else {
+            trimmed
+          }
+        }
+        None => trimmed
+      }
+  }
+}
+
+///|
+/// Reports whether two URI strings are equivalent under RFC 3986 syntax/scheme normalization.
+pub fn uris_equivalent(a : StringView, b : StringView) -> Bool {
+  let ta = a.trim().to_owned()
+  let tb = b.trim().to_owned()
+  if ta == tb {
+    return true
+  }
+  canonical_uri(ta) == canonical_uri(tb)
+}
+
+///|
 /// Converts a URI string to canonical SURT form (`com,example,docs)/a/c?a=2&z=1`).
 pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
   match parse_uri(raw) {

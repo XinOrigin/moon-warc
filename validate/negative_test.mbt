@@ -236,10 +236,58 @@ test "negative malformed WARC-Block-Digest flagged as Error while valid unsuppor
     assert_false(report.is_valid())
     assert_true(neg_has_code(report, "INVALID_BLOCK_DIGEST"))
   }
-  // ISO 28500 §5.9 permits any digest algorithm; valid md5/sha512 syntax warns without false Error
+  // Built-in md5, sha384, and sha512 are cryptographically verified (valid passes cleanly; tampered fails)
+  for
+    valid_dig in [
+      @digest.format_warc_digest_md5(b"hi"),
+      @digest.format_warc_digest_sha384(b"hi"),
+      @digest.format_warc_digest_sha512(b"hi"),
+    ] {
+    let rec = @codec.make_record(
+      @header.Warc1_1,
+      [
+        ("WARC-Type", "resource"),
+        ("WARC-Record-ID", "<urn:uuid:builtin-algo-ok>"),
+        ("WARC-Date", "2026-12-04T10:00:00Z"),
+        ("WARC-Target-URI", "https://example.org/a"),
+        ("WARC-Block-Digest", valid_dig),
+        ("WARC-Payload-Digest", valid_dig),
+        ("Content-Length", "2"),
+      ],
+      b"hi",
+    )
+    let report = @validate.validate_archive([rec])
+    assert_true(report.is_valid())
+    assert_eq(report.error_count, 0)
+    assert_eq(report.warning_count, 0)
+  }
+  for
+    tampered_dig in [
+      "md5:d41d8cd98f00b204e9800998ecf8427e", "sha384:38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
+      "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+    ] {
+    let rec = @codec.make_record(
+      @header.Warc1_1,
+      [
+        ("WARC-Type", "resource"),
+        ("WARC-Record-ID", "<urn:uuid:builtin-algo-bad>"),
+        ("WARC-Date", "2026-12-04T10:00:00Z"),
+        ("WARC-Target-URI", "https://example.org/a"),
+        ("WARC-Block-Digest", tampered_dig),
+        ("WARC-Payload-Digest", tampered_dig),
+        ("Content-Length", "2"),
+      ],
+      b"hi",
+    )
+    let report = @validate.validate_archive([rec])
+    assert_false(report.is_valid())
+    assert_true(neg_has_code(report, "BLOCK_DIGEST_MISMATCH"))
+    assert_true(neg_has_code(report, "PAYLOAD_DIGEST_MISMATCH"))
+  }
+  // ISO 28500 §5.9 permits extension digest algorithms; valid unknown syntax warns without false Error
   for
     other_bd in [
-      "md5:d41d8cd98f00b204e9800998ecf8427e", "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+      "blake2b:d41d8cd98f00b204e9800998ecf8427e", "sha999:cf83e1357eefb8bdf1542850d66d8007",
     ] {
     let rec = @codec.make_record(
       @header.Warc1_1,
@@ -1029,22 +1077,60 @@ test "negative validate_archive rejects duplicate singletons, illegal segment tr
   assert_false(rep_wt.is_valid())
   assert_eq(neg_count_code(rep_wt, "INVALID_WARC_TYPE"), 2)
 
-  // 7. Incomplete segmented chain with sha512 payload digest still emits UNSUPPORTED_DIGEST_ALGORITHM warning
-  let inc_s512 = @codec.make_record(
+  // 7. Incomplete segmented chain with unknown extension payload digest still emits UNSUPPORTED_DIGEST_ALGORITHM warning
+  let inc_ext = @codec.make_record(
     @header.Warc1_1,
     [
       ("WARC-Type", "resource"),
-      ("WARC-Record-ID", " <urn:uuid:inc-s512-1> "),
+      ("WARC-Record-ID", " <urn:uuid:inc-ext-1> "),
       ("WARC-Date", "2026-12-04T12:30:02Z"),
-      ("WARC-Target-URI", "https://example.org/inc-s512"),
+      ("WARC-Target-URI", "https://example.org/inc-ext"),
       ("WARC-Segment-Number", "1"),
-      ("WARC-Payload-Digest", "sha512:cf83e1357eefb8bdf1542850d66d8007"),
+      ("WARC-Payload-Digest", "blake2b:cf83e1357eefb8bdf1542850d66d8007"),
       ("Content-Length", "3"),
     ],
     b"abc",
   )
-  let rep_inc_s512 = @validate.validate_archive([inc_s512])
-  assert_false(rep_inc_s512.is_valid())
-  assert_true(neg_has_code(rep_inc_s512, "INCOMPLETE_SEGMENTED_RECORD"))
-  assert_true(neg_has_code(rep_inc_s512, "UNSUPPORTED_DIGEST_ALGORITHM"))
+  let rep_inc_ext = @validate.validate_archive([inc_ext])
+  assert_false(rep_inc_ext.is_valid())
+  assert_true(neg_has_code(rep_inc_ext, "INCOMPLETE_SEGMENTED_RECORD"))
+  assert_true(neg_has_code(rep_inc_ext, "UNSUPPORTED_DIGEST_ALGORITHM"))
+
+  // 8. Unknown algorithm (sha999) cannot bypass empty-body chunked decoding in validate_archive
+  let bad_chunk_sha999 = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let rec_chunk_sha999 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:chunk-sha999>"),
+      ("WARC-Date", "2026-12-07T12:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/chunk-sha999"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", bad_chunk_sha999.length().to_string()),
+    ],
+    bad_chunk_sha999,
+  )
+  let rep_chunk_sha999 = @validate.validate_archive([rec_chunk_sha999])
+  assert_false(rep_chunk_sha999.is_valid())
+  assert_true(neg_has_code(rep_chunk_sha999, "INVALID_HTTP_CHUNKED_BODY"))
+
+  // 9. Conflicting HTTP Content-Length headers fail validation as INVALID_HTTP_PAYLOAD
+  let bad_cl_http = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 10\r\n\r\nHelloWorld"
+  let rec_bad_cl = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:bad-http-cl>"),
+      ("WARC-Date", "2026-12-07T12:00:01Z"),
+      ("WARC-Target-URI", "https://example.org/bad-cl"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"Hello")),
+      ("Content-Length", bad_cl_http.length().to_string()),
+    ],
+    bad_cl_http,
+  )
+  let rep_bad_cl = @validate.validate_archive([rec_bad_cl])
+  assert_false(rep_bad_cl.is_valid())
+  assert_true(neg_has_code(rep_bad_cl, "INVALID_HTTP_PAYLOAD"))
 }

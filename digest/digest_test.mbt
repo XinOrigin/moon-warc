@@ -106,9 +106,17 @@ test "warc digest format parse and verify" {
   )
   assert_eq(@digest.verify_warc_digest(d1, b"tampered"), Ok(false))
   assert_eq(@digest.verify_warc_digest(d256, b"tampered"), Ok(false))
+  assert_eq(
+    @digest.verify_warc_digest("md5:d41d8cd98f00b204e9800998ecf8427e", b""),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest("md5:d41d8cd98f00b204e9800998ecf8427e", b"x"),
+    Ok(false),
+  )
   assert_true(
-    @digest.verify_warc_digest("md5:d41d8cd98f00b204e9800998ecf8427e", b"")
-    is Err(_),
+    @digest.verify_warc_digest("sha999:deadbeef", b"")
+    is Err(@digest.InvalidAlgorithm(_)),
   )
   assert_true(@digest.parse_warc_digest("badformat") is Err(_))
   assert_true(@digest.parse_warc_digest("sha1:TOOSHORT") is Err(_))
@@ -215,18 +223,147 @@ test "digest supports sha-1/sha-256 hyphenated names and RFC 4648 Base64 digests
   )
   // Non-zero trailing Base64 padding bits must be rejected
   assert_true(@digest.base64_decode("AB==") is Err(@digest.InvalidEncoding(_)))
-  // Other ISO 28500 algorithms validate strict token characters
+  // Short sha512 value is now strictly rejected as InvalidLength
   assert_true(
     @digest.parse_warc_digest(
       "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce",
     )
-    is Ok(@digest.Other("sha512", _)),
+    is Err(@digest.InvalidLength(_)),
+  )
+  // Other ISO 28500 algorithms validate strict token characters
+  assert_true(
+    @digest.parse_warc_digest(
+      "blake2b:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce",
+    )
+    is Ok(@digest.Other("blake2b", _)),
   )
   assert_true(
     @digest.parse_warc_digest("bad algo:1234") is Err(@digest.InvalidFormat(_)),
   )
   assert_true(
-    @digest.parse_warc_digest("sha512:bad space")
+    @digest.parse_warc_digest("blake2b:bad space")
     is Err(@digest.InvalidFormat(_)),
+  )
+  assert_true(
+    @digest.parse_warc_digest("sha512:bad space")
+    is Err(@digest.InvalidLength(_)),
+  )
+}
+
+///|
+test "md5, sha384, and sha512 RFC/FIPS vectors, incremental streaming, and multi-encoding WARC digests" {
+  // RFC 1321 MD5 vectors
+  assert_eq(
+    @digest.hex_encode(@digest.md5(b"")),
+    "d41d8cd98f00b204e9800998ecf8427e",
+  )
+  assert_eq(
+    @digest.hex_encode(@digest.md5(b"abc")),
+    "900150983cd24fb0d6963f7d28e17f72",
+  )
+  assert_eq(
+    @digest.hex_encode(
+      @digest.md5(
+        b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+      ),
+    ),
+    "03dd8807a93175fb062dfb55dc7d359c",
+  )
+  // FIPS 180-4 SHA-384 vectors
+  assert_eq(
+    @digest.hex_encode(@digest.sha384(b"")),
+    "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
+  )
+  assert_eq(
+    @digest.hex_encode(@digest.sha384(b"abc")),
+    "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
+  )
+  assert_eq(
+    @digest.hex_encode(
+      @digest.sha384(
+        b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+      ),
+    ),
+    "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039",
+  )
+  // FIPS 180-4 SHA-512 vectors
+  assert_eq(
+    @digest.hex_encode(@digest.sha512(b"")),
+    "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+  )
+  assert_eq(
+    @digest.hex_encode(@digest.sha512(b"abc")),
+    "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+  )
+  assert_eq(
+    @digest.hex_encode(
+      @digest.sha512(
+        b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+      ),
+    ),
+    "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909",
+  )
+  // Block-boundary lengths (64B for MD5, 128B for SHA-384/SHA-512) & incremental streaming
+  for len in [55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 255, 256] {
+    let payload = Bytes::makei(len, i => (i * 37 % 251).to_byte())
+    let h_md5 = @digest.Md5Hasher::new()
+    let h_384 = @digest.Sha384Hasher::new()
+    let h_512 = @digest.Sha512Hasher::new()
+    let mut pos = 0
+    while pos < len {
+      let end = if pos + 19 > len { len } else { pos + 19 }
+      h_md5.update(payload[pos:end])
+      h_384.update(payload[pos:end])
+      h_512.update(payload[pos:end])
+      pos = end
+    }
+    assert_eq(h_md5.finalize(), @digest.md5(payload))
+    assert_eq(h_384.finalize(), @digest.sha384(payload))
+    assert_eq(h_512.finalize(), @digest.sha512(payload))
+  }
+  // Base32 (padded & unpadded), Base64, Hex, and hyphenated algorithm parsing/verification
+  let sample = b"0123456789abcdef"
+  let md5_b32 = @digest.format_warc_digest_md5(sample)
+  let md5_b32_unpadded = md5_b32[0:md5_b32.length() - 6].to_owned()
+  let md5_hex = "md5:" + @digest.hex_encode(@digest.md5(sample))
+  let s384_b32 = @digest.format_warc_digest_sha384(sample)
+  let s384_b32_unpadded = s384_b32[0:s384_b32.length() - 3].to_owned()
+  let s384_hex = "sha-384:" + @digest.hex_encode(@digest.sha384(sample))
+  let s512_b32 = @digest.format_warc_digest_sha512(sample)
+  let s512_b32_unpadded = s512_b32[0:s512_b32.length() - 1].to_owned()
+  let s512_hex = "sha-512:" + @digest.hex_encode(@digest.sha512(sample))
+  for
+    d in [
+      md5_b32, md5_b32_unpadded, md5_hex, s384_b32, s384_b32_unpadded, s384_hex,
+      s512_b32, s512_b32_unpadded, s512_hex,
+    ] {
+    assert_eq(@digest.verify_warc_digest(d, sample), Ok(true))
+    assert_eq(@digest.verify_warc_digest(d, b"tampered"), Ok(false))
+  }
+  // Known empty-string Base64 digests for MD5, SHA-384, SHA-512
+  assert_eq(
+    @digest.verify_warc_digest("md5:1B2M2Y8AsgTpgAmY7PhCfg==", b""),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha384:OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb",
+      b"",
+    ),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha512:z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==",
+      b"",
+    ),
+    Ok(true),
+  )
+  assert_eq(
+    @digest.verify_warc_digest(
+      "sha-512:z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg_SpIdNs6c5H0NE8XYXysP-DGNKHfuwvY7kxvUdBeoGlODJ6-SfaPg",
+      b"",
+    ),
+    Ok(true),
   )
 }

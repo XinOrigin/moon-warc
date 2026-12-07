@@ -6,9 +6,15 @@ import {
 }
 
 // Values
+pub fn canonical_uri(StringView) -> String
+
+pub fn normalize_uri(StringView) -> Result[String, SurtError]
+
 pub fn parse_uri(StringView) -> Result[ParsedUri, SurtError]
 
 pub fn to_surt(StringView) -> Result[String, SurtError]
+
+pub fn uris_equivalent(StringView, StringView) -> Bool
 
 // Errors
 

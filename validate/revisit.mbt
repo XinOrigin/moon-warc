@@ -23,8 +23,11 @@ pub(all) struct ResolvedRevisit {
 ///|
 fn canonical_digest_key(raw : String) -> String? {
   match @digest.parse_warc_digest(raw) {
+    Ok(@digest.Md5(b)) => Some("md5:" + @digest.hex_encode(b))
     Ok(@digest.Sha1(b)) => Some("sha1:" + @digest.hex_encode(b))
     Ok(@digest.Sha256(b)) => Some("sha256:" + @digest.hex_encode(b))
+    Ok(@digest.Sha384(b)) => Some("sha384:" + @digest.hex_encode(b))
+    Ok(@digest.Sha512(b)) => Some("sha512:" + @digest.hex_encode(b))
     Ok(@digest.Other(algo, val)) => Some("other:" + algo + ":" + val)
     Err(_) => None
   }
@@ -33,12 +36,14 @@ fn canonical_digest_key(raw : String) -> String? {
 ///|
 /// Resolves each `revisit` record in `records` back to its original capture record,
 /// preferring `WARC-Refers-To` ID lookup (to payload-bearing capture records) and falling
-/// back to canonical `(WARC-Refers-To-Target-URI | WARC-Target-URI, WARC-Payload-Digest)`.
+/// back to canonical `(WARC-Refers-To-Target-URI | WARC-Target-URI, WARC-Payload-Digest)`
+/// with exact-URI priority followed by RFC 3986 URI equivalence normalization.
 pub fn resolve_revisits(
   records : Array[@codec.WarcRecord],
 ) -> Array[ResolvedRevisit] {
   let id_to_index : Map[String, Int32] = Map([])
   let uri_digest_to_index : Map[String, Int32] = Map([])
+  let norm_uri_digest_to_index : Map[String, Int32] = Map([])
   for idx in 0..<records.length() {
     let hdr = records[idx].header
     let is_original_payload = match hdr.warc_type() {
@@ -59,6 +64,10 @@ pub fn resolve_revisits(
               let key = u + "\u0000" + canon_d
               if !uri_digest_to_index.contains(key) {
                 uri_digest_to_index[key] = idx
+              }
+              let norm_key = @surt.canonical_uri(u) + "\u0000" + canon_d
+              if !norm_uri_digest_to_index.contains(norm_key) {
+                norm_uri_digest_to_index[norm_key] = idx
               }
             }
             None => ()
@@ -104,19 +113,49 @@ pub fn resolve_revisits(
               Some(pd) =>
                 match canonical_digest_key(pd) {
                   Some(canon_d) => {
-                    let by_ref_uri = match hdr.refers_to_target_uri() {
-                      Some(ru) if !ru.is_empty() =>
-                        uri_digest_to_index.get(ru + "\u0000" + canon_d)
+                    let ref_uri_opt = match hdr.refers_to_target_uri() {
+                      Some(ru) if !ru.is_empty() => Some(ru)
                       _ => None
                     }
-                    match by_ref_uri {
+                    let by_exact_ref = match ref_uri_opt {
+                      Some(ru) =>
+                        uri_digest_to_index.get(ru + "\u0000" + canon_d)
+                      None => None
+                    }
+                    match by_exact_ref {
                       Some(t_idx) => Some(t_idx)
-                      None =>
-                        if !uri.is_empty() {
-                          uri_digest_to_index.get(uri + "\u0000" + canon_d)
-                        } else {
-                          None
+                      None => {
+                        let by_norm_ref = match ref_uri_opt {
+                          Some(ru) =>
+                            norm_uri_digest_to_index.get(
+                              @surt.canonical_uri(ru) + "\u0000" + canon_d,
+                            )
+                          None => None
                         }
+                        match by_norm_ref {
+                          Some(t_idx) => Some(t_idx)
+                          None => {
+                            let by_exact_uri = if !uri.is_empty() {
+                              uri_digest_to_index.get(uri + "\u0000" + canon_d)
+                            } else {
+                              None
+                            }
+                            match by_exact_uri {
+                              Some(t_idx) => Some(t_idx)
+                              None =>
+                                if !uri.is_empty() {
+                                  norm_uri_digest_to_index.get(
+                                    @surt.canonical_uri(uri) +
+                                    "\u0000" +
+                                    canon_d,
+                                  )
+                                } else {
+                                  None
+                                }
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                   None => None

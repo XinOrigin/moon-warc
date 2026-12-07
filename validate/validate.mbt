@@ -268,7 +268,6 @@ fn verify_payload_digest_against(
           let is_standalone_empty_ok = !has_body_req &&
             (match @digest.verify_warc_digest(pd, b"") {
               Ok(true) => true
-              Err(@digest.InvalidAlgorithm(_)) => true
               _ => false
             })
           let entity_res = if resp.body.is_empty() &&
@@ -279,6 +278,15 @@ fn verify_payload_digest_against(
             @http_payload.extract_entity_body(resp)
           }
           match entity_res {
+            Err(@http_payload.InvalidHeaderLine(_)) if !resp.is_chunked() =>
+              push_diag(
+                diags,
+                Error,
+                "INVALID_HTTP_PAYLOAD",
+                idx,
+                off,
+                "invalid HTTP Content-Length header for WARC-Payload-Digest verification",
+              )
             Err(_) =>
               push_diag(
                 diags,
@@ -315,6 +323,15 @@ fn verify_payload_digest_against(
           )
         Ok(req) =>
           match @http_payload.extract_request_entity_body(req) {
+            Err(@http_payload.InvalidHeaderLine(_)) if !req.is_chunked() =>
+              push_diag(
+                diags,
+                Error,
+                "INVALID_HTTP_PAYLOAD",
+                idx,
+                off,
+                "invalid HTTP request Content-Length header for WARC-Payload-Digest verification",
+              )
             Err(_) =>
               push_diag(
                 diags,
@@ -892,7 +909,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         chain_ok = false
       }
       match (origin_uri, cont_rec.header.target_uri()) {
-        (Some(ou), Some(cu)) if ou != cu => {
+        (Some(ou), Some(cu)) if !@surt.uris_equivalent(ou, cu) => {
           push_diag(
             diags,
             Error,
@@ -1015,7 +1032,11 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           match hdr.payload_digest() {
             Some(pd) =>
               match @digest.parse_warc_digest(pd) {
-                Ok(@digest.Sha1(_)) | Ok(@digest.Sha256(_)) =>
+                Ok(@digest.Md5(_))
+                | Ok(@digest.Sha1(_))
+                | Ok(@digest.Sha256(_))
+                | Ok(@digest.Sha384(_))
+                | Ok(@digest.Sha512(_)) =>
                   verify_payload_digest_against(
                     diags,
                     idx,
@@ -1038,7 +1059,11 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             match cont_rec.header.payload_digest() {
               Some(pd) =>
                 match @digest.parse_warc_digest(pd) {
-                  Ok(@digest.Sha1(_)) | Ok(@digest.Sha256(_)) =>
+                  Ok(@digest.Md5(_))
+                  | Ok(@digest.Sha1(_))
+                  | Ok(@digest.Sha256(_))
+                  | Ok(@digest.Sha384(_))
+                  | Ok(@digest.Sha512(_)) =>
                     verify_payload_digest_against(
                       diags,
                       c_idx,

@@ -592,3 +592,118 @@ test "validate_archive handles standalone HEAD and CONNECT 2xx chunked responses
   assert_eq(resolved[2].match_kind, @validate.Unresolved)
   assert_eq(resolved[3].match_kind, @validate.Unresolved)
 }
+
+///|
+test "resolve_revisits and validate_archive handle RFC 3986 URI equivalence, Content-Length truncation, and SHA-512/MD5 digests" {
+  // 1. Revisit resolution across RFC 3986 equivalent URIs + MD5/SHA-512 cross-encoding digests
+  let orig_payload = b"RFC 3986 normalized payload"
+  let orig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:rfc3986-orig>"),
+      ("WARC-Date", "2026-12-07T10:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/docs/index.html?k=~1"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha512(orig_payload)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha512(orig_payload)),
+      ("Content-Length", orig_payload.length().to_string()),
+    ],
+    orig_payload,
+  )
+  let rev_equiv = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rfc3986-rev-ok>"),
+      ("WARC-Date", "2026-12-07T10:05:00Z"),
+      (
+        "WARC-Target-URI", "HTTPS://Example.ORG:443/docs/./sub/../index.html?k=%7e1",
+      ),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      (
+        "WARC-Payload-Digest",
+        "sha-512:" + @digest.hex_encode(@digest.sha512(orig_payload)),
+      ),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  // Different scheme (http vs https) must NOT cross-match even with identical digest
+  let rev_diff_scheme = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rfc3986-rev-scheme>"),
+      ("WARC-Date", "2026-12-07T10:06:00Z"),
+      ("WARC-Target-URI", "http://example.org/docs/index.html?k=~1"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha512(orig_payload)),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let resolved = @validate.resolve_revisits([orig, rev_equiv, rev_diff_scheme])
+  assert_eq(resolved.length(), 2)
+  assert_eq(resolved[0].match_kind, @validate.ByUriAndDigest)
+  assert_eq(resolved[0].target_record_id, Some("<urn:uuid:rfc3986-orig>"))
+  assert_eq(resolved[1].match_kind, @validate.Unresolved)
+
+  // 2. Segmented record with RFC 3986 equivalent WARC-Target-URI and SHA-512 payload digest validates cleanly
+  let seg1_bytes = b"hello "
+  let seg2_bytes = b"segments"
+  let full_seg = b"hello segments"
+  let seg1 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:rfc3986-seg-1>"),
+      ("WARC-Date", "2026-12-07T10:10:00Z"),
+      ("WARC-Target-URI", "HTTP://Example.ORG:80/a/b/../c"),
+      ("WARC-Segment-Number", "1"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_md5(seg1_bytes)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha512(full_seg)),
+      ("Content-Length", seg1_bytes.length().to_string()),
+    ],
+    seg1_bytes,
+  )
+  let seg2 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "continuation"),
+      ("WARC-Record-ID", "<urn:uuid:rfc3986-seg-2>"),
+      ("WARC-Date", "2026-12-07T10:10:00Z"),
+      ("WARC-Target-URI", "http://example.org/a/c"),
+      ("WARC-Segment-Origin-ID", "<urn:uuid:rfc3986-seg-1>"),
+      ("WARC-Segment-Number", "2"),
+      ("WARC-Segment-Total-Length", full_seg.length().to_string()),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha384(seg2_bytes)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha512(full_seg)),
+      ("Content-Length", seg2_bytes.length().to_string()),
+    ],
+    seg2_bytes,
+  )
+  // 3. HTTP response with Content-Length: 5 + trailing bytes verifies WARC-Payload-Digest over first 5 bytes
+  let cl_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nHelloEXTRA"
+  let cl_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:cl-trunc-resp>"),
+      ("WARC-Date", "2026-12-07T10:11:00Z"),
+      ("WARC-Target-URI", "https://example.org/cl"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(cl_http)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"Hello")),
+      ("Content-Length", cl_http.length().to_string()),
+    ],
+    cl_http,
+  )
+  let rep = @validate.validate_archive([orig, seg1, seg2, cl_rec])
+  assert_true(rep.is_valid())
+  assert_eq(rep.error_count, 0)
+  assert_eq(rep.warning_count, 0)
+}

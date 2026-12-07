@@ -246,3 +246,73 @@ test "H1/H2 decode_chunked rejects trailing garbage after terminator and malform
     Ok(b"Wiki"),
   )
 }
+
+///|
+test "extract_entity_body enforces RFC 9112 Content-Length truncation, conflict rejection, and bodiless status codes" {
+  // 1. Excess trailing bytes past Content-Length are truncated
+  let extra = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nHelloTRAILING_SMUGGLED",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(extra), Ok(b"Hello"))
+  let zero_cl = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\nsmuggled",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(zero_cl), Ok(b""))
+
+  // 2. Short bodies (e.g., HEAD responses or truncated captures) are preserved without error
+  let head_like = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 9999999999\r\n\r\n",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(head_like), Ok(b""))
+  let short_body = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\nshort",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(short_body), Ok(b"short"))
+
+  // 3. Identical repeated Content-Length headers are permitted; conflicting or malformed ones fail
+  let dup_same = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 5, 5\r\nContent-Length: 5\r\n\r\nHelloEXTRA",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(dup_same), Ok(b"Hello"))
+  for
+    bad_cl in [
+      b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 10\r\n\r\nHelloWorld",
+      b"HTTP/1.1 200 OK\r\nContent-Length: 5, 6\r\n\r\nHelloWorld", b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\nHello",
+      b"HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nHello", b"HTTP/1.1 200 OK\r\nContent-Length: \r\n\r\nHello",
+    ] {
+    let parsed = @http_payload.parse_http_response(bad_cl).unwrap()
+    assert_true(
+      @http_payload.extract_entity_body(parsed)
+      is Err(@http_payload.InvalidHeaderLine(_)),
+    )
+  }
+
+  // 4. Transfer-Encoding: chunked overrides Content-Length (RFC 9112 §6.3)
+  let te_and_cl = @http_payload.parse_http_response(
+    b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nHello\r\n0\r\n\r\n",
+  ).unwrap()
+  assert_eq(@http_payload.extract_entity_body(te_and_cl), Ok(b"Hello"))
+
+  // 5. Bodiless status codes (1xx, 204, 304) always return empty entity body even with trailing bytes
+  for
+    bodiless_raw in [
+      b"HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\nSMUGGLED", b"HTTP/1.1 304 Not Modified\r\nContent-Length: 12\r\n\r\nEXTRA",
+      b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\nUPGRADED",
+    ] {
+    let parsed = @http_payload.parse_http_response(bodiless_raw).unwrap()
+    assert_eq(@http_payload.extract_entity_body(parsed), Ok(b""))
+  }
+
+  // 6. extract_request_entity_body also truncates to Content-Length and rejects conflicting CL
+  let req_extra = @http_payload.parse_http_request(
+    b"POST /submit HTTP/1.1\r\nHost: example.org\r\nContent-Length: 4\r\n\r\ndataSMUGGLED",
+  ).unwrap()
+  assert_eq(@http_payload.extract_request_entity_body(req_extra), Ok(b"data"))
+  let req_bad_cl = @http_payload.parse_http_request(
+    b"POST /submit HTTP/1.1\r\nHost: example.org\r\nContent-Length: 4\r\nContent-Length: 8\r\n\r\ndatadata",
+  ).unwrap()
+  assert_true(
+    @http_payload.extract_request_entity_body(req_bad_cl)
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+}
