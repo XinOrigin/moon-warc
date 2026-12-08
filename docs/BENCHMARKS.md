@@ -1,11 +1,11 @@
-# Multi-Target Throughput & External Baseline Benchmarks (`v0.8.0`)
+# Multi-Target Throughput & External Baseline Benchmarks (`v0.8.5`)
 
 This report records measured end-to-end throughput across all four MoonBit compilation targets (`native`, `js`, `wasm-gc`, `wasm`), native `moon bench --release` microbenchmarks (**10 cases**), the **Browser 3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)**, Dynamic Huffman compression ratio vs CPython `zlib`, and an honest MoonBit ecosystem feature comparison.
 
 ## Environment & Toolchain
 
 - **Cloud CI Runner (Primary `v0.5.0` Unthrottled Linux Baseline)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, `Node.js v22.20.0`, `Python 3.12.3`.
-- **Local Cross-Check (`v0.8.0` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **300** tests across all 4 targets & **10/10** `moon bench` in `moon_warc_bench_test.mbt`).
+- **Local Cross-Check (`v0.8.5` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **354** tests across all 4 targets with `--warn-list '@a'` & **10/10** `moon bench` in `moon_warc_bench_test.mbt`; `v0.8.5` 3-OS CI green across `ubuntu-latest` / `macos-latest` / `windows-latest` via PR #19 Run `#47992960415`).
 - **Harness**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (`--release`, warm min-of-3 measurement eliminating cold start latency, comparing `0`-iter spawn/build baseline vs `150`-iter full workload) and native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`).
 
 ## Workload Definition (`92.37 MiB` Verified Pipeline)
@@ -24,27 +24,27 @@ Total uncompressed/verified stream data processed per target run: **`92.37 MiB`*
 | Implementation / Target | Wall (s) | Baseline (s) | Steady (s) | Pipeline Processed | Wall Throughput | Steady Throughput | Relative Notes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | **CPython `python3-c-ext`** (`zlib` + `hashlib` C ext + Python SURT/bisect) | `0.501 s` | — | `0.501 s` | `92.37 MiB` | `184.19 MiB/s` | `184.19 MiB/s` | Native C `zlib`/`OpenSSL` FFI baseline |
-| **`moon-warc native`** (Pure MoonBit, zero C FFI) | `1.235 s` | `0.024 s` | `1.211 s` | `92.37 MiB` | **`74.77 MiB/s`** | **`76.26 MiB/s`** | Includes Dynamic Huffman (`BTYPE=2`) across 36k enc + 72k dec members |
+| **`moon-warc native`** (Pure MoonBit, zero C FFI) | `1.235 s` | `0.024 s` | `1.211 s` | `92.37 MiB` | **`74.77 MiB/s`** | **`76.26 MiB/s`** | Steady-state loop measures decompression/parse/index/digest throughput across 72k decoded members (corpus build/encode runs once outside the timed loop) |
 | **`moon-warc wasm-gc`** (Pure MoonBit -> WasmGC) | `1.393 s` | `0.043 s` | `1.350 s` | `92.37 MiB` | **`66.31 MiB/s`** | **`68.42 MiB/s`** | +31.5% faster than `v0.4.0` Fixed-Huffman even with full `BTYPE=2` |
 | **`moon-warc js`** (Pure MoonBit -> JS) | `2.217 s` | `0.106 s` | `2.111 s` | `92.37 MiB` | **`41.67 MiB/s`** | **`43.76 MiB/s`** | Runs natively in browsers / Node `v22` |
 | **`moon-warc wasm`** (Pure MoonBit -> Wasm32) | `2.969 s` | `0.059 s` | `2.910 s` | `92.37 MiB` | **`31.11 MiB/s`** | **`31.74 MiB/s`** | Portable linear-memory Wasm |
 
 ## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, 10 Total Cases)
 
-[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **10** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-grade AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L` achieving >65% real bandwidth savings), and single-pass `export_cdx11` + single-HTTP-parse `export_jsonl`. The first 5 rows show the `v0.5.0` CNB `16C32G` baseline measurements; the 5 additional `v0.6.0`–`v0.8.0` streaming, binary WACZ, AI corpus, remote 206 Range, and single-pass export benchmarks are listed below:
+[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **10** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-grade AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L` achieving >65% real bandwidth savings), and single-pass `export_cdx11` + single-HTTP-parse `export_jsonl`. Below are the freshly measured **`v0.8.5` Apple M4 (`Darwin arm64`)** `10/10` latencies alongside the historical `v0.5.0` CNB `16C32G` Linux `x86_64` baseline for the original 5 cases:
 
-| Benchmark Case | Mean ± σ | Range (Min … Max) | Sample Size |
-| --- | ---: | ---: | ---: |
-| `bench: parse_archive plain WARC/1.1` | **`10.65 µs`** ± `17.27 ns` | `10.63 µs … 10.68 µs` | `10 × 9,380` |
-| `bench: encode_archive_gz + parse_archive_gz (Dynamic Huffman)` | **`139.98 µs`** ± `165.49 ns` | `139.80 µs … 140.29 µs` | `10 × 709` |
-| `bench: scan_archive_gz streaming` | **`64.05 µs`** ± `146.46 ns` | `63.87 µs … 64.38 µs` | `10 × 1,566` |
-| `bench: sha256 FIPS 180-4 digest` | **`13.36 µs`** ± `6.34 ns` | `13.35 µs … 13.37 µs` | `10 × 7,468` |
-| `bench: build_cdxj_index + lookup_closest` | **`5.65 µs`** ± `9.59 ns` | `5.64 µs … 5.67 µs` | `10 × 17,785` |
-| `bench: WarcGzReader incremental 64B chunked streaming` | *Added in `v0.6.0`* | *Run `moon bench --release --target native`* | — |
-| `bench: package_wacz + verify_wacz (PKWARE STORE + Range)` | *Added in `v0.6.0`* | *Run `moon bench --release --target native`* | — |
-| `bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)` | *Added in `v0.7.0`* | *Run `moon bench --release --target native`* | — |
-| `bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)` | *Added in `v0.7.0`* | *Run `moon bench --release --target native`* | — |
-| `bench: export_cdx11 + export_jsonl (single-pass)` | *Added in `v0.8.0`* | *Run `moon bench --release --target native`* | — |
+| Benchmark Case | Apple M4 `v0.8.5` (Mean ± σ) | Apple M4 `v0.8.5` Range (Min … Max) | Sample Size | CNB `16C32G` (`v0.5.0` Baseline) |
+| --- | ---: | ---: | ---: | ---: |
+| `bench: parse_archive plain WARC/1.1` | **`33.05 µs`** ± `2.68 µs` | `30.10 µs … 37.49 µs` | `10 × 3,216` | `10.65 µs ± 17.27 ns` (`10 × 9,380`) |
+| `bench: encode_archive_gz + parse_archive_gz (Dynamic Huffman)` | **`558.75 µs`** ± `57.50 µs` | `459.05 µs … 629.53 µs` | `10 × 201` | `139.98 µs ± 165.49 ns` (`10 × 709`) |
+| `bench: scan_archive_gz streaming` | **`330.41 µs`** ± `77.66 µs` | `244.94 µs … 458.44 µs` | `10 × 364` | `64.05 µs ± 146.46 ns` (`10 × 1,566`) |
+| `bench: sha256 FIPS 180-4 digest` | **`41.42 µs`** ± `2.36 µs` | `38.90 µs … 45.36 µs` | `10 × 2,019` | `13.36 µs ± 6.34 ns` (`10 × 7,468`) |
+| `bench: build_cdxj_index + lookup_closest` | **`19.27 µs`** ± `4.74 µs` | `14.82 µs … 30.08 µs` | `10 × 6,764` | `5.65 µs ± 9.59 ns` (`10 × 17,785`) |
+| `bench: WarcGzReader incremental 64B chunked streaming` | **`241.66 µs`** ± `38.45 µs` | `189.19 µs … 299.04 µs` | `10 × 420` | *Added in `v0.6.0`* |
+| `bench: package_wacz + verify_wacz (PKWARE STORE + Range)` | **`475.46 µs`** ± `81.73 µs` | `380.74 µs … 623.91 µs` | `10 × 132` | *Added in `v0.6.0`* |
+| `bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)` | **`1.18 ms`** ± `109.82 µs` | `1.03 ms … 1.33 ms` | `10 × 58` | *Added in `v0.7.0`* |
+| `bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)` | **`174.10 µs`** ± `17.45 µs` | `147.94 µs … 194.37 µs` | `10 × 629` | *Added in `v0.7.0`* |
+| `bench: export_cdx11 + export_jsonl (single-pass)` | **`59.25 µs`** ± `5.16 µs` | `52.92 µs … 70.11 µs` | `10 × 1,283` | *Added in `v0.8.0`* |
 
 ### Dynamic Huffman (`BTYPE=2`) Compression Ratio (`v0.4.0` -> `v0.5.0`)
 
@@ -64,20 +64,20 @@ Starting in `v0.8.0`, [`docs/index.html`](index.html) Tab 8 embeds an interactiv
 
 ## MoonBit Ecosystem Comparison (`mooncakes.io` Baseline)
 
-| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.8.0` (this project) |
+| Capability | `xiaojing012/moon-warc@0.1.0` (`docs/limitations.md`) | `XinOrigin/moon_warc@0.8.5` (this project) |
 | --- | --- | --- |
-| ISO 28500 WARC 1.0 & 1.1 Streaming (`Sans-IO`) | WARC/1.1 framing | WARC/1.0 & WARC/1.1, `Int64` > 2 GiB offsets, `ReaderLimits` (2 GiB `sticky_err` overflow guard & `WarcReader::reset` reuse), `scan_archive` |
-| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder, RFC 1951 §3.2.2 complete/empty dynamic Huffman validation, constant-memory 32 KiB **`InflateStream`** / **`GzipMemberStream`** (per-reset limit overrides), `InflateScratch` reuse, `scan_members_while`, `O(M)` **`WarcGzReader`**, guarded `Crc32Hasher` |
-| Pure-MoonBit SHA-1 / SHA-256 & Base32/Hex | Deferred (not implemented) | Full FIPS 180-4 / RFC 3174 block + digest verifier & auto-digest writer |
-| HTTP/1.x Header Split & RFC 9112 Chunked Decode | Basic header parsing | Binary-safe splitter (`obs-fold`, multi-TE) + full chunked decoder for `WARC-Payload-Digest` |
-| SURT / CDXJ / ZIP / WACZ 1.1.1 / Remote 206 / §9 | Basic index / validate | Lexical SURT (`lexical_compare`), CDXJ `lookup_closest`, single-pass CDX-11 & JSONL, standalone **`zip/` zero-copy `BytesView` PKWARE `STORE`/ZIP64 + Remote 206 Range Planner**, binary **WACZ 1.1.1 (`package_wacz` / ~1× peak-RAM `verify_wacz` / `WaczRemoteSession` / `simulate_remote_wacz_replay` with cryptographic CDXJ/WARC binding & `RemoteSessionLimits`)**, `resolve_revisits`, §9 split/reassembly, `record_http_exchange_gz` |
-| FineWeb-Grade AI Corpus Engine (`corpus/`) | Not included | `O(N)` HTML5-hardened boilerplate stripper + entity decoder + bounded `Content-Encoding: gzip`/Adler-32 `deflate`, Unicode script language detection, windowed MATTR quality scoring, pure `UInt64` optional 64-bit Charikar SimHash (4-Band LSH) + dynamic auto-tuned 64-perm MinHash LSH (multilingual & CJK), RFC 8259 JSONL |
-| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **300 tests** across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` vs `Wasm 1.0` vs `JS`)** & live HTTPS 206 demo |
+| ISO 28500 WARC 1.0 & 1.1 Streaming (`Sans-IO`) | WARC/1.1 framing | WARC/1.0 & WARC/1.1, strict RFC 7230 field-name & CRLF checks, `Int64` > 2 GiB offsets, `ReaderLimits` (2 GiB `sticky_err` overflow guard & `WarcReader::reset` reuse), `scan_archive` |
+| Pure-MoonBit RFC 1951/1952 `.warc.gz` | Not included | Multi-member **Dynamic Huffman (`BTYPE=2`)** encoder (incl. RFC 1951 len `258` sym `285`), RFC 1951 §3.2.2 complete/empty dynamic Huffman validation, constant-memory 32 KiB **`InflateStream`** / **`GzipMemberStream`** (per-reset limit overrides), `InflateScratch` reuse, `scan_members_while` with `max_compressed_bytes`, `O(M)` **`WarcGzReader`**, guarded `Crc32Hasher` |
+| Pure-MoonBit Digests & Encodings | Deferred (not implemented) | Full RFC 1321 **MD5** & FIPS 180-4 / RFC 3174 **SHA-1 / SHA-256 / SHA-384 / SHA-512** + Base32/Base64/Hex fail-closed block & payload verifier & auto-digest writer |
+| HTTP/1.x Header Split & RFC 9112 Chunked Decode | Basic header parsing | Binary-safe splitter (`obs-fold`, strict token/CR, `Content-Length` truncation/conflict, multi-TE & duplicate-`chunked` rejection) + full chunked decoder for `WARC-Payload-Digest` |
+| SURT / CDXJ / ZIP / WACZ 1.1.1 / Remote 206 / §9 | Basic index / validate | **RFC 3986 / RFC 5952** URI/IPv6 canonicalization + `String::lexical_compare` SURT, CDXJ `lookup_closest`, single-pass CDX-11 & JSONL, standalone **`zip/` zero-copy `BytesView` PKWARE `STORE`/ZIP64 + Remote 206 Range Planner**, binary **WACZ 1.1.1 (`package_wacz` / ~1× peak-RAM `verify_wacz` / `WaczRemoteSession` / `simulate_remote_wacz_replay` with fail-closed cryptographic CDXJ/WARC binding & cumulative manifest limits)**, **34** diagnostic codes, cycle-safe `resolve_revisits`, §9 split/reassembly & orphan-chain checks, `record_http_exchange_gz` |
+| FineWeb-Grade AI Corpus Engine (`corpus/`) | Not included | `O(N)` HTML5-hardened boilerplate stripper (non-void self-closing guard, UTF-8 BOM, ISO-8859-1/Win-1252 charset) + entity decoder + streaming `deflate`/`gzip` prefix + Adler-32, Unicode script language detection, windowed MATTR quality scoring, pure `UInt64` optional 64-bit Charikar SimHash (4-Band LSH) + dynamic auto-tuned 64-perm MinHash LSH (multilingual & CJK), RFC 8259 JSONL |
+| Cross-Target Verification, `moon bench` & Examples | Basic unit tests | **354 tests** across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` `326,162 B` / `318.5 KB` vs `Wasm 1.0` `415,522 B` / `405.8 KB` vs `JS` `2,223,834 B` / `2,171.7 KB`, `parity=BIT_EXACT`)** & live HTTPS 206 demo (`56,112 B`, `88.3%` auto-replay on `zh/guide.html` / `88.5%–88.6%` on `index.html` saved) |
 
 Reproduce locally:
 
 ```bash
-export PATH="/Users/xinorigin/.moon/bin:$PATH"
+export PATH="$HOME/.moon/bin:$PATH"
 moon bench --release --target native
 python3 scripts/run_benchmarks.py
 ```

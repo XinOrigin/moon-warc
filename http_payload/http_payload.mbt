@@ -76,6 +76,9 @@ fn parse_header_lines(
     if line.is_empty() {
       return Err(InvalidHeaderLine("empty line inside HTTP header block"))
     }
+    if line.contains("\r") {
+      return Err(InvalidHeaderLine("bare CR inside HTTP header line"))
+    }
     if line.has_prefix(" ") || line.has_prefix("\t") {
       if out.is_empty() {
         return Err(InvalidHeaderLine(line))
@@ -95,8 +98,8 @@ fn parse_header_lines(
     match line.split_once(":") {
       None => return Err(InvalidHeaderLine(line))
       Some((k, v)) => {
-        let name = k.trim().to_owned()
-        if name.is_empty() {
+        let name = k.to_owned()
+        if !is_valid_http_field_name(name) {
           return Err(InvalidHeaderLine(line))
         }
         out.push((name, v.trim().to_owned()))
@@ -107,13 +110,26 @@ fn parse_header_lines(
 }
 
 ///|
-fn split_header_lines(header_bytes : BytesView) -> Array[String] {
+fn split_header_lines(
+  header_bytes : BytesView,
+  strip_last_cr : Bool,
+) -> Array[String] {
   let header_str = @utf8.decode_lossy(header_bytes)
-  let lines : Array[String] = []
+  let raw_lines : Array[StringView] = []
   for line_v in header_str.split("\n") {
-    let clean = match line_v.strip_suffix("\r") {
-      Some(stripped) => stripped.to_owned()
-      None => line_v.to_owned()
+    raw_lines.push(line_v)
+  }
+  let lines : Array[String] = []
+  let last_idx = raw_lines.length() - 1
+  for i in 0..<raw_lines.length() {
+    let line_v = raw_lines[i]
+    let clean = if i < last_idx || strip_last_cr {
+      match line_v.strip_suffix("\r") {
+        Some(stripped) => stripped.to_owned()
+        None => line_v.to_owned()
+      }
+    } else {
+      line_v.to_owned()
     }
     lines.push(clean)
   }
@@ -143,11 +159,17 @@ fn parse_single_http_response(
     Some(pair) => pair
     None => return Err(MissingHeaderTerminator)
   }
-  let lines = split_header_lines(raw[0:header_end])
+  let lines = split_header_lines(
+    raw[0:header_end],
+    body_start - header_end == 2,
+  )
   if lines.is_empty() || lines[0].is_empty() {
     return Err(InvalidStartLine("empty response start line"))
   }
   let start = lines[0]
+  if start.contains("\r") {
+    return Err(InvalidStartLine(start))
+  }
   let (version, rest1) = match start.split_once(" ") {
     Some((v, r)) => (v.to_owned(), r.trim_start().to_owned())
     None => return Err(InvalidStartLine(start))
@@ -222,11 +244,17 @@ pub fn parse_http_request(raw : BytesView) -> Result[HttpRequest, HttpError] {
     Some(pair) => pair
     None => return Err(MissingHeaderTerminator)
   }
-  let lines = split_header_lines(raw[0:header_end])
+  let lines = split_header_lines(
+    raw[0:header_end],
+    body_start - header_end == 2,
+  )
   if lines.is_empty() || lines[0].is_empty() {
     return Err(InvalidStartLine("empty request start line"))
   }
   let start = lines[0]
+  if start.contains("\r") {
+    return Err(InvalidStartLine(start))
+  }
   let (method_name, rest1) = match start.split_once(" ") {
     Some((m, r)) => (m.to_owned(), r.trim_start().to_owned())
     None => return Err(InvalidStartLine(start))
@@ -272,20 +300,67 @@ pub fn HttpResponse::location(self : HttpResponse) -> String? {
 }
 
 ///|
-fn headers_have_chunked(headers : Array[(String, String)]) -> Bool {
+priv enum TransferEncodingKind {
+  NoTe
+  ChunkedTe
+  NonChunkedTe
+}
+
+///|
+fn parse_transfer_encoding(
+  headers : Array[(String, String)],
+) -> Result[TransferEncodingKind, HttpError] {
+  let mut has_te = false
+  let mut chunked_count = 0
   let mut last_coding = ""
   for pair in headers {
     if pair.0.to_lower() == "transfer-encoding" {
+      has_te = true
       let lower_val = pair.1.to_lower()
+      let mut saw_part = false
       for part in lower_val.split(",") {
+        saw_part = true
         let token = part.trim().to_owned()
-        if !token.is_empty() {
-          last_coding = token
+        if token.is_empty() {
+          return Err(
+            InvalidHeaderLine(
+              "empty token in HTTP Transfer-Encoding: \{pair.1}",
+            ),
+          )
         }
+        if token == "chunked" {
+          chunked_count = chunked_count + 1
+          if chunked_count > 1 {
+            return Err(
+              InvalidHeaderLine(
+                "duplicate chunked token in HTTP Transfer-Encoding",
+              ),
+            )
+          }
+        }
+        last_coding = token
+      }
+      if !saw_part {
+        return Err(InvalidHeaderLine("empty HTTP Transfer-Encoding header"))
       }
     }
   }
-  last_coding == "chunked"
+  if !has_te {
+    return Ok(NoTe)
+  }
+  if last_coding == "chunked" {
+    Ok(ChunkedTe)
+  } else {
+    Ok(NonChunkedTe)
+  }
+}
+
+///|
+fn headers_have_chunked(headers : Array[(String, String)]) -> Bool {
+  match parse_transfer_encoding(headers) {
+    Ok(ChunkedTe) => true
+    _ => false
+  }
 }
 
 ///|
@@ -301,10 +376,26 @@ pub fn HttpRequest::is_chunked(self : HttpRequest) -> Bool {
 }
 
 ///|
+fn is_valid_chunk_ext(ext : String) -> Bool {
+  for i in 0..<ext.length() {
+    let c = ext[i].to_int()
+    if (c < 32 && c != 9) || c == 127 {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn parse_hex_size(s : String) -> Result[Int32, HttpError] {
   let clean = match s.split_once(";") {
-    Some((sz, _)) => sz.trim().to_owned()
-    None => s.trim().to_owned()
+    Some((sz, ext)) => {
+      if !is_valid_chunk_ext(ext.to_owned()) {
+        return Err(InvalidChunkSize(s))
+      }
+      sz.to_owned()
+    }
+    None => s
   }
   if clean.is_empty() {
     return Err(InvalidChunkSize(s))
@@ -379,7 +470,14 @@ pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
       Some(rel) => rel
       None => return Err(MissingChunkCrlf)
     }
-    let size_line = @utf8.decode_lossy(raw[pos:pos + line_end])
+    let size_bytes = raw[pos:pos + line_end]
+    for bi in 0..<size_bytes.length() {
+      let b = size_bytes[bi].to_int()
+      if (b < 32 && b != 9) || b == 127 {
+        return Err(InvalidChunkSize(@utf8.decode_lossy(size_bytes)))
+      }
+    }
+    let size_line = @utf8.decode_lossy(size_bytes)
     let chunk_size = match parse_hex_size(size_line) {
       Ok(sz) => sz
       Err(e) => return Err(e)
@@ -500,9 +598,28 @@ fn parse_http_content_length(
 }
 
 ///|
+fn extract_content_length_body(
+  headers : Array[(String, String)],
+  body : Bytes,
+) -> Result[Bytes, HttpError] {
+  match parse_http_content_length(headers) {
+    Err(e) => Err(e)
+    Ok(Some(cl)) =>
+      if body.length().to_int64() > cl {
+        Ok(body[0:cl.to_int()].to_owned())
+      } else {
+        Ok(body)
+      }
+    Ok(None) => Ok(body)
+  }
+}
+
+///|
 /// Returns the decoded HTTP entity body per RFC 9112 §6.3:
 /// - Bodiless status codes (`1xx`, `204`, `304`) always yield `Ok(b"")`.
-/// - `Transfer-Encoding: chunked` takes precedence over `Content-Length` and is de-chunked.
+/// - `Transfer-Encoding: chunked` takes precedence over `Content-Length` and is de-chunked;
+///   duplicate `chunked` tokens or trailing empty tokens are rejected.
+/// - Non-chunked `Transfer-Encoding` on a response ignores `Content-Length` (no truncation).
 /// - Otherwise, validates any `Content-Length` header(s) (rejecting malformed or conflicting
 ///   values) and truncates excess trailing bytes to `Content-Length` while preserving short
 ///   bodies (e.g., `HEAD` responses or truncated captures).
@@ -512,38 +629,30 @@ pub fn extract_entity_body(resp : HttpResponse) -> Result[Bytes, HttpError] {
     (resp.status_code >= 100 && resp.status_code < 200) {
     return Ok(b"")
   }
-  if resp.is_chunked() {
-    return decode_chunked(resp.body)
-  }
-  match parse_http_content_length(resp.headers) {
+  match parse_transfer_encoding(resp.headers) {
     Err(e) => Err(e)
-    Ok(Some(cl)) =>
-      if resp.body.length().to_int64() > cl {
-        Ok(resp.body[0:cl.to_int()].to_owned())
-      } else {
-        Ok(resp.body)
-      }
-    Ok(None) => Ok(resp.body)
+    Ok(ChunkedTe) => decode_chunked(resp.body)
+    Ok(NonChunkedTe) => Ok(resp.body)
+    Ok(NoTe) => extract_content_length_body(resp.headers, resp.body)
   }
 }
 
 ///|
 /// Returns the decoded HTTP request entity body per RFC 9112 §6.3 (de-chunking
-/// if `chunked`, or validating/truncating excess trailing bytes to `Content-Length`).
+/// if `chunked`, rejecting non-chunked/malformed `Transfer-Encoding`, or
+/// validating/truncating excess trailing bytes to `Content-Length`).
 pub fn extract_request_entity_body(
   req : HttpRequest,
 ) -> Result[Bytes, HttpError] {
-  if req.is_chunked() {
-    return decode_chunked(req.body)
-  }
-  match parse_http_content_length(req.headers) {
+  match parse_transfer_encoding(req.headers) {
     Err(e) => Err(e)
-    Ok(Some(cl)) =>
-      if req.body.length().to_int64() > cl {
-        Ok(req.body[0:cl.to_int()].to_owned())
-      } else {
-        Ok(req.body)
-      }
-    Ok(None) => Ok(req.body)
+    Ok(ChunkedTe) => decode_chunked(req.body)
+    Ok(NonChunkedTe) =>
+      Err(
+        InvalidHeaderLine(
+          "non-chunked Transfer-Encoding is invalid in HTTP request",
+        ),
+      )
+    Ok(NoTe) => extract_content_length_body(req.headers, req.body)
   }
 }

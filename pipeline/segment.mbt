@@ -319,6 +319,12 @@ fn verify_single_logical_payload_digest(
 ) -> Result[Unit, PipelineError] {
   if is_truncated_header(header) || header.warc_type() == Some(@header.Revisit) {
     return match @digest.parse_warc_digest(pd) {
+      Ok(@digest.Other(algo, _)) =>
+        Err(
+          PayloadDigestMismatch(
+            "unsupported reassembled WARC-Payload-Digest algorithm: \{algo}",
+          ),
+        )
       Ok(_) => Ok(())
       Err(_) =>
         Err(
@@ -344,16 +350,14 @@ fn verify_single_logical_payload_digest(
           let (is_head, is_connect, has_body_req) = classify_seg_concurrent_requests(
             header, record_by_id, head_response_ids, connect_response_ids, body_req_response_ids,
           )
-          let is_explicit_bodiless = is_head ||
-            (is_connect && resp.status_code >= 200 && resp.status_code <= 299)
-          let is_standalone_empty_ok = !has_body_req &&
-            (match @digest.verify_warc_digest(pd, b"") {
-              Ok(true) => true
-              _ => false
-            })
+          let is_explicit_bodiless = !has_body_req &&
+            (
+              is_head ||
+              (is_connect && resp.status_code >= 200 && resp.status_code <= 299)
+            )
           let entity_res = if resp.body.is_empty() &&
             resp.is_chunked() &&
-            (is_explicit_bodiless || is_standalone_empty_ok) {
+            is_explicit_bodiless {
             Ok(b"")
           } else {
             @http_payload.extract_entity_body(resp)
@@ -612,7 +616,20 @@ pub fn reassemble_segments(
           )
         }
         match hdr.get("WARC-Segment-Number") {
-          None => ()
+          None =>
+            match hdr.record_id() {
+              Some(id) if !id.is_empty() => {
+                if seen_record_ids.contains(id) {
+                  return Err(
+                    OutOfOrderSegment(
+                      "duplicate WARC-Record-ID across segments: \{id}",
+                    ),
+                  )
+                }
+                seen_record_ids[id] = true
+              }
+              _ => ()
+            }
           Some(_) =>
             match hdr.segment_number() {
               Some(1) => {

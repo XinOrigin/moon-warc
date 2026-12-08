@@ -749,6 +749,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
   let mut has_pages_jsonl = false
   let mut cdxj_text = ""
   let mut page_count = 0
+  let mut cumulative_index_bytes = 0L
 
   for item in resources {
     let robj = match item {
@@ -775,7 +776,16 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
     }
     seen_paths[path] = true
     accounted_paths[path] = true
-    let data = match archive.extract_view(path) {
+    let extract_limit = if path.has_prefix("archive/") {
+      match archive.find(path) {
+        Some(m) if m.compression_method == 0 => raw.length()
+        _ => 67108864
+      }
+    } else {
+      67108864
+    }
+    let data = match
+      archive.extract_view(path, max_output_bytes=extract_limit) {
       Ok(b) => b
       Err(e) =>
         return Err(
@@ -811,13 +821,42 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
     } else if path.has_prefix("indexes/") {
       index_paths.push(path)
       let lower_path = ascii_lower_str(path)
+      let max_idx_bytes = 134217728L
+      let rem_idx_bytes = max_idx_bytes - cumulative_index_bytes
+      if rem_idx_bytes < 0L {
+        return Err(
+          WaczError(
+            "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
+          ),
+        )
+      }
       let idx_raw_opt : BytesView? = if lower_path.has_suffix(".cdx") ||
         lower_path.has_suffix(".cdxj") {
+        if data.length().to_int64() > rem_idx_bytes {
+          return Err(
+            WaczError(
+              "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
+            ),
+          )
+        }
+        cumulative_index_bytes = cumulative_index_bytes +
+          data.length().to_int64()
         Some(data)
       } else if lower_path.has_suffix(".cdx.gz") ||
         lower_path.has_suffix(".cdxj.gz") {
-        match @gzip.decompress(data, max_output_bytes=134217728) {
-          Ok(plain) => Some(plain[:])
+        match @gzip.decompress(data, max_output_bytes=rem_idx_bytes.to_int()) {
+          Ok(plain) => {
+            if plain.length().to_int64() > rem_idx_bytes {
+              return Err(
+                WaczError(
+                  "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
+                ),
+              )
+            }
+            cumulative_index_bytes = cumulative_index_bytes +
+              plain.length().to_int64()
+            Some(plain[:])
+          }
           Err(e) =>
             return Err(
               WaczError(
@@ -938,6 +977,7 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
   // Validate ALL CDXJ index files and perform simulated ReplayWeb.page HTTP Range extraction checks
   let mut cdxj_entry_count = 0
   let mut range_verified_records = 0
+  let verified_slices : Map[String, Bool] = Map([])
   for idx_body in index_texts {
     for raw_line in idx_body.split("\n") {
       let line = raw_line.trim().to_owned()
@@ -1035,42 +1075,63 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
             )
         }
       }
-      let is_gz_archive = ascii_lower_str(target_entry).has_suffix(".gz")
-      if is_gz_archive {
-        if slice.length() < 2 || slice[0] != b'\x1f' || slice[1] != b'\x8b' {
-          return Err(
-            WaczError(
-              "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{target_entry}",
-            ),
-          )
-        }
-        match @gzip.decompress(slice) {
-          Ok(plain) => {
-            if !starts_with_warc_magic(plain) {
-              return Err(
-                WaczError(
-                  "WACZ Range decompressed slice does not begin with WARC/: \{target_entry}",
-                ),
-              )
-            }
-            range_verified_records = range_verified_records + 1
-          }
-          Err(e) =>
+      let slice_key = "\{target_entry}:\{off.to_string()}:\{len.to_string()}"
+      if verified_slices.contains(slice_key) {
+        range_verified_records = range_verified_records + 1
+      } else {
+        let is_gz_archive = ascii_lower_str(target_entry).has_suffix(".gz")
+        if is_gz_archive {
+          if slice.length() < 2 || slice[0] != b'\x1f' || slice[1] != b'\x8b' {
             return Err(
               WaczError(
-                "WACZ Range gzip slice failed decompression: \{Debug::to_repr(e).to_string()}",
+                "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{target_entry}",
               ),
             )
+          }
+          match
+            @gzip.try_decompress_member(slice, max_member_output_bytes=67108864) {
+            @gzip.Parsed(gz_m, next_pos) => {
+              if next_pos != slice.length() {
+                return Err(
+                  WaczError(
+                    "WACZ Range gzip slice contains trailing bytes or multiple gzip members (\{next_pos.to_string()} != \{slice.length().to_string()}): \{target_entry}",
+                  ),
+                )
+              }
+              if !starts_with_warc_magic(gz_m.uncompressed[:]) {
+                return Err(
+                  WaczError(
+                    "WACZ Range decompressed slice does not begin with WARC/: \{target_entry}",
+                  ),
+                )
+              }
+              verified_slices[slice_key] = true
+              range_verified_records = range_verified_records + 1
+            }
+            @gzip.NeedMoreInput =>
+              return Err(
+                WaczError(
+                  "WACZ Range gzip slice failed decompression: truncated RFC 1952 gzip member in \{target_entry}",
+                ),
+              )
+            @gzip.Failed(e) =>
+              return Err(
+                WaczError(
+                  "WACZ Range gzip slice failed decompression: \{Debug::to_repr(e).to_string()}",
+                ),
+              )
+          }
+        } else {
+          if !starts_with_warc_magic(slice) {
+            return Err(
+              WaczError(
+                "WACZ Range slice for plain WARC does not begin with WARC/: \{target_entry}",
+              ),
+            )
+          }
+          verified_slices[slice_key] = true
+          range_verified_records = range_verified_records + 1
         }
-      } else {
-        if !starts_with_warc_magic(slice) {
-          return Err(
-            WaczError(
-              "WACZ Range slice for plain WARC does not begin with WARC/: \{target_entry}",
-            ),
-          )
-        }
-        range_verified_records = range_verified_records + 1
       }
       cdxj_entry_count = cdxj_entry_count + 1
     }

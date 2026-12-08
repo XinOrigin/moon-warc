@@ -98,90 +98,149 @@ pub fn compress(data : BytesView, level~ : Int32 = 6) -> Bytes {
 }
 
 ///|
+fn compressed_limit_err(max_compressed_bytes : Int64) -> MemberStep {
+  Failed(
+    LimitExceeded(
+      "RFC 1952 Gzip member compressed length exceeds max_compressed_bytes (\{max_compressed_bytes.to_string()})",
+    ),
+  )
+}
+
+///|
 fn parse_member_at(
   raw : BytesView,
   member_start : Int32,
   base_offset : Int64,
   max_member_output_bytes : Int32,
   sc : InflateScratch,
+  max_compressed_bytes~ : Int64 = 0L,
 ) -> MemberStep {
-  let total_len = raw.length()
-  let mut pos = member_start
-  if pos < 0 || total_len - pos < 10 {
+  let orig_len = raw.length()
+  if member_start < 0 || orig_len < member_start {
     return NeedMoreInput
   }
-  if raw[pos] != b'\x1f' || raw[pos + 1] != b'\x8b' {
+  let avail64 = (orig_len - member_start).to_int64()
+  let capped = max_compressed_bytes > 0L && avail64 > max_compressed_bytes
+  let view = if capped {
+    let cap_end = (member_start.to_int64() + max_compressed_bytes).to_int()
+    raw[0:cap_end]
+  } else {
+    raw
+  }
+  let total_len = view.length()
+  let mut pos = member_start
+  if total_len - pos < 10 {
+    if capped {
+      return compressed_limit_err(max_compressed_bytes)
+    }
+    return NeedMoreInput
+  }
+  if view[pos] != b'\x1f' || view[pos + 1] != b'\x8b' {
     let abs_pos = base_offset + member_start.to_int64()
     return Failed(
       InvalidHeader("invalid gzip magic bytes at offset \{abs_pos.to_string()}"),
     )
   }
-  if raw[pos + 2] != b'\x08' {
+  if view[pos + 2] != b'\x08' {
     return Failed(
       InvalidHeader(
-        "unsupported gzip compression method \{raw[pos + 2].to_int().to_string()}",
+        "unsupported gzip compression method \{view[pos + 2].to_int().to_string()}",
       ),
     )
   }
-  let flg = raw[pos + 3].to_int()
+  let flg = view[pos + 3].to_int()
   if (flg & 0xe0) != 0 {
     return Failed(InvalidHeader("reserved gzip header flags set"))
   }
   pos = pos + 10
   if (flg & 0x04) != 0 {
     if total_len - pos < 2 {
+      if capped {
+        return compressed_limit_err(max_compressed_bytes)
+      }
       return NeedMoreInput
     }
-    let xlen = match read_u16_le_at(raw, pos) {
+    let xlen = match read_u16_le_at(view, pos) {
       Ok(v) => v
       Err(_) => return NeedMoreInput
     }
     pos = pos + 2
+    if max_compressed_bytes > 0L &&
+      (pos - member_start).to_int64() + xlen.to_int64() + 8L >
+      max_compressed_bytes {
+      return compressed_limit_err(max_compressed_bytes)
+    }
     if total_len - pos < xlen {
       return NeedMoreInput
     }
     pos = pos + xlen
   }
   if (flg & 0x08) != 0 {
-    pos = match skip_zero_terminated(raw, pos, "FNAME") {
+    pos = match skip_zero_terminated(view, pos, "FNAME") {
       Ok(p) => p
-      Err(_) => return NeedMoreInput
+      Err(_) =>
+        if capped {
+          return compressed_limit_err(max_compressed_bytes)
+        } else {
+          return NeedMoreInput
+        }
     }
   }
   if (flg & 0x10) != 0 {
-    pos = match skip_zero_terminated(raw, pos, "FCOMMENT") {
+    pos = match skip_zero_terminated(view, pos, "FCOMMENT") {
       Ok(p) => p
-      Err(_) => return NeedMoreInput
+      Err(_) =>
+        if capped {
+          return compressed_limit_err(max_compressed_bytes)
+        } else {
+          return NeedMoreInput
+        }
     }
   }
   if (flg & 0x02) != 0 {
     if total_len - pos < 2 {
+      if capped {
+        return compressed_limit_err(max_compressed_bytes)
+      }
       return NeedMoreInput
     }
-    let expected_hcrc = match read_u16_le_at(raw, pos) {
+    let expected_hcrc = match read_u16_le_at(view, pos) {
       Ok(v) => v
       Err(_) => return NeedMoreInput
     }
-    let actual_hcrc = (crc32(raw[member_start:pos]) & 0xffffU).reinterpret_as_int()
+    let actual_hcrc = (crc32(view[member_start:pos]) & 0xffffU).reinterpret_as_int()
     if expected_hcrc != actual_hcrc {
       return Failed(ChecksumMismatch("gzip header FHCRC16 mismatch"))
     }
     pos = pos + 2
   }
+  if max_compressed_bytes > 0L &&
+    (pos - member_start).to_int64() + 8L > max_compressed_bytes {
+    return compressed_limit_err(max_compressed_bytes)
+  }
   let (uncompressed, deflate_end) = match
-    inflate_raw_with_scratch(raw, pos, max_member_output_bytes, sc) {
+    inflate_raw_with_scratch(view, pos, max_member_output_bytes, sc) {
     Ok(pair) => pair
-    Err(UnexpectedEof(_)) => return NeedMoreInput
+    Err(UnexpectedEof(_)) =>
+      if capped {
+        return compressed_limit_err(max_compressed_bytes)
+      } else {
+        return NeedMoreInput
+      }
     Err(e) => return Failed(e)
+  }
+  if max_compressed_bytes > 0L &&
+    deflate_end.to_int64() + 8L - member_start.to_int64() > max_compressed_bytes {
+    return compressed_limit_err(max_compressed_bytes)
   }
   if total_len - deflate_end < 8 {
     return NeedMoreInput
   }
-  let expected_crc = match read_u32_le_at(raw, deflate_end) {
+  let expected_crc = match read_u32_le_at(view, deflate_end) {
     Ok(v) => v
     Err(_) => return NeedMoreInput
   }
-  let expected_isize = match read_u32_le_at(raw, deflate_end + 4) {
+  let expected_isize = match read_u32_le_at(view, deflate_end + 4) {
     Ok(v) => v
     Err(_) => return NeedMoreInput
   }
@@ -241,9 +300,12 @@ pub fn try_decompress_member(
 ///|
 /// Streams RFC 1952 Gzip members in `raw` one-by-one while `on_member` returns `true`,
 /// reusing scratch decompression tables across members and stopping early on `false`.
+/// When `max_compressed_bytes > 0L`, any member whose compressed length exceeds
+/// `max_compressed_bytes` aborts early with `LimitExceeded` (`0L` = unlimited).
 pub fn scan_members_while(
   raw : BytesView,
   max_member_output_bytes~ : Int32 = 67108864,
+  max_compressed_bytes~ : Int64 = 0L,
   on_member : (GzipMember) -> Bool,
 ) -> Result[Int64, GzipError] {
   let owns_slot = !inflate_scratch_slot.in_use
@@ -258,7 +320,15 @@ pub fn scan_members_while(
   let mut count = 0L
   let mut res : Result[Int64, GzipError] = Ok(0L)
   while pos < total_len {
-    match parse_member_at(raw, pos, 0L, max_member_output_bytes, sc) {
+    match
+      parse_member_at(
+        raw,
+        pos,
+        0L,
+        max_member_output_bytes,
+        sc,
+        max_compressed_bytes~,
+      ) {
       Parsed(gz_m, next_pos) => {
         count = count + 1L
         pos = next_pos

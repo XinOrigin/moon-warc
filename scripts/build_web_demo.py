@@ -222,7 +222,7 @@ pub fn sample_wacz_bytes() -> Bytes {
           recs,
           gz,
           warc_filename="sample-crawl-2026.warc.gz",
-          title="moon-warc v0.8.4 Sample WACZ",
+          title="moon-warc v0.8.5 Sample WACZ",
           main_page_url="https://example.org/index.html",
           main_page_date="2026-11-25T12:00:01Z",
         ) {
@@ -239,7 +239,7 @@ fn http_html_response(html : String) -> Bytes {
   let head = @utf8.encode(
     "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
       body.length().to_string() +
-      "\r\nX-Archive-Engine: moon-warc/0.8.4\r\n\r\n",
+      "\r\nX-Archive-Engine: moon-warc/0.8.5\r\n\r\n",
   )
   let buf = @buffer.Buffer(capacity=head.length() + body.length())
   buf.write_bytesview(head[:])
@@ -264,23 +264,23 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000001>",
     date="2026-12-04T08:00:00Z",
     filename="timemachine-2026.warc.gz",
-    b"software: moon-warc/0.8.4\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
+    b"software: moon-warc/0.8.5\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n",
   )
-  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.0 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
+  let en_old_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.5 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>"
   let r_en_old = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000002>",
     date="2026-10-01T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_old_html),
   )
-  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.0</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.0. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
+  let en_new_html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.5</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.5. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>"
   let r_en_new = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000003>",
     date="2026-12-04T08:00:00Z",
     target_uri="https://moonbit-archive.org/index.html",
     http_html_response(en_new_html),
   )
-  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.0 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
+  let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.5 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
   let r_zh = @codec.build_response(
     record_id="<urn:uuid:70000000-0000-4000-8000-000000000004>",
     date="2026-12-04T08:05:00Z",
@@ -309,7 +309,7 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
           gz_recs,
           gz,
           warc_filename="timemachine-2026.warc.gz",
-          title="moon-warc v0.8.4 HTTP 206 Time Machine",
+          title="moon-warc v0.8.5 HTTP 206 Time Machine",
           main_page_url="https://moonbit-archive.org/index.html",
           main_page_date="2026-12-04T08:00:00Z",
         ) {
@@ -2886,7 +2886,7 @@ function pushWasmInput(exports, u8) {
     if node_proc.returncode != 0:
         print(node_proc.stderr, file=sys.stderr)
         return node_proc.returncode
-    print(f"Wrote {out_path} ({len(wrapped)} bytes)")
+    print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)")
     print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
     print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")
     if sample_tm_path.exists():

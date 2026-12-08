@@ -1294,3 +1294,188 @@ test "P2-07 and P2-09: ZIP64 EOCD non-sentinel disagreement, z64_rec_size gap, L
     _ => fail("expected InvalidArchive for Bit 3 bogus non-zero LFH CRC")
   }
 }
+
+///|
+test "A09-P1-04: Bit-3 ZIP64 LFH 0x0001 0L placeholder handling in parse_lfh_data_offset and extract_from_lfh_window" {
+  let payload = b"hello"
+  let crc = @gzip.crc32(payload)
+
+  // 1. Bit-3 (0x0008) set + LFH 0xffffffffU + 0x0001 (0L, 0L) succeeds in remote and local ZIP parsers
+  let z64_zero_extra = @buffer.Buffer()
+  rp_test_u16_le(z64_zero_extra, 0x0001)
+  rp_test_u16_le(z64_zero_extra, 16)
+  rp_test_u64_le(z64_zero_extra, 0L)
+  rp_test_u64_le(z64_zero_extra, 0L)
+  let bit3_z64_ok = rp_test_build_single_zip(
+    "b3z64.txt",
+    "b3z64.txt",
+    payload,
+    crc,
+    lfh_flags=0x0808,
+    cd_flags=0x0808,
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_crc_override=Some(0U),
+    lfh_extra=z64_zero_extra.to_bytes(),
+  )
+  let ok_plan = @zip.parse_remote_eocd(
+    bit3_z64_ok.length().to_int64(),
+    0L,
+    bit3_z64_ok[:],
+  ).unwrap()
+  let ok_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(bit3_z64_ok, ok_plan.cd_range),
+    ok_plan,
+  ).unwrap()
+  let expected_off = 30L + @utf8.encode("b3z64.txt").length().to_int64() + 20L
+  assert_eq(
+    @zip.parse_lfh_data_offset(
+      ok_entries[0],
+      bit3_z64_ok[:],
+      cd_offset=ok_plan.cd_offset,
+    ).unwrap(),
+    expected_off,
+  )
+  let (extracted, verified_off) = @zip.extract_from_lfh_window(
+    ok_entries[0],
+    0L,
+    bit3_z64_ok[:],
+    cd_offset=ok_plan.cd_offset,
+  ).unwrap()
+  assert_eq(extracted, payload)
+  assert_eq(verified_off, expected_off)
+  // Local ZipArchive::parse parity check
+  let local_zip = @zip.ZipArchive::parse(bit3_z64_ok[:]).unwrap()
+  assert_eq(local_zip.extract("b3z64.txt").unwrap(), payload)
+
+  // 2. Bit-3 clear (0x0800) + LFH 0xffffffffU + 0x0001 (0L, 0L) MUST fail with InvalidArchive
+  let nobit3_z64_bad = rp_test_build_single_zip(
+    "nb3z64.txt",
+    "nb3z64.txt",
+    payload,
+    crc,
+    lfh_flags=0x0800,
+    cd_flags=0x0800,
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_extra=z64_zero_extra.to_bytes(),
+  )
+  let nb3_plan = @zip.parse_remote_eocd(
+    nobit3_z64_bad.length().to_int64(),
+    0L,
+    nobit3_z64_bad[:],
+  ).unwrap()
+  let nb3_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(nobit3_z64_bad, nb3_plan.cd_range),
+    nb3_plan,
+  ).unwrap()
+  match
+    @zip.parse_lfh_data_offset(
+      nb3_entries[0],
+      nobit3_z64_bad[:],
+      cd_offset=nb3_plan.cd_offset,
+    ) {
+    Err(@zip.InvalidArchive(msg)) =>
+      assert_true(msg.contains("ZIP64 uncompressed size mismatch"))
+    _ =>
+      fail("expected InvalidArchive for 0L ZIP64 LFH sizes when Bit 3 is clear")
+  }
+  assert_true(
+    @zip.extract_from_lfh_window(
+      nb3_entries[0],
+      0L,
+      nobit3_z64_bad[:],
+      cd_offset=nb3_plan.cd_offset,
+    )
+    is Err(@zip.InvalidArchive(_)),
+  )
+
+  // 3a. Bit-3 set + non-zero mismatched z64_uncomp (999L, 5L) MUST still fail with InvalidArchive
+  let z64_mismatch_uncomp = @buffer.Buffer()
+  rp_test_u16_le(z64_mismatch_uncomp, 0x0001)
+  rp_test_u16_le(z64_mismatch_uncomp, 16)
+  rp_test_u64_le(z64_mismatch_uncomp, 999L)
+  rp_test_u64_le(z64_mismatch_uncomp, 5L)
+  let b3_bad_uncomp = rp_test_build_single_zip(
+    "b3badu.txt",
+    "b3badu.txt",
+    payload,
+    crc,
+    lfh_flags=0x0808,
+    cd_flags=0x0808,
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_crc_override=Some(0U),
+    lfh_extra=z64_mismatch_uncomp.to_bytes(),
+  )
+  let bu_plan = @zip.parse_remote_eocd(
+    b3_bad_uncomp.length().to_int64(),
+    0L,
+    b3_bad_uncomp[:],
+  ).unwrap()
+  let bu_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(b3_bad_uncomp, bu_plan.cd_range),
+    bu_plan,
+  ).unwrap()
+  match
+    @zip.parse_lfh_data_offset(
+      bu_entries[0],
+      b3_bad_uncomp[:],
+      cd_offset=bu_plan.cd_offset,
+    ) {
+    Err(@zip.InvalidArchive(msg)) =>
+      assert_true(msg.contains("ZIP64 uncompressed size mismatch"))
+    _ =>
+      fail("expected InvalidArchive for Bit 3 non-zero mismatched z64_uncomp")
+  }
+
+  // 3b. Bit-3 set + z64_uncomp=0L but non-zero mismatched z64_comp=999L MUST still fail with InvalidArchive
+  let z64_mismatch_comp = @buffer.Buffer()
+  rp_test_u16_le(z64_mismatch_comp, 0x0001)
+  rp_test_u16_le(z64_mismatch_comp, 16)
+  rp_test_u64_le(z64_mismatch_comp, 0L)
+  rp_test_u64_le(z64_mismatch_comp, 999L)
+  let b3_bad_comp = rp_test_build_single_zip(
+    "b3badc.txt",
+    "b3badc.txt",
+    payload,
+    crc,
+    lfh_flags=0x0808,
+    cd_flags=0x0808,
+    lfh_comp_size=0xffffffffU,
+    cd_comp_size=5U,
+    lfh_uncomp_size=0xffffffffU,
+    cd_uncomp_size=5U,
+    use_explicit_sizes=true,
+    lfh_crc_override=Some(0U),
+    lfh_extra=z64_mismatch_comp.to_bytes(),
+  )
+  let bc_plan = @zip.parse_remote_eocd(
+    b3_bad_comp.length().to_int64(),
+    0L,
+    b3_bad_comp[:],
+  ).unwrap()
+  let bc_entries = @zip.parse_remote_central_directory(
+    rp_test_slice(b3_bad_comp, bc_plan.cd_range),
+    bc_plan,
+  ).unwrap()
+  match
+    @zip.parse_lfh_data_offset(
+      bc_entries[0],
+      b3_bad_comp[:],
+      cd_offset=bc_plan.cd_offset,
+    ) {
+    Err(@zip.InvalidArchive(msg)) =>
+      assert_true(msg.contains("ZIP64 compressed size mismatch"))
+    _ => fail("expected InvalidArchive for Bit 3 non-zero mismatched z64_comp")
+  }
+}

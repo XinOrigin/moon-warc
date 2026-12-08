@@ -73,7 +73,7 @@ fn starts_with_http_prefix_view(raw : BytesView) -> Bool {
 ///|
 fn parse_http_response_headers(
   payload : BytesView,
-) -> (@http_payload.HttpResponse, Int32)? {
+) -> (@http_payload.HttpResponse, Int32, Int32)? {
   let mut offset = 0
   let mut skips = 0
   while offset < payload.length() {
@@ -96,7 +96,7 @@ fn parse_http_response_headers(
       skips = skips + 1
       continue
     }
-    return Some((resp, next_offset))
+    return Some((resp, offset, next_offset))
   }
   None
 }
@@ -104,7 +104,7 @@ fn parse_http_response_headers(
 ///|
 fn extract_response_location(payload : BytesView) -> String? {
   match parse_http_response_headers(payload) {
-    Some((resp, _)) => resp.location()
+    Some((resp, _, _)) => resp.location()
     None => None
   }
 }
@@ -348,6 +348,219 @@ fn truncate_chars(s : String, max_chars : Int32) -> String {
 }
 
 ///|
+const MAX_JSONL_BODY_DECODE_BYTES : Int32 = 16777216
+
+///|
+priv enum JsonlContentEncoding {
+  NoEncoding
+  SingleGzip
+  UnsupportedEncoding
+}
+
+///|
+fn classify_jsonl_content_encoding(
+  headers : Array[(String, String)],
+) -> JsonlContentEncoding {
+  let encodings : Array[String] = []
+  for pair in headers {
+    if pair.0.trim().to_owned().to_lower() == "content-encoding" {
+      for part in pair.1.split(",") {
+        let tok = part.trim().to_owned().to_lower()
+        if !tok.is_empty() && tok != "identity" {
+          encodings.push(tok)
+        }
+      }
+    }
+  }
+  if encodings.is_empty() {
+    NoEncoding
+  } else if encodings.length() == 1 &&
+    (encodings[0] == "gzip" || encodings[0] == "x-gzip") {
+    SingleGzip
+  } else {
+    UnsupportedEncoding
+  }
+}
+
+///|
+fn has_transfer_encoding_header(headers : Array[(String, String)]) -> Bool {
+  for pair in headers {
+    if pair.0.trim().to_owned().to_lower() == "transfer-encoding" {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn is_bodiless_http_status(status : Int32) -> Bool {
+  status == 204 || status == 304 || (status >= 100 && status < 200)
+}
+
+///|
+fn jsonl_prefix_byte_budget(max_chars : Int32) -> Int32 {
+  if max_chars <= 0 {
+    return 0
+  }
+  let limit64 = MAX_JSONL_BODY_DECODE_BYTES.to_int64()
+  let needed64 = max_chars.to_int64() * 4L + 4L
+  if needed64 > limit64 {
+    MAX_JSONL_BODY_DECODE_BYTES
+  } else {
+    needed64.to_int()
+  }
+}
+
+///|
+fn align_utf8_cut(data : BytesView, cut : Int32) -> Int32 {
+  let bound = if cut > data.length() { data.length() } else { cut }
+  if bound <= 0 {
+    return 0
+  }
+  let mut lead = bound - 1
+  while lead >= 0 && bound - lead <= 4 && (data[lead].to_int() & 0xC0) == 0x80 {
+    lead = lead - 1
+  }
+  if lead >= 0 {
+    let b = data[lead].to_int()
+    let expected = if b >= 0xC2 && b <= 0xDF {
+      2
+    } else if b >= 0xE0 && b <= 0xEF {
+      3
+    } else if b >= 0xF0 && b <= 0xF4 {
+      4
+    } else {
+      1
+    }
+    if expected > 1 && lead + expected > bound {
+      return lead
+    }
+  }
+  bound
+}
+
+///|
+fn decode_utf8_prefix(
+  raw : BytesView,
+  max_bytes : Int32,
+  already_truncated~ : Bool = false,
+) -> String? {
+  if max_bytes <= 0 {
+    return Some("")
+  }
+  let view = if raw.length() > max_bytes {
+    let cut = align_utf8_cut(raw, max_bytes)
+    raw[0:cut]
+  } else if already_truncated {
+    let cut = align_utf8_cut(raw, raw.length())
+    raw[0:cut]
+  } else {
+    raw
+  }
+  try_decode_utf8(view)
+}
+
+///|
+fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
+  if max_scan <= 0 {
+    return Some((b"", src.length() > 0))
+  }
+  let total_in = src.length()
+  if total_in == 0 {
+    return Some((b"", false))
+  }
+  let limit = if max_scan >= MAX_JSONL_BODY_DECODE_BYTES {
+    MAX_JSONL_BODY_DECODE_BYTES + 1
+  } else {
+    max_scan + 1
+  }
+  let scaled_comp = limit.to_int64() * 4L
+  let max_comp64 = if scaled_comp < 65536L { 65536L } else { scaled_comp }
+  let stream = @gzip.GzipMemberStream::new(
+    max_member_output_bytes=-1L,
+    max_compressed_bytes=max_comp64,
+  )
+  let chunk_size = if limit < 16384 { limit } else { 16384 }
+  let dst = FixedArray::make(chunk_size, b'\x00')
+  let out : Array[Byte] = []
+  let mut in_pos = 0
+  let mut zero_prod_bytes = 0L
+  let mut member_produced = 0
+  let mut consecutive_empty_members = 0
+  let mut total_empty_members = 0
+  let mut truncated_prefix = false
+  while in_pos < total_in || !stream.is_idle() {
+    let rem = limit - out.length()
+    if rem <= 0 {
+      truncated_prefix = true
+      break
+    }
+    let want = if rem < chunk_size { rem } else { chunk_size }
+    let in_end = if total_in - in_pos > 16384 {
+      in_pos + 16384
+    } else {
+      total_in
+    }
+    let step = stream.step(src[in_pos:in_end], dst, 0, want)
+    in_pos = in_pos + step.consumed
+    if in_pos.to_int64() > max_comp64 {
+      return None
+    }
+    if step.produced > 0 {
+      let take = if step.produced < rem { step.produced } else { rem }
+      if take > 0 {
+        out.append(dst[0:take])
+      }
+      member_produced = member_produced + step.produced
+      zero_prod_bytes = 0L
+    } else {
+      zero_prod_bytes = zero_prod_bytes + step.consumed.to_int64()
+      if zero_prod_bytes > 32768L {
+        return None
+      }
+    }
+    match step.status {
+      Failed(_) => return None
+      MemberEnd(_, _, _) => {
+        if member_produced == 0 {
+          consecutive_empty_members = consecutive_empty_members + 1
+          total_empty_members = total_empty_members + 1
+          if consecutive_empty_members > 64 || total_empty_members > 256 {
+            return None
+          }
+        } else {
+          consecutive_empty_members = 0
+        }
+        member_produced = 0
+        if out.length() >= limit {
+          truncated_prefix = true
+          break
+        }
+      }
+      OutputFull =>
+        if out.length() >= limit {
+          truncated_prefix = true
+          break
+        }
+      NeedMoreInput =>
+        if in_pos >= total_in {
+          if out.length() >= limit {
+            truncated_prefix = true
+            break
+          }
+          if stream.is_idle() {
+            break
+          }
+          return None
+        } else if step.consumed == 0 && step.produced == 0 {
+          return None
+        }
+    }
+  }
+  Some((Bytes::from_array(out[:]), truncated_prefix))
+}
+
+///|
 fn extract_jsonl_payload_info(
   rec : @codec.WarcRecord,
   include_body_text : Bool,
@@ -358,35 +571,95 @@ fn extract_jsonl_payload_info(
     None => None
   }
   let want_text = include_body_text && max_chars > 0
+  let max_bytes = jsonl_prefix_byte_budget(max_chars)
   match rec.header.warc_type() {
     Some(@header.Response) =>
       match parse_http_response_headers(rec.payload) {
-        Some((resp, body_start)) => {
+        Some((resp, final_hdr_start, body_offset)) => {
           let mime_opt = match resp.content_type_mime() {
             Some(m) => Some(m)
             None => warc_mime
           }
           let text_opt = if want_text {
             match mime_opt {
-              Some(m) if is_textual_mime(m) => {
-                let raw_body = rec.payload[body_start:rec.payload.length()]
-                let body_view : BytesView? = if resp.is_chunked() {
-                  match @http_payload.decode_chunked(raw_body) {
-                    Ok(ent) => Some(ent[:])
-                    Err(_) => None
-                  }
-                } else {
-                  Some(raw_body)
-                }
-                match body_view {
-                  Some(b) =>
-                    match try_decode_utf8(b) {
-                      Some(text) => Some(truncate_chars(text, max_chars))
-                      None => None
+              Some(m) if is_textual_mime(m) =>
+                match classify_jsonl_content_encoding(resp.headers) {
+                  UnsupportedEncoding => None
+                  NoEncoding =>
+                    if is_bodiless_http_status(resp.status_code) {
+                      Some("")
+                    } else if !has_transfer_encoding_header(resp.headers) {
+                      let rem_body = rec.payload.length() - body_offset
+                      let slice_end = if rem_body > max_bytes {
+                        body_offset + max_bytes + 1
+                      } else {
+                        rec.payload.length()
+                      }
+                      match
+                        @http_payload.parse_http_response(
+                          rec.payload[final_hdr_start:slice_end],
+                        ) {
+                        Ok(full_resp) =>
+                          match @http_payload.extract_entity_body(full_resp) {
+                            Ok(ent) =>
+                              match decode_utf8_prefix(ent[:], max_bytes) {
+                                Some(text) =>
+                                  Some(truncate_chars(text, max_chars))
+                                None => None
+                              }
+                            Err(_) => None
+                          }
+                        Err(_) => None
+                      }
+                    } else {
+                      match
+                        @http_payload.parse_http_response(
+                          rec.payload[final_hdr_start:rec.payload.length()],
+                        ) {
+                        Ok(full_resp) =>
+                          match @http_payload.extract_entity_body(full_resp) {
+                            Ok(ent) =>
+                              match decode_utf8_prefix(ent[:], max_bytes) {
+                                Some(text) =>
+                                  Some(truncate_chars(text, max_chars))
+                                None => None
+                              }
+                            Err(_) => None
+                          }
+                        Err(_) => None
+                      }
                     }
-                  None => None
+                  SingleGzip =>
+                    if is_bodiless_http_status(resp.status_code) {
+                      Some("")
+                    } else {
+                      match
+                        @http_payload.parse_http_response(
+                          rec.payload[final_hdr_start:rec.payload.length()],
+                        ) {
+                        Ok(full_resp) =>
+                          match @http_payload.extract_entity_body(full_resp) {
+                            Ok(ent) =>
+                              match decompress_gzip_prefix(ent[:], max_bytes) {
+                                Some((plain, trunc)) =>
+                                  match
+                                    decode_utf8_prefix(
+                                      plain[:],
+                                      max_bytes,
+                                      already_truncated=trunc,
+                                    ) {
+                                    Some(text) =>
+                                      Some(truncate_chars(text, max_chars))
+                                    None => None
+                                  }
+                                None => None
+                              }
+                            Err(_) => None
+                          }
+                        Err(_) => None
+                      }
+                    }
                 }
-              }
               _ => None
             }
           } else {
@@ -398,7 +671,7 @@ fn extract_jsonl_payload_info(
       }
     Some(@header.Revisit) =>
       match parse_http_response_headers(rec.payload) {
-        Some((resp, _)) => {
+        Some((resp, _, _)) => {
           let mime_opt = match resp.content_type_mime() {
             Some(m) => Some(m)
             None => warc_mime
@@ -412,7 +685,7 @@ fn extract_jsonl_payload_info(
       let text_opt = if want_text {
         match warc_mime {
           Some(m) if is_textual_mime(m) =>
-            match try_decode_utf8(rec.payload) {
+            match decode_utf8_prefix(rec.payload, max_bytes) {
               Some(text) => Some(truncate_chars(text, max_chars))
               None => None
             }

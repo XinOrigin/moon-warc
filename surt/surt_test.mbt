@@ -107,9 +107,10 @@ test "to_surt percent-encodes whitespace and control characters for CDXJ round-t
     @surt.parse_uri("example.org/no-scheme") is Err(@surt.MissingScheme),
   )
   assert_true(@surt.parse_uri("https://") is Err(@surt.MissingHost))
-  assert_true(
-    @surt.parse_uri("https://example.org:") is Err(@surt.InvalidPort(_)),
-  )
+  match @surt.parse_uri("https://example.org:") {
+    Ok(u) => assert_eq(u.port, None)
+    Err(_) => fail("empty port should parse as None per RFC 3986 §3.2.3")
+  }
   assert_true(@surt.parse_uri("https://[2001:db8::1]:8443/v6") is Ok(_))
 }
 
@@ -170,4 +171,100 @@ test "RFC 3986 normalize_uri and uris_equivalent preserve scheme/host identity w
       "https://example.org/a?a=1&b=2", "https://example.org/a?b=2&a=1",
     ),
   )
+}
+
+///|
+test "to_surt normalizes percent-encoding on host, path, query and resolves %2e dot segments" {
+  assert_eq(
+    @surt.to_surt("https://example.org/%7euser"),
+    @surt.to_surt("https://example.org/~user"),
+  )
+  assert_eq(
+    @surt.to_surt("https://example.org/%7euser"),
+    Ok("org,example)/~user"),
+  )
+  assert_eq(
+    @surt.to_surt("https://example.org/a%2fb?q=%2f"),
+    @surt.to_surt("https://example.org/a%2Fb?q=%2F"),
+  )
+  assert_eq(
+    @surt.to_surt("https://example.org/a%2fb?q=%2f"),
+    Ok("org,example)/a%2Fb?q=%2F"),
+  )
+  assert_eq(
+    @surt.to_surt("https://%45xample.com/"),
+    @surt.to_surt("https://example.com/"),
+  )
+  assert_eq(@surt.to_surt("https://%45xample.com/"), Ok("com,example)/"))
+  assert_eq(
+    @surt.to_surt("https://example.org/a/%2e%2e/b/%2e/c"),
+    Ok("org,example)/b/c"),
+  )
+  assert_eq(
+    @surt.to_surt("https://example.org/search?z=1&%61=%7e2"),
+    Ok("org,example)/search?a=~2&z=1"),
+  )
+}
+
+///|
+test "parse_uri and to_surt accept RFC 3986 empty port, validate IPv6, and canonicalize RFC 5952" {
+  match @surt.parse_uri("http://example.com:/foo") {
+    Ok(u) => {
+      assert_eq(u.host, "example.com")
+      assert_eq(u.port, None)
+      assert_eq(u.path, "/foo")
+    }
+    Err(_) => fail("empty port should succeed with port=None")
+  }
+  assert_eq(
+    @surt.to_surt("http://example.com:/foo"),
+    @surt.to_surt("http://example.com:80/foo"),
+  )
+  assert_eq(@surt.to_surt("http://example.com:/foo"), Ok("com,example)/foo"))
+  assert_eq(
+    @surt.normalize_uri("http://example.com:/foo"),
+    Ok("http://example.com/foo"),
+  )
+  assert_true(
+    @surt.uris_equivalent(
+      "http://example.com:/foo", "http://example.com:80/foo",
+    ),
+  )
+  assert_eq(@surt.to_surt("http://[::1]:/metrics"), Ok("[::1])/metrics"))
+  // RFC 5952 lowercase + longest/leftmost zero-compression canonicalization
+  assert_eq(
+    @surt.to_surt("http://[2001:0db8:0:0:0:0:0:1]/a"),
+    @surt.to_surt("http://[2001:DB8::1]/a"),
+  )
+  assert_eq(
+    @surt.to_surt("http://[2001:0db8:0:0:0:0:0:1]/a"),
+    Ok("[2001:db8::1])/a"),
+  )
+  assert_eq(
+    @surt.to_surt("http://[2001:db8:0:1:1:1:1:1]/a"),
+    Ok("[2001:db8:0:1:1:1:1:1])/a"),
+  )
+  assert_eq(
+    @surt.to_surt("http://[2001:0:0:1:0:0:0:1]/a"),
+    Ok("[2001:0:0:1::1])/a"),
+  )
+  assert_eq(
+    @surt.to_surt("http://[2001:db8:0:0:1:0:0:1]/a"),
+    Ok("[2001:db8::1:0:0:1])/a"),
+  )
+  assert_eq(@surt.to_surt("http://[0:0:0:0:0:0:0:0]/"), Ok("[::])/"))
+  assert_true(
+    @surt.uris_equivalent(
+      "http://[2001:0DB8:0000:0000:0000:0000:0000:0001]/", "http://[2001:db8::1]/",
+    ),
+  )
+  // Reject malformed bracketed IPv6 and unbracketed multi-colon hosts
+  assert_eq(@surt.parse_uri("http://[]/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://[invalid]/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://[2001:db8::1::2]/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://[2001:db8:::1]/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://[1:2:3:4:5:6:7]/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://[::1]garbage/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://a:b:80/"), Err(@surt.MissingHost))
+  assert_eq(@surt.parse_uri("http://2001:db8::1/"), Err(@surt.MissingHost))
 }

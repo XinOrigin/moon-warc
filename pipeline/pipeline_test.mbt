@@ -1345,7 +1345,7 @@ test "segment_record and reassemble_segments harden truncation placement, invali
         "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
       ),
       ("Content-Type", "application/http; msgtype=response"),
-      ("Content-Length", "46"),
+      ("Content-Length", "45"),
     ],
     b"HTTP/1.1 304 Not Modified\r\nETag: \"abc123\"\r\n\r\n",
   )
@@ -1411,6 +1411,20 @@ test "segment_record and reassemble_segments harden truncation placement, invali
   let s512_segs = @pipeline.segment_record(s512_rec, max_segment_bytes=8).unwrap()
   assert_true(@pipeline.reassemble_segments(s512_segs) is Ok(_))
 
+  let head_req_raw = b"HEAD /head HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let head_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:seg-head-req>"),
+      ("WARC-Date", "2026-12-04T12:20:04Z"),
+      ("WARC-Target-URI", "https://example.org/head"),
+      ("WARC-Concurrent-To", "<urn:uuid:seg-head-resp>"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", head_req_raw.length().to_string()),
+    ],
+    head_req_raw,
+  )
   let head_chunk_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
   let head_chunk_rec = @codec.make_record(
     @header.Warc1_1,
@@ -1419,6 +1433,7 @@ test "segment_record and reassemble_segments harden truncation placement, invali
       ("WARC-Record-ID", "<urn:uuid:seg-head-resp>"),
       ("WARC-Date", "2026-12-04T12:20:04Z"),
       ("WARC-Target-URI", "https://example.org/head"),
+      ("WARC-Concurrent-To", "<urn:uuid:seg-head-req>"),
       ("Content-Type", "application/http; msgtype=response"),
       ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
       ("Content-Length", head_chunk_raw.length().to_string()),
@@ -1426,7 +1441,15 @@ test "segment_record and reassemble_segments harden truncation placement, invali
     head_chunk_raw,
   )
   let head_segs = @pipeline.segment_record(head_chunk_rec, max_segment_bytes=20).unwrap()
-  assert_true(@pipeline.reassemble_segments(head_segs) is Ok(_))
+  assert_true(
+    @pipeline.reassemble_segments(head_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+  let head_with_req : Array[@codec.WarcRecord] = [head_req]
+  for s in head_segs {
+    head_with_req.push(s)
+  }
+  assert_true(@pipeline.reassemble_segments(head_with_req) is Ok(_))
 
   // 5. export_jsonl & export_cdx11 handle RFC 9110 100 Continue interim headers cleanly
   let interim_ok = @codec.make_record(
@@ -1571,4 +1594,431 @@ test "reassemble_segments fails closed on unknown digest algorithms (sha999) and
     @pipeline.reassemble_segments(diff_scheme_segs)
     is Err(@pipeline.OutOfOrderSegment(_)),
   )
+}
+
+///|
+test "Bee06: duplicate normal/segment IDs, truncated/revisit sha999, empty chunked 200 OK, and export_jsonl Content-Length + gzip" {
+  // 1(a). Duplicate WARC-Record-ID between normal record and segmented origin or continuation (both orders)
+  let base_payload = b"0123456789abcdefghij"
+  let seg_src = @codec.build_resource(
+    record_id="<urn:uuid:bee06-seg-orig>",
+    date="2026-12-07T12:00:00Z",
+    target_uri="https://example.org/seg",
+    content_type="text/plain",
+    base_payload,
+  )
+  let segs = @pipeline.segment_record(seg_src, max_segment_bytes=10).unwrap()
+  assert_eq(segs.length(), 2)
+  let cont_id = segs[1].header.record_id().unwrap()
+  let norm_dup_orig = @codec.build_resource(
+    record_id="<urn:uuid:bee06-seg-orig>",
+    date="2026-12-07T12:00:01Z",
+    target_uri="https://example.org/norm1",
+    content_type="text/plain",
+    b"normal",
+  )
+  let norm_dup_cont = @codec.build_resource(
+    record_id=cont_id,
+    date="2026-12-07T12:00:02Z",
+    target_uri="https://example.org/norm2",
+    content_type="text/plain",
+    b"normal",
+  )
+  assert_true(
+    @pipeline.reassemble_segments([norm_dup_orig, segs[0], segs[1]])
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  assert_true(
+    @pipeline.reassemble_segments([segs[0], segs[1], norm_dup_orig])
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  assert_true(
+    @pipeline.reassemble_segments([norm_dup_cont, segs[0], segs[1]])
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  assert_true(
+    @pipeline.reassemble_segments([segs[0], segs[1], norm_dup_cont])
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+
+  // 1(b). Truncated and revisit segments fail closed on unknown sha999 digest algorithm
+  let trunc_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:bee06-trunc-sha999>"),
+      ("WARC-Date", "2026-12-07T12:01:00Z"),
+      ("WARC-Target-URI", "https://example.org/trunc"),
+      ("WARC-Truncated", "length"),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Length", "16"),
+    ],
+    b"0123456789abcdef",
+  )
+  let trunc_segs = @pipeline.segment_record(trunc_rec, max_segment_bytes=8).unwrap()
+  assert_true(
+    @pipeline.reassemble_segments(trunc_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+  let rev_rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:bee06-rev-sha999>"),
+      ("WARC-Date", "2026-12-07T12:01:01Z"),
+      ("WARC-Target-URI", "https://example.org/rev"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", "sha999:deadbeef"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", "45"),
+    ],
+    b"HTTP/1.1 304 Not Modified\r\nETag: \"abc123\"\r\n\r\n",
+  )
+  let rev_segs = @pipeline.segment_record(rev_rec, max_segment_bytes=20).unwrap()
+  assert_true(
+    @pipeline.reassemble_segments(rev_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+
+  // 1(c). Empty chunked 200 OK without concurrent HEAD/CONNECT fails closed; CONNECT 200 & 304 pass
+  let empty_200_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let empty_200 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:bee06-empty-200>"),
+      ("WARC-Date", "2026-12-07T12:02:00Z"),
+      ("WARC-Target-URI", "https://example.org/empty200"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", empty_200_raw.length().to_string()),
+    ],
+    empty_200_raw,
+  )
+  let empty_200_segs = @pipeline.segment_record(empty_200, max_segment_bytes=20).unwrap()
+  assert_true(
+    @pipeline.reassemble_segments(empty_200_segs)
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+  let conn_req_raw = b"CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n\r\n"
+  let conn_req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:bee06-conn-req>"),
+      ("WARC-Date", "2026-12-07T12:02:01Z"),
+      ("WARC-Target-URI", "https://example.org:443/"),
+      ("WARC-Concurrent-To", "<urn:uuid:bee06-empty-200>"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", conn_req_raw.length().to_string()),
+    ],
+    conn_req_raw,
+  )
+  let conn_stream : Array[@codec.WarcRecord] = [conn_req]
+  for s in empty_200_segs {
+    conn_stream.push(s)
+  }
+  assert_true(@pipeline.reassemble_segments(conn_stream) is Ok(_))
+
+  let empty_304_raw = b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let empty_304 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:bee06-empty-304>"),
+      ("WARC-Date", "2026-12-07T12:02:02Z"),
+      ("WARC-Target-URI", "https://example.org/304"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", empty_304_raw.length().to_string()),
+    ],
+    empty_304_raw,
+  )
+  let empty_304_segs = @pipeline.segment_record(empty_304, max_segment_bytes=20).unwrap()
+  assert_true(@pipeline.reassemble_segments(empty_304_segs) is Ok(_))
+
+  // 2. export_jsonl respects Content-Length framing and decompresses single-layer gzip HTML boundedly
+  let fixed_cl_resp = @codec.build_response(
+    record_id="<urn:uuid:bee06-cl-leak>",
+    date="2026-12-07T12:03:00Z",
+    target_uri="https://example.org/cl",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nHelloLEAKED_TRAILER",
+  )
+  let gz_html = @gzip.compress(
+    b"<html><body><h1>Common Crawl</h1><p>Gzipped HTML</p></body></html>",
+    level=6,
+  )
+  let gz_cl_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\nContent-Length: " +
+    @utf8.encode(gz_html.length().to_string()) +
+    b"\r\n\r\n" +
+    gz_html +
+    b"TRAILING"
+  let gz_cl_resp = @codec.build_response(
+    record_id="<urn:uuid:bee06-gz-cl>",
+    date="2026-12-07T12:03:01Z",
+    target_uri="https://example.org/cc.html",
+    gz_cl_http,
+  )
+  let gz_double = @gzip.compress(gz_html[:], level=6)
+  let gz_double_resp = @codec.build_response(
+    record_id="<urn:uuid:bee06-gz-double>",
+    date="2026-12-07T12:03:02Z",
+    target_uri="https://example.org/double.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip, gzip\r\n\r\n" +
+    gz_double,
+  )
+  let gz_corrupt_resp = @codec.build_response(
+    record_id="<urn:uuid:bee06-gz-corrupt>",
+    date="2026-12-07T12:03:03Z",
+    target_uri="https://example.org/corrupt.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\n\r\n\x1f\x8b\x08\x00badgzip",
+  )
+  let gz_chunked_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n" +
+    @utf8.encode(gz_html.length().to_string(radix=16)) +
+    b"\r\n" +
+    gz_html +
+    b"\r\n0\r\n\r\n"
+  let gz_chunked_resp = @codec.build_response(
+    record_id="<urn:uuid:bee06-gz-chunked>",
+    date="2026-12-07T12:03:04Z",
+    target_uri="https://example.org/cc-chunked.html",
+    gz_chunked_http,
+  )
+  let jsonl_out = @pipeline.export_jsonl([
+    fixed_cl_resp, gz_cl_resp, gz_double_resp, gz_corrupt_resp, gz_chunked_resp,
+  ])
+  let jlines : Array[String] = []
+  for lv in jsonl_out.split("\n") {
+    jlines.push(lv.to_owned())
+  }
+  assert_eq(jlines.length(), 5)
+  assert_true(jlines[0].contains("\"text\":\"Hello\""))
+  assert_false(jlines[0].contains("LEAKED_TRAILER"))
+  assert_true(
+    jlines[1].contains(
+      "\"text\":\"<html><body><h1>Common Crawl</h1><p>Gzipped HTML</p></body></html>\"",
+    ),
+  )
+  assert_false(jlines[2].contains("\"text\":"))
+  assert_false(jlines[3].contains("\"text\":"))
+  assert_true(
+    jlines[4].contains(
+      "\"text\":\"<html><body><h1>Common Crawl</h1><p>Gzipped HTML</p></body></html>\"",
+    ),
+  )
+}
+
+///|
+test "export_jsonl fails closed on unsupported Content-Encoding and boundedly prefix-decodes >16 MiB gzip and oversized UTF-8" {
+  // (a) Unsupported or stacked Content-Encoding never leaks ASCII/UTF-8 wire bytes into "text"
+  let br_empty = @codec.build_response(
+    record_id="<urn:uuid:a08-br-empty>",
+    date="2026-12-07T13:00:00Z",
+    target_uri="https://example.org/br-empty",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: br\r\n\r\n\x06",
+  )
+  let br_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-br-ascii>",
+    date="2026-12-07T13:00:01Z",
+    target_uri="https://example.org/br-ascii",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: br\r\n\r\nASCII_BROTLI",
+  )
+  let deflate_empty = @codec.build_response(
+    record_id="<urn:uuid:a08-deflate>",
+    date="2026-12-07T13:00:02Z",
+    target_uri="https://example.org/deflate",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: deflate\r\n\r\n\x03\x00",
+  )
+  let zstd_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-zstd>",
+    date="2026-12-07T13:00:03Z",
+    target_uri="https://example.org/zstd",
+    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: zstd\r\n\r\nRAW_ZSTD_ASCII",
+  )
+  let stacked_gz_ascii = @codec.build_response(
+    record_id="<urn:uuid:a08-stacked>",
+    date="2026-12-07T13:00:04Z",
+    target_uri="https://example.org/stacked",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip, gzip\r\n\r\nRAW_STACKED",
+  )
+  let dup_ce_hdr = @codec.build_response(
+    record_id="<urn:uuid:a08-dup-ce>",
+    date="2026-12-07T13:00:05Z",
+    target_uri="https://example.org/dup-ce",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Encoding: gzip\r\n\r\nRAW_DUP_CE",
+  )
+
+  // (b) identity and x-gzip emit decoded "text"
+  let id_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-identity>",
+    date="2026-12-07T13:00:06Z",
+    target_uri="https://example.org/identity",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Encoding: identity\r\n\r\nIdentityText",
+  )
+  let xgz_body = @gzip.compress(b"XGzipText", level=6)
+  let xgz_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-xgzip>",
+    date="2026-12-07T13:00:07Z",
+    target_uri="https://example.org/xgzip",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: x-gzip\r\n\r\n" +
+    xgz_body,
+  )
+
+  let out_enc = @pipeline.export_jsonl([
+    br_empty, br_ascii, deflate_empty, zstd_ascii, stacked_gz_ascii, dup_ce_hdr,
+    id_resp, xgz_resp,
+  ])
+  let enc_lines : Array[String] = []
+  for lv in out_enc.split("\n") {
+    enc_lines.push(lv.to_owned())
+  }
+  assert_eq(enc_lines.length(), 8)
+  for i in 0..<6 {
+    assert_false(enc_lines[i].contains("\"text\":"))
+  }
+  assert_true(enc_lines[6].contains("\"text\":\"IdentityText\""))
+  assert_true(enc_lines[7].contains("\"text\":\"XGzipText\""))
+
+  // (c) >16 MiB uncompressed gzipped UTF-8/CJK HTML succeeds boundedly with exact max_body_chars prefix
+  // Build a 256 KiB CJK/HTML member and repeat 66x (> 16.5 MiB total uncompressed, ~25 KiB compressed)
+  let prefix_str = "a中中中中中中中文结尾HTML"
+  let chunk_sb = StringBuilder()
+  chunk_sb.write_string(prefix_str)
+  for _ in 0..<87380 {
+    chunk_sb.write_string("中")
+  }
+  let cjk_member = @gzip.compress(
+    @utf8.encode(chunk_sb.to_string())[:],
+    level=1,
+  )
+  let huge_gz_buf = @buffer.Buffer(capacity=cjk_member.length() * 66)
+  for _ in 0..<66 {
+    huge_gz_buf.write_bytesview(cjk_member[:])
+  }
+  let huge_gz_bytes = huge_gz_buf.to_bytes()
+  let huge_gz_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-huge-gz>",
+    date="2026-12-07T13:00:08Z",
+    target_uri="https://example.org/huge-cjk.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n\r\n" +
+    huge_gz_bytes,
+  )
+  // max_body_chars = 5 => max_bytes = 24; byte 22..24 is 3-byte '文' straddling byte 24!
+  let huge_small = @pipeline.export_jsonl([huge_gz_resp], options={
+    include_body_text: true,
+    max_body_chars: 5,
+  })
+  assert_true(huge_small.contains("\"text\":\"a中中中中\""))
+  // Also succeeds with default 4096-char budget (16,388-byte streaming cap, never hits 16 MiB limit)
+  let huge_default = @pipeline.export_jsonl([huge_gz_resp])
+  assert_true(
+    huge_default.contains("\"text\":\"a中中中中中中中文结尾HTML中"),
+  )
+
+  // (d) Oversized uncompressed non-chunked UTF-8 straddling max_body_chars * 4 + 4 aligns cleanly,
+  //     while short body with incomplete/invalid UTF-8 at true EOF still omits "text"
+  let plain_big_body = @utf8.encode(
+    "a中中中中中中中文更多文本内容测试截断边界",
+  )
+  let plain_big_resp = @codec.build_response(
+    record_id="<urn:uuid:a08-plain-straddle>",
+    date="2026-12-07T13:00:09Z",
+    target_uri="https://example.org/straddle",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " +
+    @utf8.encode(plain_big_body.length().to_string()) +
+    b"\r\n\r\n" +
+    plain_big_body,
+  )
+  let short_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-bad-eof>",
+    date="2026-12-07T13:00:10Z",
+    target_uri="https://example.org/bad-eof",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nHi\xe4\xb8",
+  )
+  let overlong_lead_at_cut = @codec.build_response(
+    record_id="<urn:uuid:a08-overlong-cut>",
+    date="2026-12-07T13:00:11Z",
+    target_uri="https://example.org/overlong-cut",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n01234567890123456789012\xc0tail-exceeds-24",
+  )
+  let non_resp_straddle = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:a08-res-straddle>"),
+      ("WARC-Date", "2026-12-07T13:00:12Z"),
+      ("WARC-Target-URI", "https://example.org/res.txt"),
+      ("Content-Type", "text/plain; charset=utf-8"),
+      ("Content-Length", plain_big_body.length().to_string()),
+    ],
+    plain_big_body,
+  )
+  let out_utf8 = @pipeline.export_jsonl(
+    [plain_big_resp, short_bad_eof, overlong_lead_at_cut, non_resp_straddle],
+    options={ include_body_text: true, max_body_chars: 5, },
+  )
+  let utf8_lines : Array[String] = []
+  for lv in out_utf8.split("\n") {
+    utf8_lines.push(lv.to_owned())
+  }
+  assert_eq(utf8_lines.length(), 4)
+  assert_true(utf8_lines[0].contains("\"text\":\"a中中中中\""))
+  assert_false(utf8_lines[1].contains("\"text\":"))
+  assert_false(utf8_lines[2].contains("\"text\":"))
+  assert_true(utf8_lines[3].contains("\"text\":\"a中中中中\""))
+
+  // Verify large max_body_chars (Int32 max) does not overflow byte budget
+  let max_i32_out = @pipeline.export_jsonl([id_resp], options={
+    include_body_text: true,
+    max_body_chars: 2147483647,
+  })
+  assert_true(max_i32_out.contains("\"text\":\"IdentityText\""))
+
+  // (e) Exact-budget EOF boundary guards (max_body_chars=5 => max_bytes=24):
+  //     1) Content-Length == 24 ending with incomplete UTF-8 + trailing bytes still omits "text"
+  //     2) Gzipped 24-byte body ending with incomplete UTF-8 at true EOF still omits "text"
+  //     3) Empty-member gzip bomb (>64 consecutive empty members) is rejected boundedly
+  let exact_cl_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-exact-cl-bad-eof>",
+    date="2026-12-07T13:00:13Z",
+    target_uri="https://example.org/exact-cl-bad",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n0123456789012345678901\xe4\xb8TRAILING_GARBAGE",
+  )
+  let exact_gz_bad_body = @gzip.compress(
+    b"0123456789012345678901\xe4\xb8",
+    level=6,
+  )
+  let exact_gz_bad_eof = @codec.build_response(
+    record_id="<urn:uuid:a08-exact-gz-bad-eof>",
+    date="2026-12-07T13:00:14Z",
+    target_uri="https://example.org/exact-gz-bad",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n" +
+    exact_gz_bad_body,
+  )
+  let empty_gz_member = @gzip.compress(b"", level=1)
+  let empty_bomb_buf = @buffer.Buffer(capacity=empty_gz_member.length() * 80)
+  for _ in 0..<80 {
+    empty_bomb_buf.write_bytesview(empty_gz_member[:])
+  }
+  let empty_gz_bomb = @codec.build_response(
+    record_id="<urn:uuid:a08-empty-gz-bomb>",
+    date="2026-12-07T13:00:15Z",
+    target_uri="https://example.org/empty-gz-bomb",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n" +
+    empty_bomb_buf.to_bytes(),
+  )
+  let out_exact = @pipeline.export_jsonl(
+    [exact_cl_bad_eof, exact_gz_bad_eof, empty_gz_bomb],
+    options={ include_body_text: true, max_body_chars: 5, },
+  )
+  let exact_lines : Array[String] = []
+  for lv in out_exact.split("\n") {
+    exact_lines.push(lv.to_owned())
+  }
+  assert_eq(exact_lines.length(), 3)
+  assert_false(exact_lines[0].contains("\"text\":"))
+  assert_false(exact_lines[1].contains("\"text\":"))
+  assert_false(exact_lines[2].contains("\"text\":"))
 }

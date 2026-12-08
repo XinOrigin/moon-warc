@@ -1,6 +1,6 @@
 ///|
 test "root facade sample_archive_bytes parses, validates, indexes, resolves revisits, and round-trips" {
-  assert_eq(@moon_warc.library_version(), "0.8.4")
+  assert_eq(@moon_warc.library_version(), "0.8.5")
   let raw = @moon_warc.sample_archive_bytes()
   let records = match @moon_warc.parse_archive(raw) {
     Ok(recs) => recs
@@ -155,7 +155,7 @@ test "root facade export_cdx11 and export_jsonl reflect sample archive" {
 }
 
 ///|
-test "root facade validate_archive flags dangling segment origin with warning" {
+test "root facade validate_archive flags dangling segment origin with warning and incomplete error" {
   let dangling_cont = @codec.make_record(
     @header.Warc1_1,
     [
@@ -169,9 +169,14 @@ test "root facade validate_archive flags dangling segment origin with warning" {
     b"part",
   )
   let rep = @moon_warc.validate_archive([dangling_cont])
-  assert_true(rep.is_valid())
+  assert_false(rep.is_valid())
+  assert_eq(rep.error_count, 1)
   assert_eq(rep.warning_count, 1)
+  assert_eq(rep.diagnostics.length(), 2)
+  assert_eq(rep.diagnostics[0].severity, @validate.Warning)
   assert_eq(rep.diagnostics[0].code, "UNRESOLVED_SEGMENT_ORIGIN_ID")
+  assert_eq(rep.diagnostics[1].severity, @validate.Error)
+  assert_eq(rep.diagnostics[1].code, "INCOMPLETE_SEGMENTED_RECORD")
 }
 
 ///|

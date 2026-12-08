@@ -20,7 +20,7 @@ pub fn WarcVersion::to_wire_string(self : WarcVersion) -> String {
 pub fn WarcVersion::parse(
   line : StringView,
 ) -> Result[WarcVersion, HeaderError] {
-  let s = line.trim().to_owned()
+  let s = line.to_owned()
   if s == "WARC/1.0" {
     Ok(Warc1_0)
   } else if s == "WARC/1.1" {
@@ -127,15 +127,66 @@ pub fn WarcHeader::new(
 }
 
 ///|
+fn is_warc_token_char(c : Int32) -> Bool {
+  (c >= 48 && c <= 57) || // 0-9
+  (c >= 65 && c <= 90) || // A-Z
+  (c >= 97 && c <= 122) || // a-z
+  c == 33 || // !
+  c == 35 || // #
+  c == 36 || // $
+  c == 37 || // %
+  c == 38 || // &
+  c == 39 || // '
+  c == 42 || // *
+  c == 43 || // +
+  c == 45 || // -
+  c == 46 || // .
+  c == 94 || // ^
+  c == 95 || // _
+  c == 96 || // `
+  c == 124 || // |
+  c == 126 // ~
+}
+
+///|
+fn is_valid_header_name(name : StringView) -> Bool {
+  if name.length() == 0 {
+    return false
+  }
+  for i in 0..<name.length() {
+    if !is_warc_token_char(name[i].to_int()) {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Parses a raw WARC header block (without the terminating `\r\n\r\n` separator).
 /// Supports folded continuation lines starting with space or tab.
 pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
   let text = @utf8.decode_lossy(raw)
-  let raw_lines : Array[String] = []
+  let parts : Array[StringView] = []
   for part in text.split("\n") {
-    let line = match part.strip_suffix("\r") {
-      Some(s) => s.to_owned()
-      None => part.to_owned()
+    parts.push(part)
+  }
+  let raw_lines : Array[String] = []
+  let num_parts = parts.length()
+  for idx in 0..<num_parts {
+    let part = parts[idx]
+    let line = if idx + 1 < num_parts {
+      match part.strip_suffix("\r") {
+        Some(s) => s.to_owned()
+        None =>
+          return Err(
+            InvalidHeaderLine("bare LF without preceding CR in WARC header"),
+          )
+      }
+    } else {
+      part.to_owned()
+    }
+    if line.contains("\r") {
+      return Err(InvalidHeaderLine("bare CR inside WARC header line"))
     }
     raw_lines.push(line)
   }
@@ -172,11 +223,10 @@ pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
       match line.split_once(":") {
         None => return Err(InvalidHeaderLine(line))
         Some((k, v)) => {
-          let name = k.trim().to_owned()
-          if name.is_empty() {
+          if !is_valid_header_name(k) {
             return Err(InvalidHeaderLine(line))
           }
-          fields.push((name, v.trim().to_owned()))
+          fields.push((k.to_owned(), v.trim().to_owned()))
         }
       }
     }
@@ -479,7 +529,7 @@ fn sanitize_header_name(name : StringView) -> String {
   let sb = StringBuilder()
   for ch in name {
     let c = ch.to_int()
-    if c > 32 && c != 127 && ch != ':' {
+    if is_warc_token_char(c) {
       sb.write_char(ch)
     }
   }
@@ -501,7 +551,8 @@ fn sanitize_header_value(value : String) -> String {
 
 ///|
 /// Serializes the WARC header block including its terminating blank line (`\r\n\r\n`).
-/// Sanitizes `\r` / `\n` inside field names and values so callers cannot inject raw frame breaks.
+/// Strips non-ISO-28500 token characters from field names and sanitizes `\r` / `\n` / NUL
+/// inside field values so callers cannot inject raw frame breaks or invalid field tokens.
 pub fn WarcHeader::serialize(self : WarcHeader) -> Bytes {
   let sb = StringBuilder()
   sb.write_string(self.version.to_wire_string())

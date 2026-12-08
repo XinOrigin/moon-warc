@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PYTHON_BIN=""
+for py_cand in "${PYTHON:-}" python3 python; do
+  if [ -n "${py_cand}" ] && command -v "${py_cand}" >/dev/null 2>&1 \
+    && "${py_cand}" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+    PYTHON_BIN="${py_cand}"
+    break
+  fi
+done
+
 if ! command -v moon >/dev/null 2>&1; then
-  REAL_HOME="$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || echo "${HOME}")"
+  REAL_HOME="${HOME}"
+  if [ -n "${PYTHON_BIN}" ]; then
+    REAL_HOME="$("${PYTHON_BIN}" -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || echo "${HOME}")"
+  fi
   for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin" "${REAL_HOME}/.moon/bin" "/Users/xinorigin/.moon/bin"; do
     if [ -x "${cand}/moon" ]; then
       export PATH="${cand}:$PATH"
@@ -25,11 +37,11 @@ if [ -n "$(git ls-files --others --exclude-standard -- '*.mbti')" ]; then
   exit 1
 fi
 
-echo "=== Strict Check (--deny-warn --target all) ==="
-moon check --deny-warn --target all
+echo "=== Strict Check (--warn-list '@a' --target all) ==="
+moon check --warn-list '@a' --target all
 
-echo "=== Strict Tests (--deny-warn --target all: wasm, wasm-gc, js, native) ==="
-moon test --deny-warn --target all
+echo "=== Strict Tests (--warn-list '@a' --target all: wasm, wasm-gc, js, native) ==="
+moon test --warn-list '@a' --target all
 
 if [ -f cmd/main/main.mbt ]; then
   echo "=== CLI Demo (native & js) ==="
@@ -45,7 +57,11 @@ fi
 
 if [ -f scripts/verify_oracle.py ]; then
   echo "=== Differential Oracle (Python) ==="
-  python3 scripts/verify_oracle.py
+  if [ -z "${PYTHON_BIN}" ]; then
+    echo "ERROR: Python 3 interpreter not found (tried PYTHON, python3, python)" >&2
+    exit 1
+  fi
+  "${PYTHON_BIN}" scripts/verify_oracle.py
 fi
 
 echo "=== Package Archive Hygiene (moon package --list) ==="

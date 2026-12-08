@@ -393,25 +393,25 @@ test "validate_archive accepts valid WARC-Payload-Digest on HTTP request, non-HT
 }
 
 ///|
-test "validate_archive handles standalone HEAD and CONNECT 2xx chunked responses, segmented revisit, WARC/1.0 fractional warning, and canonical resolve_revisits" {
-  // 1. Standalone HEAD chunked response (no request record) with valid empty payload digest
-  let head_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
-  let standalone_head = @codec.make_record(
+test "validate_archive handles bodiless 204 and CONNECT 2xx chunked responses, segmented revisit, WARC/1.0 fractional warning, and canonical resolve_revisits" {
+  // 1. Standalone bodiless 204 chunked response with valid empty payload digest
+  let bodiless_raw = b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let bodiless_204 = @codec.make_record(
     @header.Warc1_1,
     [
       ("WARC-Type", "response"),
-      ("WARC-Record-ID", "<urn:uuid:standalone-head>"),
+      ("WARC-Record-ID", "<urn:uuid:bodiless-204>"),
       ("WARC-Date", "2026-12-04T12:10:00Z"),
-      ("WARC-Target-URI", "https://example.org/head"),
+      ("WARC-Target-URI", "https://example.org/no-content"),
       ("Content-Type", "application/http; msgtype=response"),
-      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(head_raw)),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(bodiless_raw)),
       ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
-      ("Content-Length", head_raw.length().to_string()),
+      ("Content-Length", bodiless_raw.length().to_string()),
     ],
-    head_raw,
+    bodiless_raw,
   )
-  // Verify encode_record(auto_digest=true) preserves empty-body chunked WARC-Payload-Digest
-  let reencoded = @codec.parse_all(@codec.encode_record(standalone_head)).unwrap()
+  // Verify encode_record(auto_digest=true) preserves empty-body chunked WARC-Payload-Digest on 204
+  let reencoded = @codec.parse_all(@codec.encode_record(bodiless_204)).unwrap()
   assert_eq(
     reencoded[0].header.payload_digest(),
     Some(@digest.format_warc_digest_sha256(b"")),
@@ -484,7 +484,7 @@ test "validate_archive handles standalone HEAD and CONNECT 2xx chunked responses
     b"\r\n",
   )
   let rep_ok = @validate.validate_archive([
-    standalone_head, conn_req, conn_resp, rev_s1, rev_s2,
+    bodiless_204, conn_req, conn_resp, rev_s1, rev_s2,
   ])
   assert_true(rep_ok.is_valid())
   assert_eq(rep_ok.error_count, 0)

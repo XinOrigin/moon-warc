@@ -280,3 +280,93 @@ test "gzip handles >65535B multi-block Stored and >32KiB LZ77 window at level 0 
     assert_eq(@gzip.decompress(gz), Ok(big))
   }
 }
+
+///|
+test "gzip deflate_raw encodes length 258 using RFC 1951 symbol 285 with 0 extra bits" {
+  let single = Bytes::make(512, b'Z')
+  let raw512 = @gzip.deflate_raw(single, level=6)
+  assert_eq(@gzip.inflate_raw(raw512), Ok((single, raw512.length())))
+  assert_eq(@gzip.decompress(@gzip.compress(single, level=6)), Ok(single))
+  // Fixed Huffman BTYPE=1: lit 'Z' + sym 285 (0 extra bits, not 284 + 5 extra bits) + dist 0 + sym 284 (extra 26) + dist 0 + EOB
+  assert_eq(raw512, b"\x8b\x1a\x05\x23\x1a\x00\x00")
+
+  // 261 bytes of 'Z': 1 lit + match len 258 (sym 285, 0 extra bits) + 2 lits + EOB = 47 bits = 6 bytes (vs 7 with sym 284 + 5 extra bits)
+  let p261 = Bytes::make(261, b'Z')
+  let raw261 = @gzip.deflate_raw(p261, level=6)
+  assert_eq(raw261.length(), 6)
+  assert_eq(@gzip.inflate_raw(raw261), Ok((p261, 6)))
+}
+
+///|
+test "gzip scan_members_while enforces max_compressed_bytes and preserves 0L unlimited default" {
+  let m_small = @gzip.compress(b"small-member", level=6)
+  let big_payload = Bytes::makei(256, i => {
+    let mut s = (i.reinterpret_as_uint() + 7U) * 747796405U + 2891336453U
+    s = (s ^ (s >> 16)) * 2246822519U
+    ((s >> 16) & 0xffU).to_byte()
+  })
+  let m_big = @gzip.compress(big_payload, level=6)
+  let combined = m_small + m_big
+
+  // 0L (default) is unlimited
+  assert_eq(
+    @gzip.scan_members_while(combined, max_compressed_bytes=0L, fn(_) { true }),
+    Ok(2L),
+  )
+
+  // Exact compressed length succeeds
+  let small_len = m_small.length().to_int64()
+  assert_eq(
+    @gzip.scan_members_while(m_small, max_compressed_bytes=small_len, fn(_) {
+      true
+    }),
+    Ok(1L),
+  )
+
+  // One byte below compressed length aborts before completing decompression
+  assert_true(
+    @gzip.scan_members_while(m_small, max_compressed_bytes=small_len - 1L, fn(
+      _,
+    ) {
+      true
+    })
+    is Err(@gzip.LimitExceeded(_)),
+  )
+
+  // Second member exceeding max_compressed_bytes aborts after first member
+  let seen : Array[Bytes] = []
+  let res = @gzip.scan_members_while(combined, max_compressed_bytes=small_len, fn(
+    m,
+  ) {
+    seen.push(m.uncompressed)
+    true
+  })
+  assert_true(res is Err(@gzip.LimitExceeded(_)))
+  assert_eq(seen, [b"small-member"])
+
+  // Header exceeding max_compressed_bytes aborts before decompressing
+  let long_fname_hdr = b"\x1f\x8b\x08\x08\x00\x00\x00\x00\x00\x03" +
+    Bytes::make(32, b'a') +
+    b"\x00" +
+    @gzip.deflate_raw(b"ok", level=0) +
+    b"\x00\x00\x00\x00\x00\x00\x00\x00"
+  let hdr_seen : Array[Bytes] = []
+  assert_true(
+    @gzip.scan_members_while(long_fname_hdr, max_compressed_bytes=20L, fn(m) {
+      hdr_seen.push(m.uncompressed)
+      true
+    })
+    is Err(@gzip.LimitExceeded(_)),
+  )
+  assert_eq(hdr_seen.length(), 0)
+
+  // Truncated input still below max_compressed_bytes returns UnexpectedEof
+  assert_true(
+    @gzip.scan_members_while(
+      m_small[0:m_small.length() - 2],
+      max_compressed_bytes=small_len,
+      fn(_) { true },
+    )
+    is Err(@gzip.UnexpectedEof(_)),
+  )
+}

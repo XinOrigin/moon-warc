@@ -246,3 +246,114 @@ test "WarcHeader rejects duplicate Content-Length, normalizes WARC/1.0 angle-bra
     is Err(@header.InvalidDate(_)),
   )
 }
+
+///|
+test "WarcHeader rejects invalid field name tokens, bare LF/CR, and whitespace-padded version lines" {
+  // WarcVersion::parse rejects leading/trailing whitespace
+  assert_true(
+    @header.WarcVersion::parse(" WARC/1.0") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("WARC/1.0 ") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("WARC/1.1\t") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcVersion::parse("\rWARC/1.1") is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcHeader::parse(b" WARC/1.1\r\nContent-Length: 0")
+    is Err(@header.InvalidVersion(_)),
+  )
+  assert_true(
+    @header.WarcHeader::parse(b"WARC/1.1 \r\nContent-Length: 0")
+    is Err(@header.InvalidVersion(_)),
+  )
+
+  // Invalid header field-name tokens (NUL, CTL, SP, HT, DEL, separators, empty)
+  for
+    bad_name in [
+      b"WARC/1.1\r\nContent-\x00Length: 0", b"WARC/1.1\r\nContent-Length : 0", b"WARC/1.1\r\nContent-Length\t: 0",
+      b"WARC/1.1\r\nX-\x01Bad: 0", b"WARC/1.1\r\nX-\x7fBad: 0", b"WARC/1.1\r\nX(Bad): 0",
+      b"WARC/1.1\r\n: 0",
+    ] {
+    assert_true(
+      @header.WarcHeader::parse(bad_name) is Err(@header.InvalidHeaderLine(_)),
+    )
+  }
+
+  // Strict CRLF enforcement: reject bare LF and bare CR inside header lines/values
+  for
+    bad_eol in [
+      b"WARC/1.1\nContent-Length: 0", b"WARC/1.1\r\nWARC-Type: warcinfo\nContent-Length: 0",
+      b"WARC/1.1\r\nWARC-Type: warcinfo\rinjected\r\nContent-Length: 0", b"WARC/1.1\r\nContent-Length: 0\r",
+      b"WARC/1.1\r\nContent-Length: 0\n",
+    ] {
+    assert_true(
+      @header.WarcHeader::parse(bad_eol) is Err(@header.InvalidHeaderLine(_)),
+    )
+  }
+}
+
+///|
+test "WarcHeader sanitize_header_name enforces RFC 7230 / ISO 28500 token parity across serialize, with_field, and without_field" {
+  let dirty = @header.WarcHeader::new(@header.Warc1_1, [
+    ("WARC-Type", "resource"),
+    ("WARC-Record-ID", "<urn:uuid:a07-01-parity>"),
+    ("WARC-Date", "2026-12-07T00:00:00Z"),
+    ("Content-Length()", "999"),
+    ("Content-Length", "0"),
+    ("X(Bad)", "sep1"),
+    ("X/Bad", "sep2"),
+    ("X-中文", "non-ascii"),
+    ("头", "drop-cjk-single"),
+    ("()[]/", "drop-all-separators"),
+    ("中文", "drop-all-cjk"),
+    ("X-Valid_Token!#$%&'*+-.^_`|~", "tchar-ok"),
+  ])
+
+  // Direct serialize -> parse round-trip succeeds despite separators and non-ASCII names
+  let direct_wire = dirty.serialize()
+  let direct_txt = @utf8.decode_lossy(direct_wire)
+  assert_false(direct_txt.contains("drop-cjk-single"))
+  assert_false(direct_txt.contains("drop-all-separators"))
+  assert_false(direct_txt.contains("drop-all-cjk"))
+  let direct_parsed = @header.WarcHeader::parse(
+    direct_wire[0:direct_wire.length() - 4],
+  ).unwrap()
+  assert_eq(direct_parsed.get_all("Content-Length"), ["999", "0"])
+  assert_eq(direct_parsed.get_all("XBad"), ["sep1", "sep2"])
+  assert_eq(direct_parsed.get("X-"), Some("non-ascii"))
+  assert_eq(direct_parsed.get("X-Valid_Token!#$%&'*+-.^_`|~"), Some("tchar-ok"))
+
+  // with_field collapses smuggled separator Content-Length() and drops all-illegal names
+  let updated = dirty.with_field("Content-Length", "42")
+  assert_eq(updated.get_all("Content-Length"), ["42"])
+  assert_eq(updated.get_all("Content-Length()"), [])
+  let updated_wire = updated.serialize()
+  let updated_txt = @utf8.decode_lossy(updated_wire)
+  assert_false(updated_txt.contains("999"))
+  assert_false(updated_txt.contains("drop-all-separators"))
+  assert_false(updated_txt.contains("drop-all-cjk"))
+  let updated_parsed = @header.WarcHeader::parse(
+    updated_wire[0:updated_wire.length() - 4],
+  ).unwrap()
+  assert_eq(updated_parsed.get_all("Content-Length"), ["42"])
+  assert_eq(updated_parsed.get_all("XBad"), ["sep1", "sep2"])
+  assert_eq(updated_parsed.get("X-"), Some("non-ascii"))
+  assert_eq(
+    updated_parsed.get("X-Valid_Token!#$%&'*+-.^_`|~"),
+    Some("tchar-ok"),
+  )
+
+  // without_field strips smuggled separator names matching Content-Length too
+  let stripped = dirty.without_field("Content-Length")
+  assert_eq(stripped.get_all("Content-Length"), [])
+  assert_eq(stripped.get_all("Content-Length()"), [])
+  let stripped_wire = stripped.serialize()
+  let stripped_parsed = @header.WarcHeader::parse(
+    stripped_wire[0:stripped_wire.length() - 4],
+  ).unwrap()
+  assert_eq(stripped_parsed.get_all("Content-Length"), [])
+}
