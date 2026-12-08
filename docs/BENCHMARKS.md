@@ -5,7 +5,7 @@ This report records measured end-to-end throughput across all four MoonBit compi
 ## Environment & Toolchain
 
 - **Cloud CI Runner (Primary `v0.5.0` Unthrottled Linux Baseline)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, `Node.js v22.20.0`, `Python 3.12.3`.
-- **Local Cross-Check (`v0.8.5` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **354** tests across all 4 targets with `--warn-list '@a'` & **10/10** `moon bench` in `moon_warc_bench_test.mbt`; `v0.8.4` 3-OS CI green, `v0.8.5` locally verified across all 4 backends pending PR 3-OS CI).
+- **Local Cross-Check (`v0.8.5` Suite)**: Apple M4 (`Darwin arm64`), `moon 0.1.20261119` / `moonc v0.10.22+124d61d05` (**14 packages**, **354** tests across all 4 targets with `--warn-list '@a'` & **10/10** `moon bench` in `moon_warc_bench_test.mbt`; `v0.8.5` 3-OS CI green across `ubuntu-latest` / `macos-latest` / `windows-latest` via PR #19 Run `#47992960415`).
 - **Harness**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (`--release`, warm min-of-3 measurement eliminating cold start latency, comparing `0`-iter spawn/build baseline vs `150`-iter full workload) and native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`).
 
 ## Workload Definition (`92.37 MiB` Verified Pipeline)

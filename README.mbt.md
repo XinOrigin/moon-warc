@@ -252,7 +252,7 @@ moon bench --release --target native
 
 ## 多目标验证矩阵与基准测试 / Verification & Benchmarks
 
-本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 严格验证（`v0.8.4` Ubuntu / macOS / Windows 三系统 CI 全绿；`v0.8.5` 已在本地通过全部 4 个 MoonBit 目标后端，待 PR 触发 3-OS CI；92.37 MiB 吞吐基线于腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64` 实测），共 **354 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
+本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 严格验证（`v0.8.5` Ubuntu / macOS / Windows 三系统 CI 全绿 PR #19 Run `#47992960415`，全部 4 个 MoonBit 目标后端 354/354 通过；92.37 MiB 吞吐基线于腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64` 实测），共 **354 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
 
 | 编译目标 / 外部基线 / 门禁 | 实测结果 | 端到端稳态流水线吞吐 (`--release`, 腾讯云 CNB `16C32G` `AMD EPYC 9754`, Dynamic Huffman `BTYPE=2`, `92.37 MiB`) |
 | --- | --- | --- |
