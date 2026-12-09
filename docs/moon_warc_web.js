@@ -1,3 +1,9 @@
+/* Built from XinOrigin/moon_warc via MoonBit --target js --release (Apache-2.0).
+ * Includes compiled code from moonbitlang/core (Apache-2.0, https://github.com/moonbitlang/core):
+ *   This product includes software developed at
+ *   International Digital Economy Academy (https://www.idea.edu.cn/).
+ * Full upstream NOTICE and third-party notices: see ../NOTICE and ./NOTICE.
+ */
 (function(globalScope){
 var $reinterpret_view = new DataView(new ArrayBuffer(8));
 function $i64_reinterpret_f64(a) {

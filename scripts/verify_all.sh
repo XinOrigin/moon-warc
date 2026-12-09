@@ -64,6 +64,15 @@ if [ -f scripts/verify_oracle.py ]; then
   "${PYTHON_BIN}" scripts/verify_oracle.py
 fi
 
+echo "=== Apache-2.0 4(d) Upstream NOTICE Attribution Check ==="
+for nf in NOTICE docs/NOTICE docs/moon_warc_web.js; do
+  if ! grep -q "International Digital Economy Academy" "$nf"; then
+    echo "ERROR: missing moonbitlang/core IDEA attribution in $nf"
+    exit 1
+  fi
+done
+test -f docs/LICENSE
+
 echo "=== Package Archive Hygiene (moon package --list) ==="
 trap 'rm -f pkg-list.txt' EXIT
 moon package --list >pkg-list.txt 2>&1

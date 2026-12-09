@@ -2064,6 +2064,12 @@ def main() -> int:
                 pairs.append(f"{item}: {item}")
         api_obj = "{ " + ", ".join(pairs) + " }"
         wrapped = (
+            "/* Built from XinOrigin/moon_warc via MoonBit --target js --release (Apache-2.0).\n"
+            " * Includes compiled code from moonbitlang/core (Apache-2.0, https://github.com/moonbitlang/core):\n"
+            " *   This product includes software developed at\n"
+            " *   International Digital Economy Academy (https://www.idea.edu.cn/).\n"
+            " * Full upstream NOTICE and third-party notices: see ../NOTICE and ./NOTICE.\n"
+            " */\n"
             "(function(globalScope){\n"
             + body
             + "\nfunction normalizeBytes(input, fnName) {\n"

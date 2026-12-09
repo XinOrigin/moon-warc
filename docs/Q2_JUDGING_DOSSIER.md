@@ -30,7 +30,7 @@
 2. **支柱二 · 密码学验签的 Sans-IO HTTP `206 Partial Content` 远程 `.wacz` 时光机（`zip/range_plan.mbt` + `pipeline/wacz_remote.mbt`）**：
    无需下载整包 `.wacz`，通过纯 Sans-IO 状态机规划尾部 EOCD/ZIP64、Central Directory、Manifest 与单条 `.warc.gz` 成员的 `Range: bytes=s-e` 请求；回放阶段强制单成员非分段单记录、执行 `RemoteSessionLimits` 累计清单与线字节限流、自动重试 ZIP64 LFH，并对字节长度、`WARC-Block-Digest`（截断及非空 `revisit` 必验）、去分块 `WARC-Payload-Digest`、CDXJ `digest`、SURT/URL、时间戳与 `WARC-Type` 进行 fail-closed 密码学绑定校验，线上 GitHub Pages 实测回放 HTML 快照可跳过包内 `48 KiB` 不可压缩二进制资产、**节省 `88.3%–88.6%` 传输带宽**（默认自动回放 `zh/guide.html` 省 `88.3%`，`index.html` 省 `88.5%` / `88.6%`）。
 3. **支柱三 · 浏览器真机三后端零导入实时性能竞技场（`WasmGC` vs `Wasm 1.0` vs `JS`）**：
-   直观展现 MoonBit **“一套零依赖源码、多端极致编译”**的语言级优势：同一份 `moon-warc` 核心编译为零导入 **`moon_warc_arena_gc.wasm`（`318.5 KB` / `326,162 B`，`gzip -9` `128,295 B`，较 JS 缩小 `6.8×`）**、零导入 **`moon_warc_arena_wasm.wasm`（`405.8 KB` / `415,522 B`，`gzip -9` `184,893 B`，较 JS 缩小 `5.4×`）** 与零拷贝 `Uint8Array` **`moon_warc_web.js`（`2,171.7 KB` / `2,223,834 B`，`gzip -9` `269,421 B`）**，在浏览器 [`docs/index.html`](https://xinorigin.github.io/moon-warc/) Tab 8 同台竞速 5 组标准协议负载及任意用户拖入的 `.warc`/`.warc.gz`/`.wacz` 文件，经 Node 实测全部 **7/7 负载 `parity=BIT_EXACT`**。
+   直观展现 MoonBit **“一套零依赖源码、多端极致编译”**的语言级优势：同一份 `moon-warc` 核心编译为零导入 **`moon_warc_arena_gc.wasm`（`318.5 KB` / `326,162 B`，`gzip -9` `128,295 B`，较 JS 缩小 `6.8×`）**、零导入 **`moon_warc_arena_wasm.wasm`（`405.8 KB` / `415,522 B`，`gzip -9` `184,893 B`，较 JS 缩小 `5.4×`）** 与零拷贝 `Uint8Array` **`moon_warc_web.js`（`2,172.1 KB` / `2,224,216 B`，`gzip -9` `269,705 B`）**，在浏览器 [`docs/index.html`](https://xinorigin.github.io/moon-warc/) Tab 8 同台竞速 5 组标准协议负载及任意用户拖入的 `.warc`/`.warc.gz`/`.wacz` 文件，经 Node 实测全部 **7/7 负载 `parity=BIT_EXACT`**。
 
 ---
 
@@ -40,7 +40,7 @@
 
 | # | 《章程 5.1 阶段三》硬指标 | 达标状态 | 可点击实证链接与实测数据 |
 | :-: | --- | :-: | --- |
-| **1** | **公开开源仓库、原创实现与合规协议** | ✅ 已达成 | [`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc) · [`LICENSE`](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)（`Apache-2.0`）· [`moon.mod`](https://github.com/XinOrigin/moon-warc/blob/main/moon.mod) 零外部 `[deps]`，纯原创非移植（见 [`PROJECT_PROPOSAL.md`](https://github.com/XinOrigin/moon-warc/blob/main/PROJECT_PROPOSAL.md)） |
+| **1** | **公开开源仓库、原创实现与合规协议** | ✅ 已达成 | [`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc) · [`LICENSE`](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)（`Apache-2.0`）· [`NOTICE`](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) · [`moon.mod`](https://github.com/XinOrigin/moon-warc/blob/main/moon.mod) 零外部 `[deps]`，纯原创非移植（见 [`PROJECT_PROPOSAL.md`](https://github.com/XinOrigin/moon-warc/blob/main/PROJECT_PROPOSAL.md)） |
 | **2** | **`mooncakes.io` 正式发版且构建洁净** | ✅ 已达成 | [`mooncakes.io/docs/XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc)（`build_status: success`）；[`.moonignore`](https://github.com/XinOrigin/moon-warc/blob/main/.moonignore) + CI `moon package --list` 断言零非包文件泄漏 |
 | **3** | **语义化正式版本与完整变更日志** | ✅ 已达成 | 对应 `v0.8.5`（[`moon.mod`](https://github.com/XinOrigin/moon-warc/blob/main/moon.mod)），[`CHANGELOG.md`](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md) 完整记录 `v0.1.0` → `v0.8.5` 全部 19 个迭代版本 |
 | **4** | **严格静态检查、格式规范与 `.mbti` 公共接口契约** | ✅ 已达成 | `moon check --warn-list '@a' --target all` **0 错误 0 告警**；`moon fmt --check` 与 `moon info` 校验全部 14 个包 `pkg.generated.mbti` 零漂移；双兼容 `moonc v0.10.22` 与 `v1.0.0-rc1` |
@@ -80,7 +80,7 @@
    - 顶部四张状态卡直接展示三个 MoonBit `--release` 真实编译产物的体积与导入属性：
      - **`WasmGC` (`moon_warc_arena_gc.wasm`)**：**`318.5 KB`**（`326,162 B`，`gzip -9` `128,295 B`），**零导入 (`IMPORTS: []`)**，体积仅为 JS 的 **`1/6.8`**；
      - **`Wasm 1.0` (`moon_warc_arena_wasm.wasm`)**：**`405.8 KB`**（`415,522 B`，`gzip -9` `184,893 B`），**零导入 (`IMPORTS: []`)**，体积仅为 JS 的 **`1/5.4`**；
-     - **`JS` (`moon_warc_web.js`)**：**`2,171.7 KB`**（`2,223,834 B`，`gzip -9` `269,421 B`），零拷贝 `Uint8Array`。
+     - **`JS` (`moon_warc_web.js`)**：**`2,172.1 KB`**（`2,224,216 B`，`gzip -9` `269,705 B`），零拷贝 `Uint8Array`。
    - 5 组标准协议负载（`0 · WARC/1.1 解析`、`1 · .warc.gz Dynamic Huffman 解压`、`2 · 64B 分片流式 WarcGzReader`、`3 · PKWARE STORE .wacz 打包+零拷贝验真`、`4 · FineWeb AI 语料+SimHash/MinHash`）在评委本机浏览器实时跑完，逐项绘出 **`µs/iter` & `MiB/s` 对比柱状图**，且 **`一致性校验 (Bit-Exact)`** 全线绿标显示 **`BIT_EXACT`**（三后端输出校验和 100% 比特级一致）。
    - **加分交互**：也可把任意本地 `.warc` / `.warc.gz` / `.wacz` 拖入顶部虚线框，在竞技场下拉菜单中选择 **`当前已加载文件实时对拍`** 进行真实用户文件三后端同场验真。
 
@@ -187,7 +187,7 @@ flowchart TD
 | --- | --- | ---: | ---: | --- |
 | `moon_warc_arena_gc.wasm` | `--target wasm-gc --release` | **`326,162 B` (`318.5 KB`, `gzip -9` `128,295 B`)** | **缩小 `6.8×`** | `application/wasm` · **`IMPORTS: []`（零导入）** · 7/7 负载 `BIT_EXACT` |
 | `moon_warc_arena_wasm.wasm` | `--target wasm --release` | **`415,522 B` (`405.8 KB`, `gzip -9` `184,893 B`)** | **缩小 `5.4×`** | `application/wasm` · **`IMPORTS: []`（零导入）** · 7/7 负载 `BIT_EXACT` |
-| `moon_warc_web.js` | `--target js --release` | **`2,223,834 B` (`2,171.7 KB`, `gzip -9` `269,421 B`)** | `1.0×` 基线 | 零拷贝 `Uint8Array` UMD · 0 `innerHTML` · 7/7 负载 `BIT_EXACT` |
+| `moon_warc_web.js` | `--target js --release` | **`2,224,216 B` (`2,172.1 KB`, `gzip -9` `269,705 B`)** | `1.0×` 基线 | 零拷贝 `Uint8Array` UMD · 0 `innerHTML` · 7/7 负载 `BIT_EXACT` |
 
 ---
 
@@ -257,7 +257,7 @@ moon-warc(v0.8.5)纯MoonBit零依赖网页归档与AI语料库，四大亮点：
 - **核心量化指标**：
   - 代码架构：**14 个零外部依赖包**（严格无环 Sans-IO）
   - 自动化验证：四编译目标（`wasm` / `wasm-gc` / `js` / `native`）**354/354 测试通过（`--warn-list '@a'`, 0 告警；`v0.8.5` 3-OS CI 全绿 PR #19 Run `#47992960415`）** + **10/10 原生 `@bench.T` 基准** + 跨平台 Python 差分预言机 + 官方 `warcio`/`py-wacz`/`cdxj-indexer` 双向互操作全绿
-  - 浏览器三后端产物：`WasmGC` **`318.5 KB`**（`326,162 B`, `gzip -9` `128,295 B`, `IMPORTS: []`, `6.8×` 小于 JS）/ `Wasm 1.0` **`405.8 KB`**（`415,522 B`, `gzip -9` `184,893 B`, `IMPORTS: []`, `5.4×` 小于 JS）/ `JS` **`2,171.7 KB`**（`2,223,834 B`, `gzip -9` `269,421 B`），实测 **7/7 负载 `BIT_EXACT`**，全程 **0 `innerHTML`**
+  - 浏览器三后端产物：`WasmGC` **`318.5 KB`**（`326,162 B`, `gzip -9` `128,295 B`, `IMPORTS: []`, `6.8×` 小于 JS）/ `Wasm 1.0` **`405.8 KB`**（`415,522 B`, `gzip -9` `184,893 B`, `IMPORTS: []`, `5.4×` 小于 JS）/ `JS` **`2,172.1 KB`**（`2,224,216 B`, `gzip -9` `269,705 B`），实测 **7/7 负载 `BIT_EXACT`**，全程 **0 `innerHTML`**
   - 吞吐性能（CNB `16C32G` Linux `x86_64`, `92.37 MiB`）：`native` **`76.26 MiB/s`** / `wasm-gc` **`68.42 MiB/s`** / `js` **`43.76 MiB/s`** / `wasm` **`31.74 MiB/s`**；Dynamic Huffman 压缩率 **`73.7%`**（距 C `gzip -6` 仅差 `359 B`）
   - 安全纵深：四轮对抗红队审查闭环（`v0.6.1`: 4 P0 + 15 P1；`v0.7.1`: 3 P0 + 23 P1；`v0.8.2–v0.8.3`: 6 P0 + 5 P1 + 3 P2；`v0.8.4–v0.8.5`: 29-PoC 5 算法 fail-closed + 10-Agent P0 协议/容器/语料全量加固）+ `v0.8.0` 零拷贝加固
 - **关键文档**：
