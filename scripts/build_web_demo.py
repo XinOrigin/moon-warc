@@ -36,6 +36,13 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
             candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
         except (KeyError, OSError):
             pass
+    for home_dir in candidates:
+        candidate = home_dir / "bin" / exe_name
+        if candidate.is_file():
+            return str(candidate.parent), str(home_dir)
+    return None, None
+
+
 def read_upstream_core_notice_comment() -> str:
     notice_text = (REPO_ROOT / "NOTICE").read_text(encoding="utf-8")
     m = re.search(

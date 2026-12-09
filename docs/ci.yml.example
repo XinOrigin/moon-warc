@@ -93,8 +93,6 @@ jobs:
             done
           done
           test -f docs/LICENSE
-        if: ${{ matrix.os == 'ubuntu-latest' }}
-        run: |
           trap 'rm -f pkg-list.txt' EXIT
           moon package --list >pkg-list.txt 2>&1
           cat pkg-list.txt

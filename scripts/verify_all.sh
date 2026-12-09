@@ -81,7 +81,7 @@ test -f docs/LICENSE
 
 echo "=== Package Archive Hygiene (moon package --list) ==="
 trap 'rm -f pkg-list.txt' EXIT
-moon package --list >pkg-list.txt 2>&1
+moon package --list 2>&1 | tr '\\' '/' | tr -d '\r' | sed 's|^\./||' >pkg-list.txt
 cat pkg-list.txt
 if grep -E '^(scripts/|web_demo/|_build/|target/|\.github/|docs/|PROJECT_PROPOSAL\.md|AI_USAGE\.md|SUBMISSION_CHECKLIST\.md|pkg-list\.txt$)|(\.DS_Store|\.tmp)$' pkg-list.txt; then
   echo "ERROR: non-package files leaked into moon package"
