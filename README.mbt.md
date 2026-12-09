@@ -185,7 +185,7 @@ test "readme: chunked WarcGzReader streaming, HTTP exchange capture, and WACZ 1.
 | **WARC 版本与大文件边界** | `WARC/1.1` 基础记录解析 | **WARC 1.0 & 1.1**、严格 RFC 7230 字段名与裸 CR/LF 校验、严格闰年日历、`Int64` >2 GiB 流偏移、`ReaderLimits`（2 GiB 溢出 `sticky_err` 零 `abort()`、`WarcReader::reset` 复用）与 CRLF 注入防护 |
 | **`.warc.gz` 多成员流式编解码** | 不包含（未实现 Gzip/DEFLATE） | 纯 MoonBit **Dynamic Huffman (`BTYPE=2`)** 压缩（含 RFC 1951 len `258` sym `285`）、RFC 1951 §3.2.2 完整/空动态哈夫曼树校验、`InflateStream` / `GzipMemberStream` / `WarcGzReader` 恒定内存流式解码、`max_compressed_bytes` 实时限流、`compressed_offset` 范围跟踪 |
 | **密码学摘要验真** | 文档注明 `SHA` 摘要计算延后（deferred） | 纯 MoonBit **MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512** + RFC 4648 Base32/Base64/Hex 增量签发与 fail-closed 验真（阻断未知算法降级绕过） |
-| **HTTP/1.x 载荷与 Chunked 解码** | 基础头分离 | 二进制安全分割（RFC 7230 字段名与裸 CR 拦截、`obs-fold`、多头 `Transfer-Encoding` 走私与重复 `chunked` 拦截、RFC 9112 `Content-Length` 截断/冲突拦截与无体响应）+ 完整 **RFC 9112 Chunked** 解码 |
+| **HTTP/1.x 载荷与 Chunked 解码** | 不做 HTTP 解析（将载荷视为不透明字节） | 二进制安全分割（RFC 7230 字段名与裸 CR 拦截、`obs-fold`、多头 `Transfer-Encoding` 走私与重复 `chunked` 拦截、RFC 9112 `Content-Length` 截断/冲突拦截与无体响应）+ 完整 **RFC 9112 Chunked** 解码 |
 | **检索、WACZ 与远程 206 时光机** | 基础内存索引与校验 | RFC 3986/5952 URI/IPv6 等价归一化 + `String::lexical_compare` SURT/CDXJ `lookup_closest`、单遍 CDX-11 & JSONL、**二进制 WACZ 1.1.1（零拷贝 `BytesView` `PKWARE STORE` `.wacz` 打包/验真 ~1× 峰值内存）**、**Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（fail-closed 密码学 CDXJ/WARC 绑定 + ZIP64 LFH 重试 + 累计清单限额 + `py-wacz` 兼容）**、34 诊断码 & §9 分片/孤立链核验、环路安全 `revisit` 溯源 |
 | **FineWeb 级 AI 语料清洗与去重** | 不包含 | 独立 **`corpus/`** 包：`O(N)` HTML5 加固清洗（非空防误自闭合、BOM、ISO-8859-1/Win-1252）/实体解码/流式有界 Gzip+Deflate+Adler-32、Unicode 语种识别、窗口化 MATTR 质量打分、纯 `UInt64` **可选 SimHash (4-Band LSH) + 动态调参 MinHash LSH**（多语种 + CJK）、RFC 8259 JSONL |
 | **实战接入、基准与交互演示** | 库内基础单测 | 四端 **354 测试**（14 个包）+ **`moon bench`**（**10/10**）+ 跨平台 Python 差分预言机（含 `zipfile`、`@corpus` 独立模式、`3-RTT`/`4-RTT`、`P0-01` 篡改拒收、`v0.8.2` ISO 28500 与 `v0.8.4` 5 算法/fail-closed/RFC 3986 探针）+ `warcio`/`py-wacz`/`cdxj-indexer` 互操作 + CPython `zlib`/`hashlib` 基准 + **`examples/crawler_to_rag`** + CSP 加固浏览器离线工作台、**三后端实时性能竞技场 (`WasmGC` vs `Wasm 1.0` vs `JS`)** 与实时 HTTPS `206` 演示 |
@@ -252,7 +252,7 @@ moon bench --release --target native
 
 ## 多目标验证矩阵与基准测试 / Verification & Benchmarks
 
-本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 严格验证（`v0.8.5` Ubuntu / macOS / Windows 三系统 CI 全绿 PR #19 Run `#47992960415`，全部 4 个 MoonBit 目标后端 354/354 通过；92.37 MiB 吞吐基线于腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64` 实测），共 **354 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
+本仓库通过 [`scripts/verify_all.sh`](scripts/verify_all.sh) 与 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 严格验证（`v0.8.5` `main` 基线 Ubuntu / macOS / Windows 三系统 CI 全绿 PR #19 Run `#47992960415`，全部 4 个 MoonBit 目标后端 354/354 通过；92.37 MiB 吞吐基线于腾讯云 CNB `16 vCPU / 32 GiB` `Linux x86_64` 实测），共 **354 项**测试（含模块单元测试/Fuzz/白盒/流式/ZIP/WACZ/Remote 206/AI 语料清洗去重/ISO 28500 载荷摘要与 §9 末段完整性回归 + **3 个 `README.mbt.md` 可执行文档测试**）+ **10 个 `moon bench` 原生基准**（新增单遍 `bench: export_cdx11 + export_jsonl (single-pass)`），覆盖全部 **14 个包**：
 
 | 编译目标 / 外部基线 / 门禁 | 实测结果 | 端到端稳态流水线吞吐 (`--release`, 腾讯云 CNB `16C32G` `AMD EPYC 9754`, Dynamic Huffman `BTYPE=2`, `92.37 MiB`) |
 | --- | --- | --- |
