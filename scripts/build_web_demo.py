@@ -38,7 +38,7 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
             pass
     for home_dir in candidates:
         candidate = home_dir / "bin" / exe_name
-        if candidate.is_file():
+        if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
             return str(candidate.parent), str(home_dir)
     return None, None
 
