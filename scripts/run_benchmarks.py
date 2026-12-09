@@ -6,7 +6,10 @@ from __future__ import annotations
 import atexit
 import os
 from pathlib import Path
-import pwd
+try:
+    import pwd
+except ImportError:
+    pwd = None
 import shutil
 import subprocess
 import sys
@@ -25,11 +28,11 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
     if os.environ.get("MOON_HOME"):
         candidates.append(Path(os.environ["MOON_HOME"]))
     candidates.append(Path.home() / ".moon")
-    try:
-        candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-    except KeyError:
-        pass
-    candidates.append(Path("/Users/xinorigin/.moon"))
+    if pwd is not None and hasattr(os, "getuid"):
+        try:
+            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except (KeyError, OSError):
+            pass
     for home_dir in candidates:
         exe = home_dir / "bin" / "moon"
         if exe.is_file() and os.access(exe, os.X_OK):

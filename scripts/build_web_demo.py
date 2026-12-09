@@ -36,14 +36,36 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
             candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
         except (KeyError, OSError):
             pass
-    fallback_home = Path("/Users/xinorigin/.moon")
-    if fallback_home.exists():
-        candidates.append(fallback_home)
     for home_dir in candidates:
-        exe = home_dir / "bin" / exe_name
-        if exe.is_file() and os.access(exe, os.X_OK):
-            return str(exe.parent), str(home_dir)
+        candidate = home_dir / "bin" / exe_name
+        if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
+            return str(candidate.parent), str(home_dir)
     return None, None
+
+
+def read_upstream_core_notice_comment() -> str:
+    notice_text = (REPO_ROOT / "NOTICE").read_text(encoding="utf-8")
+    m = re.search(
+        r"BEGIN UPSTREAM `moonbitlang/core` NOTICE.*?={10,}\n(.*?)\n={10,}\nEND UPSTREAM",
+        notice_text,
+        re.S,
+    )
+    core_notice = m.group(1).strip() if m else (
+        "This product includes software developed at\n"
+        "International Digital Economy Academy (https://www.idea.edu.cn/)."
+    )
+    safe_lines = [line.replace("*/", "* /") for line in core_notice.splitlines()]
+    comment_body = "\n".join(f" * {line}" if line else " *" for line in safe_lines)
+    return (
+        "/* Built from XinOrigin/moon_warc via MoonBit --target js --release (Apache-2.0).\n"
+        " * Includes compiled code from moonbitlang/core (https://github.com/moonbitlang/core),\n"
+        " * licensed under Apache License 2.0 with the following verbatim upstream NOTICE\n"
+        " * and third-party BSD/MIT/SunPro attributions (Go Authors Eisel-Lemire/bigint/rand,\n"
+        " * V8, fdlibm, musl, SunPro, FreeBSD, IDEA) retained under Apache-2.0 §4(d):\n"
+        " *\n"
+        + comment_body
+        + "\n */\n"
+    )
 
 
 def moon_env() -> dict[str, str]:
@@ -2064,7 +2086,8 @@ def main() -> int:
                 pairs.append(f"{item}: {item}")
         api_obj = "{ " + ", ".join(pairs) + " }"
         wrapped = (
-            "(function(globalScope){\n"
+            read_upstream_core_notice_comment()
+            + "(function(globalScope){\n"
             + body
             + "\nfunction normalizeBytes(input, fnName) {\n"
             "  if (input instanceof Uint8Array) { return input; }\n"

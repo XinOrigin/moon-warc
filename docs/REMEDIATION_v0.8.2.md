@@ -86,7 +86,7 @@
 
 ## 5. `v0.8.4–v0.8.5` 后续演进：5 算法全闭环验真与明确边界（Non-Goals）
 
-在 `v0.8.2–v0.8.3` 基础上，`v0.8.4` 与 `v0.8.5` 进一步将摘要验真与安全边界升级为全链路 **fail-closed** 生产级实现（四端全量测试由 `315` 提升至 **`354/354 passed`**，`v0.8.5` 3-OS CI 全绿 PR #19 Run `#47992960415`）：
+在 `v0.8.2–v0.8.3` 基础上，`v0.8.4` 与 `v0.8.5` 进一步将摘要验真与安全边界升级为全链路 **fail-closed** 生产级实现（四端全量测试由 `315` 提升至 **`354/354 passed`**，`v0.8.5` `main` 基线 3-OS CI 全绿 PR #19 Run `#47992960415`）：
 
 1. **5 算法纯 MoonBit 增量/多编码验真与 fail-closed 阻断（`digest/`, `pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/`）**：
    - 新增纯 MoonBit RFC 1321 **`MD5`**（`Md5Hasher` / `md5`）与 FIPS 180-4 **`SHA-384` / `SHA-512`**（`Sha384Hasher` / `Sha512Hasher`），覆盖 Base32（含 32 位 Hex MD5 与 `======` Base32 歧义消解）、标准/URL-safe Base64、Hex 及连字符算法名（`sha-1:` / `sha-256:` / `sha-384:` / `sha-512:`）。

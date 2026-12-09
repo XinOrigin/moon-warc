@@ -42,8 +42,6 @@ def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
             candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
         except KeyError:
             pass
-    if os.name != "nt":
-        candidates.append(Path("/Users/xinorigin/.moon"))
     for home_dir in candidates:
         exe = home_dir / "bin" / exe_name
         if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)):
