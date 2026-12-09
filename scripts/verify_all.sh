@@ -15,7 +15,7 @@ if ! command -v moon >/dev/null 2>&1; then
   if [ -n "${PYTHON_BIN}" ]; then
     REAL_HOME="$("${PYTHON_BIN}" -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || echo "${HOME}")"
   fi
-  for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin" "${REAL_HOME}/.moon/bin" "/Users/xinorigin/.moon/bin"; do
+  for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin" "${REAL_HOME}/.moon/bin"; do
     if [ -x "${cand}/moon" ]; then
       export PATH="${cand}:$PATH"
       break
@@ -64,12 +64,18 @@ if [ -f scripts/verify_oracle.py ]; then
   "${PYTHON_BIN}" scripts/verify_oracle.py
 fi
 
-echo "=== Apache-2.0 4(d) Upstream NOTICE Attribution Check ==="
+echo "=== Apache-2.0 4(d) & BSD Upstream Notice Attribution Check ==="
 for nf in NOTICE docs/NOTICE docs/moon_warc_web.js; do
-  if ! grep -q "International Digital Economy Academy" "$nf"; then
-    echo "ERROR: missing moonbitlang/core IDEA attribution in $nf"
-    exit 1
-  fi
+  for needle in \
+    "International Digital Economy Academy" \
+    "The Go Authors" \
+    "Redistribution and use in source and binary forms" \
+    "THIS SOFTWARE IS PROVIDED"; do
+    if ! grep -q "$needle" "$nf"; then
+      echo "ERROR: missing upstream notice ($needle) in $nf"
+      exit 1
+    fi
+  done
 done
 test -f docs/LICENSE
 

@@ -84,7 +84,13 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
           for nf in NOTICE docs/NOTICE docs/moon_warc_web.js; do
-            grep -q "International Digital Economy Academy" "$nf"
+            for needle in \
+              "International Digital Economy Academy" \
+              "The Go Authors" \
+              "Redistribution and use in source and binary forms" \
+              "THIS SOFTWARE IS PROVIDED"; do
+              grep -q "$needle" "$nf"
+            done
           done
           test -f docs/LICENSE
           trap 'rm -f pkg-list.txt' EXIT

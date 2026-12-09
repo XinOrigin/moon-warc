@@ -43,8 +43,8 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "$HOME\.moon\bin"
       - name: Toolchain version
         run: moon version --all
-      - name: Strict check (--deny-warn --target all)
-        run: moon check --deny-warn --target all
+      - name: Strict check (--warn-list '@a' --target all)
+        run: moon check --warn-list '@a' --target all
       - name: Format & interface check
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
@@ -52,8 +52,8 @@ jobs:
           moon info
           git diff --exit-code -- '*.mbti'
           test -z "$(git ls-files --others --exclude-standard -- '*.mbti')"
-      - name: Strict tests (--deny-warn --target all)
-        run: moon test --deny-warn --target all
+      - name: Strict tests (--warn-list '@a' --target all)
+        run: moon test --warn-list '@a' --target all
       - name: Benchmarks sanity check
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: moon bench --release --target native
@@ -66,8 +66,33 @@ jobs:
           moon run examples/crawler_to_rag --target js
       - name: Differential Oracle (Python)
         if: ${{ matrix.os == 'ubuntu-latest' }}
-        run: python3 scripts/verify_oracle.py
-      - name: Package archive stays clean
+        shell: bash
+        run: |
+          PYTHON_BIN=""
+          for cand in python3 python; do
+            if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+              PYTHON_BIN="$cand"
+              break
+            fi
+          done
+          if [ -z "$PYTHON_BIN" ]; then
+            echo "::error::Python 3 interpreter not found (tried python3, python)"
+            exit 1
+          fi
+          "$PYTHON_BIN" scripts/verify_oracle.py
+      - name: Apache-2.0 4(d) & Package archive stays clean
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          for nf in NOTICE docs/NOTICE docs/moon_warc_web.js; do
+            for needle in \
+              "International Digital Economy Academy" \
+              "The Go Authors" \
+              "Redistribution and use in source and binary forms" \
+              "THIS SOFTWARE IS PROVIDED"; do
+              grep -q "$needle" "$nf"
+            done
+          done
+          test -f docs/LICENSE
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
           trap 'rm -f pkg-list.txt' EXIT
