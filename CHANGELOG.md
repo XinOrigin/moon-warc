@@ -5,6 +5,15 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - 2026-12-10
+
+### Release Packaging, Notice Provenance, & Audit Hardening
+- **Apache-2.0 §4(d) & Registry Synchronization**: Synchronized `v0.8.6` across `moon.mod`, `moon_warc.mbt`, `docs/`, GitHub `main`/Release tags, and `mooncakes.io` so every published distribution includes `LICENSE` and verbatim 157-line `moonbitlang/core` `NOTICE` (`SHA-256 a20a618afc132a32e340f567fc2fb4296cfbefda7284422b6085afcd394e478d`, compiled with `moonc v0.10.22+124d61d05`).
+- **`mooncakes.io` Documentation Links & Claims Clarity**: Converted `.moonignore`-excluded relative links inside `README.mbt.md` (and `README.md`, kept byte-identical) to canonical GitHub `blob/main` URLs (eliminating 404s on `mooncakes.io`); clarified `xiaojing012/moon-warc@0.1.0` capabilities vs limitations, HTTP 206 synthetic `56,112 B` HTML response-body scope (`88.3%–88.6%` vs ~`2.1%` on a binary-heavy target), `32 KiB` Inflate sliding-window memory vs full-archive RAM, synthetic >4 GiB ZIP64 offset planning, raw (`6.845×`) vs `gzip -9` transfer ratio (`2.12×` macOS `zlib` / `2.101×` GNU `gzip 1.13`), November `v0.5.2` baseline vs December `v0.6.0–v0.8.6` incremental architecture, and exact `v0.8.6` artifact SHA-256 hashes.
+- **Script, Builder & CI Gate Hardening (`scripts/`, `.github/workflows/ci.yml`, `docs/ci.yml.example`)**:
+  - `scripts/build_web_demo.py`: Preflight-checks `node` & `moon`, fails closed if the verbatim upstream `NOTICE` block is missing, builds and validates inside `_build/_web_demo_stage` before atomically replacing `docs/` bundles.
+  - `scripts/verify_all.sh`, `.github/workflows/ci.yml`, `docs/ci.yml.example`: Replaced hardcoded `pkg-list.txt` with `mktemp`, eliminated silent skips on missing CLI/example/oracle/fixture files, enforced verbatim `NOTICE` / `LICENSE` parity and Node `WebAssembly.Module.imports(mod).length === 0` checks across both `docs/*.wasm` binaries, and checked untracked `.mbti` files in CI.
+
 ## [0.8.5] - 2026-12-07
 
 ### Security, Spec & Arena Hardening (Multi-Agent Audit & Verification Sync)

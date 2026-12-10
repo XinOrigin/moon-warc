@@ -43,51 +43,63 @@ moon check --warn-list '@a' --target all
 echo "=== Strict Tests (--warn-list '@a' --target all: wasm, wasm-gc, js, native) ==="
 moon test --warn-list '@a' --target all
 
-if [ -f cmd/main/main.mbt ]; then
-  echo "=== CLI Demo (native & js) ==="
-  moon run cmd/main --target native
-  moon run cmd/main --target js
-fi
-
-if [ -f examples/crawler_to_rag/main.mbt ]; then
-  echo "=== Example: crawler_to_rag (native & js) ==="
-  moon run examples/crawler_to_rag --target native
-  moon run examples/crawler_to_rag --target js
-fi
-
-if [ -f scripts/verify_oracle.py ]; then
-  echo "=== Differential Oracle (Python) ==="
-  if [ -z "${PYTHON_BIN}" ]; then
-    echo "ERROR: Python 3 interpreter not found (tried PYTHON, python3, python)" >&2
+for req in cmd/main/main.mbt examples/crawler_to_rag/main.mbt scripts/verify_oracle.py docs/sample-timemachine.wacz; do
+  if [ ! -f "$req" ]; then
+    echo "ERROR: required verification file missing: $req" >&2
     exit 1
   fi
-  "${PYTHON_BIN}" scripts/verify_oracle.py
-fi
-
-echo "=== Apache-2.0 4(d) & BSD Upstream Notice Attribution Check ==="
-for nf in NOTICE docs/NOTICE docs/moon_warc_web.js; do
-  for needle in \
-    "International Digital Economy Academy" \
-    "The Go Authors" \
-    "Redistribution and use in source and binary forms" \
-    "THIS SOFTWARE IS PROVIDED"; do
-    if ! grep -q "$needle" "$nf"; then
-      echo "ERROR: missing upstream notice ($needle) in $nf"
-      exit 1
-    fi
-  done
 done
-test -f docs/LICENSE
+
+echo "=== CLI Demo (native & js) ==="
+moon run cmd/main --target native
+moon run cmd/main --target js
+
+echo "=== Example: crawler_to_rag (native & js) ==="
+moon run examples/crawler_to_rag --target native
+moon run examples/crawler_to_rag --target js
+
+echo "=== Differential Oracle (Python) ==="
+if [ -z "${PYTHON_BIN}" ]; then
+  echo "ERROR: Python 3 interpreter not found (tried PYTHON, python3, python)" >&2
+  exit 1
+fi
+"${PYTHON_BIN}" scripts/verify_oracle.py
+
+echo "=== Apache-2.0 4(d) Verbatim Notice & 0-Import Wasm Check ==="
+"${PYTHON_BIN}" -c '
+import pathlib, re
+root_notice = pathlib.Path("NOTICE").read_text(encoding="utf-8")
+m = re.search(r"BEGIN UPSTREAM `moonbitlang/core` NOTICE.*?={10,}\n(.*?)\n={10,}\nEND UPSTREAM", root_notice, re.S)
+assert m, "Missing upstream core NOTICE block in NOTICE"
+core_block = m.group(1).strip()
+for req in ("International Digital Economy Academy", "The Go Authors", "Redistribution and use in source and binary forms", "THIS SOFTWARE IS PROVIDED"):
+    assert req in core_block, f"Missing {req}"
+assert pathlib.Path("docs/NOTICE").read_text(encoding="utf-8") == root_notice, "docs/NOTICE differs from root NOTICE"
+assert pathlib.Path("docs/LICENSE").read_bytes() == pathlib.Path("LICENSE").read_bytes(), "docs/LICENSE differs from root LICENSE"
+js_head = "\n".join(pathlib.Path("docs/moon_warc_web.js").read_text(encoding="utf-8").splitlines()[:220])
+for line in core_block.splitlines():
+    expected = (" * " + line.replace("*/", "* /")) if line else " *"
+    assert expected in js_head, f"JS bundle header missing verbatim notice line: {expected!r}"
+'
+node -e '
+const fs = require("fs");
+for (const p of ["docs/moon_warc_arena_gc.wasm", "docs/moon_warc_arena_wasm.wasm"]) {
+  const m = new WebAssembly.Module(fs.readFileSync(p));
+  const imps = WebAssembly.Module.imports(m);
+  if (imps.length !== 0) { throw new Error(p + " has non-zero imports: " + JSON.stringify(imps)); }
+}
+'
 
 echo "=== Package Archive Hygiene (moon package --list) ==="
-trap 'rm -f pkg-list.txt' EXIT
-moon package --list 2>&1 | tr '\\' '/' | tr -d '\r' | sed 's|^\./||' >pkg-list.txt
-cat pkg-list.txt
-if grep -E '^(scripts/|web_demo/|_build/|target/|\.github/|docs/|PROJECT_PROPOSAL\.md|AI_USAGE\.md|SUBMISSION_CHECKLIST\.md|pkg-list\.txt$)|(\.DS_Store|\.tmp)$' pkg-list.txt; then
+PKG_LIST="$(mktemp)"
+trap 'rm -f "$PKG_LIST"' EXIT
+moon package --list 2>&1 | tr '\\' '/' | tr -d '\r' | sed 's|^\./||' >"$PKG_LIST"
+cat "$PKG_LIST"
+if grep -E '^(scripts/|web_demo/|_build/|target/|\.github/|docs/|PROJECT_PROPOSAL\.md|AI_USAGE\.md|SUBMISSION_CHECKLIST\.md|pkg-list\.txt$)|(\.DS_Store|\.tmp)$' "$PKG_LIST"; then
   echo "ERROR: non-package files leaked into moon package"
   exit 1
 fi
-rm -f pkg-list.txt
+rm -f "$PKG_LIST"
 trap - EXIT
 
 echo "=== ALL VERIFICATION GATES PASSED ==="

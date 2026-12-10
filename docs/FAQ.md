@@ -1,11 +1,11 @@
-# 设计问答与技术说明 / Design FAQ (`v0.8.5`)
+# 设计问答与技术说明 / Design FAQ (`v0.8.6`)
 
-本文档记录 `XinOrigin/moon-warc` 在架构选型、MoonBit 语义细节、恒定 32 KiB 滑窗 `InflateStream` 与 `.warc.gz` 多成员 Dynamic Huffman 设计、零拷贝 PKWARE ZIP / 二进制 WACZ 1.1.1、Sans-IO HTTP `206 Range` 远程时光机、FineWeb 级 AI 语料清洗与 SimHash/MinHash 去重、浏览器三后端实时性能竞技场（`WasmGC` vs `Wasm 1.0` vs `JS`）、验证方法与 AI 使用披露上的 13 个常见问题。
+本文档记录 `XinOrigin/moon-warc` 在架构选型、MoonBit 语义细节、32 KiB 滑窗 `InflateStream` 与 `.warc.gz` 多成员 Dynamic Huffman 设计、零拷贝 PKWARE ZIP / 二进制 WACZ 1.1.1、Sans-IO HTTP `206 Range` 远程时光机、FineWeb 级 AI 语料清洗与 SimHash/MinHash 去重、浏览器三后端实时性能竞技场（`WasmGC` vs `Wasm 1.0` vs `JS`）、验证方法与 AI 使用披露上的 13 个常见问题。
 
 ---
 
 ### Q1：为什么选择实现纯 MoonBit 的 ISO 28500 WARC 与 `.warc.gz` 解析与管线库？生态查重情况如何？
-- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc`（`0.1.0`），其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确聚焦基础 `WARC/1.1` 帧解析，暂未实现 `.warc.gz`（Gzip/DEFLATE）、摘要计算（`SHA` deferred）、RFC 9112 Chunked 解码与导出管线。本项目截至 `v0.8.5` 已完整覆盖 `WARC/1.0+1.1`、纯 MoonBit 增量 MD5/SHA-1/SHA-256/SHA-384/SHA-512 与 Base32/Base64/Hex fail-closed 验真、恒定 32 KiB 可挂起 `InflateStream` / RFC 1951 §3.2.2 完整动态哈夫曼校验 / 多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、零依赖 `zip/` 零拷贝 `BytesView` PKWARE `STORE`/ZIP64 容器与二进制 WebRecorder WACZ 1.1.1（`package_wacz` / `verify_wacz`）、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（`zip/range_plan.mbt` + `WaczRemoteSession` / `simulate_remote_wacz_replay`，支持密码学 CDXJ/WARC 绑定与 `RemoteSessionLimits`）、FineWeb 级 AI 语料清洗与 SimHash/MinHash LSH 去重引擎（`corpus/`）、RFC 9112 Chunked & `Content-Length` HTTP 实体提取、RFC 3986/5952 URI/IPv6 等价归一化、SURT/CDXJ/单遍 CDX-11 词法序索引、34 诊断码合规验证、`revisit` 溯源、§9 分片重组与单次 HTTP 解析 RFC 8259 JSONL 导出。
+- **生态定位与差异化**：MoonBit 生态中已有 `xiaojing012/moon-warc@0.1.0`，已提供基础 `WARC/1.1` 流式读写、索引、校验与分片，其 [`docs/limitations.md`](https://github.com/xiaojing012/moon-warc/blob/main/docs/limitations.md) 明确不做内嵌 HTTP 解析（将载荷视为不透明字节）、不计算哈希摘要（`SHA` deferred）且未实现 `.warc.gz`（Gzip/DEFLATE）、CDXJ 与 WACZ。本项目截至 `v0.8.6` 已完整覆盖 `WARC/1.0+1.1`、纯 MoonBit 增量 MD5/SHA-1/SHA-256/SHA-384/SHA-512 与 Base32/Base64/Hex fail-closed 验真、32 KiB 滑窗可挂起 `InflateStream` / RFC 1951 §3.2.2 完整动态哈夫曼校验 / 多成员 Dynamic Huffman (`BTYPE=2`) `.warc.gz`、零依赖 `zip/` 零拷贝 `BytesView` PKWARE `STORE`/ZIP64 容器与二进制 WebRecorder WACZ 1.1.1（`package_wacz` / `verify_wacz`）、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机（`zip/range_plan.mbt` + `WaczRemoteSession` / `simulate_remote_wacz_replay`，支持数据完整性 CDXJ/WARC 绑定与 `RemoteSessionLimits`）、FineWeb 级 AI 语料清洗与 SimHash/MinHash LSH 去重引擎（`corpus/`）、RFC 9112 Chunked & `Content-Length` HTTP 实体提取、RFC 3986/5952 URI/IPv6 等价归一化、SURT/CDXJ/单遍 CDX-11 词法序索引、34 诊断码合规验证、`revisit` 溯源、§9 分片重组与单次 HTTP 解析 RFC 8259 JSONL 导出。
 - **真实需求**：WARC 与多成员 `.warc.gz` 是 Internet Archive、Common Crawl 及大模型预训练网页语料库的标准载体。主流工具链依赖 Python/Java/C++，而 `moon-warc` 零第三方依赖，一次编写可编译到 `wasm`、`wasm-gc`、`js` 与 `native` 运行（含纯前端 [`docs/index.html`](https://xinorigin.github.io/moon-warc/) 离线分析台、实时 HTTPS `206 Range` 时光机与 Tab 8 浏览器三后端性能竞技场 `WasmGC` vs `Wasm 1.0` vs `JS`）。
 
 ### Q2：核心解析器 `WarcReader` 为什么采用 Sans-IO 设计，如何防范超大文件与畸形流？
@@ -22,7 +22,7 @@
 
 ### Q5：`md5`/`sha1`/`sha256`/`sha384`/`sha512` 以及 SimHash/MinHash 在 `wasm` / `wasm-gc` / `js` / `native` 上如何保证比特级一致？
 - **确定性算术**：纯 MoonBit 实现的 RFC 1321 / FIPS 180-4 / RFC 3174 哈希器与 AI 语料指纹器在 [`digest/`](../digest/) 与 [`corpus/dedup.mbt`](../corpus/dedup.mbt) 中显式使用 32/64 位无符号整型（`UInt32` / `UInt64`）和定长掩码位运算，完全规避 JS 53-bit float 精度截断及有符号右移语义差异。
-- **实测覆盖**：同一套包含 5 种密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **354 个测试用例**（覆盖全部 **14 个包**）在四大编译目标全量通过（`v0.8.5` `main` 基线四端 354/354 与 Ubuntu / macOS / Windows 3-OS CI 全绿，PR #19 Run `#47992960415`；`v0.8.4` 3-OS CI 与 `v0.5.0` CNB `Linux x86_64` 历史吞吐基线全绿，**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上实时核验 100% 比特级一致校验和。
+- **实测覆盖**：同一套包含 5 种密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **354 个测试用例**（覆盖全部 **14 个包**）在四大编译目标全量通过（`v0.8.5` + §4(d) `main` 基线四端 354/354 与 Ubuntu / macOS / Windows 3-OS CI 全绿，[Run `#48346088997`](https://github.com/XinOrigin/moon-warc/actions/runs/48346088997)；`v0.8.4` 3-OS CI 与 `v0.5.0` CNB `Linux x86_64` 历史吞吐基线全绿，**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上核验参与后端输出校验和一致。
 
 ### Q6：ISO 28500 §9 分片记录（`WARC-Segment-Number`）是如何解决 `auto_digest` 冲突的？
 - 当一条超长 HTTP `response` 被 `segment_record` 切分为第 1 段（origin）和第 `2..N` 段（`continuation`）时，第 1 段的 `payload` 仅包含前 `max_segment_bytes` 字节，但协议要求其保留整个完整逻辑实体的 `WARC-Payload-Digest`。
