@@ -22,7 +22,7 @@
 
 ### Q5：`md5`/`sha1`/`sha256`/`sha384`/`sha512` 以及 SimHash/MinHash 在 `wasm` / `wasm-gc` / `js` / `native` 上如何保证比特级一致？
 - **确定性算术**：纯 MoonBit 实现的 RFC 1321 / FIPS 180-4 / RFC 3174 哈希器与 AI 语料指纹器在 [`digest/`](../digest/) 与 [`corpus/dedup.mbt`](../corpus/dedup.mbt) 中显式使用 32/64 位无符号整型（`UInt32` / `UInt64`）和定长掩码位运算，完全规避 JS 53-bit float 精度截断及有符号右移语义差异。
-- **实测覆盖**：同一套包含 5 种密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **354 个测试用例**（覆盖全部 **14 个包**）在四大编译目标全量通过（`v0.8.5` + §4(d) `main` 基线四端 354/354 与 Ubuntu / macOS / Windows 3-OS CI 全绿，[Run `#48346088997`](https://github.com/XinOrigin/moon-warc/actions/runs/48346088997)；`v0.8.4` 3-OS CI 与 `v0.5.0` CNB `Linux x86_64` 历史吞吐基线全绿，**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上核验参与后端输出校验和一致。
+- **实测覆盖**：同一套包含 5 种密码学摘要、Dynamic Huffman、流式 `InflateStream`、PKWARE ZIP/WACZ、Remote HTTP `206`、AI 语料清洗与 SimHash/MinHash LSH、Fuzz 与安全负例的 **354 个测试用例**（覆盖全部 **14 个包**）在四大编译目标全量通过（`v0.8.6` 代码/制品 `main` 基线四端 354/354 在 Ubuntu / macOS / Windows 3-OS CI 全绿，[Run `#48496020547`](https://github.com/XinOrigin/moon-warc/actions/runs/48496020547)；CLI/Python 差分预言机/Apache-2.0 §4(d) 门禁运行于 `ubuntu-latest` CI 与本地 `verify_all.sh`；`v0.5.0` CNB `Linux x86_64` 历史吞吐基线全绿，**10/10 `moon bench`**），CLI 与 `examples/crawler_to_rag` 在 `--target native` 与 `--target js` 下的 stdout 字节级一致，且浏览器端 Tab 8 三后端竞技场在 `WasmGC`、`Wasm 1.0` 与 `JS` 上核验参与后端输出校验和一致。
 
 ### Q6：ISO 28500 §9 分片记录（`WARC-Segment-Number`）是如何解决 `auto_digest` 冲突的？
 - 当一条超长 HTTP `response` 被 `segment_record` 切分为第 1 段（origin）和第 `2..N` 段（`continuation`）时，第 1 段的 `payload` 仅包含前 `max_segment_bytes` 字节，但协议要求其保留整个完整逻辑实体的 `WARC-Payload-Digest`。
@@ -34,8 +34,8 @@
 
 ### Q8：你们声称“零依赖”，是如何证明没有意外打包临时脚本或文档到发布包里的？
 - [`moon.mod`](../moon.mod) 中无任何外部 `[deps]`，全仓库仅引用 `moonbitlang/core` 标准库。
-- 通过 [`.moonignore`](../.moonignore) 严格排除 `scripts/`、`.github/`、`docs/`、`PROJECT_PROPOSAL.md`、`AI_USAGE.md` 与 `pkg-list.txt`。
-- 本地验收门禁 [`scripts/verify_all.sh`](../scripts/verify_all.sh) 每次运行都会执行 `moon package --list` 并使用正则断言**未泄漏任何非包源码文件**。
+- 通过 [`.moonignore`](../.moonignore) 严格排除 `scripts/`、`.github/`、`docs/`、`PROJECT_PROPOSAL.md`、`AI_USAGE.md` 等非包文件。
+- 本地验收门禁 [`scripts/verify_all.sh`](../scripts/verify_all.sh) 每次运行都会使用 `mktemp` 创建临时列表执行 `moon package --list`，并断言**未泄漏任何非包源码文件**。
 
 ### Q9：如何回应大赛规则中的“AI 辅助编程必须可解释、可审查、可验证”？
 - **透明披露**：仓库根目录 [`AI_USAGE.md`](../AI_USAGE.md) 明确披露了 `v0.1.0`–`v0.2.0` 初始原型的高密度 AI 辅助过程，以及后续 `v0.2.1`–`v0.8.5` 的多轮安全与协议交叉审计（含 `v0.8.1–v0.8.3` 十一月验收整改与 `warcio`/`wacz`/`cdxj-indexer` 互操作、`v0.8.4` 29-PoC 5 算法 fail-closed/RFC 3986 加固及 `v0.8.5` 10-Agent P0 安全/规范/Arena 清零）、AI 语料与 HTTP `206` 远程 `.wacz` 演进、浏览器三后端竞技场、CNB `16C32G` Linux + 本地 macOS 双平台验证、`moonc v1.0.0-rc1` 弃用检查清理与真实拦错记录。
