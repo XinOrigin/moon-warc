@@ -80,6 +80,10 @@ js_head = "\n".join(pathlib.Path("docs/moon_warc_web.js").read_text(encoding="ut
 for line in core_block.splitlines():
     expected = (" * " + line.replace("*/", "* /")) if line else " *"
     assert expected in js_head, f"JS bundle header missing verbatim notice line: {expected!r}"
+mod_ver = re.search(r"version\s*=\s*\"([^\"]+)\"", pathlib.Path("moon.mod").read_text(encoding="utf-8")).group(1)
+idx_html = pathlib.Path("docs/index.html").read_text(encoding="utf-8")
+assert f"moon-warc v{mod_ver}" in idx_html, f"docs/index.html missing moon-warc v{mod_ver}"
+assert f"v{mod_ver}</span></h1>" in idx_html, f"docs/index.html <h1> missing v{mod_ver}"
 '
 node -e '
 const fs = require("fs");
