@@ -4,12 +4,12 @@
 - 项目名称：`moon-warc`（包名 `XinOrigin/moon_warc`）
 - 参赛者：`XinOrigin`
 - 联系方式：GitHub @XinOrigin（技术交流走仓库 Issues，个人联系信息见报名表）
-- GitHub 仓库链接：https://github.com/XinOrigin/moon-warc （`mooncakes.io`：https://mooncakes.io/docs/XinOrigin/moon_warc · 在线浏览器演示：https://xinorigin.github.io/moon-warc/ ，当前版本 `v0.8.5`）
+- GitHub 仓库链接：https://github.com/XinOrigin/moon-warc （`mooncakes.io`：https://mooncakes.io/docs/XinOrigin/moon_warc · 在线浏览器演示：https://xinorigin.github.io/moon-warc/ ，当前版本 `v0.8.6`）
 - 项目方向与通用性说明：协议解析 / 网页归档与大模型语料数据基础设施。ISO 28500 WARC 与多成员 `.warc.gz`、WACZ 1.1.1、RFC 3986 / RFC 5952 / CDXJ / SURT 以及 FineWeb 级网页语料清洗与去重是网页归档、爬虫快照与大模型网页语料管线的通用标准基础设施。内核采用零第三方依赖的 Sans-IO 设计，同一套源码编译覆盖 `wasm`、`wasm-gc`、`js` 和 `native` 四个目标（详见 [BENCHMARKS.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md)）。
 - 原创与移植说明：原创项目，非移植项目，不涉及其他开源项目代码移植（无原移植项目名称与来源链接）；参照 ISO 28500、RFC 1951/1952、RFC 9110/9112、RFC 1321/FIPS 180-4、RFC 4648、RFC 3986/5952、PKWARE APPNOTE ZIP、SURT/CDXJ、WACZ 1.1.1、Charikar SimHash/MinHash LSH 与 RFC 8259 从零实现，采用 `Apache-2.0` 协议；随仓分发的浏览器 JS/Wasm 产物基于 MoonBit 官方标准库 `moonbitlang/core` 编译，已在 [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE)、[docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE) 与 `docs/moon_warc_web.js` 完整保留 IDEA 归属及 Go Authors Eisel-Lemire/bigint/rand、V8、fdlibm、musl、SunPro、FreeBSD 版权、BSD 条件与免责声明。
 
 ## 项目简介
-`moon-warc` 是纯 MoonBit 实现的 ISO 28500（WARC 1.0/1.1）、多成员 Dynamic-Huffman `.warc.gz`、WebRecorder WACZ 1.1.1（含零拷贝验真与 Sans-IO HTTP `206 Range` 远程时光机）及 FineWeb 级 AI 语料清洗与去重库。对照 `mooncakes.io` 既有 `xiaojing012/moon-warc@0.1.0`（在其 `docs/limitations.md` 中明确聚焦基础 WARC/1.1 帧、未实现 `.warc.gz` 与 SHA 摘要计算），本项目补齐端到端生产能力：
+`moon-warc` 是纯 MoonBit 实现的 ISO 28500（WARC 1.0/1.1）、多成员 Dynamic-Huffman `.warc.gz`、WebRecorder WACZ 1.1.1（含零拷贝验真与 Sans-IO HTTP `206 Range` 远程时光机）及 FineWeb 级 AI 语料清洗与去重库。对照 `mooncakes.io` 既有 `xiaojing012/moon-warc@0.1.0`（已提供 WARC/1.1 流式读写、索引与分片，但在其 `docs/limitations.md` 中明确不做内嵌 HTTP 解析、不做哈希计算且未实现 `.warc.gz`/CDXJ/WACZ），本项目补齐端到端生产能力：
 - **流式编解码与 RFC 1951/1952**：支持 `WARC/1.0+1.1` 与多成员 `.warc.gz` 增量流式解码（恒定 32 KiB 滑窗、2 GiB 溢出安全防护与缓冲区复用）及零分配 Dynamic Huffman 压缩。
 - **密码学验真与协议索引**：纯 MoonBit `MD5` / `SHA-1` / `SHA-256` / `SHA-384` / `SHA-512` fail-closed 摘要验真、HTTP/1.x 分块/长度拆解、RFC 3986/5952 URI 与 IPv6 归一化、SURT/CDXJ/CDX-11 索引、34 码合规诊断、§9 分片重组与环路安全 `revisit` 溯源。
 - **WACZ 1.1.1、远程 206 与 AI 语料管线**：零拷贝 `zip/` PKWARE `STORE`/ZIP64 与 WACZ 1.1.1 打包验真、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机、FineWeb 级 `corpus/` 清洗与 SimHash/MinHash LSH 多语种去重（示例见 `examples/crawler_to_rag/`），以及浏览器三后端竞技场（`WasmGC` vs `Wasm 1.0` vs `JS`）。
@@ -20,10 +20,10 @@
 3. **归档入库审计与超大记录分片**：核验强制头、UTC 公历日期、去分块后真实 `WARC-Payload-Digest` 与 `revisit` 溯源，并对超长记录执行 §9 切分与回拼验真。
 
 ## 拟实现的核心功能与迭代完成情况
-截至 `v0.8.5`（14 个包，已完成四轮对抗审计、29 份 PoC 加固、`warcio`/`wacz`/`cdxj-indexer` 双向互操作与三后端竞技场），已通过四端 **354 项测试**（`--warn-list '@a'`，`v0.8.5` `main` 基线 3-OS CI 全绿 [PR #19 Run #47992960415](https://github.com/XinOrigin/moon-warc/actions/runs/47992960415)）与 **10 项原生微基准**：
+截至 `v0.8.6`（14 个包，已完成四轮对抗审计、29 份 PoC 加固、`warcio`/`wacz`/`cdxj-indexer` 指定样本互操作与三后端竞技场），已通过四端 **354 项测试**（`--warn-list '@a'`，`v0.8.5` + §4(d) `main` 基线 3-OS CI 全绿 [Run `#48346088997`](https://github.com/XinOrigin/moon-warc/actions/runs/48346088997)）与 **10 项原生微基准**：
 - 解析与序列化 ISO 28500 `WARC/1.0` / `WARC/1.1`、8 类标准类型、折叠头、CRLF 注入防护、严格闰年日期与 `Int64` >2 GiB 流偏移。
 - 双 Sans-IO 增量读取器与回调扫描；纯 MoonBit RFC 1951 DEFLATE（Stored / Fixed / Dynamic Huffman）与 RFC 1952 `.warc.gz`（超限保护、CRC-32 溢出防护与采集写入）。
 - 纯 MoonBit **MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512** fail-closed 摘要验真 + RFC 9112 Chunked/`Content-Length` 解码、SURT/CDXJ/单遍 CDX-11、零拷贝 WACZ 1.1.1 打包/验真、Sans-IO HTTP `206 Range` 远程时光机、FineWeb 级 AI 语料清洗与 SimHash/MinHash LSH 去重、§9 分片重组、RFC 8259 JSONL 导出、3-OS CI、Python 差分预言机与 [AI_USAGE.md](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md)。
 
-后续节奏：
-- 已重报 **12 月黑客松 · 新项目赛道**（11 月立项未过验收，按组委会指引于 12 月 4 日–10 日以实质性重构升级与新增代码库重报：集中交付 `zip/` 零拷贝 WACZ 1.1.1、Sans-IO HTTP 206 远程时光机、`corpus/` FineWeb 清洗与 SimHash/MinHash LSH 去重、5 算法 fail-closed 验真与三后端 Arena，四端单测增至 **354/354**），并在 [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE)、[docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE) 与 `docs/moon_warc_web.js` 完整保留 IDEA 及 Go/V8/fdlibm/musl/SunPro/FreeBSD 再分发声明。
+后续节奏与增量边界：
+- 11 月 28 日 `v0.5.2` 基线（11 月验收未通过）已包含基础流式 Gzip/Digest/Index/WACZ 清单；按组委会群内指引（11 月验收未过可继续申报十二月新项目赛道），**12 月期间仅以实质性新增代码架构 `v0.6.0–v0.8.6` 作为本期有效增量**：新增 `zip/` 零拷贝二进制 PKWARE `STORE`/ZIP64 与 WACZ 1.1.1、Sans-IO HTTP `206` 远程时光机、无栈 32 KiB 滑窗 `InflateStream`、`corpus/` FineWeb 清洗与 SimHash/MinHash LSH 去重、5 算法 fail-closed 验真与三后端 Arena（四端单测由 `v0.5.2` 的 211 增至 **354/354**）。并在 [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE)、[docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE) 与 `docs/moon_warc_web.js` 完整保留 IDEA 及 Go/V8/fdlibm/musl/SunPro/FreeBSD 再分发声明。

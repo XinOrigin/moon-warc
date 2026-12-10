@@ -50,10 +50,19 @@ def read_upstream_core_notice_comment() -> str:
         notice_text,
         re.S,
     )
-    core_notice = m.group(1).strip() if m else (
-        "This product includes software developed at\n"
-        "International Digital Economy Academy (https://www.idea.edu.cn/)."
-    )
+    if not m:
+        raise ValueError(
+            f"Missing verbatim upstream moonbitlang/core NOTICE block in {REPO_ROOT / 'NOTICE'}"
+        )
+    core_notice = m.group(1).strip()
+    for required in (
+        "International Digital Economy Academy",
+        "The Go Authors",
+        "Redistribution and use in source and binary forms",
+        "THIS SOFTWARE IS PROVIDED",
+    ):
+        if required not in core_notice:
+            raise ValueError(f"Upstream NOTICE block missing required clause: {required!r}")
     safe_lines = [line.replace("*/", "* /") for line in core_notice.splitlines()]
     comment_body = "\n".join(f" * {line}" if line else " *" for line in safe_lines)
     return (
@@ -81,6 +90,14 @@ def moon_env() -> dict[str, str]:
     if moon_home and "MOON_HOME" not in env:
         env["MOON_HOME"] = moon_home
     return env
+
+
+def resolve_node_bin() -> str:
+    exe_name = "node.exe" if os.name == "nt" else "node"
+    node_bin = shutil.which(exe_name) or shutil.which("node")
+    if not node_bin:
+        raise FileNotFoundError("Could not locate 'node' executable on PATH.")
+    return node_bin
 
 
 MOON_PKG = """import {
@@ -2024,26 +2041,29 @@ pub fn arena_bench_custom_bytes(raw : Bytes, iters : Int32) -> Int32 {
 
 
 def main() -> int:
+    env = moon_env()
+    node_cmd = resolve_node_bin()
     tmp_dir = REPO_ROOT / TMP_PKG
     arena_dir = REPO_ROOT / TMP_ARENA_PKG
-    if tmp_dir.exists():
-        shutil.rmtree(tmp_dir)
-    if arena_dir.exists():
-        shutil.rmtree(arena_dir)
+    stage_dir = REPO_ROOT / "_build" / "_web_demo_stage"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    shutil.rmtree(arena_dir, ignore_errors=True)
+    shutil.rmtree(stage_dir, ignore_errors=True)
 
     def cleanup() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         shutil.rmtree(arena_dir, ignore_errors=True)
+        shutil.rmtree(stage_dir, ignore_errors=True)
 
     atexit.register(cleanup)
     tmp_dir.mkdir(parents=True, exist_ok=True)
+    stage_dir.mkdir(parents=True, exist_ok=True)
     (tmp_dir / "moon.pkg").write_text(MOON_PKG, encoding="utf-8")
     (tmp_dir / "web_api.mbt").write_text(
         WEB_MBT + "\n" + ARENA_CORE_MBT + "\n" + WEB_ARENA_EXPORTS_MBT,
         encoding="utf-8",
     )
 
-    env = moon_env()
     moon_bin, _ = resolve_moon_bin()
     exe_name = "moon.exe" if os.name == "nt" else "moon"
     moon_cmd = (
@@ -2057,6 +2077,7 @@ def main() -> int:
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     if proc.returncode != 0:
@@ -2275,20 +2296,24 @@ def main() -> int:
     gc_wasm_path = REPO_ROOT / "docs" / "moon_warc_arena_gc.wasm"
     wasm_path = REPO_ROOT / "docs" / "moon_warc_arena_wasm.wasm"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(wrapped, encoding="utf-8")
+    js_stage = stage_dir / "moon_warc_web.js"
+    gc_stage = stage_dir / "moon_warc_arena_gc.wasm"
+    w1_stage = stage_dir / "moon_warc_arena_wasm.wasm"
+    js_stage.write_text(wrapped, encoding="utf-8")
 
-    # Build pure-MoonBit zero-import WasmGC and Wasm 1.0 Arena binaries
+    # Build pure-MoonBit zero-import WasmGC and Wasm 1.0 Arena binaries into staging
     arena_dir.mkdir(parents=True, exist_ok=True)
     (arena_dir / "moon.pkg").write_text(ARENA_MOON_PKG, encoding="utf-8")
     (arena_dir / "arena.mbt").write_text(ARENA_MBT, encoding="utf-8")
 
-    for target, dest_path in [("wasm-gc", gc_wasm_path), ("wasm", wasm_path)]:
+    for target, dest_path in [("wasm-gc", gc_stage), ("wasm", w1_stage)]:
         wasm_proc = subprocess.run(
             [moon_cmd, "build", TMP_ARENA_PKG, "--target", target, "--release"],
             cwd=str(REPO_ROOT),
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=False,
         )
         if wasm_proc.returncode != 0:
@@ -2310,10 +2335,10 @@ def main() -> int:
 
     # Smoke test under Node.js (v0.6.1..v0.7.1 assertions + v0.8.0 3-Backend WasmGC/Wasm/JS Arena parity)
     node_script = (
-        f"const outPath = {json.dumps(str(out_path))};\n"
+        f"const outPath = {json.dumps(str(js_stage))};\n"
         f"const sampleTmPath = {json.dumps(str(sample_tm_path))};\n"
-        f"const gcWasmPath = {json.dumps(str(gc_wasm_path))};\n"
-        f"const wasmPath = {json.dumps(str(wasm_path))};\n"
+        f"const gcWasmPath = {json.dumps(str(gc_stage))};\n"
+        f"const wasmPath = {json.dumps(str(w1_stage))};\n"
         + r"""
 const fs = require('fs');
 const api = require(outPath);
@@ -2904,11 +2929,20 @@ function pushWasmInput(exports, u8) {
 });
 """
     )
-    node_proc = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, check=False)
+    node_proc = subprocess.run(
+        [node_cmd, "-e", node_script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
     print(node_proc.stdout.strip())
     if node_proc.returncode != 0:
         print(node_proc.stderr, file=sys.stderr)
         return node_proc.returncode
+    os.replace(js_stage, out_path)
+    os.replace(gc_stage, gc_wasm_path)
+    os.replace(w1_stage, wasm_path)
     print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)")
     print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
     print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")

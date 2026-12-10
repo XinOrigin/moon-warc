@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.8.5`)
+# moon-warc Architecture Guide (`v0.8.6`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **constant-memory 32 KiB resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-grade AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.5`, **354 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`).
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-grade AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.6`, **354 tests** across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`).
 
 ---
 
