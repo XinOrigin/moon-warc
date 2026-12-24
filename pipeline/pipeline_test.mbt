@@ -2022,3 +2022,33 @@ test "export_jsonl fails closed on unsupported Content-Encoding and boundedly pr
   assert_false(exact_lines[1].contains("\"text\":"))
   assert_false(exact_lines[2].contains("\"text\":"))
 }
+
+///|
+test "export_cdx11 escapes all C0 control characters and DEL in URL and filename" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:cdx11-ctrl>",
+    date="2026-12-24T00:00:00Z",
+    target_uri="https://example.org/a\u0001b\u007fc\td",
+    b"HTTP/1.1 302 Found\r\nLocation: https://example.org/loc\tx y\r\nContent-Length: 0\r\n\r\n",
+  )
+  let cdx = @pipeline.export_cdx11(
+    [resp],
+    filename="f\u0001\u007f.warc",
+    include_header=false,
+  )
+  assert_false(cdx.contains("\u0001"))
+  assert_false(cdx.contains("\u007f"))
+  assert_false(cdx.contains("\t"))
+  assert_true(cdx.contains("%01"))
+  assert_true(cdx.contains("%7F"))
+  assert_true(cdx.contains("%09"))
+  assert_true(cdx.contains("f%01%7F.warc"))
+  let cols : Array[String] = []
+  for c in cdx.split(" ") {
+    cols.push(c.to_owned())
+  }
+  assert_eq(cols.length(), 11)
+  assert_eq(cols[2], "https://example.org/a%01b%7Fc%09d")
+  assert_eq(cols[6], "https://example.org/loc%09x%20y")
+  assert_eq(cols[10], "f%01%7F.warc")
+}

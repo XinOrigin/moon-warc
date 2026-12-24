@@ -295,6 +295,16 @@ test "to_surt falls back for non-hierarchical and empty-authority URIs" {
     Ok("tag:example.com,2020:foo"),
   )
   assert_eq(@surt.to_surt("ftp:///x"), Ok("ftp:/x"))
+  assert_eq(
+    @surt.to_surt("dns:example with space"),
+    Ok("dns:example%20with%20space"),
+  )
+  assert_eq(
+    @surt.to_surt("file:///a b?q=x y&a=1"),
+    Ok("file:/a%20b?a=1&q=x%20y"),
+  )
+  assert_eq(@surt.to_surt("mailto:a\tb\nc"), Ok("mailto:a%09b%0Ac"))
+  assert_eq(@surt.to_surt("dns:a\u0001b\u007fc"), Ok("dns:a%01b%7Fc"))
   assert_eq(@surt.to_surt("file://localhost/a/b"), Ok("localhost)/a/b"))
   assert_eq(@surt.to_surt("http:///missing-host"), Err(@surt.MissingHost))
   assert_eq(@surt.to_surt("https:///missing-host"), Err(@surt.MissingHost))

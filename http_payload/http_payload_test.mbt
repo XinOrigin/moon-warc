@@ -447,3 +447,39 @@ test "parse_http_response tolerates empty field-name lines and non-framing white
     is Err(@http_payload.InvalidHeaderLine("Host : example.org")),
   )
 }
+
+///|
+test "http_payload rejects malformed versions, method tokens, and control chars in values" {
+  for
+    bad_resp in [
+      b"HTTP/ 200 OK\r\n\r\n", b"HTTP/abc 200 OK\r\n\r\n", b"HTTP/1.10 200 OK\r\n\r\n",
+      b"HTTP/1.1 200 O\x00K\r\n\r\n", b"HTTP/1.1 200 OK\r\nX-Bad: a\x00b\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nX-Bad: a\x01b\r\n\r\n", b"HTTP/1.1 200 OK\r\nX-Bad: a\x7fb\r\n\r\n",
+      b"HTTP/1.1 200 OK\r\nX-Fold: a\r\n b\x00c\r\n\r\n",
+    ] {
+    assert_true(@http_payload.parse_http_response(bad_resp) is Err(_))
+  }
+  for
+    bad_req in [
+      b"G@T / HTTP/1.1\r\nHost: a\r\n\r\n", b"GET / HTTP/abc\r\nHost: a\r\n\r\n",
+      b"GET / HTTP/1.1 extra\r\nHost: a\r\n\r\n", b"GET /\x00 HTTP/1.1\r\nHost: a\r\n\r\n",
+      b"GET / HTTP/1.1\r\nX-Bad: a\x00b\r\n\r\n",
+    ] {
+    assert_true(@http_payload.parse_http_request(bad_req) is Err(_))
+  }
+  assert_true(
+    @http_payload.parse_http_response(b"HTTP/1.1 200 OK\r\nX-Tab: a\tb\r\n\r\n")
+    is Ok(_),
+  )
+  assert_true(
+    @http_payload.parse_http_request(b"M-SEARCH * HTTP/2.0\r\nHost: a\r\n\r\n")
+    is Ok(_),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\nX-Trailer: a\x00b\r\n\r\n")
+    is Err(@http_payload.InvalidHeaderLine(_)),
+  )
+  assert_true(
+    @http_payload.decode_chunked(b"0\r\nX-Trailer: a\tb\r\n\r\n") is Ok(b""),
+  )
+}

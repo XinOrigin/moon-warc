@@ -780,7 +780,9 @@ fn canonicalize_non_hierarchical_surt(
     Some((p, q)) => (p.to_owned(), Some(q.to_owned()))
     None => (before_frag, None)
   }
-  let path = normalize_percent_encoding(path_raw, lowercase_decoded=true)
+  let path = percent_encode_surt_component(
+    normalize_percent_encoding(path_raw, lowercase_decoded=true),
+  )
   let sb = StringBuilder()
   sb.write_string(scheme)
   sb.write_char(':')
@@ -791,7 +793,7 @@ fn canonicalize_non_hierarchical_surt(
       let sq = sort_query(norm_q)
       if !sq.is_empty() {
         sb.write_char('?')
-        sb.write_string(sq)
+        sb.write_string(percent_encode_surt_component(sq))
       }
     }
     None => ()
