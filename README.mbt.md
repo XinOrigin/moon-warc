@@ -248,6 +248,23 @@ moon bench --release --target native
 ./scripts/verify_all.sh
 ```
 
+### 真实文件 CLI 快速上手 / Real-file CLI Quickstart
+
+仓库自带真实小样本 [`docs/sample-cli.warc.gz`](docs/sample-cli.warc.gz)（4 条记录：`warcinfo` / `request` / 2×`response`，含 1 条可清洗 HTML）与 [`docs/sample-timemachine.wacz`](docs/sample-timemachine.wacz)。30 秒内用你自己的 `.warc` / `.warc.gz` / `.wacz` 跑起来：
+
+```bash
+# 1. 识别格式并查看记录数、类型分布与偏移摘要（支持 --json）
+moon run cmd/moon-warc --target native -- inspect docs/sample-cli.warc.gz
+
+# 2. 校验 ISO 28500 合规性（--strict 默认 / --compat 兼容已知生产者怪癖；退出码 0 合法 / 1 校验失败 / 2 用法或 I/O 错误）
+moon run cmd/moon-warc --target native -- validate docs/sample-cli.warc.gz --json
+
+# 3. 打包为 WACZ 1.1.1
+moon run cmd/moon-warc --target native -- pack docs/sample-cli.warc.gz -o /tmp/sample-cli.wacz
+```
+
+打包后用 `moon run cmd/moon-warc --target native -- verify /tmp/sample-cli.wacz` 验真；`inspect docs/sample-timemachine.wacz` 可直接查看 WACZ 样本。其他子命令：`index <file> [--format cdxj|cdx11] [-o out]`、`clean <file> -o out.jsonl`、`--help`、`--version`。CLI 位于独立包 `cmd/moon-warc`（`native` / `js` / `wasm` 目标；`wasm-gc` 不编译，避免影响四端库测试），`.warc` / `.warc.gz` 以 64 KiB 分块流式喂入 `WarcReader` / `WarcGzReader`，不整包读入内存。
+
 ---
 
 ## 多目标验证矩阵与基准测试 / Verification & Benchmarks
