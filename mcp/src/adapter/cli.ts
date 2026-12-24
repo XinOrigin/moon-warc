@@ -505,6 +505,9 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     const args = ["snapshot", "--json"];
     if (request.snapshotId) {
       args.push("--snapshot-id", request.snapshotId);
+      if (request.archiveId) {
+        args.push("--archive-id", request.archiveId);
+      }
     } else if (request.url) {
       args.push("--url", request.url);
       if (request.timestamp) {
@@ -516,6 +519,9 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     }
     if (request.bodyEncoding !== undefined) {
       args.push("--body-encoding", request.bodyEncoding);
+    }
+    if (request.includeBody === false) {
+      args.push("--no-body");
     }
     args.push("--", request.path);
     const run = await this.runChecked(args, "snapshot", options);

@@ -420,6 +420,7 @@ export class ReplayServiceImpl implements ReplayService {
         {
           path: blobPath,
           snapshotId: snapshot.snapshot_id,
+          archiveId: archive.archive_id,
           url: snapshot.url,
           timestamp: snapshot.timestamp,
           maxBodyBytes: options.includeBody ? options.cliMaxBodyBytes : 1,

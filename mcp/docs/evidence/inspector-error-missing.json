@@ -2,7 +2,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"status\": \"error\",\n  \"tool\": \"inspect_archive\",\n  \"data\": null,\n  \"job\": null,\n  \"artifacts\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"E_NOT_FOUND\",\n      \"message\": \"Archive not found.\",\n      \"retryable\": false,\n      \"source\": \"mcp\",\n      \"details\": {\n        \"resource\": \"archive\",\n        \"id\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n      }\n    }\n  ],\n  \"provenance\": {\n    \"schema\": \"moon-warc.provenance/1\",\n    \"tool\": \"inspect_archive\",\n    \"tool_version\": \"0.9.0\",\n    \"contract_version\": \"moon-warc.mcp/1\",\n    \"engine_version\": \"0.9.0\",\n    \"moon_warc_version\": \"0.8.7\",\n    \"adapter\": \"cli\",\n    \"request_id\": \"req_06HAJ5KMS0GMG0WKKAHFVVV73W\",\n    \"tenant_id\": \"local\",\n    \"agent_id\": \"local\",\n    \"inputs_hash\": \"sha256:f507f937d9620b550c298cbdbc403e4bcccb0bef76ed805dba4b62e69ee7cd32\",\n    \"generated_at\": \"2026-12-24T17:25:50.921Z\",\n    \"content_trust\": \"trusted\",\n    \"archive_id\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\n    \"archive_sha256\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n  }\n}"
+      "text": "{\n  \"status\": \"error\",\n  \"tool\": \"inspect_archive\",\n  \"data\": null,\n  \"job\": null,\n  \"artifacts\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"E_NOT_FOUND\",\n      \"message\": \"Archive not found.\",\n      \"retryable\": false,\n      \"source\": \"mcp\",\n      \"details\": {\n        \"resource\": \"archive\",\n        \"id\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n      }\n    }\n  ],\n  \"provenance\": {\n    \"schema\": \"moon-warc.provenance/1\",\n    \"tool\": \"inspect_archive\",\n    \"tool_version\": \"0.9.0\",\n    \"contract_version\": \"moon-warc.mcp/1\",\n    \"engine_version\": \"0.9.0\",\n    \"moon_warc_version\": \"0.8.7\",\n    \"adapter\": \"cli\",\n    \"request_id\": \"req_06HAJ742AXWSX1W6GQ9XY5MZ54\",\n    \"tenant_id\": \"local\",\n    \"agent_id\": \"local\",\n    \"inputs_hash\": \"sha256:f507f937d9620b550c298cbdbc403e4bcccb0bef76ed805dba4b62e69ee7cd32\",\n    \"generated_at\": \"2026-12-24T17:32:27.608Z\",\n    \"content_trust\": \"trusted\",\n    \"archive_id\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\n    \"archive_sha256\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"\n  }\n}"
     }
   ],
   "structuredContent": {
@@ -32,11 +32,11 @@
       "engine_version": "0.9.0",
       "moon_warc_version": "0.8.7",
       "adapter": "cli",
-      "request_id": "req_06HAJ5KMS0GMG0WKKAHFVVV73W",
+      "request_id": "req_06HAJ742AXWSX1W6GQ9XY5MZ54",
       "tenant_id": "local",
       "agent_id": "local",
       "inputs_hash": "sha256:f507f937d9620b550c298cbdbc403e4bcccb0bef76ed805dba4b62e69ee7cd32",
-      "generated_at": "2026-12-24T17:25:50.921Z",
+      "generated_at": "2026-12-24T17:32:27.608Z",
       "content_trust": "trusted",
       "archive_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "archive_sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000"

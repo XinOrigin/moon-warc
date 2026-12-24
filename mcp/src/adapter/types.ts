@@ -81,6 +81,7 @@ export interface IndexOutput {
 export interface SnapshotRequest {
   path: string;
   snapshotId?: string;
+  archiveId?: string;
   url?: string;
   timestamp?: string;
   maxBodyBytes?: number;

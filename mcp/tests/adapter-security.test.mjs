@@ -221,10 +221,11 @@ test("ReplayService prefers the CLI snapshot subcommand when available", async (
   try {
     const body = "from-cli";
     const bodySha = `sha256:${createHash("sha256").update(body).digest("hex")}`;
+    const argsFile = path.join(tmp.dir, "snapshot-args.txt");
     const script = path.join(tmp.dir, "snapshot-cli.sh");
     writeFileSync(
       script,
-      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-snap'; exit 0; fi\nif [ "$1" = "snapshot" ]; then\n  echo '{"url":"https://cli.example/snap","timestamp":"20260101000000000","record_type":"response","http_status":201,"mime":"text/plain","offset":0,"length":10,"headers":{"content-type":"text/plain"},"body":{"encoding":"utf8","data":"${body}","bytes":${body.length},"total_bytes":${body.length},"sha256":"${bodySha}","truncated":false,"decoded":true,"content_encoding":null}}'\n  exit 0\nfi\nexec '${REAL_BIN}' "$@"\n`,
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-snap'; exit 0; fi\nif [ "$1" = "snapshot" ]; then\n  printf '%s\\n' "$@" > '${argsFile}'\n  echo '{"url":"https://cli.example/snap","timestamp":"20260101000000000","record_type":"response","http_status":201,"mime":"text/plain","offset":0,"length":10,"headers":{"content-type":"text/plain"},"body":{"encoding":"utf8","data":"${body}","bytes":${body.length},"total_bytes":${body.length},"sha256":"${bodySha}","truncated":false,"decoded":true,"content_encoding":null}}'\n  exit 0\nfi\nexec '${REAL_BIN}' "$@"\n`,
     );
     chmodSync(script, 0o755);
     const host = await connectSdkHost({ env: { MOON_WARC_BIN: script } });
@@ -239,6 +240,22 @@ test("ReplayService prefers the CLI snapshot subcommand when available", async (
       assert.equal(res.structuredContent.data.body.data, body);
       assert.equal(res.structuredContent.data.body.sha256, bodySha);
       assert.equal(res.structuredContent.provenance.moon_warc_version, "0.9.0-snap");
+      const { readFileSync } = await import("node:fs");
+      const args = readFileSync(argsFile, "utf8").trim().split("\n");
+      assert.ok(args.includes("--snapshot-id"));
+      assert.equal(args[args.indexOf("--snapshot-id") + 1], item.snapshot_id);
+      assert.ok(args.includes("--archive-id"));
+      assert.equal(args[args.indexOf("--archive-id") + 1], record.archive_id);
+      assert.ok(!args.includes("--no-body"));
+      const noBody = await host.call("get_snapshot", {
+        archive_id: record.archive_id,
+        snapshot_id: item.snapshot_id,
+        include_body: false,
+      });
+      assert.equal(noBody.isError, false);
+      assert.equal(noBody.structuredContent.data.body, null);
+      const noBodyArgs = readFileSync(argsFile, "utf8").trim().split("\n");
+      assert.ok(noBodyArgs.includes("--no-body"));
     } finally {
       await host.close();
     }
