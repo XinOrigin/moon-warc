@@ -20,7 +20,7 @@
 - **RFC 3986/5952 URI 归一化、SURT、CDXJ、CDX-11** 索引
 - **WACZ 1.1.1** 打包与验真（PKWARE STORE，零拷贝 `BytesView`），以及 Sans-IO 的 **HTTP 206 Range 远程回放**状态机
 - **FineWeb-inspired 语料清洗**：HTML 正文抽取、质量/语种过滤、SimHash + MinHash LSH 近似去重，导出 RFC 8259 JSONL
-- **CLI**：`inspect` / `validate` / `index` / `pack` / `verify` / `clean`，支持 `--json` 与 `--strict` / `--compat`
+- **CLI**：`inspect` / `validate` / `index` / `pack` / `verify` / `clean` / `replay`，支持 `--json`、`--strict` / `--compat`、目录批处理与远程 HTTP 206 回放
 - **浏览器工作台**：<https://xinorigin.github.io/moon-warc/>，零上传、本地 `Uint8Array` 解析，三后端（WasmGC / Wasm 1.0 / JS）同场竞技
 
 ### 30 秒验证一个真实 Common Crawl 段

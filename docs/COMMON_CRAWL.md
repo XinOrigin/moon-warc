@@ -77,6 +77,19 @@ same `inspect` / `validate` / `index` / `pack` commands. `moon-warc` streams
 Use `--compat` only when you need the documented compatibility profile for
 known producer quirks; strict mode is the default.
 
+## WET `conversion` archives
+
+Common Crawl WET (`wet.paths.gz`) archives contain `conversion` records whose
+`WARC-Refers-To` points at the source `response` in the companion WARC file.
+Validating a standalone WET archive therefore does not emit
+`UNRESOLVED_REFERS_TO` for `conversion` records (the `<...>` syntax is still
+checked, and `revisit`/other record types still warn). A sweep of 38 real
+Common Crawl samples across 8 crawls (86,901 records, including the full
+31.6 MB `CC-MAIN-2025-38` segment and the 73.2 MB `CC-MAIN-2025-30` WET
+segment) validates with 0 errors / 0 warnings in both strict and compat modes;
+`warcio check` agrees on all 38 files. See [`INTEROP.md`](INTEROP.md) for the
+remaining SURT/CDXJ differences.
+
 ## Library usage
 
 To use `moon-warc` from your own MoonBit project instead of the CLI, see

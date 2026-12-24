@@ -31,7 +31,7 @@ zero-third-party-dependency toolkit for that layer. It depends only on
   and a Sans-IO **HTTP 206 Range** remote replay state machine
 - **FineWeb-inspired corpus cleaning**: HTML extraction, quality/language
   filters, SimHash + MinHash LSH near-duplicate removal, RFC 8259 JSONL export
-- **CLI**: `inspect` / `validate` / `index` / `pack` / `verify` / `clean` with
+- **CLI**: `inspect` / `validate` / `index` / `pack` / `verify` / `clean` / `replay` with
   `--json`, `--strict`, and `--compat`
 - **Browser workbench**: <https://xinorigin.github.io/moon-warc/> — local
   `Uint8Array` parsing, no uploads, and a live WasmGC / Wasm 1.0 / JS arena

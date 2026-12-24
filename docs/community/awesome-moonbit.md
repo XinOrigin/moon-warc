@@ -33,7 +33,7 @@ archives and LLM corpora:
 - RFC 3986/5952 URI normalization, SURT, CDXJ, and CDX-11 indexing
 - WACZ 1.1.1 packaging/verification (PKWARE STORE) and Sans-IO HTTP 206 remote replay
 - FineWeb-inspired HTML cleaning, quality/language filtering, SimHash/MinHash dedup
-- CLI (`inspect`/`validate`/`index`/`pack`/`verify`/`clean`) and browser demo
+- CLI (`inspect`/`validate`/`index`/`pack`/`verify`/`clean`/`replay`, batch mode, `--compat`) and browser demo
 
 It builds on `wasm`, `wasm-gc`, `js`, and `native`, and is published on
 mooncakes.io as `XinOrigin/moon_warc@0.8.7`.
