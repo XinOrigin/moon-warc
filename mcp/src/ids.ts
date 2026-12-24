@@ -63,22 +63,4 @@ export function snapshotIdFor(archiveId: string, offset: number, length: number)
   return `snap_${encodeCrockfordBase32(digest.subarray(0, 16))}`;
 }
 
-export function clusterIdFor(keptRecordId: string): string {
-  const digest = createHash("sha256").update(keptRecordId, "utf8").digest();
-  return `clu_${encodeCrockfordBase32(digest.subarray(0, 16))}`;
-}
-
-export const ARCHIVE_ID_PATTERN = /^arc_[0-9A-HJKMNP-TV-Z]{26}$/;
-export const SNAPSHOT_ID_PATTERN = /^snap_[0-9A-HJKMNP-TV-Z]{26}$/;
-export const JOB_ID_PATTERN = /^job_[0-9A-HJKMNP-TV-Z]{26}$/;
-export const ARTIFACT_ID_PATTERN = /^art_[0-9A-HJKMNP-TV-Z]{26}$/;
-export const REQUEST_ID_PATTERN = /^req_[0-9A-HJKMNP-TV-Z]{26}$/;
 export const TENANT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
-
-export function isArchiveId(value: string): boolean {
-  return ARCHIVE_ID_PATTERN.test(value);
-}
-
-export function isSnapshotId(value: string): boolean {
-  return SNAPSHOT_ID_PATTERN.test(value);
-}

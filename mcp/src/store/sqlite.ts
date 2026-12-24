@@ -370,6 +370,39 @@ export class SqliteMetadataStore {
     return row ? { ...row } : null;
   }
 
+  findDeletedArchiveByContent(
+    tenantId: string,
+    ownerAgentId: string,
+    sha256: string,
+    sizeBytes: number,
+  ): ArchiveRow | null {
+    const row = this.stmt(
+      "SELECT * FROM archives WHERE tenant_id = ? AND owner_agent_id = ? AND sha256 = ? AND size_bytes = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1",
+    ).get(tenantId, ownerAgentId, sha256, sizeBytes) as ArchiveRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  restoreArchive(row: ArchiveRow): void {
+    this.stmt(
+      `UPDATE archives SET visibility = ?, format = ?, source_kind = ?, source_json = ?, title = ?,
+        metadata_json = ?, indexed_at = ?, indexed_sha256 = ?, indexed_records = ?, created_at = ?, deleted_at = ?
+       WHERE archive_id = ?`,
+    ).run(
+      row.visibility,
+      row.format,
+      row.source_kind,
+      row.source_json,
+      row.title,
+      row.metadata_json,
+      row.indexed_at,
+      row.indexed_sha256,
+      row.indexed_records,
+      row.created_at,
+      row.deleted_at,
+      row.archive_id,
+    );
+  }
+
   insertArchive(row: ArchiveRow): void {
     this.stmt(
       `INSERT INTO archives (
@@ -431,6 +464,14 @@ export class SqliteMetadataStore {
       deletedAt,
       archiveId,
     );
+  }
+
+  ensureBlobRow(tenantId: string, sha256: string, sizeBytes: number, now: string): void {
+    this.stmt(
+      `INSERT INTO blobs (tenant_id, sha256, size_bytes, refcount, created_at)
+       VALUES (?, ?, ?, 1, ?)
+       ON CONFLICT(tenant_id, sha256) DO UPDATE SET size_bytes = excluded.size_bytes`,
+    ).run(tenantId, sha256, sizeBytes, now);
   }
 
   upsertBlob(tenantId: string, sha256: string, sizeBytes: number, now: string): void {
@@ -746,6 +787,18 @@ export class SqliteMetadataStore {
       row.created_at,
       row.expires_at,
     );
+  }
+
+  setIdempotencyResponse(
+    tenantId: string,
+    agentId: string,
+    toolName: string,
+    key: string,
+    responseJson: string,
+  ): void {
+    this.stmt(
+      "UPDATE idempotency_keys SET response_json = ? WHERE tenant_id = ? AND agent_id = ? AND tool_name = ? AND idempotency_key = ?",
+    ).run(responseJson, tenantId, agentId, toolName, key);
   }
 
   deleteIdempotency(tenantId: string, agentId: string, toolName: string, key: string): void {

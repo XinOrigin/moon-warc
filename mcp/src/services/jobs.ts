@@ -12,13 +12,16 @@ import {
   parseJsonObject,
   requireScope,
   writeAudit,
+  writeIdempotency,
 } from "./helpers.js";
 import type {
   CancelJobResult,
   JobService,
   JobStatus,
   Page,
+  ResumeJobResult,
   ServiceContext,
+  SubmitJobResult,
 } from "./types.js";
 
 const TERMINAL_STATES: JobState[] = ["succeeded", "failed", "cancelled"];
@@ -50,40 +53,72 @@ export class JobServiceImpl implements JobService {
       priority?: number;
     },
     ctx: ServiceContext,
-  ): Promise<JobRow> {
+  ): Promise<SubmitJobResult> {
     requireScope(ctx, "run");
     const now = nowIso(this.clock);
-    this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
-    const jobId = newJobId(this.clock().getTime());
-    const row: JobRow = {
-      job_id: jobId,
-      tenant_id: ctx.tenant_id,
-      agent_id: ctx.agent_id,
-      tool_name: input.tool_name,
-      archive_id: input.archive_id ?? null,
-      state: "queued",
-      attempt: 0,
-      max_attempts: input.max_attempts ?? 3,
-      priority: input.priority ?? 0,
-      progress_json: JSON.stringify(defaultProgress("queued")),
-      request_json: canonicalJson(input.request),
-      request_hash: input.request_hash,
-      idempotency_key: input.idempotency_key ?? null,
-      checkpoint_json: null,
-      result_json: null,
-      error_json: null,
-      cancel_requested_at: null,
-      cancel_reason: null,
-      lease_owner: null,
-      lease_expires_at: null,
-      heartbeat_at: null,
-      created_at: now,
-      started_at: null,
-      updated_at: now,
-      finished_at: null,
-    };
-    this.store.transaction(() => {
+    return this.store.transaction(() => {
+      this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
+      const key = input.idempotency_key;
+      if (key) {
+        const existing = this.store.getIdempotency(ctx.tenant_id, ctx.agent_id, input.tool_name, key);
+        if (existing) {
+          if (existing.expires_at <= now) {
+            this.store.deleteIdempotency(ctx.tenant_id, ctx.agent_id, input.tool_name, key);
+          } else {
+            if (existing.request_hash !== input.request_hash) {
+              throw new AppError("E_IDEMPOTENCY_CONFLICT", "Idempotency key was reused with different arguments.", {
+                details: {
+                  existing_job_id: existing.job_id ?? undefined,
+                  existing_request_hash: existing.request_hash,
+                },
+              });
+            }
+            if (existing.job_id) {
+              const job = this.store.getJob(existing.job_id);
+              if (job) {
+                return { job, created: false, idempotency_replayed: job.state === "succeeded" };
+              }
+              this.store.deleteIdempotency(ctx.tenant_id, ctx.agent_id, input.tool_name, key);
+            } else {
+              throw new AppError("E_IDEMPOTENCY_CONFLICT", "Idempotency key is already bound to a non-job response.", {
+                details: { existing_request_hash: existing.request_hash },
+              });
+            }
+          }
+        }
+      }
+      const jobId = newJobId(this.clock().getTime());
+      const row: JobRow = {
+        job_id: jobId,
+        tenant_id: ctx.tenant_id,
+        agent_id: ctx.agent_id,
+        tool_name: input.tool_name,
+        archive_id: input.archive_id ?? null,
+        state: "queued",
+        attempt: 0,
+        max_attempts: input.max_attempts ?? 3,
+        priority: input.priority ?? 0,
+        progress_json: JSON.stringify(defaultProgress("queued")),
+        request_json: canonicalJson(input.request),
+        request_hash: input.request_hash,
+        idempotency_key: input.idempotency_key ?? null,
+        checkpoint_json: null,
+        result_json: null,
+        error_json: null,
+        cancel_requested_at: null,
+        cancel_reason: null,
+        lease_owner: null,
+        lease_expires_at: null,
+        heartbeat_at: null,
+        created_at: now,
+        started_at: null,
+        updated_at: now,
+        finished_at: null,
+      };
       this.store.insertJob(row);
+      if (key) {
+        writeIdempotency(this.store, ctx, input.tool_name, key, input.request_hash, jobId, null, now);
+      }
       writeAudit(this.store, ctx, {
         tool: input.tool_name,
         action: "submit_job",
@@ -93,19 +128,24 @@ export class JobServiceImpl implements JobService {
         detail: { archive_id: input.archive_id ?? null },
         now,
       });
+      return { job: row, created: true, idempotency_replayed: false };
     });
-    return row;
   }
 
   startSync(jobId: string, ctx: ServiceContext): { attempt: number; startedAt: string } {
-    const row = this.store.getJob(jobId);
-    if (!row) {
-      throw new AppError("E_NOT_FOUND", "Job not found.", { details: { resource: "job", id: jobId } });
-    }
     const now = nowIso(this.clock);
-    const attempt = row.attempt + 1;
-    const leaseExpires = new Date(this.clock().getTime() + 90_000).toISOString();
-    this.store.transaction(() => {
+    return this.store.transaction(() => {
+      const row = this.store.getJob(jobId);
+      if (!row) {
+        throw new AppError("E_NOT_FOUND", "Job not found.", { details: { resource: "job", id: jobId } });
+      }
+      if (row.state !== "queued") {
+        throw new AppError("E_CONFLICT", `Job is not queued (state=${row.state}).`, {
+          details: { state: row.state, job_id: jobId },
+        });
+      }
+      const attempt = row.attempt + 1;
+      const leaseExpires = new Date(this.clock().getTime() + 90_000).toISOString();
       this.store.updateJob(jobId, {
         state: "running",
         attempt,
@@ -125,8 +165,8 @@ export class JobServiceImpl implements JobService {
         finished_at: null,
         error_json: null,
       });
+      return { attempt, startedAt: now };
     });
-    return { attempt, startedAt: now };
   }
 
   completeSync(jobId: string, attempt: number, result: unknown, ctx: ServiceContext): void {
@@ -347,27 +387,27 @@ export class JobServiceImpl implements JobService {
     }
   }
 
-  async resume(input: { job_id: string }, ctx: ServiceContext): Promise<JobStatus> {
+  async resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult> {
     requireScope(ctx, "run");
-    const row = this.loadVisibleJob(input.job_id, ctx);
-    if (row.state === "succeeded" || row.state === "queued" || row.state === "running" || row.state === "cancelling") {
-      return this.toStatus(row, { includeResult: true, includeArtifacts: true });
-    }
-    if (row.attempt >= row.max_attempts) {
-      throw new AppError("E_JOB_NOT_RESUMABLE", "Job has exhausted its attempts.", {
-        details: { state: row.state, attempt: row.attempt, max_attempts: row.max_attempts },
-      });
-    }
-    if (row.state === "failed") {
-      const error = row.error_json ? parseJsonObject<JobStatus["error"]>(row.error_json, null) : null;
-      if (error?.retryable !== true) {
-        throw new AppError("E_JOB_NOT_RESUMABLE", "Job failed with a non-retryable error.", {
+    const now = nowIso(this.clock);
+    return this.store.transaction(() => {
+      const row = this.loadVisibleJob(input.job_id, ctx);
+      if (row.state === "succeeded" || row.state === "queued" || row.state === "running" || row.state === "cancelling") {
+        return { ...this.toStatus(row, { includeResult: true, includeArtifacts: true }), resumed: false };
+      }
+      if (row.attempt >= row.max_attempts) {
+        throw new AppError("E_JOB_NOT_RESUMABLE", "Job has exhausted its attempts.", {
           details: { state: row.state, attempt: row.attempt, max_attempts: row.max_attempts },
         });
       }
-    }
-    const now = nowIso(this.clock);
-    this.store.transaction(() => {
+      if (row.state === "failed") {
+        const error = row.error_json ? parseJsonObject<JobStatus["error"]>(row.error_json, null) : null;
+        if (error?.retryable !== true) {
+          throw new AppError("E_JOB_NOT_RESUMABLE", "Job failed with a non-retryable error.", {
+            details: { state: row.state, attempt: row.attempt, max_attempts: row.max_attempts },
+          });
+        }
+      }
       this.store.updateJob(row.job_id, {
         state: "queued",
         error_json: null,
@@ -384,9 +424,9 @@ export class JobServiceImpl implements JobService {
         outcome: "success",
         now,
       });
+      const updated = this.loadVisibleJob(row.job_id, ctx);
+      return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), resumed: true };
     });
-    const updated = this.loadVisibleJob(row.job_id, ctx);
-    return this.toStatus(updated, { includeResult: true, includeArtifacts: true });
   }
 
   async list(

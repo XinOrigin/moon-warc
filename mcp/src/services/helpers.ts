@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { AppError } from "../errors.js";
 import { newEventId } from "../ids.js";
@@ -86,6 +87,22 @@ export function expiryForRetention(retention: "ephemeral" | "standard" | "pinned
 export function blobPathFor(homeDir: string, tenantId: string, sha256: string): string {
   const hex = sha256.startsWith("sha256:") ? sha256.slice("sha256:".length) : sha256;
   return path.join(homeDir, "tenants", tenantId, "blobs", "sha256", hex.slice(0, 2), hex.slice(2, 4), hex);
+}
+
+export async function ensureBlob(homeDir: string, tenantId: string, sha256: string): Promise<string> {
+  const blobPath = blobPathFor(homeDir, tenantId, sha256);
+  try {
+    const info = await stat(blobPath);
+    if (!info.isFile()) {
+      throw new AppError("E_INTERNAL", "Archive blob is not a regular file.");
+    }
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new AppError("E_INTERNAL", "Archive blob is missing from the managed store.");
+  }
+  return blobPath;
 }
 
 export function tmpDirFor(homeDir: string, tenantId: string, requestId: string): string {

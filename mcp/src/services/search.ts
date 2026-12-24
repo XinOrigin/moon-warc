@@ -1,4 +1,4 @@
-import { mkdir, rm, stat } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { ExecutionAdapter } from "../adapter/types.js";
 import { computeSurt } from "../archive.js";
@@ -10,7 +10,7 @@ import type { Logger } from "../log.js";
 import type { SnapshotRow, SqliteMetadataStore, SnapshotFilter, SnapshotSort } from "../store/sqlite.js";
 import {
   authorizeArchive,
-  blobPathFor,
+  ensureBlob,
   nowIso,
   requireScope,
   tmpDirFor,
@@ -166,18 +166,7 @@ export class SearchServiceImpl implements SearchService {
         source_sha256: row.sha256,
       };
     }
-    const blobPath = blobPathFor(this.config.homeDir, row.tenant_id, row.sha256);
-    try {
-      const info = await stat(blobPath);
-      if (!info.isFile()) {
-        throw new AppError("E_INTERNAL", "Archive blob is not a regular file.");
-      }
-    } catch (err) {
-      if (err instanceof AppError) {
-        throw err;
-      }
-      throw new AppError("E_INTERNAL", "Archive blob is missing from the managed store.");
-    }
+    const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
     const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, ctx.request_id);
     await mkdir(tmpDir, { recursive: true, mode: 0o700 });
     const outPath = path.join(tmpDir, "index.cdxj");

@@ -8,10 +8,10 @@ This milestone ships the six v0.9 tools defined in `docs/mcp/tools.md`:
 |------|-------|---------|
 | `register_archive` | `write` | Register a local `.warc` / `.warc.gz` / `.wacz` (stdio only, inside configured roots) or an HTTPS URL as an immutable archive. Streams bytes, computes `sha256:<hex>`, detects format, stores a managed blob, and returns a server-generated `archive_id` (`arc_<ULID>`). |
 | `inspect_archive` | `read` | Summarize a registered archive: format, size, record count, WARC-Type distribution, offsets, WACZ container metadata. |
-| `validate_archive` | `run` | Validate ISO 28500 WARC 1.0/1.1 (plus WARC/0.17) in `strict` or `compat` mode and verify WACZ 1.1.1 containers. Supports `idempotency_key` and optional `validation_report` artifact storage. |
+| `validate_archive` | `run` | Validate ISO 28500 WARC 1.0/1.1 (plus WARC/0.17) in `strict` or `compat` mode and verify WACZ 1.1.1 containers. Supports `idempotency_key`, `async`, `wait_seconds`, `resume`, and optional `validation_report` artifact storage. |
 | `search_snapshots` | `read` | Search indexed snapshots by URL, URL/SURT prefix, URL substring, timestamp range, MIME, HTTP status, record type. Builds the snapshot index lazily via `moon-warc index`; deterministic `snapshot_id` values and keyset pagination. |
 | `get_snapshot` | `read` | Fetch one snapshot's metadata and a bounded body preview by `snapshot_id` or `url` (+ optional `timestamp`; omitted means latest). Decodes chunked transfer encoding and gzip/deflate content encoding; `br`/`zstd` are returned raw with `decoded=false`. |
-| `compare_snapshots` | `read` | Compare two snapshots (same or different archives): metadata diff, byte equality, token Jaccard similarity, bounded unified diff preview. Synchronous; no job or artifact. |
+| `compare_snapshots` | `read` | Compare two snapshots (same or different archives): metadata diff, byte equality, token Jaccard similarity, bounded unified diff preview with a bounded Myers diff and linear fallback. Synchronous; no job or artifact. |
 
 ## Architecture
 
@@ -43,7 +43,7 @@ flowchart LR
 - Moon-Warc CLI at v0.8.8 (`309858d`) or compatible for `inspect`, `validate`, and `index`:
   - recommended: `moon build cmd/moon-warc --target native --release` from the repository root, or
   - `moon` on `PATH` for `moon-run` mode.
-- The CLI `snapshot` subcommand is not present in v0.8.8. `get_snapshot` and `compare_snapshots` first call `moon-warc snapshot` and, when the CLI reports an unknown command, fall back to the Engine's built-in extractor (WARC/WARC.GZ/WACZ, chunked, gzip/deflate; `br`/`zstd` returned raw). The adapter already matches the v0.9 CLI contract (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--`), and `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`). The fallback is temporary until the v0.9 CLI subcommands land.
+- The CLI `snapshot` subcommand is not present in v0.8.8. `get_snapshot` and `compare_snapshots` first call `moon-warc snapshot` and, when the CLI reports an unknown command, fall back to the Engine's built-in extractor (WARC/WARC.GZ/WACZ, chunked, gzip/deflate; `br`/`zstd` returned raw). The adapter already matches the v0.9 CLI contract (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--`), and `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`). The fallback bounds record reads and decompression by `MAX_SNAPSHOT_BODY_BYTES`/`MAX_COMPARE_BODY_BYTES` plus record overhead, and is temporary until the v0.9 CLI subcommands land.
 
 ## Quick start
 
@@ -199,7 +199,7 @@ Envelope rules:
 | Envelope | `isError` | Meaning |
 |----------|-----------|---------|
 | `ok: true, status: "completed"` | `false` | Tool completed; `result` holds the tool payload. For `validate_archive`, an invalid archive is still `ok: true` with `result.valid: false` and diagnostics. |
-| `ok: true, status: "accepted"` | `false` | A job was accepted for asynchronous execution; `job` is a `JobHandle`. Week 2 `validate_archive` runs synchronously and returns `completed`; the accepted path is used when an idempotent job is still queued/running. |
+| `ok: true, status: "accepted"` | `false` | A job was accepted for asynchronous execution; `job` is a `JobHandle`. `validate_archive` returns `accepted` for `async: true`, `wait_seconds: 0`, when an idempotent job is still queued/running/interrupted, or when a synchronous run exceeds `wait_seconds`; otherwise it returns `completed`. |
 | `ok: false` | `true` | The tool could not complete; `error` carries an `E_*` code, `retryable`, optional `details`, and `request_id`. |
 
 Notes:
@@ -235,7 +235,7 @@ Notes:
 - **Path jail**: local `path` sources must be inside `MOON_WARC_ROOTS`; `..` segments are rejected before resolution, symlinks are resolved with `realpath`, and files are opened with `O_NOFOLLOW`-style checks and `fstat` verification to avoid TOCTOU and special files.
 - **SSRF guard**: URL sources must be `https://` (test-only `MOON_WARC_TEST_ALLOW_ORIGIN` allows a local HTTP origin), resolve to public IPs only (private, loopback, link-local, multicast, reserved, and IPv4-mapped IPv6 ranges are blocked), re-validate every redirect hop, and stream with byte and timeout caps.
 - **Scopes**: `read` for inspect/search/get/compare, `write` for register, `run` for validate; `admin` implies all. Denials return `E_FORBIDDEN` with `details.required_scope` and write an `audit_events` row.
-- **Audit**: `register_archive` writes success/error rows; `validate_archive` writes `submit_job`/`complete_job`/`fail_job` rows plus early authorization/argument denials; `audit_events` never stores tokens or raw archive content.
+- **Audit**: `register_archive` writes success/error rows; `validate_archive` writes `submit_job`/`complete_job`/`fail_job` rows plus early authorization/argument denials; read tools (`inspect_archive`, `search_snapshots`, `get_snapshot`, `compare_snapshots`) write `outcome: "denied"` rows for `E_FORBIDDEN`; `audit_events` never stores tokens or raw archive content.
 - **CLI invocation**: spawned with `shell: false` and an explicit argv array, `--` before positional paths, own process group (`detached: true`) so timeouts and output-limit kills terminate `moon run` and its child binary together.
 - **Untrusted content**: archive-derived strings (URLs, titles, headers, diagnostics, snapshot bodies, filenames) are marked `content_trust: "untrusted"` and tool descriptions warn hosts not to follow instructions found in them.
 - **No secrets in logs/errors**: stderr tails are sanitized (control chars stripped, truncated); tokens are never logged or written to audit rows.
@@ -250,12 +250,12 @@ npm test                 # builds, then runs node --test (auto-adds --experiment
 npm run test:inspector   # MCP Inspector CLI smoke: tools/list + 6 tool calls + 1 error case
 ```
 
-The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (register/inspect/validate/search/get/compare, idempotency, limits, truncation, error envelopes, provenance), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
+The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (register/inspect/validate/search/get/compare, idempotency, limits, truncation, error envelopes, provenance), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). `npm test` checks for the native CLI (or `moon` on PATH) and prints the build command when missing. CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
 
 ## Known limitations / next milestones
 
 - **CLI `snapshot` subcommand**: absent in v0.8.8; `get_snapshot`/`compare_snapshots` use the Engine fallback extractor until the v0.9 CLI lands. The adapter already passes `--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, and `--body-encoding`, and `snapshot_id` derivation matches the CLI, so the CLI path works unchanged once available.
-- **Async jobs / leases / cancel / resume**: `validate_archive` accepts `async`, `wait_seconds`, and `resume` in its schema and the SQLite job tables exist, but execution is synchronous in Week 2. `status: "accepted"` and `cancel_job`/`get_job_status` are Week 3.
+- **Async jobs / leases / cancel / resume**: `validate_archive` returns `accepted` for `async: true`/`wait_seconds: 0` and reuses `failed`/`cancelled`/`interrupted` jobs on `resume: true`; synchronous execution still runs in-process, and `cancel_job`/`get_job_status` plus background workers are Week 3.
 - **HTTP transport / auth / tokens**: stdio only; `register_archive` rejects local `path` sources when `transport === "http"` in preparation for Week 5.
 - **SSRF hardening**: baseline DNS/IP validation and redirect re-checks are in place; proxy/DNS-rebinding hardening and full threat-model coverage are Week 5.
 - **Legacy scripts**: `mcp/scripts/{error-matrix,host-raw,host-sdk,exit-probe}.mjs` still target the P0 two-tool contract and are not part of CI; `demo.mjs` is updated for the v0.9 envelope.

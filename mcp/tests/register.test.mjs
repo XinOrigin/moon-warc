@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
@@ -405,5 +405,57 @@ test("register_archive assigns distinct arc_<ULID> IDs for identical bytes acros
     await hostB.close();
     await hostA2.close();
     sharedHome.cleanup();
+  }
+});
+
+test("register_archive restores a soft-deleted archive with the same content", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const first = await registerArchive(fresh, SAMPLE_WACZ);
+    const hex = first.sha256.slice("sha256:".length);
+    const blobPath = path.join(
+      fresh.home,
+      "tenants",
+      "local",
+      "blobs",
+      "sha256",
+      hex.slice(0, 2),
+      hex.slice(2, 4),
+      hex,
+    );
+    const backup = `${blobPath}.bak`;
+    renameSync(blobPath, backup);
+    const db = openDb(fresh.home);
+    try {
+      db.prepare("UPDATE archives SET deleted_at = ? WHERE archive_id = ?").run(
+        new Date().toISOString(),
+        first.archive_id,
+      );
+    } finally {
+      db.close();
+    }
+    const res = await fresh.call("register_archive", {
+      source: { kind: "path", path: SAMPLE_WACZ },
+    });
+    assert.equal(res.isError, false);
+    const second = res.structuredContent.result;
+    assert.equal(second.archive_id, first.archive_id);
+    assert.equal(second.deduplicated, false);
+    assert.ok(existsSync(blobPath));
+    const inspect = await fresh.call("inspect_archive", { archive_id: second.archive_id });
+    assert.equal(inspect.isError, false);
+    const check = openDb(fresh.home);
+    try {
+      const row = check.prepare("SELECT deleted_at FROM archives WHERE archive_id = ?").get(first.archive_id);
+      assert.equal(row.deleted_at, null);
+      const archives = check.prepare("SELECT COUNT(*) AS count FROM archives").get();
+      assert.equal(archives.count, 1);
+      const blobs = check.prepare("SELECT refcount FROM blobs WHERE sha256 = ?").get(first.sha256);
+      assert.equal(blobs.refcount, 1);
+    } finally {
+      check.close();
+    }
+  } finally {
+    await fresh.close();
   }
 });

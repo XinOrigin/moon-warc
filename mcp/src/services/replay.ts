@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import type { ExecutionAdapter, SnapshotOutput } from "../adapter/types.js";
 import { computeSurt } from "../archive.js";
 import type { ServerConfig } from "../config.js";
@@ -7,7 +6,7 @@ import { sha256Prefixed } from "../ids.js";
 import type { Logger } from "../log.js";
 import { extractSnapshotFromArchive } from "../snapshot.js";
 import type { ArchiveRow, SnapshotRow, SqliteMetadataStore } from "../store/sqlite.js";
-import { authorizeArchive, blobPathFor, requireScope } from "./helpers.js";
+import { authorizeArchive, ensureBlob, requireScope } from "./helpers.js";
 import type { SearchServiceImpl } from "./search.js";
 import type {
   CompareSnapshotsInput,
@@ -169,13 +168,15 @@ function buildPreviewBody(
 
 type DiffOp = { type: "equal" | "insert" | "delete"; line: string };
 
-function myersDiff(a: string[], b: string[]): DiffOp[] {
+const MAX_MYERS_EDIT_DISTANCE = 1000;
+
+function myersDiff(a: string[], b: string[]): DiffOp[] | null {
   const n = a.length;
   const m = b.length;
   if (n === 0 && m === 0) {
     return [];
   }
-  const max = n + m;
+  const max = Math.min(n + m, MAX_MYERS_EDIT_DISTANCE);
   const v = new Map<number, number>();
   const trace: Array<Map<number, number>> = [];
   v.set(1, 0);
@@ -199,7 +200,36 @@ function myersDiff(a: string[], b: string[]): DiffOp[] {
       }
     }
   }
-  return [];
+  return null;
+}
+
+function linearDiff(a: string[], b: string[]): DiffOp[] {
+  let prefix = 0;
+  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (
+    suffix < a.length - prefix &&
+    suffix < b.length - prefix &&
+    a[a.length - 1 - suffix] === b[b.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const ops: DiffOp[] = [];
+  for (let i = 0; i < prefix; i += 1) {
+    ops.push({ type: "equal", line: a[i] as string });
+  }
+  for (let i = prefix; i < a.length - suffix; i += 1) {
+    ops.push({ type: "delete", line: a[i] as string });
+  }
+  for (let i = prefix; i < b.length - suffix; i += 1) {
+    ops.push({ type: "insert", line: b[i] as string });
+  }
+  for (let i = a.length - suffix; i < a.length; i += 1) {
+    ops.push({ type: "equal", line: a[i] as string });
+  }
+  return ops;
 }
 
 function backtrackDiff(trace: Array<Map<number, number>>, a: string[], b: string[], d: number): DiffOp[] {
@@ -386,22 +416,6 @@ export class ReplayServiceImpl implements ReplayService {
     return { archive, snapshot };
   }
 
-  private async blobPath(archive: ArchiveRow): Promise<string> {
-    const blobPath = blobPathFor(this.config.homeDir, archive.tenant_id, archive.sha256);
-    try {
-      const info = await stat(blobPath);
-      if (!info.isFile()) {
-        throw new AppError("E_INTERNAL", "Archive blob is not a regular file.");
-      }
-    } catch (err) {
-      if (err instanceof AppError) {
-        throw err;
-      }
-      throw new AppError("E_INTERNAL", "Archive blob is missing from the managed store.");
-    }
-    return blobPath;
-  }
-
   private async extractContent(
     archive: ArchiveRow,
     snapshot: SnapshotRow,
@@ -414,7 +428,7 @@ export class ReplayServiceImpl implements ReplayService {
       signal?: AbortSignal;
     },
   ): Promise<SnapshotContent> {
-    const blobPath = await this.blobPath(archive);
+    const blobPath = await ensureBlob(this.config.homeDir, archive.tenant_id, archive.sha256);
     try {
       const output = await this.adapter.snapshot(
         {
@@ -642,7 +656,7 @@ export class ReplayServiceImpl implements ReplayService {
       const ignoreWhitespace = input.ignore_whitespace === true;
       const leftLines = normalizeTextLines(leftText, ignoreWhitespace);
       const rightLines = normalizeTextLines(rightText, ignoreWhitespace);
-      const ops = myersDiff(leftLines, rightLines);
+      const ops = myersDiff(leftLines, rightLines) ?? linearDiff(leftLines, rightLines);
       for (const op of ops) {
         if (op.type === "insert") linesAdded += 1;
         if (op.type === "delete") linesRemoved += 1;

@@ -248,7 +248,7 @@ export function fitEnvelopeToInlineLimit(engine: Engine, tool: ToolName, envelop
   return envelope;
 }
 
-export function validateEnvelope(tool: ToolName, envelope: ToolEnvelope, logger: Logger): void {
+export function validateEnvelope(tool: ToolName, envelope: ToolEnvelope, logger: Logger): string[] {
   const issues: string[] = [];
   const keys = Object.keys(envelope as unknown as Record<string, unknown>).sort();
   if (envelope.ok === true) {
@@ -302,10 +302,34 @@ export function validateEnvelope(tool: ToolName, envelope: ToolEnvelope, logger:
   if (issues.length > 0) {
     logger.error("result failed self-validation", { tool, issues });
   }
+  return issues;
 }
 
 export function toCallToolResult(tool: ToolName, envelope: ToolEnvelope, logger: Logger): CallToolResult {
-  validateEnvelope(tool, envelope, logger);
+  const issues = validateEnvelope(tool, envelope, logger);
+  if (issues.length > 0) {
+    const provenance = envelope.provenance as Provenance | undefined;
+    const requestId =
+      provenance && typeof provenance.request_id === "string"
+        ? provenance.request_id
+        : "req_00000000000000000000000000";
+    const errorEnvelope: ToolEnvelope = {
+      ok: false,
+      error: {
+        code: "E_INTERNAL",
+        message: "Result failed self-validation.",
+        retryable: false,
+        request_id: requestId,
+        details: { tool, issues: issues.slice(0, 8) },
+      },
+      provenance: provenance as Provenance,
+    };
+    return {
+      content: [{ type: "text", text: JSON.stringify(errorEnvelope) }],
+      structuredContent: errorEnvelope as unknown as Record<string, unknown>,
+      isError: true,
+    };
+  }
   return {
     content: [{ type: "text", text: JSON.stringify(envelope) }],
     structuredContent: envelope as unknown as Record<string, unknown>,

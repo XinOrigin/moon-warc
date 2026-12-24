@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -244,7 +244,10 @@ test("CliExecutionAdapter sanitizes stderr tails and maps exit codes 0/1/2", asy
   }
 });
 
-test("ReplayService prefers the CLI snapshot subcommand when available", async () => {
+test(
+  "ReplayService prefers the CLI snapshot subcommand when available",
+  { skip: !existsSync(REAL_BIN) && "native CLI not built; run moon build cmd/moon-warc --target native --release" },
+  async () => {
   const tmp = makeTempDir("moon-warc-cli-snapshot-");
   try {
     const body = "from-cli";
@@ -290,7 +293,8 @@ test("ReplayService prefers the CLI snapshot subcommand when available", async (
   } finally {
     tmp.cleanup();
   }
-});
+  },
+);
 
 test("search_snapshots reduces page size to stay within MAX_INLINE_BYTES and returns a valid cursor", async () => {
   const tmp = makeTempDir("moon-warc-search-inline-");
@@ -358,12 +362,15 @@ test("compare_snapshots truncates large diffs at max_diff_bytes", async () => {
     const host = await connectSdkHost();
     try {
       const record = await registerArchive(host, file);
+      const started = Date.now();
       const res = await host.call("compare_snapshots", {
         left: { archive_id: record.archive_id, url: "https://example.test/diff", timestamp: "20260101" },
         right: { archive_id: record.archive_id, url: "https://example.test/diff", timestamp: "20260201" },
         max_diff_bytes: 131072,
       });
+      const elapsed = Date.now() - started;
       assert.equal(res.isError, false);
+      assert.ok(elapsed < 2000, `compare_snapshots took ${elapsed} ms`);
       const body = res.structuredContent.result.body;
       assert.equal(body.diff_truncated, true);
       assert.ok(Buffer.byteLength(body.diff, "utf8") <= 131072);
@@ -482,5 +489,111 @@ test("validate_archive writes success and error audit events", async () => {
     }
   } finally {
     await host.close();
+  }
+});
+
+test("read-only tools audit E_FORBIDDEN denials", async () => {
+  const host = await connectSdkHost({ env: { MOON_WARC_SCOPES: "write,run" } });
+  try {
+    const record = await registerArchive(host, SAMPLE_WACZ);
+    const archiveId = record.archive_id;
+    const calls = [
+      ["inspect_archive", { archive_id: archiveId }],
+      ["search_snapshots", { archive_id: archiveId }],
+      ["get_snapshot", { archive_id: archiveId, url: "https://example.test/" }],
+      [
+        "compare_snapshots",
+        {
+          left: { archive_id: archiveId, url: "https://example.test/" },
+          right: { archive_id: archiveId, url: "https://example.test/" },
+        },
+      ],
+    ];
+    for (const [tool, args] of calls) {
+      const res = await host.call(tool, args);
+      assert.equal(res.isError, true, tool);
+      assert.equal(res.structuredContent.error.code, "E_FORBIDDEN", tool);
+      assert.equal(res.structuredContent.error.details.required_scope, "read", tool);
+    }
+    const db = new DatabaseSync(path.join(host.home, "metadata.sqlite3"));
+    try {
+      const rows = db
+        .prepare("SELECT tool_name, action, target_id, error_code FROM audit_events WHERE outcome = 'denied' ORDER BY tool_name")
+        .all();
+      assert.deepEqual(
+        rows.map((row) => [row.tool_name, row.action, row.target_id, row.error_code]),
+        [
+          ["compare_snapshots", "compare_snapshots", archiveId, "E_FORBIDDEN"],
+          ["get_snapshot", "get_snapshot", archiveId, "E_FORBIDDEN"],
+          ["inspect_archive", "inspect_archive", archiveId, "E_FORBIDDEN"],
+          ["search_snapshots", "search_snapshots", archiveId, "E_FORBIDDEN"],
+        ],
+      );
+    } finally {
+      db.close();
+    }
+  } finally {
+    await host.close();
+  }
+});
+
+test("private archive access denial is audited for read tools", async () => {
+  const home = makeTempDir("moon-warc-private-audit-");
+  try {
+    const owner = await connectSdkHost({ env: { MOON_WARC_HOME: home.dir, MOON_WARC_AGENT_ID: "agent-1" } });
+    let archiveId;
+    try {
+      const record = await registerArchive(owner, SAMPLE_WACZ, { visibility: "private" });
+      archiveId = record.archive_id;
+    } finally {
+      await owner.close();
+    }
+    const other = await connectSdkHost({ env: { MOON_WARC_HOME: home.dir, MOON_WARC_AGENT_ID: "agent-2" } });
+    try {
+      const res = await other.call("inspect_archive", { archive_id: archiveId });
+      assert.equal(res.isError, true);
+      assert.equal(res.structuredContent.error.code, "E_FORBIDDEN");
+      assert.equal(res.structuredContent.error.details.reason, "private_archive");
+      const db = new DatabaseSync(path.join(home.dir, "metadata.sqlite3"));
+      try {
+        const row = db
+          .prepare("SELECT agent_id, tool_name, outcome, error_code, target_id FROM audit_events WHERE outcome = 'denied'")
+          .get();
+        assert.equal(row.agent_id, "agent-2");
+        assert.equal(row.tool_name, "inspect_archive");
+        assert.equal(row.error_code, "E_FORBIDDEN");
+        assert.equal(row.target_id, archiveId);
+      } finally {
+        db.close();
+      }
+    } finally {
+      await other.close();
+    }
+  } finally {
+    home.cleanup();
+  }
+});
+
+test("CliExecutionAdapter maps exit 1 stdout JSON error envelopes", async () => {
+  const tmp = makeTempDir("moon-warc-cli-error-");
+  try {
+    const script = path.join(tmp.dir, "error-cli.sh");
+    writeFileSync(
+      script,
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-err'; exit 0; fi\necho '{"ok":false,"error":"snapshot not found for snapshot_id snap_x"}'\nexit 1\n`,
+    );
+    chmodSync(script, 0o755);
+    const config = loadConfig({ MOON_WARC_HOME: tmp.dir, MOON_WARC_BIN: script, MOON_WARC_MCP_LOG_LEVEL: "silent" });
+    const adapter = new CliExecutionAdapter(config, new Logger("silent"));
+    await assert.rejects(
+      () => adapter.snapshot({ path: "/tmp/example.warc", snapshotId: "snap_x" }),
+      (err) => err.code === "E_NOT_FOUND",
+    );
+    await assert.rejects(
+      () => adapter.inspect("/tmp/example.warc"),
+      (err) => err.code === "E_NOT_FOUND",
+    );
+  } finally {
+    tmp.cleanup();
   }
 });

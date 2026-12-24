@@ -1,6 +1,6 @@
 import type { ArchiveFormat } from "../archive.js";
 import type { ArtifactRef, JobHandle, Progress, Warning } from "../result.js";
-import type { JobState, RetentionClass, Visibility } from "../store/sqlite.js";
+import type { JobRow, JobState, RetentionClass, Visibility } from "../store/sqlite.js";
 
 export type Scope = "read" | "write" | "run" | "cancel" | "admin";
 
@@ -366,6 +366,16 @@ export interface CorpusService {
   exportDataset(input: unknown, ctx: ServiceContext): Promise<never>;
 }
 
+export interface SubmitJobResult {
+  job: JobRow;
+  created: boolean;
+  idempotency_replayed: boolean;
+}
+
+export interface ResumeJobResult extends JobStatus {
+  resumed: boolean;
+}
+
 export interface JobService {
   submit(input: {
     tool_name: string;
@@ -375,11 +385,11 @@ export interface JobService {
     idempotency_key?: string;
     max_attempts?: number;
     priority?: number;
-  }, ctx: ServiceContext): Promise<import("../store/sqlite.js").JobRow>;
+  }, ctx: ServiceContext): Promise<SubmitJobResult>;
   get(input: { job_id: string; include_result?: boolean; include_artifacts?: boolean }, ctx: ServiceContext): Promise<JobStatus>;
   wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus>;
   cancel(input: { job_id: string; reason?: string; grace_seconds?: number }, ctx: ServiceContext): Promise<CancelJobResult>;
-  resume(input: { job_id: string }, ctx: ServiceContext): Promise<JobStatus>;
+  resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult>;
   list(input: { state?: JobState; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<JobStatus>>;
   reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }>;
 }

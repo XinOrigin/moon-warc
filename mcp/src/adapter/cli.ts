@@ -156,6 +156,64 @@ function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.
   );
 }
 
+function stdoutErrorEnvelope(data: Record<string, unknown> | null): string | null {
+  if (!data || data.ok !== false) {
+    return null;
+  }
+  if (typeof data.error === "string" && data.error.length > 0) {
+    return data.error;
+  }
+  if (data.error !== null && typeof data.error === "object") {
+    const message = (data.error as { message?: unknown }).message;
+    if (typeof message === "string" && message.length > 0) {
+      return message;
+    }
+  }
+  return null;
+}
+
+function classifyCliError(
+  message: string,
+  command: string,
+  exitCode: number | null,
+  signal: NodeJS.Signals | null,
+): AppError {
+  const raw = sanitizeMessage(message, 512);
+  const lower = raw.toLowerCase();
+  if (/snapshot not found|not found for|no matching snapshot/.test(lower)) {
+    return new AppError("E_NOT_FOUND", raw, { source: "cli", details: { resource: "snapshot" } });
+  }
+  if (/no such file or directory|failed to stat|enoent/.test(lower)) {
+    return new AppError("E_PATH_NOT_FOUND", raw, { source: "cli" });
+  }
+  if (/permission denied|access is denied|eacces|eperm/.test(lower)) {
+    return new AppError("E_FORBIDDEN", raw, { source: "cli", details: { reason: "permission_denied" } });
+  }
+  if (/unrecognized archive format/.test(lower)) {
+    return new AppError("E_UNSUPPORTED_FORMAT", raw, {
+      source: "cli",
+      hint: "Expected a .warc, .warc.gz, or .wacz file.",
+    });
+  }
+  const limitMatch = /(MAX_[A-Z0-9_]+)/.exec(raw);
+  if (limitMatch && /exceed|too large|limit/.test(lower)) {
+    return new AppError("E_LIMIT_EXCEEDED", raw, {
+      source: "cli",
+      details: { limit: limitMatch[1] },
+    });
+  }
+  if (/warc|gzip|zip|eof|truncat|corrupt|invalid|malformed|parse|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
+    return new AppError("E_ARCHIVE_CORRUPT", raw, {
+      source: "cli",
+      details: { stage: command },
+    });
+  }
+  return new AppError("E_ARCHIVE_CORRUPT", raw, {
+    source: "cli",
+    details: { stage: command, exit_code: exitCode ?? undefined, signal: signal ?? undefined },
+  });
+}
+
 export class CliExecutionAdapter implements ExecutionAdapter {
   readonly kind = "cli" as const;
   private resolved: AdapterCommand | null = null;
@@ -450,6 +508,12 @@ export class CliExecutionAdapter implements ExecutionAdapter {
       output.noise_lines = parsed.noiseLines;
       return output;
     }
+    if (run.exitCode === 1) {
+      const message = stdoutErrorEnvelope(parsed.data);
+      if (message) {
+        throw classifyCliError(message, "inspect", run.exitCode, run.signal);
+      }
+    }
     throw classifyStderr(run.stderr, run.exitCode, run.signal, "inspect");
   }
 
@@ -473,6 +537,12 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     if (run.exitCode === 1 && parsed.data && parsed.data.valid === false) {
       return parsed.data as unknown as ValidateOutput;
     }
+    if (run.exitCode === 1) {
+      const message = stdoutErrorEnvelope(parsed.data);
+      if (message) {
+        throw classifyCliError(message, "validate", run.exitCode, run.signal);
+      }
+    }
     throw classifyStderr(run.stderr, run.exitCode, run.signal, "validate");
   }
 
@@ -483,6 +553,13 @@ export class CliExecutionAdapter implements ExecutionAdapter {
       options,
     );
     if (run.exitCode !== 0) {
+      if (run.exitCode === 1) {
+        const parsed = parseJsonOutput(run.stdout);
+        const message = stdoutErrorEnvelope(parsed.data);
+        if (message) {
+          throw classifyCliError(message, "index", run.exitCode, run.signal);
+        }
+      }
       throw classifyStderr(run.stderr, run.exitCode, run.signal, "index");
     }
     let raw: string;
@@ -540,6 +617,12 @@ export class CliExecutionAdapter implements ExecutionAdapter {
         details: { capability: "snapshot", adapter: "cli" },
         hint: "Upgrade the moon-warc CLI to a v0.9 build with the snapshot subcommand.",
       });
+    }
+    if (run.exitCode === 1) {
+      const message = stdoutErrorEnvelope(parsed.data);
+      if (message) {
+        throw classifyCliError(message, "snapshot", run.exitCode, run.signal);
+      }
     }
     throw classifyStderr(run.stderr, run.exitCode, run.signal, "snapshot");
   }

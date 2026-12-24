@@ -318,8 +318,22 @@ export const dataSchemas = {
   compare_snapshots: comparisonReportSchema,
 } as const;
 
-export function makeResultSchema<T extends z.ZodTypeAny>(_tool: ToolName, dataSchema: T) {
-  return z
+export const ENVELOPE_ALLOF = [
+  {
+    if: { properties: { ok: { const: true } } },
+    then: {
+      required: ["status"],
+      oneOf: [
+        { required: ["result"], properties: { status: { const: "completed" }, job: { type: "null" } } },
+        { required: ["job"], properties: { status: { const: "accepted" }, result: { type: "null" } } },
+      ],
+    },
+    else: { required: ["error"] },
+  },
+];
+
+export function makeResultSchema<T extends z.ZodTypeAny>(_tool: ToolName, dataSchema: T): z.ZodTypeAny {
+  const base = z
     .object({
       ok: z.boolean(),
       status: z.enum(["completed", "accepted"]).optional(),
@@ -330,9 +344,40 @@ export function makeResultSchema<T extends z.ZodTypeAny>(_tool: ToolName, dataSc
       warnings: z.array(warningSchema).optional(),
     })
     .strict();
+  const refined = base.superRefine((value, ctx) => {
+    if (value.ok === true) {
+      if (value.status === "completed") {
+        if (value.result === undefined || value.result === null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "completed envelope requires result", path: ["result"] });
+        }
+        if (value.job !== null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "completed envelope requires job=null", path: ["job"] });
+        }
+      } else if (value.status === "accepted") {
+        if (value.result !== null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "accepted envelope requires result=null", path: ["result"] });
+        }
+        if (value.job === undefined || value.job === null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "accepted envelope requires job", path: ["job"] });
+        }
+      } else {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "success envelope requires status completed|accepted", path: ["status"] });
+      }
+      if (value.error !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "success envelope must not include error", path: ["error"] });
+      }
+    } else if (value.ok === false) {
+      if (value.error === undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "error envelope requires error", path: ["error"] });
+      }
+      if (value.status !== undefined || value.result !== undefined || value.job !== undefined || value.warnings !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "error envelope must not include success fields", path: [] });
+      }
+    }
+  });
+  (refined as unknown as { shape: typeof base.shape }).shape = base.shape;
+  return refined as unknown as z.ZodTypeAny;
 }
-
-export const resultSchema = makeResultSchema("inspect_archive", inspectReportSchema);
 
 export interface SuccessEnvelope<T = unknown> {
   ok: true;

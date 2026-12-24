@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
@@ -7,10 +7,22 @@ import {
   connectSdkHost,
   makeTempDir,
   registerArchive,
+  REPO_ROOT,
   SAMPLE_WACZ,
   SAMPLE_WARC,
   sha256File,
 } from "./helpers.mjs";
+
+const REAL_BIN = path.join(
+  REPO_ROOT,
+  "_build",
+  "native",
+  "release",
+  "build",
+  "cmd",
+  "moon-warc",
+  "moon-warc.exe",
+);
 
 let tmp;
 let host;
@@ -217,7 +229,7 @@ test("validate_archive handles large diagnostic reports within MAX_INLINE_BYTES"
   }
 });
 
-test("validate_archive marks the job failed on adapter errors and does not consume the idempotency key", async () => {
+test("validate_archive marks the job failed and binds the idempotency key to the failed job", async () => {
   const script = path.join(tmp.dir, "fail-validate.sh");
   writeFileSync(
     script,
@@ -236,13 +248,261 @@ test("validate_archive marks the job failed on adapter errors and does not consu
     assert.equal(res.structuredContent.error.code, "E_ADAPTER_ERROR");
     assert.equal(res.structuredContent.error.details.exit_code, 3);
 
+    let jobId;
     const db = openDb(fresh.home);
     try {
       const job = db.prepare("SELECT * FROM jobs WHERE tool_name = 'validate_archive' ORDER BY created_at DESC").get();
+      jobId = job.job_id;
       assert.equal(job.state, "failed");
       assert.equal(JSON.parse(job.error_json).code, "E_ADAPTER_ERROR");
       const idem = db.prepare("SELECT * FROM idempotency_keys WHERE idempotency_key = ?").get(key);
-      assert.equal(idem, undefined);
+      assert.ok(idem);
+      assert.equal(idem.job_id, jobId);
+      assert.equal(idem.response_json, null);
+    } finally {
+      db.close();
+    }
+
+    const retry = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(retry.isError, true);
+    assert.equal(retry.structuredContent.error.code, "E_ADAPTER_ERROR");
+    assert.equal(retry.structuredContent.error.details.job_id, jobId);
+
+    const resume = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      resume: true,
+    });
+    assert.equal(resume.isError, true);
+    assert.equal(resume.structuredContent.error.code, "E_JOB_NOT_RESUMABLE");
+
+    const check = openDb(fresh.home);
+    try {
+      const jobs = check.prepare("SELECT COUNT(*) AS count FROM jobs WHERE tool_name = 'validate_archive'").get();
+      assert.equal(jobs.count, 1);
+    } finally {
+      check.close();
+    }
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("validate_archive async and wait_seconds=0 return accepted JobHandles without running", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const record = await registerArchive(fresh, SAMPLE_WACZ);
+    const key = "validate-async-key-0001";
+    const asyncRes = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      async: true,
+    });
+    assert.equal(asyncRes.isError, false);
+    const sc = asyncRes.structuredContent;
+    assert.equal(sc.ok, true);
+    assert.equal(sc.status, "accepted");
+    assert.equal(sc.result, null);
+    assert.equal(sc.job.state, "queued");
+    assert.equal(sc.job.poll_tool, "get_job_status");
+    assert.equal(sc.provenance.job_id, sc.job.job_id);
+
+    const again = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      async: true,
+    });
+    assert.equal(again.isError, false);
+    assert.equal(again.structuredContent.status, "accepted");
+    assert.equal(again.structuredContent.job.job_id, sc.job.job_id);
+
+    const zero = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: "validate-zero-key-0001",
+      wait_seconds: 0,
+    });
+    assert.equal(zero.isError, false);
+    assert.equal(zero.structuredContent.status, "accepted");
+    assert.equal(zero.structuredContent.job.state, "queued");
+
+    const db = openDb(fresh.home);
+    try {
+      const jobs = db.prepare("SELECT job_id, state, attempt FROM jobs WHERE tool_name = 'validate_archive' ORDER BY created_at").all();
+      assert.equal(jobs.length, 2);
+      assert.equal(jobs[0].state, "queued");
+      assert.equal(jobs[0].attempt, 0);
+      const attempts = db.prepare("SELECT COUNT(*) AS count FROM job_attempts").get();
+      assert.equal(attempts.count, 0);
+      const idem = db.prepare("SELECT * FROM idempotency_keys WHERE idempotency_key = ?").get(key);
+      assert.equal(idem.job_id, sc.job.job_id);
+      assert.equal(idem.response_json, null);
+    } finally {
+      db.close();
+    }
+  } finally {
+    await fresh.close();
+  }
+});
+
+test(
+  "validate_archive concurrent retries with the same idempotency key create one job",
+  { skip: !existsSync(REAL_BIN) && "native CLI not built; run moon build cmd/moon-warc --target native --release" },
+  async () => {
+    const slowTmp = makeTempDir("moon-warc-validate-concurrent-");
+    try {
+      const script = path.join(slowTmp.dir, "slow-validate.sh");
+      writeFileSync(
+        script,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-slow'; exit 0; fi\nif [ "$1" = "validate" ]; then sleep 2; fi\nexec '${REAL_BIN}' "$@"\n`,
+      );
+      chmodSync(script, 0o755);
+      const fresh = await connectSdkHost({ env: { MOON_WARC_BIN: script } });
+      try {
+        const record = await registerArchive(fresh, SAMPLE_WACZ);
+        const key = "validate-concurrent-key-0001";
+        const [a, b] = await Promise.all([
+          fresh.call("validate_archive", { archive_id: record.archive_id, idempotency_key: key }),
+          fresh.call("validate_archive", { archive_id: record.archive_id, idempotency_key: key }),
+        ]);
+        const results = [a, b];
+        for (const res of results) {
+          assert.equal(res.isError, false);
+        }
+        assert.deepEqual(results.map((res) => res.structuredContent.status).sort(), ["accepted", "completed"]);
+        const jobIds = new Set(results.map((res) => res.structuredContent.provenance.job_id));
+        assert.equal(jobIds.size, 1);
+        const db = openDb(fresh.home);
+        try {
+          const jobs = db.prepare("SELECT * FROM jobs WHERE tool_name = 'validate_archive'").all();
+          assert.equal(jobs.length, 1);
+          assert.equal(jobs[0].state, "succeeded");
+          const attempts = db.prepare("SELECT COUNT(*) AS count FROM job_attempts WHERE job_id = ?").get(jobs[0].job_id);
+          assert.equal(attempts.count, 1);
+          const idem = db.prepare("SELECT * FROM idempotency_keys WHERE idempotency_key = ?").get(key);
+          assert.equal(idem.job_id, jobs[0].job_id);
+          assert.ok(idem.response_json);
+        } finally {
+          db.close();
+        }
+      } finally {
+        await fresh.close();
+      }
+    } finally {
+      slowTmp.cleanup();
+    }
+  },
+);
+
+test("validate_archive resume reuses a cancelled job with the same job_id", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const record = await registerArchive(fresh, SAMPLE_WACZ);
+    const key = "validate-resume-cancel-0001";
+    const accepted = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      async: true,
+    });
+    assert.equal(accepted.isError, false);
+    const jobId = accepted.structuredContent.job.job_id;
+    const db = openDb(fresh.home);
+    try {
+      db.prepare("UPDATE jobs SET state = 'cancelled', finished_at = ? WHERE job_id = ?").run(
+        new Date().toISOString(),
+        jobId,
+      );
+    } finally {
+      db.close();
+    }
+    const noResume = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(noResume.isError, true);
+    assert.equal(noResume.structuredContent.error.code, "E_JOB_NOT_RESUMABLE");
+
+    const resumed = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      resume: true,
+    });
+    assert.equal(resumed.isError, false);
+    assert.equal(resumed.structuredContent.status, "completed");
+    assert.equal(resumed.structuredContent.provenance.job_id, jobId);
+
+    const check = openDb(fresh.home);
+    try {
+      const job = check.prepare("SELECT * FROM jobs WHERE job_id = ?").get(jobId);
+      assert.equal(job.state, "succeeded");
+      assert.equal(job.attempt, 1);
+      const jobs = check.prepare("SELECT COUNT(*) AS count FROM jobs WHERE tool_name = 'validate_archive'").get();
+      assert.equal(jobs.count, 1);
+      const idem = check.prepare("SELECT * FROM idempotency_keys WHERE idempotency_key = ?").get(key);
+      assert.equal(idem.job_id, jobId);
+      assert.ok(idem.response_json);
+    } finally {
+      check.close();
+    }
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("validate_archive resume retries a retryable failed job with the same job_id", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const record = await registerArchive(fresh, SAMPLE_WACZ);
+    const key = "validate-resume-failed-0001";
+    const hex = record.sha256.slice("sha256:".length);
+    const blobPath = path.join(
+      fresh.home,
+      "tenants",
+      "local",
+      "blobs",
+      "sha256",
+      hex.slice(0, 2),
+      hex.slice(2, 4),
+      hex,
+    );
+    const backup = `${blobPath}.bak`;
+    renameSync(blobPath, backup);
+    const failed = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(failed.isError, true);
+    assert.equal(failed.structuredContent.error.code, "E_INTERNAL");
+    const jobId = failed.structuredContent.error.details.job_id;
+    assert.ok(jobId);
+    renameSync(backup, blobPath);
+
+    const retry = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(retry.isError, true);
+    assert.equal(retry.structuredContent.error.code, "E_INTERNAL");
+    assert.equal(retry.structuredContent.error.details.job_id, jobId);
+
+    const resumed = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+      resume: true,
+    });
+    assert.equal(resumed.isError, false);
+    assert.equal(resumed.structuredContent.status, "completed");
+    assert.equal(resumed.structuredContent.provenance.job_id, jobId);
+
+    const db = openDb(fresh.home);
+    try {
+      const job = db.prepare("SELECT * FROM jobs WHERE job_id = ?").get(jobId);
+      assert.equal(job.state, "succeeded");
+      assert.equal(job.attempt, 2);
+      const jobs = db.prepare("SELECT COUNT(*) AS count FROM jobs WHERE tool_name = 'validate_archive'").get();
+      assert.equal(jobs.count, 1);
     } finally {
       db.close();
     }

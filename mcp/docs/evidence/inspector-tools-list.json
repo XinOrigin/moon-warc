@@ -468,7 +468,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Register archive",
@@ -952,7 +1001,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Inspect archive",
@@ -1486,7 +1584,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Validate archive",
@@ -1981,7 +2128,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Search snapshots",
@@ -2452,7 +2648,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Get snapshot",
@@ -2969,7 +3214,56 @@
           "provenance"
         ],
         "additionalProperties": false,
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ok": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "status"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "completed"
+                    },
+                    "job": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "accepted"
+                    },
+                    "result": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
       },
       "annotations": {
         "title": "Compare snapshots",

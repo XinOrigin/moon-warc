@@ -49,6 +49,16 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
     ],
   );
 
+  for (const tool of tools) {
+    assert.ok(tool.outputSchema, tool.name);
+    assert.deepEqual(tool.outputSchema.required, ["ok", "provenance"], tool.name);
+    assert.equal(tool.outputSchema.additionalProperties, false, tool.name);
+    assert.ok(Array.isArray(tool.outputSchema.allOf), tool.name);
+    assert.equal(tool.outputSchema.allOf.length, 1, tool.name);
+    assert.deepEqual(tool.outputSchema.allOf[0].then.required, ["status"], tool.name);
+    assert.deepEqual(tool.outputSchema.allOf[0].else.required, ["error"], tool.name);
+  }
+
   const register = tools.find((tool) => tool.name === "register_archive");
   assert.ok(register);
   assert.equal(register.inputSchema.type, "object");

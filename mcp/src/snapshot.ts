@@ -22,9 +22,45 @@ export interface ExtractedSnapshot {
   content_encoding: string | null;
 }
 
-async function readRange(filePath: string, offset: number, length: number): Promise<Buffer> {
+const RECORD_OVERHEAD_BYTES = 1_048_576;
+const MAX_BUFFER_BYTES = 2_147_483_647;
+
+function limitExceeded(limitName: string, max: number, actual: number): AppError {
+  return new AppError("E_LIMIT_EXCEEDED", `Snapshot body exceeds ${limitName} (${max} bytes).`, {
+    details: { limit: limitName, max, actual },
+  });
+}
+
+function isMaxOutputError(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return (
+    code === "ERR_BUFFER_TOO_LARGE" ||
+    /maxOutputLength|Cannot create a Buffer larger/i.test(err instanceof Error ? err.message : String(err))
+  );
+}
+
+async function readRange(
+  filePath: string,
+  offset: number,
+  length: number,
+  options: { maxBytes: number; limitName: string; maxBodyBytes: number },
+): Promise<Buffer> {
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(length) || length < 0) {
+    throw new AppError("E_ARCHIVE_CORRUPT", "Archive record range is invalid.", {
+      details: { stage: "snapshot", offset, length },
+    });
+  }
+  if (length > options.maxBytes) {
+    throw limitExceeded(options.limitName, options.maxBodyBytes, length);
+  }
   const handle = await open(filePath, "r");
   try {
+    const info = await handle.stat();
+    if (offset + length > info.size) {
+      throw new AppError("E_ARCHIVE_CORRUPT", "Archive record range is truncated.", {
+        details: { stage: "snapshot", offset, expected: length, actual: Math.max(0, info.size - offset) },
+      });
+    }
     const buffer = Buffer.alloc(length);
     let total = 0;
     while (total < length) {
@@ -53,7 +89,11 @@ interface ZipEntry {
   localHeaderOffset: number;
 }
 
-async function readZipEntry(filePath: string, predicate: (name: string) => boolean): Promise<{ name: string; data: Buffer }> {
+async function readZipEntry(
+  filePath: string,
+  predicate: (name: string) => boolean,
+  options: { maxOutputBytes: number; limitName: string; maxBodyBytes: number },
+): Promise<{ name: string; data: Buffer }> {
   const handle = await open(filePath, "r");
   try {
     const info = await handle.stat();
@@ -78,6 +118,14 @@ async function readZipEntry(filePath: string, predicate: (name: string) => boole
     if (totalEntries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
       throw new AppError("E_NOT_IMPLEMENTED", "ZIP64 WACZ containers are not supported by the fallback snapshot extractor.", {
         details: { capability: "zip64", adapter: "cli" },
+      });
+    }
+    if (cdSize > options.maxOutputBytes) {
+      throw limitExceeded(options.limitName, options.maxBodyBytes, cdSize);
+    }
+    if (cdOffset + cdSize > info.size) {
+      throw new AppError("E_ARCHIVE_CORRUPT", "WACZ ZIP central directory is truncated.", {
+        details: { stage: "wacz" },
       });
     }
     const cd = Buffer.alloc(cdSize);
@@ -112,6 +160,14 @@ async function readZipEntry(filePath: string, predicate: (name: string) => boole
     const localNameLength = localHeader.readUInt16LE(26);
     const localExtraLength = localHeader.readUInt16LE(28);
     const dataOffset = entry.localHeaderOffset + 30 + localNameLength + localExtraLength;
+    if (entry.uncompressedSize > options.maxOutputBytes || entry.compressedSize > options.maxOutputBytes) {
+      throw limitExceeded(options.limitName, options.maxBodyBytes, Math.max(entry.uncompressedSize, entry.compressedSize));
+    }
+    if (dataOffset + entry.compressedSize > info.size) {
+      throw new AppError("E_ARCHIVE_CORRUPT", "WACZ ZIP entry data is truncated.", {
+        details: { stage: "wacz" },
+      });
+    }
     const compressed = Buffer.alloc(entry.compressedSize);
     await handle.read(compressed, 0, entry.compressedSize, dataOffset);
     let data: Buffer;
@@ -119,8 +175,11 @@ async function readZipEntry(filePath: string, predicate: (name: string) => boole
       data = compressed;
     } else if (entry.method === 8) {
       try {
-        data = inflateRawSync(compressed);
+        data = inflateRawSync(compressed, { maxOutputLength: options.maxOutputBytes });
       } catch (err) {
+        if (isMaxOutputError(err)) {
+          throw limitExceeded(options.limitName, options.maxBodyBytes, options.maxOutputBytes);
+        }
         throw new AppError("E_ARCHIVE_CORRUPT", `WACZ ZIP entry could not be inflated: ${sanitizeMessage(String(err), 128)}`, {
           details: { stage: "wacz" },
         });
@@ -289,20 +348,41 @@ export async function extractSnapshotFromArchive(
   row: SnapshotRow,
   options: { maxBodyBytes: number; limitName: string },
 ): Promise<ExtractedSnapshot> {
+  const recordBudget = options.maxBodyBytes + RECORD_OVERHEAD_BYTES;
+  const rangeOptions = {
+    maxBytes: recordBudget,
+    limitName: options.limitName,
+    maxBodyBytes: options.maxBodyBytes,
+  };
   let recordBytes: Buffer;
   if (format === "warc") {
-    recordBytes = await readRange(archivePath, row.offset, row.length);
+    recordBytes = await readRange(archivePath, row.offset, row.length, rangeOptions);
   } else if (format === "warc.gz") {
-    const compressed = await readRange(archivePath, row.offset, row.length);
+    const compressed = await readRange(archivePath, row.offset, row.length, rangeOptions);
     try {
-      recordBytes = gunzipSync(compressed);
+      recordBytes = gunzipSync(compressed, { maxOutputLength: recordBudget });
     } catch (err) {
+      if (isMaxOutputError(err)) {
+        throw limitExceeded(options.limitName, options.maxBodyBytes, recordBudget);
+      }
       throw new AppError("E_ARCHIVE_CORRUPT", `Gzip member at offset ${row.offset} could not be decoded: ${sanitizeMessage(String(err), 128)}`, {
         details: { stage: "snapshot", offset: row.offset },
       });
     }
   } else {
-    const entry = await readZipEntry(archivePath, (name) => /^archive\/.*\.warc(\.gz)?$/i.test(name));
+    if (!Number.isSafeInteger(row.offset) || row.offset < 0 || !Number.isSafeInteger(row.length) || row.length < 0) {
+      throw new AppError("E_ARCHIVE_CORRUPT", "WACZ record range is invalid.", {
+        details: { stage: "snapshot", offset: row.offset, length: row.length },
+      });
+    }
+    if (row.offset + row.length > recordBudget) {
+      throw limitExceeded(options.limitName, options.maxBodyBytes, row.offset + row.length);
+    }
+    const entry = await readZipEntry(
+      archivePath,
+      (name) => /^archive\/.*\.warc(\.gz)?$/i.test(name),
+      { maxOutputBytes: recordBudget, limitName: options.limitName, maxBodyBytes: options.maxBodyBytes },
+    );
     const inner = entry.data;
     const isGzip = /\.gz$/i.test(entry.name) || (inner.length >= 2 && inner[0] === 0x1f && inner[1] === 0x8b);
     if (row.offset + row.length > inner.length) {
@@ -313,8 +393,11 @@ export async function extractSnapshotFromArchive(
     const slice = inner.subarray(row.offset, row.offset + row.length);
     if (isGzip) {
       try {
-        recordBytes = gunzipSync(slice);
+        recordBytes = gunzipSync(slice, { maxOutputLength: recordBudget });
       } catch (err) {
+        if (isMaxOutputError(err)) {
+          throw limitExceeded(options.limitName, options.maxBodyBytes, recordBudget);
+        }
         throw new AppError("E_ARCHIVE_CORRUPT", `WACZ gzip member at offset ${row.offset} could not be decoded: ${sanitizeMessage(String(err), 128)}`, {
           details: { stage: "snapshot", offset: row.offset },
         });
@@ -362,8 +445,11 @@ export async function extractSnapshotFromArchive(
         bodyBytes = body;
       } else if (encoding === "gzip" || encoding === "x-gzip") {
         try {
-          bodyBytes = gunzipSync(body);
+          bodyBytes = gunzipSync(body, { maxOutputLength: options.maxBodyBytes + 1 });
         } catch (err) {
+          if (isMaxOutputError(err)) {
+            throw limitExceeded(options.limitName, options.maxBodyBytes, options.maxBodyBytes + 1);
+          }
           throw new AppError("E_ARCHIVE_CORRUPT", `HTTP gzip body could not be decoded: ${sanitizeMessage(String(err), 128)}`, {
             details: { stage: "snapshot" },
           });
@@ -371,12 +457,18 @@ export async function extractSnapshotFromArchive(
         contentEncoding = "gzip";
       } else if (encoding === "deflate") {
         try {
-          bodyBytes = inflateSync(body);
-        } catch {
+          bodyBytes = inflateSync(body, { maxOutputLength: options.maxBodyBytes + 1 });
+        } catch (err) {
+          if (isMaxOutputError(err)) {
+            throw limitExceeded(options.limitName, options.maxBodyBytes, options.maxBodyBytes + 1);
+          }
           try {
-            bodyBytes = inflateRawSync(body);
-          } catch (err) {
-            throw new AppError("E_ARCHIVE_CORRUPT", `HTTP deflate body could not be decoded: ${sanitizeMessage(String(err), 128)}`, {
+            bodyBytes = inflateRawSync(body, { maxOutputLength: options.maxBodyBytes + 1 });
+          } catch (rawErr) {
+            if (isMaxOutputError(rawErr)) {
+              throw limitExceeded(options.limitName, options.maxBodyBytes, options.maxBodyBytes + 1);
+            }
+            throw new AppError("E_ARCHIVE_CORRUPT", `HTTP deflate body could not be decoded: ${sanitizeMessage(String(rawErr), 128)}`, {
               details: { stage: "snapshot" },
             });
           }
@@ -403,9 +495,7 @@ export async function extractSnapshotFromArchive(
   }
 
   if (bodyBytes.length > options.maxBodyBytes) {
-    throw new AppError("E_LIMIT_EXCEEDED", `Snapshot body exceeds ${options.limitName} (${options.maxBodyBytes} bytes).`, {
-      details: { limit: options.limitName, max: options.maxBodyBytes, actual: bodyBytes.length },
-    });
+    throw limitExceeded(options.limitName, options.maxBodyBytes, bodyBytes.length);
   }
 
   return {

@@ -250,10 +250,12 @@ test("JobService supports queued cancel idempotency, resume, and terminal guards
       transport: "stdio",
     };
     store.ensureAgent("local", "local", now.toISOString());
-    const job = await jobs.submit(
+    const submitted = await jobs.submit(
       { tool_name: "validate_archive", request: { archive_id: "x" }, request_hash: "sha256:abc" },
       ctx,
     );
+    const job = submitted.job;
+    assert.equal(submitted.created, true);
     assert.equal(job.state, "queued");
     const cancelled = await jobs.cancel({ job_id: job.job_id }, ctx);
     assert.equal(cancelled.state, "cancelled");

@@ -7,12 +7,14 @@ import { AppError, isAppError } from "../errors.js";
 import { newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import {
+  ENVELOPE_ALLOF,
   dataSchemas,
   makeResultSchema,
   type ToolEnvelope,
   type ToolName,
   type Warning,
 } from "../result.js";
+import { writeAudit } from "../services/helpers.js";
 import type { ServiceContext } from "../services/types.js";
 import {
   fitEnvelopeToInlineLimit,
@@ -89,6 +91,32 @@ function buildContext(engine: Engine, extra: ToolCallExtra): ServiceContext {
     request_id: newRequestId(engine.clock().getTime()),
     signal: extra.signal,
   });
+}
+
+function auditReadDenial(
+  engine: Engine,
+  ctx: ServiceContext,
+  tool: ToolName,
+  targetId: string | undefined,
+  err: AppError,
+  now: string,
+): void {
+  if (err.code !== "E_FORBIDDEN") {
+    return;
+  }
+  try {
+    writeAudit(engine.store, ctx, {
+      tool,
+      action: tool,
+      targetType: "archive",
+      targetId,
+      outcome: "denied",
+      errorCode: err.code,
+      now,
+    });
+  } catch {
+    return;
+  }
 }
 
 function inputsHashFor(args: unknown): string {
@@ -171,6 +199,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "inspect_archive", args.archive_id, appErr, generatedAt);
       return makeErrorEnvelope({
         engine,
         tool: "inspect_archive",
@@ -280,6 +309,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       }
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "search_snapshots", args.archive_id, appErr, generatedAt);
       return makeErrorEnvelope({
         engine,
         tool: "search_snapshots",
@@ -319,6 +349,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       return fitEnvelopeToInlineLimit(engine, "get_snapshot", envelope);
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "get_snapshot", args.archive_id, appErr, generatedAt);
       return makeErrorEnvelope({
         engine,
         tool: "get_snapshot",
@@ -368,6 +399,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       return fitEnvelopeToInlineLimit(engine, "compare_snapshots", envelope);
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "compare_snapshots", args.left?.archive_id, appErr, generatedAt);
       return makeErrorEnvelope({
         engine,
         tool: "compare_snapshots",
@@ -478,5 +510,22 @@ export function registerToolsOnServer(
         return toCallToolResult(definition.name, envelope, runtime.logger);
       },
     );
+  }
+  const lowLevel = server.server as unknown as {
+    _requestHandlers?: Map<string, (request: unknown, extra: unknown) => Promise<unknown>>;
+  };
+  const listHandler = lowLevel._requestHandlers?.get("tools/list");
+  if (listHandler) {
+    lowLevel._requestHandlers?.set("tools/list", async (request, extra) => {
+      const result = (await listHandler(request, extra)) as {
+        tools?: Array<{ outputSchema?: Record<string, unknown> }>;
+      };
+      for (const tool of result.tools ?? []) {
+        if (tool.outputSchema && typeof tool.outputSchema === "object") {
+          tool.outputSchema.allOf = ENVELOPE_ALLOF;
+        }
+      }
+      return result;
+    });
   }
 }
