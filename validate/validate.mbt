@@ -426,6 +426,8 @@ fn check_revisit_digest_by_uri(
   off : Int64,
   hdr : @header.WarcHeader,
   records : Array[@codec.WarcRecord],
+  payload_by_uri : Map[String, Array[Int32]],
+  payload_by_norm_uri : Map[String, Array[Int32]],
 ) -> Unit {
   let rev_pd = match hdr.payload_digest() {
     Some(pd) => pd
@@ -460,36 +462,40 @@ fn check_revisit_digest_by_uri(
     )
     return
   }
+  let candidate_indices : Array[Int32] = []
+  let seen_candidates : Map[Int32, Bool] = Map([])
+  for cu in candidate_uris {
+    match payload_by_uri.get(cu) {
+      Some(arr) =>
+        for j in arr {
+          if j != idx && !seen_candidates.contains(j) {
+            seen_candidates[j] = true
+            candidate_indices.push(j)
+          }
+        }
+      None => ()
+    }
+    let norm_cu = @surt.canonical_uri(cu)
+    match payload_by_norm_uri.get(norm_cu) {
+      Some(arr) =>
+        for j in arr {
+          if j != idx && !seen_candidates.contains(j) {
+            seen_candidates[j] = true
+            candidate_indices.push(j)
+          }
+        }
+      None => ()
+    }
+  }
   let mut matched = false
   let mut saw_candidate = false
   let mut conflict = false
   let mut conflict_id = ""
   let mut conflict_date_match = false
   let ref_date = hdr.refers_to_date()
-  for j in 0..<records.length() {
-    if j == idx {
-      continue
-    }
+  for j in candidate_indices {
     let cand = records[j]
     let chdr = cand.header
-    if !is_payload_bearing_type(chdr.warc_type()) {
-      continue
-    }
-    let cand_uri = match chdr.target_uri() {
-      Some(u) => u
-      None => continue
-    }
-    let mut uri_match = false
-    for cu in candidate_uris {
-      if cand_uri == cu ||
-        @surt.canonical_uri(cand_uri) == @surt.canonical_uri(cu) {
-        uri_match = true
-        break
-      }
-    }
-    if !uri_match {
-      continue
-    }
     saw_candidate = true
     let cand_segmented = chdr.segment_number() is Some(_) ||
       is_truncated_header(chdr)
@@ -569,6 +575,8 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
   let head_response_ids : Map[String, Bool] = Map([])
   let connect_response_ids : Map[String, Bool] = Map([])
   let body_carrying_response_ids : Map[String, Bool] = Map([])
+  let payload_by_uri : Map[String, Array[Int32]] = Map([])
+  let payload_by_norm_uri : Map[String, Array[Int32]] = Map([])
   let cont_by_origin : Map[String, Array[(Int32, Int32, @codec.WarcRecord)]] = Map([],
   )
   let orphan_origin_order : Array[String] = []
@@ -587,6 +595,22 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         }
       }
       None => ()
+    }
+    if is_payload_bearing_type(rec.header.warc_type()) {
+      match rec.header.target_uri() {
+        Some(u) if !u.is_empty() => {
+          match payload_by_uri.get(u) {
+            Some(arr) => arr.push(idx)
+            None => payload_by_uri[u] = [idx]
+          }
+          let norm_u = @surt.canonical_uri(u)
+          match payload_by_norm_uri.get(norm_u) {
+            Some(arr) => arr.push(idx)
+            None => payload_by_norm_uri[norm_u] = [idx]
+          }
+        }
+        _ => ()
+      }
     }
     if rec.header.warc_type() == Some(@header.Request) {
       match @http_payload.parse_http_request(rec.payload) {
@@ -1189,7 +1213,9 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
         None => ()
       }
       if should_check_by_uri {
-        check_revisit_digest_by_uri(diags, idx, off, hdr, records)
+        check_revisit_digest_by_uri(
+          diags, idx, off, hdr, records, payload_by_uri, payload_by_norm_uri,
+        )
       }
     }
     for cid in hdr.concurrent_to() {
