@@ -181,8 +181,9 @@ test "header fuzz: WarcDate random strings and calendar invariants" {
     let len = hdr_fuzz_pick(state, 34)
     let raw = hdr_fuzz_str(state, len, alphabet)
     if parse(raw) is Ok(d) {
-      assert_true(d.year >= 1 && d.year <= 9999)
-      assert_true(d.month >= 1 && d.month <= 12)
+      assert_true(
+        d.year >= 1 && d.year <= 9999 && d.month >= 1 && d.month <= 12,
+      )
       assert_true((d.day >= 1 && d.day <= 31) && d.hour >= 0 && d.hour <= 23)
       assert_true(d.minute >= 0 && d.minute <= 59)
       assert_true(d.second >= 0 && d.second <= 59)
@@ -237,8 +238,7 @@ test "header fuzz: WarcDate random strings and calendar invariants" {
     let raw = sb.to_string()
     if pcdxj(raw) is Ok(d) {
       assert_eq(d.to_cdxj_timestamp(), raw)
-      assert_true(d.month >= 1 && d.month <= 12)
-      assert_true(d.day >= 1 && d.day <= 31)
+      assert_true(d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= 31)
     }
   }
 }

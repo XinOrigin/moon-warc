@@ -25,8 +25,7 @@ fn cdx_str(
   let mut state = seed
   state = cdx_next(state)
   let len = min_len + cdx_pick(state, max_len - min_len + 1)
-  let chars = charset.to_array()
-  let sb = StringBuilder()
+  let (chars, sb) = (charset.to_array(), StringBuilder())
   for _ in 0..<len {
     state = cdx_next(state)
     sb.write_char(chars[cdx_pick(state, chars.length())])

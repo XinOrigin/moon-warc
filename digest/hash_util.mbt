@@ -50,8 +50,7 @@ fn finish_block(
       block[len_pos + i] = ((bit_len >> shift) & 0xffUL).to_byte()
     }
   } else {
-    let bit_hi = total_bytes >> 61
-    let bit_lo = total_bytes << 3
+    let (bit_hi, bit_lo) = (total_bytes >> 61, total_bytes << 3)
     for i in 0..<8 {
       let shift = (7 - i) * 8
       block[len_pos + i] = ((bit_hi >> shift) & 0xffUL).to_byte()

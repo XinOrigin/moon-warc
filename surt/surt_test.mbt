@@ -139,8 +139,7 @@ test "to_surt normalizes percent-encoding on host, path, query and resolves %2e 
 ///|
 test "parse_uri and to_surt accept RFC 3986 empty port, validate IPv6, and canonicalize RFC 5952" {
   let u = @surt.parse_uri("http://example.com:/foo").unwrap()
-  assert_eq((u.host, u.port), ("example.com", None))
-  assert_eq(u.path, "/foo")
+  assert_eq(((u.host, u.port), u.path), (("example.com", None), "/foo"))
   check_surt(
     "http://example.com:/foo=>com,example)/foo\u0002http://[::1]:/metrics=>[::1])/metrics\u0002http://[2001:0db8:0:0:0:0:0:1]/a=>[2001:db8::1])/a\u0002http://[2001:db8:0:1:1:1:1:1]/a=>[2001:db8:0:1:1:1:1:1])/a\u0002http://[2001:0:0:1:0:0:0:1]/a=>[2001:0:0:1::1])/a\u0002http://[2001:db8:0:0:1:0:0:1]/a=>[2001:db8::1:0:0:1])/a\u0002http://[0:0:0:0:0:0:0:0]/=>[::])/",
   )

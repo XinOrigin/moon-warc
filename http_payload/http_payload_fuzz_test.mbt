@@ -106,8 +106,7 @@ test "http_payload fuzz: random bytes never panic and parsed responses preserve 
     let raw = http_bytes(state, 80)
     if parse(raw) is Ok(r) {
       assert_true(r.status_code >= 100 && r.status_code <= 599)
-      assert_true(r.version.has_prefix("HTTP/"))
-      assert_true(http_headers_ok(r.headers))
+      assert_true(r.version.has_prefix("HTTP/") && http_headers_ok(r.headers))
       if r.content_type_mime() is Some(m) {
         assert_true(m.length() > 0)
         assert_false(m.contains(";"))
@@ -129,8 +128,7 @@ test "http_payload fuzz: random bytes never panic and parsed responses preserve 
     }
     if parse_req(raw) is Ok(q) {
       assert_true(q.method_name.length() > 0 && q.target.length() > 0)
-      assert_true(q.version.has_prefix("HTTP/"))
-      assert_true(http_headers_ok(q.headers))
+      assert_true(q.version.has_prefix("HTTP/") && http_headers_ok(q.headers))
       if extract_req(q) is Ok(body) {
         assert_true(body.length() <= q.body.length())
         if q.is_chunked() {

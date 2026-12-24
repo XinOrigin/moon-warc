@@ -65,23 +65,15 @@ pub fn base32_encode(data : BytesView) -> String {
   let sb = StringBuilder()
   let mut i = 0
   while i < len {
-    let b0 = byte_at(data, i)
-    let has1 = i + 1 < len
-    let has2 = i + 2 < len
-    let has3 = i + 3 < len
-    let has4 = i + 4 < len
-    let b1 = byte_at(data, i + 1)
-    let b2 = byte_at(data, i + 2)
-    let b3 = byte_at(data, i + 3)
-    let b4 = byte_at(data, i + 4)
-    let c0 = (b0 >> 3) & 0x1f
-    let c1 = ((b0 & 0x07) << 2) | ((b1 >> 6) & 0x03)
-    let c2 = (b1 >> 1) & 0x1f
+    let (b0, has1) = (byte_at(data, i), i + 1 < len)
+    let (has2, has3) = (i + 2 < len, i + 3 < len)
+    let (has4, b1) = (i + 4 < len, byte_at(data, i + 1))
+    let (b2, b3) = (byte_at(data, i + 2), byte_at(data, i + 3))
+    let (b4, c0) = (byte_at(data, i + 4), (b0 >> 3) & 0x1f)
+    let (c1, c2) = (((b0 & 0x07) << 2) | ((b1 >> 6) & 0x03), (b1 >> 1) & 0x1f)
     let c3 = ((b1 & 0x01) << 4) | ((b2 >> 4) & 0x0f)
-    let c4 = ((b2 & 0x0f) << 1) | ((b3 >> 7) & 0x01)
-    let c5 = (b3 >> 2) & 0x1f
-    let c6 = ((b3 & 0x03) << 3) | ((b4 >> 5) & 0x07)
-    let c7 = b4 & 0x1f
+    let (c4, c5) = (((b2 & 0x0f) << 1) | ((b3 >> 7) & 0x01), (b3 >> 2) & 0x1f)
+    let (c6, c7) = (((b3 & 0x03) << 3) | ((b4 >> 5) & 0x07), b4 & 0x1f)
     sb.write_char(b32_char(c0))
     sb.write_char(b32_char(c1))
     sb.write_char(if has1 { b32_char(c2) } else { '=' })

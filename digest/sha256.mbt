@@ -107,9 +107,7 @@ pub fn Sha256Hasher::finalize(self : Sha256Hasher) -> Bytes {
     fn(b) { clone.compress_block(b) },
   )
   let out = FixedArray::make(32, b'\x00')
-  for i in 0..<8 {
-    put_u32_be(out, i * 4, clone.h[i])
-  }
+  ignore(Array::makei(8, fn(i) { put_u32_be(out, i * 4, clone.h[i]) }))
   Bytes::from_array(out[:])
 }
 

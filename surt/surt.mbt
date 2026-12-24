@@ -260,34 +260,6 @@ fn pct_surt(s : String) -> String {
 }
 
 ///|
-fn unreserved(b : Int32) -> Bool {
-  (b >= 48 && b <= 57) ||
-  (b >= 65 && b <= 90) ||
-  (b >= 97 && b <= 122) ||
-  b == 45 ||
-  b == 46 ||
-  b == 95 ||
-  b == 126
-}
-
-///|
-fn ipv4_pair(s : String) -> (Int32, Int32)? {
-  ipv4_octets(s, true).map(fn(o) { ((o[0] << 8) | o[1], (o[2] << 8) | o[3]) })
-}
-
-///|
-fn v6_hextet(s : String) -> Int32? {
-  let _ = if s.is_empty() || s.length() > 4 { return None } else { () }
-  let mut val = 0
-  for ch in s {
-    let nib = hex_val(ch.to_int())
-    let _ = if nib is None { return None } else { () }
-    val = (val << 4) | nib.unwrap()
-  }
-  Some(val)
-}
-
-///|
 fn v6_side(s : String, allow_ipv4~ : Bool) -> Array[Int32]? {
   let out : Array[Int32] = []
   let _ = if s.is_empty() { return Some(out) } else { () }
@@ -299,15 +271,22 @@ fn v6_side(s : String, allow_ipv4~ : Bool) -> Array[Int32]? {
     let _ = if seg.is_empty() { return None } else { () }
     if seg.find(".") is Some(_) {
       let _ = if !allow_ipv4 || i != n - 1 { return None } else { () }
-      let pair = ipv4_pair(seg)
+      let pair = ipv4_octets(seg, true).map(fn(o) {
+        ((o[0] << 8) | o[1], (o[2] << 8) | o[3])
+      })
       let _ = if pair is None { return None } else { () }
       let (hi, lo) = pair.unwrap()
       out.push(hi)
       out.push(lo)
     } else {
-      let h = v6_hextet(seg)
-      let _ = if h is None { return None } else { () }
-      out.push(h.unwrap())
+      let _ = if seg.is_empty() || seg.length() > 4 { return None } else { () }
+      let mut val = 0
+      for ch in seg {
+        let nib = hex_val(ch.to_int())
+        let _ = if nib is None { return None } else { () }
+        val = (val << 4) | nib.unwrap()
+      }
+      out.push(val)
     }
   }
   Some(out)
@@ -321,15 +300,13 @@ fn canon_v6(inner : String) -> String? {
   let groups : Array[Int32] = []
   match inner.split_once("::") {
     Some((left_v, right_v)) => {
-      let left_s = left_v.to_owned()
-      let right_s = right_v.to_owned()
+      let (left_s, right_s) = (left_v.to_owned(), right_v.to_owned())
       let _ = if right_s.find("::") is Some(_) { return None } else { () }
       let left = v6_side(left_s, allow_ipv4=false)
       let _ = if left is None { return None } else { () }
       let right = v6_side(right_s, allow_ipv4=true)
       let _ = if right is None { return None } else { () }
-      let left = left.unwrap()
-      let right = right.unwrap()
+      let (left, right) = (left.unwrap(), right.unwrap())
       let total = left.length() + right.length()
       let _ = if total >= 8 { return None } else { () }
       left.each(fn(g) { groups.push(g) })
@@ -394,18 +371,22 @@ fn hex_val(c : Int32) -> Int32? {
 ///|
 fn norm_pct(s : String, lc~ : Bool = false) -> String {
   let cs = s.to_array()
-  let len = cs.length()
-  let sb = StringBuilder()
+  let (len, sb) = (cs.length(), StringBuilder())
   let mut i = 0
   while i < len {
     let ch = cs[i]
     let c = ch.to_int()
     if c == 37 && i + 2 < len {
-      let hi = hex_val(cs[i + 1].to_int())
-      let lo = hex_val(cs[i + 2].to_int())
+      let (hi, lo) = (hex_val(cs[i + 1].to_int()), hex_val(cs[i + 2].to_int()))
       if hi is Some(hi) && lo is Some(lo) {
         let b = (hi << 4) | lo
-        if unreserved(b) {
+        if (b >= 48 && b <= 57) ||
+          (b >= 65 && b <= 90) ||
+          (b >= 97 && b <= 122) ||
+          b == 45 ||
+          b == 46 ||
+          b == 95 ||
+          b == 126 {
           let o = if lc && b >= 65 && b <= 90 { b + 32 } else { b }
           sb.write_char(o.to_char().unwrap())
         } else {
@@ -441,8 +422,7 @@ fn rm_dots(path : String) -> String {
   let out : Array[String] = []
   let n = parts.length()
   for i in 0..<n {
-    let seg = parts[i].to_owned()
-    let is_last = i == n - 1
+    let (seg, is_last) = (parts[i].to_owned(), i == n - 1)
     if seg == "." {
       let _ = if is_last { out.push("") } else { () }
     } else if seg == ".." {
@@ -526,8 +506,7 @@ fn canon_nh(t : String) -> Result[String, SurtError] {
   let q = bf.split_once("?")
   let path_raw = if q is Some(p) { p.0.to_owned() } else { bf }
   let query_raw = q.map(fn(p) { p.1.to_owned() })
-  let path = pct_surt(norm_pct(path_raw, lc=true))
-  let sb = StringBuilder()
+  let (path, sb) = (pct_surt(norm_pct(path_raw, lc=true)), StringBuilder())
   sb.write_string(scheme)
   sb.write_char(':')
   sb.write_string(path)
@@ -557,8 +536,7 @@ pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
       Err(e)
     }
     Ok(u) => {
-      let sb = StringBuilder()
-      let nh = norm_host(u.host)
+      let (sb, nh) = (StringBuilder(), norm_host(u.host))
       sb.write_string(pct_surt(surt_host(nh)))
       let _ = if u.port is Some(p) && !default_port(u.scheme, p) {
         sb.write_string(":" + p.to_string())

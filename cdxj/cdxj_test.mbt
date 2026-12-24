@@ -127,8 +127,7 @@ test "cdxj parse_line rejects malformed input" {
   let r = @cdxj.parse_line(
     "org,example)/ {\"url\": \"https://example.org/\", \"length\": 1, \"offset\": 0}",
   )
-  assert_true(r is Err(_))
-  assert_true(@cdxj.parse_line("surt ts {bad-json") is Err(_))
+  assert_true(r is Err(_) && @cdxj.parse_line("surt ts {bad-json") is Err(_))
   assert_true(@cdxj.parse_line("surt ts {\"mime\":\"text/html\"}") is Err(_))
 }
 

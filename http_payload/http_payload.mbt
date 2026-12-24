@@ -31,8 +31,7 @@ pub struct HttpRequest {
 
 ///|
 fn find_hs(raw : BytesView) -> (Int32, Int32)? {
-  let a = raw.find(b"\r\n\r\n")
-  let b = raw.find(b"\n\n")
+  let (a, b) = (raw.find(b"\r\n\r\n"), raw.find(b"\n\n"))
   let _ = if a is None && b is None { return None } else { () }
   let (p, n) = if a is Some(a) && (b is None || a <= b.unwrap()) {
     (a, 4)
@@ -76,8 +75,7 @@ fn valid_fv(s : StringView) -> Bool {
 fn valid_ver(s : String) -> Bool {
   let ok = s.length() == 8 && s.has_prefix("HTTP/") && s[6] == '.'
   let _ = if !ok { return false } else { () }
-  let a = s[5].to_int()
-  let b = s[7].to_int()
+  let (a, b) = (s[5].to_int(), s[7].to_int())
   a >= 48 && a <= 57 && b >= 48 && b <= 57
 }
 
@@ -159,8 +157,7 @@ fn parse_one_resp(raw : BytesView) -> Result[HttpResponse, HttpError] {
   let sp = s.split_once(" ")
   let _ = if sp is None { return Err(InvalidStartLine(s)) } else { () }
   let (v, r) = sp.unwrap()
-  let ver = v.to_owned()
-  let r1 = r.trim_start().to_owned()
+  let (ver, r1) = (v.to_owned(), r.trim_start().to_owned())
   let _ = if !valid_ver(ver) { return Err(InvalidStartLine(s)) } else { () }
   let sp2 = r1.split_once(" ")
   let (cs, rs) = sp2
@@ -222,13 +219,11 @@ pub fn parse_http_request(raw : BytesView) -> Result[HttpRequest, HttpError] {
   let sp = s.split_once(" ")
   let _ = if sp is None { return Err(InvalidStartLine(s)) } else { () }
   let (m, r) = sp.unwrap()
-  let mth = m.to_owned()
-  let r1 = r.trim_start().to_owned()
+  let (mth, r1) = (m.to_owned(), r.trim_start().to_owned())
   let sp2 = r1.split_once(" ")
   let _ = if sp2 is None { return Err(InvalidStartLine(s)) } else { () }
   let (t, v) = sp2.unwrap()
-  let target = t.to_owned()
-  let ver = v.trim().to_owned()
+  let (target, ver) = (t.to_owned(), v.trim().to_owned())
   let _ = if !valid_fn(mth) ||
     target.is_empty() ||
     !valid_fv(target) ||
@@ -366,8 +361,7 @@ fn valid_fn(n : StringView) -> Bool {
 
 ///|
 pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
-  let o = @buffer.Buffer(capacity=raw.length())
-  let n = raw.length()
+  let (o, n) = (@buffer.Buffer(capacity=raw.length()), raw.length())
   let mut p = 0
   while true {
     let _ = if p >= n { return Err(TruncatedChunkBody) } else { () }

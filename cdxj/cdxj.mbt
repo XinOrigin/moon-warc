@@ -78,8 +78,7 @@ fn ts_epoch(ts : String) -> Int64? {
     Ok(d) => {
       let y = (d.year - (d.month <= 2).to_int()).to_int64()
       let era = if y >= 0L { y / 400L } else { (y - 399L) / 400L }
-      let yoe = y - era * 400L
-      let adj_m = (d.month + 9) % 12
+      let (yoe, adj_m) = (y - era * 400L, (d.month + 9) % 12)
       let doy = (153L * adj_m.to_int64() + 2L) / 5L + d.day.to_int64() - 1L
       let doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
       let days = era * 146097L + doe - 719468L
@@ -212,8 +211,7 @@ fn j_status(obj : Map[String, Json]) -> Result[Int32?, CdxjError] {
   let n = j_i64(v.unwrap())
   let m1 = "invalid non-negative integer field 'status'"
   let _ = if n is None { return Err(InvalidJsonBlock(m1)) } else { () }
-  let n = n.unwrap()
-  let m2 = "overflowing integer field 'status'"
+  let (n, m2) = (n.unwrap(), "overflowing integer field 'status'")
   let _ = if n > 2147483647L { return Err(InvalidJsonBlock(m2)) } else { () }
   Ok(Some(n.to_int()))
 }
@@ -227,8 +225,7 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
   let sp2 = rest1.trim_start().split_once(" ")
   let _ = if sp2 is None { return Err(InvalidLineFormat(line)) } else { () }
   let (ts_v, json_v) = sp2.unwrap()
-  let sk = surt_v.to_owned()
-  let ts = ts_v.to_owned()
+  let (sk, ts) = (surt_v.to_owned(), ts_v.to_owned())
   let bad_surt = sk.is_empty() ||
     sk.to_array().any(fn(ch) { ch.to_int() <= 32 || ch.to_int() == 127 })
   let _ = if bad_surt || ts.is_empty() || ts.has_prefix("{") {
@@ -244,17 +241,13 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
   }
   let url = j_str(o, "url")
   let _ = if url is None { return Err(MissingJsonField("url")) } else { () }
-  let url = url.unwrap()
-  let ln = j_i64_field(o, "length")
+  let (url, ln) = (url.unwrap(), j_i64_field(o, "length"))
   let _ = if ln is Err(e) { return Err(e) } else { () }
-  let ln = ln.unwrap()
-  let off = j_i64_field(o, "offset")
+  let (ln, off) = (ln.unwrap(), j_i64_field(o, "offset"))
   let _ = if off is Err(e) { return Err(e) } else { () }
-  let off = off.unwrap()
-  let st = j_status(o)
+  let (off, st) = (off.unwrap(), j_status(o))
   let _ = if st is Err(e) { return Err(e) } else { () }
-  let st = st.unwrap()
-  let fname = j_str(o, "filename").unwrap_or("")
+  let (st, fname) = (st.unwrap(), j_str(o, "filename").unwrap_or(""))
   let mi = j_str(o, "mime")
   let dwt = if mi is Some(m) && m.trim().to_lower() == "warc/revisit" {
     "revisit"
@@ -387,8 +380,7 @@ pub fn CdxjIndex::lookup_closest(
   let _ = if ts is None { return Some(ms[0]) } else { () }
   let ts = ts.unwrap()
   let b = ms.fold(init=ms[0], fn(b, c) {
-    let d = epoch_diff(c.timestamp, ts)
-    let bd = epoch_diff(b.timestamp, ts)
+    let (d, bd) = (epoch_diff(c.timestamp, ts), epoch_diff(b.timestamp, ts))
     if d < bd {
       c
     } else {
