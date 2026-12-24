@@ -176,7 +176,9 @@ pub fn detect_script_language(text : String) -> String {
     } else if (c >= 65 && c <= 90) ||
       (c >= 97 && c <= 122) ||
       (c >= 0x00C0 && c <= 0x024F && c != 0x00D7 && c != 0x00F7) ||
-      (c >= 0x1E00 && c <= 0x1EFF) {
+      (c >= 0x1E00 && c <= 0x1EFF) ||
+      (c >= 0xFF21 && c <= 0xFF3A) ||
+      (c >= 0xFF41 && c <= 0xFF5A) {
       latin = latin + 1
     } else if c >= 0x0400 && c <= 0x04FF {
       cyrillic = cyrillic + 1
