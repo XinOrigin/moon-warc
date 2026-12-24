@@ -205,7 +205,7 @@ for target in native js; do
 
   run_capture "$target" --version
   [ "$CODE" -eq 0 ] || { echo "ERROR: --version exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q '^moon-warc ' || {
+  grep -q '^moon-warc ' <<< "$OUT" || {
     echo "ERROR: unexpected --version output: $OUT" >&2
     exit 1
   }
@@ -213,7 +213,7 @@ for target in native js; do
   run_capture "$target" --help
   [ "$CODE" -eq 0 ] || { echo "ERROR: --help exit $CODE" >&2; exit 1; }
   for cmd in inspect validate index pack verify clean replay; do
-    printf '%s\n' "$OUT" | grep -q "$cmd" || {
+    grep -q "$cmd" <<< "$OUT" || {
       echo "ERROR: --help missing command $cmd" >&2
       exit 1
     }
@@ -279,14 +279,14 @@ for target in native js; do
 
   run_capture "$target" index docs/sample-cli.warc --format cdxj
   [ "$CODE" -eq 0 ] || { echo "ERROR: index cdxj exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q 'org,example)/moonbit/warc.html' || {
+  grep -q 'org,example)/moonbit/warc.html' <<< "$OUT" || {
     echo "ERROR: cdxj output missing SURT line" >&2
     exit 1
   }
 
   run_capture "$target" index docs/sample-cli.warc --format cdx11
   [ "$CODE" -eq 0 ] || { echo "ERROR: index cdx11 exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q '^ CDX N b a m s k r M S V g$' || {
+  grep -q '^ CDX N b a m s k r M S V g$' <<< "$OUT" || {
     echo "ERROR: cdx11 output missing header" >&2
     exit 1
   }
