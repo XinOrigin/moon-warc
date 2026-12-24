@@ -206,6 +206,10 @@ fn resolve_revisit_by_id(
               }
             _ => break
           }
+        } else if target_wt == Some(@header.Request) &&
+          has_revisit_original_capture_hint(hdr) {
+          result = NoIdMatch
+          break
         } else {
           result = InvalidExplicitTarget
           break

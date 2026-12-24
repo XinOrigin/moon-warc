@@ -119,6 +119,18 @@ fn is_truncated_header(hdr : @header.WarcHeader) -> Bool {
 }
 
 ///|
+fn has_revisit_original_capture_hint(hdr : @header.WarcHeader) -> Bool {
+  match hdr.refers_to_target_uri() {
+    Some(u) if !u.trim().is_empty() => true
+    _ =>
+      match hdr.refers_to_date() {
+        Some(d) if !d.trim().is_empty() => true
+        _ => false
+      }
+  }
+}
+
+///|
 fn check_duplicate_singleton_headers(
   diags : Array[Diagnostic],
   idx : Int32,
@@ -227,6 +239,36 @@ fn classify_concurrent_requests(
 }
 
 ///|
+fn has_concurrent_body_carrying_request(
+  hdr : @header.WarcHeader,
+  record_by_id : Map[String, @codec.WarcRecord],
+  body_carrying_response_ids : Map[String, Bool],
+) -> Bool {
+  match hdr.record_id() {
+    Some(rid) => if body_carrying_response_ids.contains(rid) { return true }
+    None => ()
+  }
+  for cid in hdr.concurrent_to() {
+    match record_by_id.get(cid) {
+      Some(req_rec) =>
+        if req_rec.header.warc_type() == Some(@header.Request) {
+          match @http_payload.parse_http_request(req_rec.payload) {
+            Ok(req) => {
+              let m = req.method_name.to_upper()
+              if m != "HEAD" && m != "CONNECT" {
+                return true
+              }
+            }
+            Err(_) => return true
+          }
+        }
+      None => ()
+    }
+  }
+  false
+}
+
+///|
 fn verify_payload_digest_against(
   diags : Array[Diagnostic],
   idx : Int32,
@@ -238,6 +280,7 @@ fn verify_payload_digest_against(
   record_by_id : Map[String, @codec.WarcRecord],
   head_response_ids : Map[String, Bool],
   connect_response_ids : Map[String, Bool],
+  body_carrying_response_ids : Map[String, Bool],
 ) -> Unit {
   match wt_opt {
     Some(@header.Response) if is_http_media_type(hdr, default_when_absent=true) =>
@@ -279,14 +322,31 @@ fn verify_payload_digest_against(
                 "invalid HTTP Content-Length header for WARC-Payload-Digest verification",
               )
             Err(_) =>
-              push_diag(
-                diags,
-                Error,
-                "INVALID_HTTP_CHUNKED_BODY",
-                idx,
-                off,
-                "failed to decode chunked HTTP body for WARC-Payload-Digest verification",
-              )
+              if resp.body.is_empty() &&
+                resp.is_chunked() &&
+                !is_explicit_bodiless &&
+                !has_concurrent_body_carrying_request(
+                  hdr, record_by_id, body_carrying_response_ids,
+                ) &&
+                @digest.verify_warc_digest(pd, b"") is Ok(true) {
+                push_diag(
+                  diags,
+                  Warning,
+                  "INVALID_HTTP_CHUNKED_BODY",
+                  idx,
+                  off,
+                  "empty chunked HTTP body without terminator; treating as bodiless HEAD/CONNECT response because WARC-Payload-Digest matches empty body",
+                )
+              } else {
+                push_diag(
+                  diags,
+                  Error,
+                  "INVALID_HTTP_CHUNKED_BODY",
+                  idx,
+                  off,
+                  "failed to decode chunked HTTP body for WARC-Payload-Digest verification",
+                )
+              }
             Ok(entity) =>
               report_digest_verification(
                 diags,
@@ -360,6 +420,149 @@ fn verify_payload_digest_against(
 }
 
 ///|
+fn check_revisit_digest_by_uri(
+  diags : Array[Diagnostic],
+  idx : Int32,
+  off : Int64,
+  hdr : @header.WarcHeader,
+  records : Array[@codec.WarcRecord],
+  payload_by_uri : Map[String, Array[Int32]],
+  payload_by_norm_uri : Map[String, Array[Int32]],
+) -> Unit {
+  let rev_pd = match hdr.payload_digest() {
+    Some(pd) => pd
+    None => return
+  }
+  match @digest.parse_warc_digest(rev_pd) {
+    Ok(@digest.Other(_, _)) | Err(_) => return
+    Ok(_) => ()
+  }
+  let candidate_uris : Array[String] = []
+  match hdr.refers_to_target_uri() {
+    Some(u) if !u.trim().is_empty() => candidate_uris.push(u.trim().to_owned())
+    _ => ()
+  }
+  match hdr.target_uri() {
+    Some(u) if !u.trim().is_empty() => {
+      let t = u.trim().to_owned()
+      if !candidate_uris.contains(t) {
+        candidate_uris.push(t)
+      }
+    }
+    _ => ()
+  }
+  if candidate_uris.is_empty() {
+    push_diag(
+      diags,
+      Warning,
+      "UNRESOLVED_REVISIT",
+      idx,
+      off,
+      "revisit WARC-Payload-Digest could not be verified: no target URI",
+    )
+    return
+  }
+  let candidate_indices : Array[Int32] = []
+  let seen_candidates : Map[Int32, Bool] = Map([])
+  for cu in candidate_uris {
+    match payload_by_uri.get(cu) {
+      Some(arr) =>
+        for j in arr {
+          if j != idx && !seen_candidates.contains(j) {
+            seen_candidates[j] = true
+            candidate_indices.push(j)
+          }
+        }
+      None => ()
+    }
+    let norm_cu = @surt.canonical_uri(cu)
+    match payload_by_norm_uri.get(norm_cu) {
+      Some(arr) =>
+        for j in arr {
+          if j != idx && !seen_candidates.contains(j) {
+            seen_candidates[j] = true
+            candidate_indices.push(j)
+          }
+        }
+      None => ()
+    }
+  }
+  let mut matched = false
+  let mut saw_candidate = false
+  let mut conflict = false
+  let mut conflict_id = ""
+  let mut conflict_date_match = false
+  let ref_date = hdr.refers_to_date()
+  for j in candidate_indices {
+    let cand = records[j]
+    let chdr = cand.header
+    saw_candidate = true
+    let cand_segmented = chdr.segment_number() is Some(_) ||
+      is_truncated_header(chdr)
+    let cmp = match chdr.payload_digest() {
+      Some(cpd) => compare_revisit_digests(rev_pd, cpd, cand)
+      None => verify_revisit_digest_without_target_header(rev_pd, cand)
+    }
+    match cmp {
+      Some(true) => {
+        matched = true
+        break
+      }
+      Some(false) =>
+        if !cand_segmented && !conflict {
+          conflict = true
+          conflict_id = chdr.record_id().unwrap_or("")
+          conflict_date_match = match (ref_date, chdr.warc_date()) {
+            (Some(rd), Some(cd)) => rd == cd
+            _ => false
+          }
+        }
+      None => ()
+    }
+  }
+  if matched {
+    return
+  }
+  if conflict && conflict_date_match {
+    push_diag(
+      diags,
+      Error,
+      "PAYLOAD_DIGEST_MISMATCH",
+      idx,
+      off,
+      "revisit WARC-Payload-Digest conflicts with same-URI record \{conflict_id} at WARC-Refers-To-Date",
+    )
+  } else if conflict {
+    push_diag(
+      diags,
+      Warning,
+      "UNRESOLVED_REVISIT",
+      idx,
+      off,
+      "revisit WARC-Payload-Digest does not match same-URI record \{conflict_id} in archive",
+    )
+  } else if saw_candidate {
+    push_diag(
+      diags,
+      Warning,
+      "UNRESOLVED_REVISIT",
+      idx,
+      off,
+      "revisit WARC-Payload-Digest could not be verified against same-URI records in archive",
+    )
+  } else {
+    push_diag(
+      diags,
+      Warning,
+      "UNRESOLVED_REVISIT",
+      idx,
+      off,
+      "revisit WARC-Payload-Digest could not be resolved to a payload-bearing record in archive",
+    )
+  }
+}
+
+///|
 /// Validates an array of parsed `WarcRecord`s against ISO 28500 conformance rules:
 /// mandatory headers, date & ID syntax, `Content-Length`, SHA-1/SHA-256 block & payload
 /// digests (including HTTP response/request de-chunking, non-HTTP responses, and truncated
@@ -371,6 +574,9 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
   let origin_index_by_id : Map[String, Int32] = Map([])
   let head_response_ids : Map[String, Bool] = Map([])
   let connect_response_ids : Map[String, Bool] = Map([])
+  let body_carrying_response_ids : Map[String, Bool] = Map([])
+  let payload_by_uri : Map[String, Array[Int32]] = Map([])
+  let payload_by_norm_uri : Map[String, Array[Int32]] = Map([])
   let cont_by_origin : Map[String, Array[(Int32, Int32, @codec.WarcRecord)]] = Map([],
   )
   let orphan_origin_order : Array[String] = []
@@ -390,6 +596,22 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
       }
       None => ()
     }
+    if is_payload_bearing_type(rec.header.warc_type()) {
+      match rec.header.target_uri() {
+        Some(u) if !u.is_empty() => {
+          match payload_by_uri.get(u) {
+            Some(arr) => arr.push(idx)
+            None => payload_by_uri[u] = [idx]
+          }
+          let norm_u = @surt.canonical_uri(u)
+          match payload_by_norm_uri.get(norm_u) {
+            Some(arr) => arr.push(idx)
+            None => payload_by_norm_uri[norm_u] = [idx]
+          }
+        }
+        _ => ()
+      }
+    }
     if rec.header.warc_type() == Some(@header.Request) {
       match @http_payload.parse_http_request(rec.payload) {
         Ok(req) => {
@@ -399,10 +621,15 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
               head_response_ids[cid] = true
             } else if m == "CONNECT" {
               connect_response_ids[cid] = true
+            } else {
+              body_carrying_response_ids[cid] = true
             }
           }
         }
-        _ => ()
+        Err(_) =>
+          for cid in rec.header.concurrent_to() {
+            body_carrying_response_ids[cid] = true
+          }
       }
     }
   }
@@ -796,6 +1023,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             record_by_id,
             head_response_ids,
             connect_response_ids,
+            body_carrying_response_ids,
           )
         }
       }
@@ -939,6 +1167,12 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                         }
                       None => break
                     }
+                  } else if target_wt == Some(@header.Request) &&
+                    has_revisit_original_capture_hint(hdr) {
+                    // Apache Nutch / Common Crawl revisits point WARC-Refers-To at
+                    // the paired request record while identifying the original
+                    // capture via WARC-Refers-To-Target-URI / WARC-Refers-To-Date.
+                    break
                   } else {
                     let target_kind = match target_wt {
                       Some(wt) => wt.to_wire_string()
@@ -960,6 +1194,29 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           }
         }
       None => ()
+    }
+    if wt_opt == Some(@header.Revisit) &&
+      hdr.segment_number() is None &&
+      !is_truncated_header(hdr) &&
+      hdr.payload_digest() is Some(_) {
+      let mut should_check_by_uri = hdr.refers_to() is None
+      match hdr.refers_to() {
+        Some(ref_id) =>
+          match origin_index_by_id.get(ref_id) {
+            Some(t_idx) =>
+              if records[t_idx].header.warc_type() == Some(@header.Request) &&
+                has_revisit_original_capture_hint(hdr) {
+                should_check_by_uri = true
+              }
+            None => ()
+          }
+        None => ()
+      }
+      if should_check_by_uri {
+        check_revisit_digest_by_uri(
+          diags, idx, off, hdr, records, payload_by_uri, payload_by_norm_uri,
+        )
+      }
     }
     for cid in hdr.concurrent_to() {
       if !is_uri_angle_wrapped(cid) {
@@ -1180,6 +1437,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                     record_by_id,
                     head_response_ids,
                     connect_response_ids,
+                    body_carrying_response_ids,
                   )
                 _ => ()
               }
@@ -1206,6 +1464,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                       record_by_id,
                       head_response_ids,
                       connect_response_ids,
+                      body_carrying_response_ids,
                     )
                   _ => ()
                 }

@@ -707,3 +707,182 @@ test "resolve_revisits and validate_archive handle RFC 3986 URI equivalence, Con
   assert_eq(rep.error_count, 0)
   assert_eq(rep.warning_count, 0)
 }
+
+///|
+test "validate_archive accepts Common Crawl request-targeted revisit with original capture hints" {
+  let req_raw = b"GET / HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let req = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:cc-req>"),
+      ("WARC-Date", "2025-09-11T02:38:09Z"),
+      ("WARC-Target-URI", "http://example.org/"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", req_raw.length().to_string()),
+    ],
+    req_raw,
+  )
+  let rev_payload = b"HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n"
+  let rev = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:cc-rev>"),
+      ("WARC-Date", "2025-09-11T02:38:09Z"),
+      ("WARC-Target-URI", "http://example.org/"),
+      ("Content-Type", "message/http"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("WARC-Refers-To", "<urn:uuid:cc-req>"),
+      ("WARC-Refers-To-Target-URI", "http://example.org/"),
+      ("WARC-Refers-To-Date", "2025-08-11T20:09:54Z"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha1(rev_payload)),
+      ("Content-Length", rev_payload.length().to_string()),
+    ],
+    rev_payload,
+  )
+  let rep = @validate.validate_archive([req, rev])
+  assert_true(rep.is_valid())
+  assert_eq(rep.error_count, 0)
+  assert_eq(rep.warning_count, 0)
+  let resolved = @validate.resolve_revisits([req, rev])
+  assert_eq(resolved.length(), 1)
+  assert_eq(resolved[0].match_kind, @validate.Unresolved)
+
+  let rev_no_hints = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:cc-rev-no-hints>"),
+      ("WARC-Date", "2025-09-11T02:38:09Z"),
+      ("WARC-Target-URI", "http://example.org/"),
+      ("Content-Type", "message/http"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("WARC-Refers-To", "<urn:uuid:cc-req>"),
+      ("Content-Length", rev_payload.length().to_string()),
+    ],
+    rev_payload,
+  )
+  let rep_bad = @validate.validate_archive([req, rev_no_hints])
+  assert_false(rep_bad.is_valid())
+  assert_true(
+    rep_bad.diagnostics.iter().any(d => d.code == "INVALID_REFERS_TO"),
+  )
+}
+
+///|
+test "validate_archive verifies revisit payload digest by URI without WARC-Refers-To" {
+  let orig_raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nhello"
+  let orig = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:rev-uri-orig>"),
+      ("WARC-Date", "2026-12-07T10:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/x"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(orig_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"hello")),
+      ("Content-Length", orig_raw.length().to_string()),
+    ],
+    orig_raw,
+  )
+  let rev_bogus = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-uri-bogus>"),
+      ("WARC-Date", "2026-12-07T10:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/x"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"bogus")),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rep_x = @validate.validate_archive([rev_bogus])
+  assert_true(rep_x.is_valid())
+  assert_eq(rep_x.error_count, 0)
+  assert_eq(rep_x.warning_count, 1)
+  assert_true(rep_x.diagnostics.iter().any(d => d.code == "UNRESOLVED_REVISIT"))
+  let rep_ba = @validate.validate_archive([orig, rev_bogus])
+  assert_true(rep_ba.is_valid())
+  assert_eq(rep_ba.error_count, 0)
+  assert_eq(rep_ba.warning_count, 1)
+  assert_true(
+    rep_ba.diagnostics.iter().any(d => d.code == "UNRESOLVED_REVISIT"),
+  )
+
+  let rev_ref_uri = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-uri-ref-bogus>"),
+      ("WARC-Date", "2026-12-07T10:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/moved"),
+      ("WARC-Refers-To-Target-URI", "https://example.org/x"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"bogus")),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rep_y = @validate.validate_archive([orig, rev_ref_uri])
+  assert_true(rep_y.is_valid())
+  assert_eq(rep_y.error_count, 0)
+  assert_eq(rep_y.warning_count, 1)
+  assert_true(rep_y.diagnostics.iter().any(d => d.code == "UNRESOLVED_REVISIT"))
+
+  let rev_good = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-uri-good>"),
+      ("WARC-Date", "2026-12-07T10:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/x"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"hello")),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rep_good = @validate.validate_archive([orig, rev_good])
+  assert_true(rep_good.is_valid())
+  assert_eq(rep_good.error_count, 0)
+  assert_eq(rep_good.warning_count, 0)
+
+  let rev_date_bad = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:rev-uri-date-bogus>"),
+      ("WARC-Date", "2026-12-07T10:05:00Z"),
+      ("WARC-Target-URI", "https://example.org/x"),
+      ("WARC-Refers-To-Target-URI", "https://example.org/x"),
+      ("WARC-Refers-To-Date", "2026-12-07T10:00:00Z"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+      ),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"bogus")),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let rep_date_bad = @validate.validate_archive([orig, rev_date_bad])
+  assert_false(rep_date_bad.is_valid())
+  assert_true(
+    rep_date_bad.diagnostics
+    .iter()
+    .any(d => d.code == "PAYLOAD_DIGEST_MISMATCH"),
+  )
+}

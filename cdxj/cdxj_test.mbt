@@ -393,3 +393,74 @@ test "cdxj indexes WARC/1.0 angle-bracketed target URI and preserves warc/revisi
   assert_eq(cdxj_indexer_rev.warc_type, "revisit")
   assert_eq(cdxj_indexer_rev.mime, Some("warc/revisit"))
 }
+
+///|
+test "from_record omits block digest fallback for response and revisit but keeps it for resource and conversion" {
+  let block_digest = "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  let resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:cdxj-resp-nopd>"),
+      ("WARC-Date", "2026-12-07T10:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/resp"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", block_digest),
+      ("Content-Length", "19"),
+    ],
+    b"HTTP/1.1 200 OK\r\n\r\n",
+  )
+  let rev = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "revisit"),
+      ("WARC-Record-ID", "<urn:uuid:cdxj-rev-nopd>"),
+      ("WARC-Date", "2026-12-07T10:01:00Z"),
+      ("WARC-Target-URI", "https://example.org/resp"),
+      (
+        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
+      ),
+      ("WARC-Block-Digest", block_digest),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let res = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:cdxj-res-nopd>"),
+      ("WARC-Date", "2026-12-07T10:02:00Z"),
+      ("WARC-Target-URI", "file:///example%20with%20spaces.png"),
+      ("Content-Type", "image/png"),
+      ("WARC-Block-Digest", block_digest),
+      ("Content-Length", "10"),
+    ],
+    b"block-bytes",
+  )
+  let conv = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "conversion"),
+      ("WARC-Record-ID", "<urn:uuid:cdxj-conv-nopd>"),
+      ("WARC-Date", "2026-12-07T10:03:00Z"),
+      ("WARC-Target-URI", "dns:Example.ORG"),
+      ("Content-Type", "text/plain"),
+      ("WARC-Block-Digest", block_digest),
+      ("Content-Length", "10"),
+    ],
+    b"block-bytes",
+  )
+  let resp_entry = @cdxj.from_record(resp).unwrap()
+  assert_eq(resp_entry.digest, None)
+  assert_false(@cdxj.format_line(resp_entry).contains("\"digest\""))
+  let rev_entry = @cdxj.from_record(rev).unwrap()
+  assert_eq(rev_entry.digest, None)
+  assert_false(@cdxj.format_line(rev_entry).contains("\"digest\""))
+  let res_entry = @cdxj.from_record(res).unwrap()
+  assert_eq(res_entry.digest, Some(block_digest))
+  assert_eq(res_entry.surt, "file:/example%20with%20spaces.png")
+  let conv_entry = @cdxj.from_record(conv).unwrap()
+  assert_eq(conv_entry.digest, Some(block_digest))
+  assert_eq(conv_entry.surt, "dns:example.org")
+}

@@ -1675,8 +1675,9 @@ test "negative circular revisits, non-payload targets, and conflicting digests f
 }
 
 ///|
-test "negative standalone truncated empty chunked 200 OK rejected while bodiless statuses and terminated chunked 200 pass" {
-  // 1. Standalone empty chunked 200 OK without 0\r\n\r\n and without concurrent HEAD/CONNECT must fail
+test "negative standalone empty chunked 200 OK warns on matching empty digest, fails on mismatch, while bodiless statuses and terminated chunked 200 pass" {
+  // 1. Standalone empty chunked 200 OK without 0\r\n\r\n and without concurrent HEAD/CONNECT
+  //    is ambiguous with a response-only HEAD capture: matching empty digest downgrades to Warning.
   let trunc_200_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
   let trunc_200 = @codec.make_record(
     @header.Warc1_1,
@@ -1693,8 +1694,51 @@ test "negative standalone truncated empty chunked 200 OK rejected while bodiless
     trunc_200_raw,
   )
   let rep_trunc = @validate.validate_archive([trunc_200])
-  assert_false(rep_trunc.is_valid())
+  assert_true(rep_trunc.is_valid())
+  assert_eq(rep_trunc.error_count, 0)
+  assert_eq(rep_trunc.warning_count, 1)
   assert_true(neg_has_code(rep_trunc, "INVALID_HTTP_CHUNKED_BODY"))
+
+  // 1b. Standalone empty chunked 200 OK with a non-empty payload digest still fails closed.
+  let mismatch_200 = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:trunc-empty-chunked-200-mismatch>"),
+      ("WARC-Date", "2026-12-07T12:30:00Z"),
+      ("WARC-Target-URI", "https://example.org/trunc200-mismatch"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(trunc_200_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"not-empty")),
+      ("Content-Length", trunc_200_raw.length().to_string()),
+    ],
+    trunc_200_raw,
+  )
+  let rep_mismatch = @validate.validate_archive([mismatch_200])
+  assert_false(rep_mismatch.is_valid())
+  assert_true(neg_has_code(rep_mismatch, "INVALID_HTTP_CHUNKED_BODY"))
+
+  // 1c. Standalone CONNECT 2xx empty chunked response with matching empty digest warns only.
+  let connect_raw = b"HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: chunked\r\n\r\n"
+  let connect_resp = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:standalone-connect-chunked>"),
+      ("WARC-Date", "2026-12-07T12:30:00Z"),
+      ("WARC-Target-URI", "https://example.org:443/"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha256(connect_raw)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha256(b"")),
+      ("Content-Length", connect_raw.length().to_string()),
+    ],
+    connect_raw,
+  )
+  let rep_connect = @validate.validate_archive([connect_resp])
+  assert_true(rep_connect.is_valid())
+  assert_eq(rep_connect.error_count, 0)
+  assert_eq(rep_connect.warning_count, 1)
+  assert_true(neg_has_code(rep_connect, "INVALID_HTTP_CHUNKED_BODY"))
 
   // 2. Properly terminated empty chunked 200 OK (with 0\r\n\r\n) and bodiless 100/204/304 pass cleanly
   let ok_200_raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"

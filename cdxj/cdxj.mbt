@@ -241,7 +241,11 @@ pub fn from_record(
   }
   let digest = match hdr.payload_digest() {
     Some(d) => Some(d)
-    None => hdr.block_digest()
+    None =>
+      match wt {
+        @header.Resource | @header.Conversion => hdr.block_digest()
+        _ => None
+      }
   }
   Some({
     surt: surt_key,

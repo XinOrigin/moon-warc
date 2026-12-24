@@ -754,10 +754,78 @@ pub fn uris_equivalent(a : StringView, b : StringView) -> Bool {
 }
 
 ///|
+/// Canonicalizes non-hierarchical or empty-authority URIs (for example
+/// `file:///a/b`, `dns:example.org`, `urn:uuid:ABCD`) into the SURT-like
+/// `scheme:path?query` form used by CDXJ indexers.
+fn canonicalize_non_hierarchical_surt(
+  trimmed : String,
+) -> Result[String, SurtError] {
+  let (scheme_raw, rest_raw) = match trimmed.split_once(":") {
+    Some((s, r)) => (s.to_owned(), r.to_owned())
+    None => return Err(MissingScheme)
+  }
+  let scheme = scheme_raw.to_lower()
+  if !is_valid_scheme(scheme) {
+    return Err(MissingScheme)
+  }
+  let mut rest = rest_raw
+  if rest.has_prefix("//") {
+    rest = rest[2:rest.length()].to_owned()
+  }
+  let before_frag = match rest.split_once("#") {
+    Some((b, _)) => b.to_owned()
+    None => rest
+  }
+  let (path_raw, query_raw) = match before_frag.split_once("?") {
+    Some((p, q)) => (p.to_owned(), Some(q.to_owned()))
+    None => (before_frag, None)
+  }
+  let path = normalize_percent_encoding(path_raw, lowercase_decoded=true)
+  let sb = StringBuilder()
+  sb.write_string(scheme)
+  sb.write_char(':')
+  sb.write_string(path)
+  match query_raw {
+    Some(q) => {
+      let norm_q = normalize_percent_encoding(q, lowercase_decoded=true)
+      let sq = sort_query(norm_q)
+      if !sq.is_empty() {
+        sb.write_char('?')
+        sb.write_string(sq)
+      }
+    }
+    None => ()
+  }
+  Ok(sb.to_string())
+}
+
+///|
 /// Converts a URI string to canonical SURT form (`com,example,docs)/a/c?a=2&z=1`).
 pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
   match parse_uri(raw) {
-    Err(e) => Err(e)
+    Err(e) => {
+      let trimmed = raw.trim().to_owned()
+      if trimmed.is_empty() {
+        return Err(EmptyUri)
+      }
+      match e {
+        MissingScheme | MissingHost =>
+          match trimmed.split_once(":") {
+            Some((scheme_raw, _)) => {
+              let scheme = scheme_raw.to_owned().to_lower()
+              if is_valid_scheme(scheme) &&
+                scheme != "http" &&
+                scheme != "https" {
+                canonicalize_non_hierarchical_surt(trimmed)
+              } else {
+                Err(e)
+              }
+            }
+            None => Err(e)
+          }
+        _ => Err(e)
+      }
+    }
     Ok(uri) => {
       let sb = StringBuilder()
       let norm_host = normalize_host_component(uri.host)
