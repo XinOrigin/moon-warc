@@ -76,14 +76,8 @@ fn Sha256Hasher::compress_block(
     b = a
     a = temp1 + temp2
   }
-  self.h[0] = self.h[0] + a
-  self.h[1] = self.h[1] + b
-  self.h[2] = self.h[2] + c
-  self.h[3] = self.h[3] + d
-  self.h[4] = self.h[4] + e
-  self.h[5] = self.h[5] + f
-  self.h[6] = self.h[6] + g
-  self.h[7] = self.h[7] + h
+  let vals = [a, b, c, d, e, f, g, h]
+  ignore(Array::makei(8, fn(i) { self.h[i] = self.h[i] + vals[i] }))
 }
 
 ///|
@@ -97,11 +91,10 @@ pub fn Sha256Hasher::update(self : Sha256Hasher, data : BytesView) -> Unit {
 ///|
 pub fn Sha256Hasher::finalize(self : Sha256Hasher) -> Bytes {
   let clone : Sha256Hasher = {
+    ..self,
     h: self.h.copy(),
     block: self.block.copy(),
     w: FixedArray::make(64, 0U),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
   finish_block(
     clone.block,

@@ -35,35 +35,21 @@ pub fn format_warc_digest_sha512(data : BytesView) -> String {
 }
 
 ///|
-fn algo_tok(s : String) -> Bool {
+fn tok_ok(s : String, extra : String) -> Bool {
   let _ = if s.is_empty() { return false } else { () }
   for ch in s {
     let c = ch.to_int()
     let ok = (c >= 48 && c <= 57) ||
       (c >= 65 && c <= 90) ||
       (c >= 97 && c <= 122) ||
-      "!#$%&'*+-.^_`|~".contains_char(ch)
+      extra.contains_char(ch)
     let _ = if !ok { return false } else { () }
   }
   true
 }
 
 ///|
-fn val_tok(s : String) -> Bool {
-  let _ = if s.is_empty() { return false } else { () }
-  for ch in s {
-    let c = ch.to_int()
-    let ok = (c >= 48 && c <= 57) ||
-      (c >= 65 && c <= 90) ||
-      (c >= 97 && c <= 122) ||
-      "+-/=_".contains_char(ch)
-    let _ = if !ok { return false } else { () }
-  }
-  true
-}
-
-///|
-fn decode_val(
+fn dv(
   val : String,
   hex_len : Int32,
   b32_lens : Array[Int32],
@@ -106,62 +92,42 @@ pub fn parse_warc_digest(
           InvalidFormat("digest algorithm and value must be non-empty"),
         )
       }
-      if !algo_tok(algo) {
+      if !tok_ok(algo, "!#$%&'*+-.^_`|~") {
         return Err(InvalidFormat("invalid digest algorithm token: \{algo}"))
       }
+      let md5_e = "md5 digest expects 26/32 Base32, 22/24 Base64, or 32 hex chars"
+      let md5_m = "decoded md5 digest must be 16 bytes"
+      let sha1_e = "sha1 digest expects 32 Base32, 27/28 Base64, or 40 hex chars"
+      let sha1_m = "decoded sha1 digest must be 20 bytes"
+      let sha256_e = "sha256 digest expects 52/56 Base32, 43/44 Base64, or 64 hex chars"
+      let sha256_m = "decoded sha256 digest must be 32 bytes"
+      let sha384_e = "sha384 digest expects 77/80 Base32, 64 Base64, or 96 hex chars"
+      let sha384_m = "decoded sha384 digest must be 48 bytes"
+      let sha512_e = "sha512 digest expects 103/104 Base32, 86/88 Base64, or 128 hex chars"
+      let sha512_m = "decoded sha512 digest must be 64 bytes"
       match algo {
-        "md5" =>
-          return decode_val(
-            val,
-            32,
-            [26, 32],
-            [22, 24],
-            "md5 digest expects 26/32 Base32, 22/24 Base64, or 32 hex chars",
-            "decoded md5 digest must be 16 bytes",
-            16,
-          ).map(fn(b) { Md5(b) })
-        "sha1" | "sha-1" =>
-          return decode_val(
-            val,
-            40,
-            [32],
-            [27, 28],
-            "sha1 digest expects 32 Base32, 27/28 Base64, or 40 hex chars",
-            "decoded sha1 digest must be 20 bytes",
-            20,
-          ).map(fn(b) { Sha1(b) })
-        "sha256" | "sha-256" =>
-          return decode_val(
-            val,
-            64,
-            [52, 56],
-            [43, 44],
-            "sha256 digest expects 52/56 Base32, 43/44 Base64, or 64 hex chars",
-            "decoded sha256 digest must be 32 bytes",
-            32,
-          ).map(fn(b) { Sha256(b) })
-        "sha384" | "sha-384" =>
-          return decode_val(
-            val,
-            96,
-            [77, 80],
-            [64],
-            "sha384 digest expects 77/80 Base32, 64 Base64, or 96 hex chars",
-            "decoded sha384 digest must be 48 bytes",
-            48,
-          ).map(fn(b) { Sha384(b) })
-        "sha512" | "sha-512" =>
-          return decode_val(
-            val,
-            128,
-            [103, 104],
-            [86, 88],
-            "sha512 digest expects 103/104 Base32, 86/88 Base64, or 128 hex chars",
-            "decoded sha512 digest must be 64 bytes",
-            64,
-          ).map(fn(b) { Sha512(b) })
+        "md5" => {
+          let r = dv(val, 32, [26, 32], [22, 24], md5_e, md5_m, 16)
+          return r.map(fn(b) { Md5(b) })
+        }
+        "sha1" | "sha-1" => {
+          let r = dv(val, 40, [32], [27, 28], sha1_e, sha1_m, 20)
+          return r.map(fn(b) { Sha1(b) })
+        }
+        "sha256" | "sha-256" => {
+          let r = dv(val, 64, [52, 56], [43, 44], sha256_e, sha256_m, 32)
+          return r.map(fn(b) { Sha256(b) })
+        }
+        "sha384" | "sha-384" => {
+          let r = dv(val, 96, [77, 80], [64], sha384_e, sha384_m, 48)
+          return r.map(fn(b) { Sha384(b) })
+        }
+        "sha512" | "sha-512" => {
+          let r = dv(val, 128, [103, 104], [86, 88], sha512_e, sha512_m, 64)
+          return r.map(fn(b) { Sha512(b) })
+        }
         _ => {
-          if !val_tok(val) {
+          if !tok_ok(val, "+-/=_") {
             return Err(
               InvalidFormat("invalid digest value encoding characters"),
             )

@@ -62,7 +62,6 @@ test "digest fuzz: incremental hashers match one-shot across random lengths and 
       assert_eq(h_sha256.finalize(), sha256_ref)
       assert_eq(h_sha384.finalize(), sha384_ref)
       assert_eq((h_sha512.finalize(), h_md5.finalize()), (sha512_ref, md5_ref))
-      assert_eq(h_sha512.finalize(), sha512_ref)
     }
   }
 }

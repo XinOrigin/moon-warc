@@ -24,33 +24,31 @@ pub(all) struct WarcDate {
 
 ///|
 fn parse_fields(
-  raw : String,
-  specs : Array[(Int32, Int32)],
+  r : String,
+  sp : Array[(Int32, Int32)],
 ) -> Result[Array[Int32], HeaderError] {
-  let out : Array[Int32] = []
-  for spec in specs {
-    let (start, len) = spec
-    if start + len > raw.length() {
-      return Err(InvalidDate(raw))
+  let o : Array[Int32] = []
+  for s in sp {
+    let (a, n) = s
+    let _ = if a + n > r.length() { return Err(InvalidDate(r)) } else { () }
+    let mut v = 0
+    for i in a..<(a + n) {
+      let c = r[i].to_int()
+      let _ = if c < 48 || c > 57 { return Err(InvalidDate(r)) } else { () }
+      v = v * 10 + (c - 48)
     }
-    let mut acc = 0
-    for i in start..<(start + len) {
-      let c = raw[i].to_int()
-      let _ = if c < 48 || c > 57 { return Err(InvalidDate(raw)) } else { () }
-      acc = acc * 10 + (c - 48)
-    }
-    out.push(acc)
+    o.push(v)
   }
-  Ok(out)
+  Ok(o)
 }
 
 ///|
-fn days_in_m(year : Int32, month : Int32) -> Int32 {
-  let _ = if month < 1 || month > 12 { return 0 } else { () }
-  if month == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) {
+fn days_in_m(y : Int32, m : Int32) -> Int32 {
+  let _ = if m < 1 || m > 12 { return 0 } else { () }
+  if m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) {
     return 29
   }
-  [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+  [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
 }
 
 ///|
@@ -60,80 +58,77 @@ fn pad(v : Int32, width : Int32) -> String {
 
 ///|
 fn build_date(
-  parts : Array[Int32],
-  fraction : String?,
-  raw : String,
+  p : Array[Int32],
+  f : String?,
+  r : String,
 ) -> Result[WarcDate, HeaderError] {
-  let (year, month, day, hour, minute, second) = (
-    parts[0],
-    parts[1],
-    parts[2],
-    parts[3],
-    parts[4],
-    parts[5],
-  )
-  if year < 1 ||
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > days_in_m(year, month) ||
-    hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59 ||
-    second < 0 ||
-    second > 59 {
-    return Err(InvalidDate(raw))
+  let (y, mo, d, h, mi, s) = (p[0], p[1], p[2], p[3], p[4], p[5])
+  if y < 1 ||
+    mo < 1 ||
+    mo > 12 ||
+    d < 1 ||
+    d > days_in_m(y, mo) ||
+    h < 0 ||
+    h > 23 ||
+    mi < 0 ||
+    mi > 59 ||
+    s < 0 ||
+    s > 59 {
+    return Err(InvalidDate(r))
   }
-  Ok({ year, month, day, hour, minute, second, fraction, raw, })
+  Ok({
+    year: y,
+    month: mo,
+    day: d,
+    hour: h,
+    minute: mi,
+    second: s,
+    fraction: f,
+    raw: r,
+  })
 }
 
 ///|
 pub fn WarcDate::parse(raw_view : StringView) -> Result[WarcDate, HeaderError] {
-  let raw = raw_view.trim().to_owned()
-  let len = raw.length()
-  if len < 20 ||
-    raw[4] != '-' ||
-    raw[7] != '-' ||
-    raw[10] != 'T' ||
-    raw[13] != ':' ||
-    raw[16] != ':' ||
-    raw[len - 1] != 'Z' {
-    return Err(InvalidDate(raw))
+  let r = raw_view.trim().to_owned()
+  let n = r.length()
+  if n < 20 ||
+    r[4] != '-' ||
+    r[7] != '-' ||
+    r[10] != 'T' ||
+    r[13] != ':' ||
+    r[16] != ':' ||
+    r[n - 1] != 'Z' {
+    return Err(InvalidDate(r))
   }
-  let parts = match
-    parse_fields(raw, [(0, 4), (5, 2), (8, 2), (11, 2), (14, 2), (17, 2)]) {
-    Ok(p) => p
-    Err(e) => return Err(e)
-  }
-  let fraction = if len == 20 {
+  let ps = parse_fields(r, [(0, 4), (5, 2), (8, 2), (11, 2), (14, 2), (17, 2)])
+  let _ = if ps is Err(e) { return Err(e) } else { () }
+  let ps = ps.unwrap()
+  let f = if n == 20 {
     None
   } else {
-    let frac_len = len - 21
-    if raw[19] != '.' || frac_len < 1 || frac_len > 9 {
-      return Err(InvalidDate(raw))
+    let fl = n - 21
+    if r[19] != '.' || fl < 1 || fl > 9 {
+      return Err(InvalidDate(r))
     }
-    for i in 20..<(len - 1) {
-      let c = raw[i].to_int()
-      let _ = if c < 48 || c > 57 { return Err(InvalidDate(raw)) } else { () }
+    for i in 20..<(n - 1) {
+      let c = r[i].to_int()
+      let _ = if c < 48 || c > 57 { return Err(InvalidDate(r)) } else { () }
     }
-    Some(raw[20:len - 1].to_owned())
+    Some(r[20:n - 1].to_owned())
   }
-  build_date(parts, fraction, raw)
+  build_date(ps, f, r)
 }
 
 ///|
 pub fn WarcDate::parse_cdxj_timestamp(
   raw_view : StringView,
 ) -> Result[WarcDate, HeaderError] {
-  let raw = raw_view.trim().to_owned()
-  let _ = if raw.length() != 14 { return Err(InvalidDate(raw)) } else { () }
-  let parts = match
-    parse_fields(raw, [(0, 4), (4, 2), (6, 2), (8, 2), (10, 2), (12, 2)]) {
-    Ok(p) => p
-    Err(e) => return Err(e)
-  }
-  build_date(parts, None, raw)
+  let r = raw_view.trim().to_owned()
+  let _ = if r.length() != 14 { return Err(InvalidDate(r)) } else { () }
+  let ps = parse_fields(r, [(0, 4), (4, 2), (6, 2), (8, 2), (10, 2), (12, 2)])
+  let _ = if ps is Err(e) { return Err(e) } else { () }
+  build_date(ps.unwrap(), None, r)
 }
 
 ///|

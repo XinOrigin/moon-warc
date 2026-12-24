@@ -75,9 +75,7 @@ fn sf_host(seed : UInt64) -> String {
   state = sf_next(state)
   let kind = sf_pick(state, 6)
   let _ = if kind == 0 { return sf_v4(state) } else { () }
-  if kind == 1 {
-    return "[" + sf_v6(state) + "]"
-  }
+  let _ = if kind == 1 { return "[" + sf_v6(state) + "]" } else { () }
   let _ = if kind == 3 { return "%65xample.com" } else { () }
   let _ = if kind == 4 { return "example.org" } else { () }
   let _ = if kind == 5 { return "localhost" } else { () }

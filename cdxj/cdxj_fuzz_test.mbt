@@ -5,11 +5,14 @@ fn cdx_next(state : UInt64) -> UInt64 {
 
 ///|
 fn cdx_pick(state : UInt64, n : Int32) -> Int32 {
-  if n <= 0 {
-    0
-  } else {
-    ((state >> 33) & 0x7fffffffUL).to_int() % n
-  }
+  let _ = if n <= 0 { return 0 } else { () }
+  ((state >> 33) & 0x7fffffffUL).to_int() % n
+}
+
+///|
+fn cdx_step(state : UInt64, n : Int32) -> (UInt64, Int32) {
+  let s = cdx_next(state)
+  (s, cdx_pick(s, n))
 }
 
 ///|
@@ -22,32 +25,26 @@ fn cdx_str(
   let mut state = seed
   state = cdx_next(state)
   let len = min_len + cdx_pick(state, max_len - min_len + 1)
+  let chars = charset.to_array()
   let sb = StringBuilder()
   for _ in 0..<len {
     state = cdx_next(state)
-    sb.write_char(charset.get_char(cdx_pick(state, charset.length())).unwrap())
+    sb.write_char(chars[cdx_pick(state, chars.length())])
   }
   sb.to_string()
 }
 
 ///|
 fn cdx_ts(seed : UInt64) -> String {
-  let mut state = seed
-  state = cdx_next(state)
-  let year = 1970 + cdx_pick(state, 80)
-  state = cdx_next(state)
-  let month = 1 + cdx_pick(state, 12)
-  state = cdx_next(state)
-  let day = 1 + cdx_pick(state, 28)
-  state = cdx_next(state)
-  let hour = cdx_pick(state, 24)
-  state = cdx_next(state)
-  let minute = cdx_pick(state, 60)
-  state = cdx_next(state)
-  let second = cdx_pick(state, 60)
-  year.to_string().pad_start(4, '0') +
-  month.to_string().pad_start(2, '0') +
-  day.to_string().pad_start(2, '0') +
+  let (state, year) = cdx_step(seed, 80)
+  let (state, month) = cdx_step(state, 12)
+  let (state, day) = cdx_step(state, 28)
+  let (state, hour) = cdx_step(state, 24)
+  let (state, minute) = cdx_step(state, 60)
+  let (_, second) = cdx_step(state, 60)
+  (1970 + year).to_string().pad_start(4, '0') +
+  (1 + month).to_string().pad_start(2, '0') +
+  (1 + day).to_string().pad_start(2, '0') +
   hour.to_string().pad_start(2, '0') +
   minute.to_string().pad_start(2, '0') +
   second.to_string().pad_start(2, '0')
@@ -58,11 +55,7 @@ fn cdx_epoch(ts : String) -> Int64? {
   match @header.WarcDate::parse_cdxj_timestamp(ts) {
     Err(_) => None
     Ok(d) => {
-      let y = if d.month <= 2 {
-        (d.year - 1).to_int64()
-      } else {
-        d.year.to_int64()
-      }
+      let y = (d.year - (d.month <= 2).to_int()).to_int64()
       let era = if y >= 0L { y / 400L } else { (y - 399L) / 400L }
       let yoe = y - era * 400L
       let adj_m = d.month + (if d.month > 2 { -3 } else { 9 })
@@ -106,32 +99,18 @@ test "cdxj fuzz: random lines never panic and parsed entries round-trip through 
   for _ in 0..<600 {
     state = cdx_next(state)
     let line = cdx_str(state, 60, charset, 0)
-    match @cdxj.parse_line(line) {
-      Ok(e) => {
-        let rendered = @cdxj.format_line(e)
-        assert_eq(@cdxj.parse_line(rendered), Ok(e))
-        assert_true(rendered.has_prefix(e.surt + " " + e.timestamp + " "))
-        assert_false(rendered.contains("\n"))
-        assert_false(rendered.contains("\r"))
-      }
-      Err(_) => ()
+    if @cdxj.parse_line(line) is Ok(e) {
+      let rendered = @cdxj.format_line(e)
+      assert_eq(@cdxj.parse_line(rendered), Ok(e))
+      assert_true(rendered.has_prefix(e.surt + " " + e.timestamp + " "))
+      assert_false(rendered.contains("\n") || rendered.contains("\r"))
     }
   }
-  let bad_lines = [
-    "", " ", "a", "a b", "a b c", "a b {}", "a b []", "a b null", "a b {\"url\":1}",
-    "a b {\"url\":\"u\"}", "a b {\"url\":\"u\",\"length\":1}", "a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":-1}",
-    "a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":2147483648}", "a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":1.5}",
-    "a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":true}", "a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":null}",
-    "a b {\"url\":\"u\",\"length\":\"-1\",\"offset\":0}", "a b {\"url\":\"u\",\"length\":\"1\",\"offset\":\"-1\"}",
-    "a b {\"url\":\"u\",\"length\":\"1\",\"offset\":\"0\"} trailing",
-  ]
-  for line in bad_lines {
-    match @cdxj.parse_line(line) {
-      Ok(e) => {
-        assert_true(line.contains("\"status\":null"))
-        assert_eq(e.status, None)
-      }
-      Err(_) => ()
+  let bad_lines = " \u0002a\u0002a b\u0002a b c\u0002a b {}\u0002a b []\u0002a b null\u0002a b {\"url\":1}\u0002a b {\"url\":\"u\"}\u0002a b {\"url\":\"u\",\"length\":1}\u0002a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":-1}\u0002a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":2147483648}\u0002a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":1.5}\u0002a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":true}\u0002a b {\"url\":\"u\",\"length\":1,\"offset\":0,\"status\":null}\u0002a b {\"url\":\"u\",\"length\":\"-1\",\"offset\":0}\u0002a b {\"url\":\"u\",\"length\":\"1\",\"offset\":\"-1\"}\u0002a b {\"url\":\"u\",\"length\":\"1\",\"offset\":\"0\"} trailing"
+  for line in bad_lines.split("\u0002") {
+    if @cdxj.parse_line(line) is Ok(e) {
+      assert_true(line.contains("\"status\":null"))
+      assert_eq(e.status, None)
     }
   }
 }
@@ -139,13 +118,11 @@ test "cdxj fuzz: random lines never panic and parsed entries round-trip through 
 ///|
 test "cdxj fuzz: arbitrary valid entries round-trip through format_line and parse_line" {
   let value_chars = "abcXYZ019 \"'\\\t\n\r\u0000\u0001\u001f\u007f中"
+  let surt_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,)/:._-~%"
   let mut state = 0xfeedfacecafebeefUL
   for i in 0..<300 {
     state = cdx_next(state)
-    let surt = cdx_str(
-      state, 24, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,)/:._-~%",
-      1,
-    )
+    let surt = cdx_str(state, 24, surt_chars, 1)
     state = cdx_next(state)
     let timestamp = cdx_ts(state)
     state = cdx_next(state)
@@ -185,8 +162,7 @@ test "cdxj fuzz: arbitrary valid entries round-trip through format_line and pars
       warc_type,
     }
     let line = @cdxj.format_line(entry)
-    assert_false(line.contains("\n"))
-    assert_false(line.contains("\r"))
+    assert_false(line.contains("\n") || line.contains("\r"))
     assert_eq(@cdxj.parse_line(line), Ok(entry))
   }
 }
@@ -256,8 +232,7 @@ test "cdxj fuzz: index sorting, prefix/exact lookup, and closest capture match b
     }
     for url in urls {
       let key = @surt.to_surt(url).unwrap()
-      let expected = sorted.filter(fn(e) { e.surt == key })
-      assert_eq(idx.lookup_exact(url), expected)
+      assert_eq(idx.lookup_exact(url), sorted.filter(fn(e) { e.surt == key }))
     }
     assert_eq(idx.lookup_exact("://invalid"), [])
     for url in urls {
@@ -269,16 +244,17 @@ test "cdxj fuzz: index sorting, prefix/exact lookup, and closest capture match b
         None
       } else {
         let target_sec = cdx_epoch(target).unwrap()
-        let mut best = matches[0]
-        let mut best_diff = (cdx_epoch(best.timestamp).unwrap() - target_sec).abs()
-        for i in 1..<matches.length() {
-          let diff = (cdx_epoch(matches[i].timestamp).unwrap() - target_sec).abs()
-          if diff < best_diff {
-            best = matches[i]
-            best_diff = diff
-          }
-        }
-        Some(best)
+        Some(
+          matches.fold(init=matches[0], fn(best, e) {
+            let diff = (cdx_epoch(e.timestamp).unwrap() - target_sec).abs()
+            let best_diff = (cdx_epoch(best.timestamp).unwrap() - target_sec).abs()
+            if diff < best_diff {
+              e
+            } else {
+              best
+            }
+          }),
+        )
       }
       assert_eq(idx.lookup_closest(url, target), expected)
     }
@@ -289,6 +265,7 @@ test "cdxj fuzz: index sorting, prefix/exact lookup, and closest capture match b
 test "cdxj fuzz: from_record invariants across random record shapes and invalid inputs" {
   let uri_chars = "abcXYZ019:/?#[]@!$&'()*+,;=-._~% "
   let date_chars = "0123456789TZ-:. "
+  let surt_chars = "abcdefghijklmnopqrstuvwxyz0123456789,)/:._-~%"
   let mut state = 0x2468ace013579bdfUL
   for i in 0..<200 {
     state = cdx_next(state)
@@ -301,8 +278,7 @@ test "cdxj fuzz: from_record invariants across random record shapes and invalid 
     let uri = if (state & 7UL) == 0UL {
       cdx_str(state, 20, uri_chars, 0)
     } else {
-      "https://example.org/" +
-      cdx_str(state, 12, "abcdefghijklmnopqrstuvwxyz0123456789,)/:._-~%", 1)
+      "https://example.org/" + cdx_str(state, 12, surt_chars, 1)
     }
     state = cdx_next(state)
     let date = if (state & 7UL) == 0UL {
@@ -335,18 +311,25 @@ test "cdxj fuzz: from_record invariants across random record shapes and invalid 
       ("WARC-Date", date),
       ("Content-Length", payload.length().to_string()),
     ]
-    if (state & 4UL) != 0UL {
+    let _ = if (state & 4UL) != 0UL {
       fields.push(("WARC-Target-URI", uri))
+    } else {
+      ()
     }
-    match warc_ct {
-      Some(ct) => fields.push(("Content-Type", ct))
-      None => ()
+    let _ = if warc_ct is Some(ct) {
+      fields.push(("Content-Type", ct))
+    } else {
+      ()
     }
-    if has_pd {
+    let _ = if has_pd {
       fields.push(("WARC-Payload-Digest", "sha256:AAAA"))
+    } else {
+      ()
     }
-    if has_bd {
+    let _ = if has_bd {
       fields.push(("WARC-Block-Digest", "sha256:BBBB"))
+    } else {
+      ()
     }
     let rec = @codec.make_record(@header.Warc1_1, fields, payload)
     match @cdxj.from_record(rec, filename="fuzz.warc") {
@@ -374,21 +357,22 @@ test "cdxj fuzz: from_record invariants across random record shapes and invalid 
             },
           )
         }
-        if wt == "revisit" {
+        let _ = if wt == "revisit" {
           assert_eq(e.mime, Some("warc/revisit"))
+        } else {
+          ()
         }
       }
       None => {
-        let indexable = wt == "response" ||
-          wt == "resource" ||
-          wt == "revisit" ||
-          wt == "conversion"
+        let indexable = ["response", "resource", "revisit", "conversion"].contains(
+          wt,
+        )
         let has_uri = rec.header.target_uri() is Some(_)
         let valid_date = @header.WarcDate::parse(date) is Ok(_)
-        let valid_surt = match rec.header.target_uri() {
-          Some(u) => @surt.to_surt(u) is Ok(_)
-          None => false
-        }
+        let valid_surt = rec.header
+          .target_uri()
+          .map(fn(u) { @surt.to_surt(u) is Ok(_) })
+          .unwrap_or(false)
         assert_true(!indexable || !has_uri || !valid_date || !valid_surt)
       }
     }

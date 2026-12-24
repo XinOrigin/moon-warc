@@ -29,14 +29,11 @@ fn rotr64(x : UInt64, n : Int32) -> UInt64 {
 
 ///|
 fn read_u64_be_fixed(buf : FixedArray[Byte], offset : Int32) -> UInt64 {
-  (buf[offset].to_uint().to_uint64() << 56) |
-  (buf[offset + 1].to_uint().to_uint64() << 48) |
-  (buf[offset + 2].to_uint().to_uint64() << 40) |
-  (buf[offset + 3].to_uint().to_uint64() << 32) |
-  (buf[offset + 4].to_uint().to_uint64() << 24) |
-  (buf[offset + 5].to_uint().to_uint64() << 16) |
-  (buf[offset + 6].to_uint().to_uint64() << 8) |
-  buf[offset + 7].to_uint().to_uint64()
+  let mut v = 0UL
+  for i in 0..<8 {
+    v = (v << 8) | buf[offset + i].to_uint().to_uint64()
+  }
+  v
 }
 
 ///|
@@ -95,14 +92,8 @@ fn Sha512Core::compress_block(
     b = a
     a = temp1 + temp2
   }
-  self.h[0] = self.h[0] + a
-  self.h[1] = self.h[1] + b
-  self.h[2] = self.h[2] + c
-  self.h[3] = self.h[3] + d
-  self.h[4] = self.h[4] + e
-  self.h[5] = self.h[5] + f
-  self.h[6] = self.h[6] + g
-  self.h[7] = self.h[7] + h
+  let vals = [a, b, c, d, e, f, g, h]
+  ignore(Array::makei(8, fn(i) { self.h[i] = self.h[i] + vals[i] }))
 }
 
 ///|
@@ -116,11 +107,10 @@ fn Sha512Core::update(self : Sha512Core, data : BytesView) -> Unit {
 ///|
 fn Sha512Core::finalize_words(self : Sha512Core, word_count : Int32) -> Bytes {
   let clone : Sha512Core = {
+    ..self,
     h: self.h.copy(),
     block: self.block.copy(),
     w: FixedArray::make(80, 0UL),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
   finish_block(
     clone.block,

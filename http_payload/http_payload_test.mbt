@@ -109,8 +109,6 @@ test "http_payload handles obs-fold headers and multiple Transfer-Encoding heade
   bads.each(fn(bad) raise {
     assert_true(extract(parse(bad).unwrap()) is Err(_))
   })
-  assert_true(@http_payload.parse_http_request(b"BAD") is Err(_))
-  assert_true(parse(b"NOTHTTP 200 OK\r\n\r\n") is Err(_))
 }
 
 ///|

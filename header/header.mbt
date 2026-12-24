@@ -107,13 +107,13 @@ fn valid_hname(name : StringView) -> Bool {
 
 ///|
 pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
-  let text = @utf8.decode_lossy(raw)
-  let parts : Array[StringView] = text.split("\n").collect()
-  let raw_lines : Array[String] = []
-  let num_parts = parts.length()
-  for idx, part in parts {
-    let line = if idx + 1 < num_parts {
-      match part.strip_suffix("\r") {
+  let t = @utf8.decode_lossy(raw)
+  let ps : Array[StringView] = t.split("\n").collect()
+  let ls : Array[String] = []
+  let np = ps.length()
+  for i, p in ps {
+    let l = if i + 1 < np {
+      match p.strip_suffix("\r") {
         Some(s) => s.to_owned()
         None =>
           return Err(
@@ -121,64 +121,62 @@ pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
           )
       }
     } else {
-      part.to_owned()
+      p.to_owned()
     }
-    if line.contains("\r") {
+    if l.contains("\r") {
       return Err(InvalidHeaderLine("bare CR inside WARC header line"))
     }
-    if line.contains("\u0000") {
+    if l.contains("\u0000") {
       return Err(InvalidHeaderLine("NUL byte inside WARC header line"))
     }
-    raw_lines.push(line)
+    ls.push(l)
   }
-  if raw_lines.is_empty() || raw_lines[0].is_empty() {
+  if ls.is_empty() || ls[0].is_empty() {
     return Err(InvalidVersion("empty WARC header"))
   }
-  let version = WarcVersion::parse(raw_lines[0])
-  let _ = if version is Err(e) { return Err(e) } else { () }
-  let version = version.unwrap()
-  let fields : Array[(String, String)] = []
-  for i in 1..<raw_lines.length() {
-    let line = raw_lines[i]
-    if line.is_empty() {
+  let ver = WarcVersion::parse(ls[0])
+  let _ = if ver is Err(e) { return Err(e) } else { () }
+  let ver = ver.unwrap()
+  let fs : Array[(String, String)] = []
+  for i in 1..<ls.length() {
+    let l = ls[i]
+    if l.is_empty() {
       return Err(InvalidHeaderLine("empty line inside WARC header block"))
     }
-    let first_ch = line[0].to_int()
-    if first_ch == 32 || first_ch == 9 {
-      if fields.is_empty() {
-        return Err(InvalidHeaderLine(line))
-      }
-      let last_idx = fields.length() - 1
-      let (k, v) = fields[last_idx]
-      let cont = line.trim().to_owned()
-      let merged = if v.is_empty() {
-        cont
-      } else if cont.is_empty() {
+    let fc = l[0].to_int()
+    if fc == 32 || fc == 9 {
+      let _ = if fs.is_empty() { return Err(InvalidHeaderLine(l)) } else { () }
+      let li = fs.length() - 1
+      let (k, v) = fs[li]
+      let c = l.trim().to_owned()
+      let m = if v.is_empty() {
+        c
+      } else if c.is_empty() {
         v
       } else {
-        v + " " + cont
+        v + " " + c
       }
-      fields[last_idx] = (k, merged)
+      fs[li] = (k, m)
     } else {
-      let sp = line.split_once(":")
-      let _ = if sp is None { return Err(InvalidHeaderLine(line)) } else { () }
+      let sp = l.split_once(":")
+      let _ = if sp is None { return Err(InvalidHeaderLine(l)) } else { () }
       let (k, v) = sp.unwrap()
-      if !valid_hname(k) {
-        return Err(InvalidHeaderLine(line))
+      let _ = if !valid_hname(k) {
+        return Err(InvalidHeaderLine(l))
+      } else {
+        ()
       }
-      fields.push((k.to_owned(), v.trim().to_owned()))
+      fs.push((k.to_owned(), v.trim().to_owned()))
     }
   }
-  Ok({ version, fields, })
+  Ok({ version: ver, fields: fs, })
 }
 
 ///|
 pub fn WarcHeader::get(self : WarcHeader, name : StringView) -> String? {
-  for pair in self.fields {
-    let clean = san_name(pair.0)
-    if !clean.is_empty() && eq_ci(clean, name) {
-      return Some(pair.1)
-    }
+  for p in self.fields {
+    let c = san_name(p.0)
+    let _ = if !c.is_empty() && eq_ci(c, name) { return Some(p.1) } else { () }
   }
   None
 }
@@ -188,10 +186,10 @@ pub fn WarcHeader::get_all(
   self : WarcHeader,
   name : StringView,
 ) -> Array[String] {
-  self.fields.filter_map(fn(pair) {
-    let clean = san_name(pair.0)
-    if !clean.is_empty() && eq_ci(clean, name) {
-      Some(pair.1)
+  self.fields.filter_map(fn(p) {
+    let c = san_name(p.0)
+    if !c.is_empty() && eq_ci(c, name) {
+      Some(p.1)
     } else {
       None
     }
@@ -204,28 +202,20 @@ pub fn WarcHeader::with_field(
   name : String,
   value : String,
 ) -> WarcHeader {
-  let clean_name = san_name(name)
-  if clean_name.is_empty() {
+  let cn = san_name(name)
+  if cn.is_empty() {
     return { version: self.version, fields: self.fields.copy(), }
   }
-  let next : Array[(String, String)] = []
-  let mut replaced = false
-  for pair in self.fields {
-    let pair_clean = san_name(pair.0)
-    let _ = if pair_clean.is_empty() { continue } else { () }
-    if eq_ci(pair_clean, clean_name) {
-      if !replaced {
-        next.push((clean_name, value))
-        replaced = true
-      }
-    } else {
-      next.push(pair)
-    }
+  let ns : Array[(String, String)] = []
+  let mut rp = false
+  for p in self.fields {
+    let pc = san_name(p.0)
+    let _ = if pc.is_empty() { continue } else { () }
+    let _ = if eq_ci(pc, cn) && !rp { ns.push((cn, value)) } else { () }
+    let _ = if eq_ci(pc, cn) { rp = true } else { ns.push(p) }
   }
-  if !replaced {
-    next.push((clean_name, value))
-  }
-  { version: self.version, fields: next, }
+  let _ = if !rp { ns.push((cn, value)) } else { () }
+  { version: self.version, fields: ns, }
 }
 
 ///|
@@ -233,14 +223,12 @@ pub fn WarcHeader::without_field(
   self : WarcHeader,
   name : StringView,
 ) -> WarcHeader {
-  let clean_name = san_name(name)
-  if clean_name.is_empty() {
+  let cn = san_name(name)
+  if cn.is_empty() {
     return { version: self.version, fields: self.fields.copy(), }
   }
-  let next = self.fields.filter(fn(pair) {
-    !eq_ci(san_name(pair.0), clean_name)
-  })
-  { version: self.version, fields: next, }
+  let ns = self.fields.filter(fn(p) { !eq_ci(san_name(p.0), cn) })
+  { version: self.version, fields: ns, }
 }
 
 ///|
@@ -261,17 +249,6 @@ fn parse_i64(raw : String) -> Int64? {
 }
 
 ///|
-fn parse_i32(raw : String) -> Int32? {
-  parse_i64(raw).bind(fn(n) {
-    if n <= 2147483647L {
-      Some(n.to_int())
-    } else {
-      None
-    }
-  })
-}
-
-///|
 pub fn WarcHeader::warc_type(self : WarcHeader) -> WarcType? {
   self.get("WARC-Type").map(fn(v) { WarcType::parse(v) })
 }
@@ -287,13 +264,14 @@ pub fn WarcHeader::warc_date(self : WarcHeader) -> String? {
 }
 
 ///|
-fn strip_angle(raw : String) -> String {
-  let clean = raw.trim().to_owned()
-  if clean.length() >= 2 && clean.has_prefix("<") && clean.has_suffix(">") {
-    clean[1:clean.length() - 1].trim().to_owned()
+fn strip_angle(r : String) -> String {
+  let c = r.trim().to_owned()
+  let _ = if c.length() >= 2 && c.has_prefix("<") && c.has_suffix(">") {
+    return c[1:c.length() - 1].trim().to_owned()
   } else {
-    clean
+    ()
   }
+  c
 }
 
 ///|
@@ -375,7 +353,17 @@ pub fn WarcHeader::identified_payload_type(self : WarcHeader) -> String? {
 
 ///|
 pub fn WarcHeader::segment_number(self : WarcHeader) -> Int32? {
-  self.get("WARC-Segment-Number").bind(fn(raw) { parse_i32(raw) })
+  self
+  .get("WARC-Segment-Number")
+  .bind(fn(raw) {
+    parse_i64(raw).bind(fn(n) {
+      if n <= 2147483647L {
+        Some(n.to_int())
+      } else {
+        None
+      }
+    })
+  })
 }
 
 ///|
@@ -389,22 +377,12 @@ pub fn WarcHeader::segment_total_length(self : WarcHeader) -> Int64? {
 }
 
 ///|
-fn san_name(name : StringView) -> String {
-  let sb = StringBuilder()
-  for ch in name {
-    if is_tchar(ch.to_int()) {
-      sb.write_char(ch)
-    }
+fn san_name(n : StringView) -> String {
+  let b = StringBuilder()
+  for ch in n {
+    let _ = if is_tchar(ch.to_int()) { b.write_char(ch) } else { () }
   }
-  sb.to_string()
-}
-
-///|
-fn san_val(value : String) -> String {
-  value
-  .replace_all(old="\r", new=" ")
-  .replace_all(old="\n", new=" ")
-  .replace_all(old="\u0000", new=" ")
+  b.to_string()
 }
 
 ///|
@@ -412,10 +390,14 @@ pub fn WarcHeader::serialize(self : WarcHeader) -> Bytes {
   let sb = StringBuilder()
   sb.write_string(self.version.to_wire_string())
   sb.write_string("\r\n")
-  for pair in self.fields {
-    let k = san_name(pair.0)
+  for p in self.fields {
+    let k = san_name(p.0)
     let _ = if k.is_empty() { continue } else { () }
-    sb.write_string(k + ": " + san_val(pair.1) + "\r\n")
+    let v = p.1
+      .replace_all(old="\r", new=" ")
+      .replace_all(old="\n", new=" ")
+      .replace_all(old="\u0000", new=" ")
+    sb.write_string(k + ": " + v + "\r\n")
   }
   sb.write_string("\r\n")
   let text = sb.to_string()

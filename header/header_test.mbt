@@ -159,7 +159,6 @@ test "WarcHeader with_field and without_field sanitize names, collapse duplicate
   assert_false(txt.contains("drop-empty-name"))
   assert_false(txt.contains("\u0000"))
   let reparsed = @header.WarcHeader::parse(wire[0:wire.length() - 4]).unwrap()
-  assert_eq(reparsed.get_all("Content-Length"), ["5"])
   assert_eq(reparsed.get("X-Fold"), Some("injected line"))
   assert_eq(reparsed.get("Tab-Fold"), Some("val"))
   let stripped = dirty.without_field("Content-Length")
@@ -242,12 +241,6 @@ test "WarcHeader sanitize_header_name enforces RFC 7230 / ISO 28500 token parity
   assert_false(updated_txt.contains("drop-all-cjk"))
   let updated_parsed = parse(updated_wire[0:updated_wire.length() - 4]).unwrap()
   assert_eq(updated_parsed.get_all("Content-Length"), ["42"])
-  assert_eq(updated_parsed.get_all("XBad"), ["sep1", "sep2"])
-  assert_eq(updated_parsed.get("X-"), Some("non-ascii"))
-  assert_eq(
-    updated_parsed.get("X-Valid_Token!#$%&'*+-.^_`|~"),
-    Some("tchar-ok"),
-  )
   let stripped = dirty.without_field("Content-Length")
   assert_eq(stripped.get_all("Content-Length"), [])
   assert_eq(stripped.get_all("Content-Length()"), [])

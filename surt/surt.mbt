@@ -20,17 +20,13 @@ pub struct ParsedUri {
 }
 
 ///|
-fn is_alpha(c : Int32) -> Bool {
-  (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
-}
-
-///|
 fn valid_scheme(s : String) -> Bool {
   let _ = if s.is_empty() { return false } else { () }
   for i, ch in s.to_array() {
     let c = ch.to_int()
+    let alpha = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
     let digit = c >= 48 && c <= 57
-    let ok = is_alpha(c) || (i > 0 && (digit || c == 43 || c == 45 || c == 46))
+    let ok = alpha || (i > 0 && (digit || c == 43 || c == 45 || c == 46))
     let _ = if !ok { return false } else { () }
   }
   true
@@ -48,11 +44,6 @@ fn parse_port(s : String) -> Result[Int32?, SurtError] {
     acc = acc * 10 + (c - 48)
   }
   return if acc == 0 { Err(InvalidPort(s)) } else { Ok(Some(acc)) }
-}
-
-///|
-fn auth_delim(s : String) -> Int32 {
-  s.find_by(fn(c) { c == '/' || c == '?' || c == '#' }).unwrap_or(s.length())
 }
 
 ///|
@@ -75,7 +66,9 @@ pub fn parse_uri(raw : StringView) -> Result[ParsedUri, SurtError] {
   let scheme = scheme_raw.to_owned().to_lower()
   let _ = if !valid_scheme(scheme) { return Err(MissingScheme) } else { () }
   let after = after_scheme.to_owned()
-  let auth_end = auth_delim(after)
+  let auth_end = after
+    .find_by(fn(c) { c == '/' || c == '?' || c == '#' })
+    .unwrap_or(after.length())
   let authority = substr(after, 0, auth_end)
   let tail = substr(after, auth_end, after.length())
   let _ = if authority.is_empty() { return Err(MissingHost) } else { () }
@@ -125,18 +118,16 @@ pub fn parse_uri(raw : StringView) -> Result[ParsedUri, SurtError] {
 }
 
 ///|
-fn ipv4_octets(host : String, strict : Bool) -> Array[Int32]? {
+fn ipv4_octets(host : String, st : Bool) -> Array[Int32]? {
   let parts = host.split(".").collect()
   let _ = if parts.length() != 4 { return None } else { () }
   let out : Array[Int32] = []
-  for part_v in parts {
-    let part = part_v.to_owned()
-    let _ = if part.is_empty() || part.length() > 3 { return None } else { () }
-    if strict && part.length() > 1 && part[0] == '0' {
-      return None
-    }
+  for pv in parts {
+    let p = pv.to_owned()
+    let _ = if p.is_empty() || p.length() > 3 { return None } else { () }
+    let _ = if st && p.length() > 1 && p[0] == '0' { return None } else { () }
     let mut val = 0
-    for ch in part {
+    for ch in p {
       let c = ch.to_int()
       let _ = if c < 48 || c > 57 { return None } else { () }
       val = val * 10 + (c - 48)
@@ -149,44 +140,38 @@ fn ipv4_octets(host : String, strict : Bool) -> Array[Int32]? {
 
 ///|
 fn norm_ipv4(host : String) -> String? {
-  match ipv4_octets(host, false) {
-    Some(o) => Some("\{o[0]}.\{o[1]}.\{o[2]}.\{o[3]}")
-    None => None
-  }
+  ipv4_octets(host, false).map(fn(o) { "\{o[0]}.\{o[1]}.\{o[2]}.\{o[3]}" })
 }
 
 ///|
 fn default_port(scheme : String, port : Int32) -> Bool {
-  match (scheme, port) {
-    ("http", 80) | ("ws", 80) | ("https", 443) | ("wss", 443) | ("ftp", 21) =>
-      true
-    _ => false
-  }
+  (scheme == "http" && port == 80) ||
+  (scheme == "ws" && port == 80) ||
+  (scheme == "https" && port == 443) ||
+  (scheme == "wss" && port == 443) ||
+  (scheme == "ftp" && port == 21)
 }
 
 ///|
-fn norm_path(raw_path : String) -> String {
-  let segments : Array[String] = []
-  for seg_v in raw_path.split("/") {
-    let seg = seg_v.to_owned()
+fn norm_path(p : String) -> String {
+  let segs : Array[String] = []
+  for sv in p.split("/") {
+    let seg = sv.to_owned()
     let _ = if seg.is_empty() || seg == "." { continue } else { () }
     if seg == ".." {
-      ignore(segments.pop())
+      ignore(segs.pop())
     } else {
-      segments.push(seg)
+      segs.push(seg)
     }
   }
-  let _ = if segments.is_empty() { return "/" } else { () }
+  let _ = if segs.is_empty() { return "/" } else { () }
   let sb = StringBuilder()
-  for seg in segments {
+  for seg in segs {
     sb.write_char('/')
     sb.write_string(seg)
   }
-  if raw_path.has_suffix("/") &&
-    !raw_path.has_suffix("/.") &&
-    !raw_path.has_suffix("/..") {
-    sb.write_char('/')
-  }
+  let trail = p.has_suffix("/") && !p.has_suffix("/.") && !p.has_suffix("/..")
+  let _ = if trail { sb.write_char('/') } else { () }
   sb.to_string()
 }
 
@@ -199,15 +184,13 @@ fn surt_host(host : String) -> String {
   }
   let _ = if clean.has_prefix("[") { return clean } else { () }
   let _ = if norm_ipv4(clean) is Some(ip) { return ip } else { () }
-  let labels : Array[String] = []
-  for lbl in clean.split(".") {
-    let s = lbl.to_owned()
-    if !s.is_empty() {
-      labels.push(s)
-    }
-  }
-  labels.rev_in_place()
-  labels.join(",")
+  clean
+  .split(".")
+  .filter(fn(l) { !l.is_empty() })
+  .map(fn(l) { l.to_owned() })
+  .collect()
+  .rev()
+  .join(",")
 }
 
 ///|
@@ -216,10 +199,10 @@ fn sort_query(query : String) -> String {
   for part_v in query.split("&") {
     let part = part_v.to_owned()
     let _ = if part.is_empty() { continue } else { () }
-    let (k, v) = match part.split_once("=") {
-      Some((kv, vv)) => (kv.to_owned(), vv.to_owned())
-      None => (part, "")
-    }
+    let (k, v) = part
+      .split_once("=")
+      .map(fn(p) { (p.0.to_owned(), p.1.to_owned()) })
+      .unwrap_or((part, ""))
     params.push((k, v, part))
   }
   params.sort_by(fn(a, b) {
@@ -245,25 +228,20 @@ fn pct_byte(sb : StringBuilder, b : Int32) -> Unit {
 }
 
 ///|
-fn pct_utf8(sb : StringBuilder, code : Int32) -> Unit {
-  let n = if code <= 0x7F {
+fn pct_utf8(sb : StringBuilder, c : Int32) -> Unit {
+  let n = if c <= 0x7F {
     1
-  } else if code <= 0x7FF {
+  } else if c <= 0x7FF {
     2
-  } else if code <= 0xFFFF {
+  } else if c <= 0xFFFF {
     3
   } else {
     4
   }
-  let prefix = match n {
-    1 => 0
-    2 => 0xC0
-    3 => 0xE0
-    _ => 0xF0
-  }
-  pct_byte(sb, if n == 1 { code } else { prefix | (code >> (6 * (n - 1))) })
+  let prefix = [0, 0xC0, 0xE0, 0xF0][n - 1]
+  pct_byte(sb, if n == 1 { c } else { prefix | (c >> (6 * (n - 1))) })
   for i in 1..<n {
-    pct_byte(sb, 0x80 | ((code >> (6 * (n - 1 - i))) & 0x3F))
+    pct_byte(sb, 0x80 | ((c >> (6 * (n - 1 - i))) & 0x3F))
   }
 }
 
@@ -283,8 +261,9 @@ fn pct_surt(s : String) -> String {
 
 ///|
 fn unreserved(b : Int32) -> Bool {
-  is_alpha(b) ||
   (b >= 48 && b <= 57) ||
+  (b >= 65 && b <= 90) ||
+  (b >= 97 && b <= 122) ||
   b == 45 ||
   b == 46 ||
   b == 95 ||
@@ -293,10 +272,7 @@ fn unreserved(b : Int32) -> Bool {
 
 ///|
 fn ipv4_pair(s : String) -> (Int32, Int32)? {
-  match ipv4_octets(s, true) {
-    Some(o) => Some(((o[0] << 8) | o[1], (o[2] << 8) | o[3]))
-    None => None
-  }
+  ipv4_octets(s, true).map(fn(o) { ((o[0] << 8) | o[1], (o[2] << 8) | o[3]) })
 }
 
 ///|
@@ -368,43 +344,27 @@ fn canon_v6(inner : String) -> String? {
       all.each(fn(g) { groups.push(g) })
     }
   }
-  let mut best_start = -1
-  let mut best_len = 0
-  let mut cur_start = -1
-  let mut cur_len = 0
+  let mut bs = -1
+  let mut bl = 0
+  let mut cur = 0
   for i in 0..<8 {
-    if groups[i] == 0 {
-      if cur_start == -1 {
-        cur_start = i
-        cur_len = 1
-      } else {
-        cur_len = cur_len + 1
-      }
-      if cur_len > best_len {
-        best_start = cur_start
-        best_len = cur_len
-      }
-    } else {
-      cur_start = -1
-      cur_len = 0
-    }
+    let _ = if groups[i] == 0 { cur = cur + 1 } else { cur = 0 }
+    let prev = bl
+    let _ = if cur > bl { bl = cur } else { () }
+    let _ = if bl != prev { bs = i - cur + 1 } else { () }
   }
-  if best_len < 2 {
-    best_start = -1
-    best_len = 0
-  }
+  let _ = if bl < 2 { bl = 0 } else { () }
+  let _ = if bl == 0 { bs = -1 } else { () }
   let sb = StringBuilder()
   sb.write_char('[')
   let mut i = 0
   while i < 8 {
-    if i == best_start {
+    if i == bs {
       sb.write_string("::")
-      i = i + best_len
+      i = i + bl
       continue
     }
-    if i > 0 && !(best_start != -1 && i == best_start + best_len) {
-      sb.write_char(':')
-    }
+    let _ = if i > 0 && i != bs + bl { sb.write_char(':') } else { () }
     sb.write_string(groups[i].to_string(radix=16))
     i = i + 1
   }
@@ -414,11 +374,8 @@ fn canon_v6(inner : String) -> String? {
 
 ///|
 fn norm_host(host : String) -> String {
-  if host.has_prefix("[") {
-    host
-  } else {
-    norm_pct(host, lowercase_decoded=true)
-  }
+  let _ = if host.has_prefix("[") { return host } else { () }
+  norm_pct(host, lc=true)
 }
 
 ///|
@@ -435,26 +392,22 @@ fn hex_val(c : Int32) -> Int32? {
 }
 
 ///|
-fn norm_pct(s : String, lowercase_decoded~ : Bool = false) -> String {
-  let chars = s.to_array()
-  let len = chars.length()
+fn norm_pct(s : String, lc~ : Bool = false) -> String {
+  let cs = s.to_array()
+  let len = cs.length()
   let sb = StringBuilder()
   let mut i = 0
   while i < len {
-    let ch = chars[i]
-    let code = ch.to_int()
-    if code == 37 && i + 2 < len {
-      let hi = hex_val(chars[i + 1].to_int())
-      let lo = hex_val(chars[i + 2].to_int())
+    let ch = cs[i]
+    let c = ch.to_int()
+    if c == 37 && i + 2 < len {
+      let hi = hex_val(cs[i + 1].to_int())
+      let lo = hex_val(cs[i + 2].to_int())
       if hi is Some(hi) && lo is Some(lo) {
-        let byte = (hi << 4) | lo
-        if unreserved(byte) {
-          let out = if lowercase_decoded && byte >= 65 && byte <= 90 {
-            byte + 32
-          } else {
-            byte
-          }
-          sb.write_char(out.to_char().unwrap())
+        let b = (hi << 4) | lo
+        if unreserved(b) {
+          let o = if lc && b >= 65 && b <= 90 { b + 32 } else { b }
+          sb.write_char(o.to_char().unwrap())
         } else {
           sb.write_char('%')
           sb.write_char(hex_nib(hi))
@@ -464,10 +417,10 @@ fn norm_pct(s : String, lowercase_decoded~ : Bool = false) -> String {
         continue
       }
     }
-    if code > 127 {
-      pct_utf8(sb, code)
-    } else if lowercase_decoded && code >= 65 && code <= 90 {
-      sb.write_char((code + 32).to_char().unwrap())
+    if c > 127 {
+      pct_utf8(sb, c)
+    } else if lc && c >= 65 && c <= 90 {
+      sb.write_char((c + 32).to_char().unwrap())
     } else {
       sb.write_char(ch)
     }
@@ -491,14 +444,10 @@ fn rm_dots(path : String) -> String {
     let seg = parts[i].to_owned()
     let is_last = i == n - 1
     if seg == "." {
-      if is_last {
-        out.push("")
-      }
+      let _ = if is_last { out.push("") } else { () }
     } else if seg == ".." {
       ignore(out.pop())
-      if is_last {
-        out.push("")
-      }
+      let _ = if is_last { out.push("") } else { () }
     } else {
       out.push(seg)
     }
@@ -510,48 +459,32 @@ fn rm_dots(path : String) -> String {
 pub fn normalize_uri(raw : StringView) -> Result[String, SurtError] {
   match parse_uri(raw) {
     Err(e) => Err(e)
-    Ok(uri) => {
+    Ok(u) => {
       let sb = StringBuilder()
-      sb.write_string(uri.scheme)
+      sb.write_string(u.scheme)
       sb.write_string("://")
-      match uri.userinfo {
-        Some(u) => {
-          sb.write_string(norm_pct(u))
-          sb.write_char('@')
-        }
-        None => ()
-      }
-      let norm_host = norm_host(uri.host)
-      if norm_host.has_prefix("[") {
-        sb.write_string(norm_host)
+      sb.write_string(u.userinfo.map(fn(x) { norm_pct(x) + "@" }).unwrap_or(""))
+      let nh = norm_host(u.host)
+      if nh.has_prefix("[") {
+        sb.write_string(nh)
       } else {
-        match norm_ipv4(norm_host) {
-          Some(ip) => sb.write_string(ip)
-          None => sb.write_string(norm_host)
-        }
+        sb.write_string(norm_ipv4(nh).unwrap_or(nh))
       }
-      match uri.port {
-        Some(p) =>
-          if !default_port(uri.scheme, p) {
-            sb.write_char(':')
-            sb.write_string(p.to_string())
-          }
-        None => ()
+      let _ = if u.port is Some(p) && !default_port(u.scheme, p) {
+        sb.write_string(":" + p.to_string())
+      } else {
+        ()
       }
-      sb.write_string(rm_dots(norm_pct(uri.path)))
-      match uri.query {
-        Some(q) => {
-          sb.write_char('?')
-          sb.write_string(norm_pct(q))
-        }
-        None => ()
+      sb.write_string(rm_dots(norm_pct(u.path)))
+      let _ = if u.query is Some(q) {
+        sb.write_string("?" + norm_pct(q))
+      } else {
+        ()
       }
-      match uri.fragment {
-        Some(f) => {
-          sb.write_char('#')
-          sb.write_string(norm_pct(f))
-        }
-        None => ()
+      let _ = if u.fragment is Some(f) {
+        sb.write_string("#" + norm_pct(f))
+      } else {
+        ()
       }
       Ok(sb.to_string())
     }
@@ -561,65 +494,47 @@ pub fn normalize_uri(raw : StringView) -> Result[String, SurtError] {
 ///|
 pub fn canonical_uri(raw : StringView) -> String {
   let trimmed = raw.trim().to_owned()
-  match normalize_uri(trimmed) {
-    Ok(norm) => norm
-    Err(_) =>
-      match trimmed.split_once(":") {
-        Some((scheme_v, rest_v)) => {
-          let scheme = scheme_v.to_owned().to_lower()
-          if valid_scheme(scheme) {
-            scheme + ":" + norm_pct(rest_v.to_owned())
-          } else {
-            trimmed
-          }
-        }
-        None => trimmed
-      }
+  let _ = if normalize_uri(trimmed) is Ok(norm) { return norm } else { () }
+  let sp = trimmed.split_once(":")
+  let _ = if sp is None { return trimmed } else { () }
+  let (scheme_v, rest_v) = sp.unwrap()
+  let scheme = scheme_v.to_owned().to_lower()
+  if valid_scheme(scheme) {
+    scheme + ":" + norm_pct(rest_v.to_owned())
+  } else {
+    trimmed
   }
 }
 
 ///|
 pub fn uris_equivalent(a : StringView, b : StringView) -> Bool {
-  let ta = a.trim().to_owned()
-  let tb = b.trim().to_owned()
+  let (ta, tb) = (a.trim().to_owned(), b.trim().to_owned())
   let _ = if ta == tb { return true } else { () }
   canonical_uri(ta) == canonical_uri(tb)
 }
 
 ///|
-fn canon_nh(trimmed : String) -> Result[String, SurtError] {
-  let sp = trimmed.split_once(":")
+fn canon_nh(t : String) -> Result[String, SurtError] {
+  let sp = t.split_once(":")
   let _ = if sp is None { return Err(MissingScheme) } else { () }
-  let (scheme_raw, rest_raw) = sp.unwrap()
-  let scheme = scheme_raw.to_owned().to_lower()
+  let (sr, rr) = sp.unwrap()
+  let scheme = sr.to_owned().to_lower()
   let _ = if !valid_scheme(scheme) { return Err(MissingScheme) } else { () }
-  let mut rest = rest_raw.to_owned()
-  if rest.has_prefix("//") {
-    rest = rest[2:rest.length()].to_owned()
-  }
-  let before_frag = if rest.split_once("#") is Some(p) {
-    p.0.to_owned()
-  } else {
-    rest
-  }
-  let q = before_frag.split_once("?")
-  let path_raw = if q is Some(p) { p.0.to_owned() } else { before_frag }
+  let mut r = rr.to_owned()
+  let _ = if r.has_prefix("//") { r = r[2:r.length()].to_owned() } else { () }
+  let bf = r.split_once("#").map(fn(p) { p.0.to_owned() }).unwrap_or(r)
+  let q = bf.split_once("?")
+  let path_raw = if q is Some(p) { p.0.to_owned() } else { bf }
   let query_raw = q.map(fn(p) { p.1.to_owned() })
-  let path = pct_surt(norm_pct(path_raw, lowercase_decoded=true))
+  let path = pct_surt(norm_pct(path_raw, lc=true))
   let sb = StringBuilder()
   sb.write_string(scheme)
   sb.write_char(':')
   sb.write_string(path)
-  match query_raw {
-    Some(q) => {
-      let sq = sort_query(norm_pct(q, lowercase_decoded=true))
-      if !sq.is_empty() {
-        sb.write_char('?')
-        sb.write_string(pct_surt(sq))
-      }
-    }
-    None => ()
-  }
+  let sq = query_raw
+    .map(fn(q) { sort_query(norm_pct(q, lc=true)) })
+    .unwrap_or("")
+  let _ = if !sq.is_empty() { sb.write_string("?" + pct_surt(sq)) } else { () }
   Ok(sb.to_string())
 }
 
@@ -627,48 +542,34 @@ fn canon_nh(trimmed : String) -> Result[String, SurtError] {
 pub fn to_surt(raw : StringView) -> Result[String, SurtError] {
   match parse_uri(raw) {
     Err(e) => {
-      let trimmed = raw.trim().to_owned()
-      let _ = if trimmed.is_empty() { return Err(EmptyUri) } else { () }
-      match e {
-        MissingScheme | MissingHost =>
-          match trimmed.split_once(":") {
-            Some((scheme_raw, _)) => {
-              let scheme = scheme_raw.to_owned().to_lower()
-              if valid_scheme(scheme) && scheme != "http" && scheme != "https" {
-                canon_nh(trimmed)
-              } else {
-                Err(e)
-              }
-            }
-            None => Err(e)
-          }
-        _ => Err(e)
+      let t = raw.trim().to_owned()
+      let _ = if t.is_empty() { return Err(EmptyUri) } else { () }
+      let _ = if e is InvalidPort(_) { return Err(e) } else { () }
+      let sp = t.split_once(":")
+      let _ = if sp is None { return Err(e) } else { () }
+      let (sr, _) = sp.unwrap()
+      let scheme = sr.to_owned().to_lower()
+      let _ = if valid_scheme(scheme) && scheme != "http" && scheme != "https" {
+        return canon_nh(t)
+      } else {
+        ()
       }
+      Err(e)
     }
-    Ok(uri) => {
+    Ok(u) => {
       let sb = StringBuilder()
-      let norm_host = norm_host(uri.host)
-      sb.write_string(pct_surt(surt_host(norm_host)))
-      match uri.port {
-        Some(p) =>
-          if !default_port(uri.scheme, p) {
-            sb.write_char(':')
-            sb.write_string(p.to_string())
-          }
-        None => ()
+      let nh = norm_host(u.host)
+      sb.write_string(pct_surt(surt_host(nh)))
+      let _ = if u.port is Some(p) && !default_port(u.scheme, p) {
+        sb.write_string(":" + p.to_string())
+      } else {
+        ()
       }
       sb.write_char(')')
-      sb.write_string(pct_surt(norm_path(norm_pct(uri.path))))
-      match uri.query {
-        Some(q) => {
-          let sq = sort_query(norm_pct(q))
-          if !sq.is_empty() {
-            sb.write_char('?')
-            sb.write_string(pct_surt(sq))
-          }
-        }
-        None => ()
-      }
+      sb.write_string(pct_surt(norm_path(norm_pct(u.path))))
+      let sq = u.query.map(fn(q) { sort_query(norm_pct(q)) }).unwrap_or("")
+      let qs = if sq.is_empty() { "" } else { "?" + pct_surt(sq) }
+      sb.write_string(qs)
       Ok(sb.to_string())
     }
   }

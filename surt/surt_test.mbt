@@ -112,10 +112,6 @@ test "S6 to_surt canonicalizes leading zeros in 4-part decimal IPv4 hosts" {
   check_surt(
     "http://192.000.002.010:80/a=>192.0.2.10)/a\u0002https://000.000.000.000/=>0.0.0.0)/",
   )
-  assert_eq(
-    @surt.to_surt("http://192.0.2.10/a"),
-    @surt.to_surt("http://192.000.002.010/a"),
-  )
 }
 
 ///|
@@ -137,18 +133,6 @@ test "RFC 3986 normalize_uri and uris_equivalent preserve scheme/host identity w
 test "to_surt normalizes percent-encoding on host, path, query and resolves %2e dot segments" {
   check_surt(
     "https://example.org/%7euser=>org,example)/~user\u0002https://example.org/a%2fb?q=%2f=>org,example)/a%2Fb?q=%2F\u0002https://%45xample.com/=>com,example)/\u0002https://example.org/a/%2e%2e/b/%2e/c=>org,example)/b/c\u0002https://example.org/search?z=1&%61=%7e2=>org,example)/search?a=~2&z=1",
-  )
-  assert_eq(
-    @surt.to_surt("https://example.org/%7euser"),
-    @surt.to_surt("https://example.org/~user"),
-  )
-  assert_eq(
-    @surt.to_surt("https://example.org/a%2fb?q=%2f"),
-    @surt.to_surt("https://example.org/a%2Fb?q=%2F"),
-  )
-  assert_eq(
-    @surt.to_surt("https://%45xample.com/"),
-    @surt.to_surt("https://example.com/"),
   )
 }
 

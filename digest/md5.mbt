@@ -97,14 +97,9 @@ pub fn Md5Hasher::update(self : Md5Hasher, data : BytesView) -> Unit {
 ///|
 pub fn Md5Hasher::finalize(self : Md5Hasher) -> Bytes {
   let clone : Md5Hasher = {
-    a0: self.a0,
-    b0: self.b0,
-    c0: self.c0,
-    d0: self.d0,
+    ..self,
     block: self.block.copy(),
     m: FixedArray::make(16, 0U),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
   finish_block(
     clone.block,

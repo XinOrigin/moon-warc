@@ -89,15 +89,9 @@ pub fn Sha1Hasher::update(self : Sha1Hasher, data : BytesView) -> Unit {
 ///|
 pub fn Sha1Hasher::finalize(self : Sha1Hasher) -> Bytes {
   let clone : Sha1Hasher = {
-    h0: self.h0,
-    h1: self.h1,
-    h2: self.h2,
-    h3: self.h3,
-    h4: self.h4,
+    ..self,
     block: self.block.copy(),
     w: FixedArray::make(80, 0U),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
   finish_block(
     clone.block,

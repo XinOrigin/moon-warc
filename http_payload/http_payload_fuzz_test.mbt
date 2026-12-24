@@ -16,45 +16,43 @@ fn http_byte(state : UInt64) -> Byte {
 
 ///|
 fn http_bytes(seed : UInt64, max_len : Int32) -> Bytes {
-  let mut state = seed
-  state = http_next(state)
-  let len = http_pick(state, max_len + 1)
-  let buf = @buffer.Buffer(capacity=len)
-  for _ in 0..<len {
-    state = http_next(state)
-    buf.write_byte(http_byte(state))
-  }
-  buf.to_bytes()
+  let mut s = seed
+  s = http_next(s)
+  let len = http_pick(s, max_len + 1)
+  Bytes::makei(len, fn(_) {
+    s = http_next(s)
+    http_byte(s)
+  })
 }
 
 ///|
 fn http_ascii(seed : UInt64, max_len : Int32, charset : String) -> String {
-  let mut state = seed
-  state = http_next(state)
-  let (len, chars) = (http_pick(state, max_len + 1), charset.to_array())
+  let mut s = seed
+  s = http_next(s)
+  let (len, cs) = (http_pick(s, max_len + 1), charset.to_array())
   let sb = StringBuilder()
   for _ in 0..<len {
-    state = http_next(state)
-    sb.write_char(chars[http_pick(state, chars.length())])
+    s = http_next(s)
+    sb.write_char(cs[http_pick(s, cs.length())])
   }
   sb.to_string()
 }
 
 ///|
-fn http_tchar(c : Int32) -> Bool {
-  (c >= 48 && c <= 57) ||
-  (c >= 65 && c <= 90) ||
-  (c >= 97 && c <= 122) ||
-  "!#$%&'*+-.^_`|~".contains_char(c.to_char().unwrap())
-}
-
-///|
-fn http_headers_ok(headers : Array[(String, String)]) -> Bool {
-  headers.all(fn(pair) {
-    let (name, value) = pair
-    name.length() > 0 &&
-    name.to_array().all(fn(ch) { http_tchar(ch.to_int()) }) &&
-    value.to_array().all(fn(ch) { ch != '\r' && ch != '\n' })
+fn http_headers_ok(hs : Array[(String, String)]) -> Bool {
+  hs.all(fn(p) {
+    let (n, v) = p
+    n.length() > 0 &&
+    n
+    .to_array()
+    .all(fn(ch) {
+      let c = ch.to_int()
+      (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      "!#$%&'*+-.^_`|~".contains_char(ch)
+    }) &&
+    v.to_array().all(fn(ch) { ch != '\r' && ch != '\n' })
   })
 }
 
@@ -64,42 +62,35 @@ fn http_bodiless(status : Int32) -> Bool {
 }
 
 ///|
-fn http_chunked(
-  chunks : Array[Bytes],
-  trailers : Array[String],
-  ext : String,
-) -> Bytes {
-  let buf = @buffer.Buffer()
-  for chunk in chunks {
-    let hex = chunk.length().to_string(radix=16)
-    buf.write_bytesview(@utf8.encode(hex)[:])
-    let _ = if !ext.is_empty() {
-      buf.write_bytesview(@utf8.encode(";" + ext)[:])
-    } else {
-      ()
-    }
-    buf.write_bytesview(b"\r\n")
-    buf.write_bytesview(chunk[:])
-    buf.write_bytesview(b"\r\n")
+fn http_chunked(cs : Array[Bytes], ts : Array[String], e : String) -> Bytes {
+  let b = @buffer.Buffer()
+  for c in cs {
+    let h = c.length().to_string(radix=16)
+    b.write_bytesview(@utf8.encode(h)[:])
+    let eb = if e.is_empty() { b"" } else { @utf8.encode(";" + e) }
+    b.write_bytesview(eb[:])
+    b.write_bytesview(b"\r\n")
+    b.write_bytesview(c[:])
+    b.write_bytesview(b"\r\n")
   }
-  buf.write_bytesview(b"0\r\n")
-  for tr in trailers {
-    buf.write_bytesview(@utf8.encode(tr)[:])
-    buf.write_bytesview(b"\r\n")
+  b.write_bytesview(b"0\r\n")
+  for t in ts {
+    b.write_bytesview(@utf8.encode(t)[:])
+    b.write_bytesview(b"\r\n")
   }
-  buf.write_bytesview(b"\r\n")
-  buf.to_bytes()
+  b.write_bytesview(b"\r\n")
+  b.to_bytes()
 }
 
 ///|
 fn http_build(
-  start : String,
-  headers : Array[(String, String)],
-  body : Bytes,
-  eol : String,
+  s : String,
+  hs : Array[(String, String)],
+  b : Bytes,
+  e : String,
 ) -> Bytes {
-  let hs = headers.map(fn(p) { p.0 + ": " + p.1 + eol }).join("")
-  @utf8.encode(start + eol + hs + eol) + body
+  let h = hs.map(fn(p) { p.0 + ": " + p.1 + e }).join("")
+  @utf8.encode(s + e + h + e) + b
 }
 
 ///|
@@ -113,48 +104,46 @@ test "http_payload fuzz: random bytes never panic and parsed responses preserve 
   for _ in 0..<800 {
     state = http_next(state)
     let raw = http_bytes(state, 80)
-    if parse(raw) is Ok(resp) {
-      assert_true(resp.status_code >= 100 && resp.status_code <= 599)
-      assert_true(resp.version.has_prefix("HTTP/"))
-      assert_true(http_headers_ok(resp.headers))
-      if resp.content_type_mime() is Some(m) {
+    if parse(raw) is Ok(r) {
+      assert_true(r.status_code >= 100 && r.status_code <= 599)
+      assert_true(r.version.has_prefix("HTTP/"))
+      assert_true(http_headers_ok(r.headers))
+      if r.content_type_mime() is Some(m) {
         assert_true(m.length() > 0)
         assert_false(m.contains(";"))
         assert_eq(m, m.to_lower())
       }
-      let entity = extract(resp)
-      if http_bodiless(resp.status_code) {
-        assert_eq(entity, Ok(b""))
-      } else if entity is Ok(body) {
-        assert_true(body.length() <= resp.body.length())
-        if resp.is_chunked() {
-          assert_eq(decode(resp.body), Ok(body))
+      let e = extract(r)
+      if http_bodiless(r.status_code) {
+        assert_eq(e, Ok(b""))
+      } else if e is Ok(body) {
+        assert_true(body.length() <= r.body.length())
+        if r.is_chunked() {
+          assert_eq(decode(r.body), Ok(body))
         } else {
           assert_true(
-            resp.body.length() >= body.length() &&
-            resp.body[0:body.length()] == body,
+            r.body.length() >= body.length() && r.body[0:body.length()] == body,
           )
         }
       }
     }
-    if parse_req(raw) is Ok(req) {
-      assert_true(req.method_name.length() > 0 && req.target.length() > 0)
-      assert_true(req.version.has_prefix("HTTP/"))
-      assert_true(http_headers_ok(req.headers))
-      if extract_req(req) is Ok(body) {
-        assert_true(body.length() <= req.body.length())
-        if req.is_chunked() {
-          assert_eq(decode(req.body), Ok(body))
+    if parse_req(raw) is Ok(q) {
+      assert_true(q.method_name.length() > 0 && q.target.length() > 0)
+      assert_true(q.version.has_prefix("HTTP/"))
+      assert_true(http_headers_ok(q.headers))
+      if extract_req(q) is Ok(body) {
+        assert_true(body.length() <= q.body.length())
+        if q.is_chunked() {
+          assert_eq(decode(q.body), Ok(body))
         } else {
           assert_true(
-            req.body.length() >= body.length() &&
-            req.body[0:body.length()] == body,
+            q.body.length() >= body.length() && q.body[0:body.length()] == body,
           )
         }
       }
     }
-    if decode(raw) is Ok(decoded) {
-      assert_true(decoded.length() <= raw.length())
+    if decode(raw) is Ok(d) {
+      assert_true(d.length() <= raw.length())
     }
   }
 }
@@ -171,18 +160,17 @@ test "http_payload fuzz: structured responses and requests round-trip across fra
     state = http_next(state)
     let eol = eols[http_pick(state, 2)]
     state = http_next(state)
-    let status_kind = http_pick(state, 6)
-    let status = match status_kind {
-      0 => 204
-      1 => 304
-      2 => 100 + http_pick(state, 100)
-      3 => 200 + http_pick(state, 100)
-      4 => 300 + http_pick(state, 100)
-      _ => 400 + http_pick(state, 200)
-    }
+    let sk = http_pick(state, 6)
+    let status = [
+        204,
+        304,
+        100 + http_pick(state, 100),
+        200 + http_pick(state, 100),
+        300 + http_pick(state, 100),
+        400 + http_pick(state, 200),
+      ][sk]
     state = http_next(state)
-    let body_len = http_pick(state, 40)
-    let body = http_bytes(state, body_len)
+    let body = http_bytes(state, http_pick(state, 40))
     let safe_body = if status >= 100 &&
       status < 200 &&
       body.has_prefix(b"HTTP/") {
@@ -196,34 +184,32 @@ test "http_payload fuzz: structured responses and requests round-trip across fra
       ("Content-Type", "text/plain; charset=utf-8"),
       ("X-Fuzz", "value-\{i.to_string()}"),
     ]
-    let expected_entity = safe_body
     if framing == 0 {
-      let chunks : Array[Bytes] = []
-      let mut remaining = safe_body.length()
-      let mut pos = 0
-      while remaining > 0 {
+      let cs : Array[Bytes] = []
+      let mut rem = safe_body.length()
+      let mut p = 0
+      while rem > 0 {
         state = http_next(state)
-        let take = 1 + http_pick(state, remaining)
-        chunks.push(safe_body[pos:pos + take].to_owned())
-        pos = pos + take
-        remaining = remaining - take
+        let t = 1 + http_pick(state, rem)
+        cs.push(safe_body[p:p + t].to_owned())
+        p = p + t
+        rem = rem - t
       }
       let ext = ["ext=1", ""][(state & 1UL).to_int()]
-      let trailers : Array[String] = [["X-Trailer: done"], []][((state & 2UL) >>
-        1).to_int()]
-      let encoded = http_chunked(chunks, trailers, ext)
+      let ts : Array[String] = [["X-Trailer: done"], []][((state & 2UL) >> 1).to_int()]
+      let encoded = http_chunked(cs, ts, ext)
       headers.push(("Transfer-Encoding", "chunked"))
       let raw = http_build("HTTP/1.1 \{status} OK", headers, encoded, eol)
-      let resp = parse(raw).unwrap()
-      assert_eq((resp.status_code, resp.is_chunked()), (status, true))
-      let expected = if http_bodiless(status) { b"" } else { expected_entity }
-      assert_eq(extract(resp), Ok(expected))
+      let r = parse(raw).unwrap()
+      assert_eq((r.status_code, r.is_chunked()), (status, true))
+      let expected = if http_bodiless(status) { b"" } else { safe_body }
+      assert_eq(extract(r), Ok(expected))
     } else if framing == 1 {
       state = http_next(state)
-      let cl_kind = http_pick(state, 3)
-      let cl = if cl_kind == 0 {
+      let ck = http_pick(state, 3)
+      let cl = if ck == 0 {
         safe_body.length()
-      } else if cl_kind == 1 {
+      } else if ck == 1 {
         safe_body.length() + 1 + http_pick(state, 5)
       } else if safe_body.length() == 0 {
         0
@@ -232,8 +218,8 @@ test "http_payload fuzz: structured responses and requests round-trip across fra
       }
       headers.push(("Content-Length", cl.to_string()))
       let raw = http_build("HTTP/1.1 \{status} OK", headers, safe_body, eol)
-      let resp = parse(raw).unwrap()
-      assert_eq(resp.status_code, status)
+      let r = parse(raw).unwrap()
+      assert_eq(r.status_code, status)
       let expected = if http_bodiless(status) {
         b""
       } else if safe_body.length() > cl {
@@ -241,29 +227,29 @@ test "http_payload fuzz: structured responses and requests round-trip across fra
       } else {
         safe_body
       }
-      assert_eq(extract(resp), Ok(expected))
+      assert_eq(extract(r), Ok(expected))
     } else if framing == 2 {
       headers.push(("Transfer-Encoding", "gzip"))
       headers.push(("Content-Length", "1"))
       let raw = http_build("HTTP/1.1 \{status} OK", headers, safe_body, eol)
-      let resp = parse(raw).unwrap()
-      assert_false(resp.is_chunked())
+      let r = parse(raw).unwrap()
+      assert_false(r.is_chunked())
       let expected = if http_bodiless(status) { b"" } else { safe_body }
-      assert_eq(extract(resp), Ok(expected))
+      assert_eq(extract(r), Ok(expected))
     } else if framing == 3 {
       headers.push(("Content-Length", "not-a-number"))
       let raw = http_build("HTTP/1.1 \{status} OK", headers, safe_body, eol)
-      let resp = parse(raw).unwrap()
+      let r = parse(raw).unwrap()
       if http_bodiless(status) {
-        assert_eq(extract(resp), Ok(b""))
+        assert_eq(extract(r), Ok(b""))
       } else {
-        assert_true(extract(resp) is Err(@http_payload.InvalidHeaderLine(_)))
+        assert_true(extract(r) is Err(@http_payload.InvalidHeaderLine(_)))
       }
     } else {
       let raw = http_build("HTTP/1.1 \{status} OK", headers, safe_body, eol)
-      let resp = parse(raw).unwrap()
+      let r = parse(raw).unwrap()
       let expected = if http_bodiless(status) { b"" } else { safe_body }
-      assert_eq(extract(resp), Ok(expected))
+      assert_eq(extract(r), Ok(expected))
     }
   }
   for i in 0..<150 {
@@ -278,34 +264,34 @@ test "http_payload fuzz: structured responses and requests round-trip across fra
       ("X-Req", i.to_string()),
     ]
     if framing == 0 {
-      let chunks : Array[Bytes] = []
-      let mut pos = 0
-      while pos < body.length() {
+      let cs : Array[Bytes] = []
+      let mut p = 0
+      while p < body.length() {
         state = http_next(state)
-        let take = 1 + http_pick(state, body.length() - pos)
-        chunks.push(body[pos:pos + take].to_owned())
-        pos = pos + take
+        let t = 1 + http_pick(state, body.length() - p)
+        cs.push(body[p:p + t].to_owned())
+        p = p + t
       }
-      let encoded = http_chunked(chunks, [], "")
+      let encoded = http_chunked(cs, [], "")
       headers.push(("Transfer-Encoding", "chunked"))
       let raw = http_build("POST /submit HTTP/1.1", headers, encoded, eol)
-      let req = parse_req(raw).unwrap()
-      assert_true(req.is_chunked())
-      assert_eq(extract_req(req), Ok(body))
+      let q = parse_req(raw).unwrap()
+      assert_true(q.is_chunked())
+      assert_eq(extract_req(q), Ok(body))
     } else if framing == 1 {
       headers.push(("Content-Length", body.length().to_string()))
       let raw = http_build("POST /submit HTTP/1.1", headers, body, eol)
-      let req = parse_req(raw).unwrap()
-      assert_eq(extract_req(req), Ok(body))
+      let q = parse_req(raw).unwrap()
+      assert_eq(extract_req(q), Ok(body))
     } else if framing == 2 {
       headers.push(("Transfer-Encoding", "gzip"))
       let raw = http_build("POST /submit HTTP/1.1", headers, body, eol)
-      let req = parse_req(raw).unwrap()
-      assert_true(extract_req(req) is Err(@http_payload.InvalidHeaderLine(_)))
+      let q = parse_req(raw).unwrap()
+      assert_true(extract_req(q) is Err(@http_payload.InvalidHeaderLine(_)))
     } else {
       let raw = http_build("GET / HTTP/1.1", headers, body, eol)
-      let req = parse_req(raw).unwrap()
-      assert_eq(extract_req(req), Ok(body))
+      let q = parse_req(raw).unwrap()
+      assert_eq(extract_req(q), Ok(body))
     }
   }
 }
@@ -316,38 +302,38 @@ test "http_payload fuzz: chunked encoder/decoder round-trips random chunk layout
   let mut state = 0x55aa55aa12345678UL
   for _ in 0..<250 {
     state = http_next(state)
-    let n_chunks = http_pick(state, 6)
-    let chunks : Array[Bytes] = []
-    let expected_buf = @buffer.Buffer()
-    for _ in 0..<n_chunks {
+    let n = http_pick(state, 6)
+    let cs : Array[Bytes] = []
+    let eb = @buffer.Buffer()
+    for _ in 0..<n {
       state = http_next(state)
-      let chunk = http_bytes(state, http_pick(state, 24))
-      if chunk.length() > 0 {
-        chunks.push(chunk)
-        expected_buf.write_bytesview(chunk[:])
+      let c = http_bytes(state, http_pick(state, 24))
+      if c.length() > 0 {
+        cs.push(c)
+        eb.write_bytesview(c[:])
       }
     }
     state = http_next(state)
     let ext = ["a=b", ""][(state & 1UL).to_int()]
     state = http_next(state)
-    let trailers : Array[String] = [["X-A: 1", "X-B: 2"], []][(state & 1UL).to_int()]
-    let encoded = http_chunked(chunks, trailers, ext)
-    assert_eq(decode(encoded), Ok(expected_buf.to_bytes()))
+    let ts : Array[String] = [["X-A: 1", "X-B: 2"], []][(state & 1UL).to_int()]
+    let encoded = http_chunked(cs, ts, ext)
+    assert_eq(decode(encoded), Ok(eb.to_bytes()))
     for _ in 0..<8 {
       state = http_next(state)
       if encoded.length() > 0 {
         let idx = http_pick(state, encoded.length())
         state = http_next(state)
-        let replacement = http_byte(state)
+        let rep = http_byte(state)
         let mutated = Bytes::makei(encoded.length(), fn(j) {
           if j == idx {
-            replacement
+            rep
           } else {
             encoded[j]
           }
         })
-        if decode(mutated) is Ok(decoded) {
-          assert_true(decoded.length() <= mutated.length())
+        if decode(mutated) is Ok(d) {
+          assert_true(d.length() <= mutated.length())
         }
       }
     }
@@ -358,32 +344,31 @@ test "http_payload fuzz: chunked encoder/decoder round-trips random chunk layout
 test "http_payload fuzz: header block mutations preserve parser safety and header invariants" {
   let parse = @http_payload.parse_http_response
   let parse_req = @http_payload.parse_http_request
-  let header_chars = "abcXYZ019-_:; \t\r\n\u0000\u007f\"'(),/\\"
+  let hc = "abcXYZ019-_:; \t\r\n\u0000\u007f\"'(),/\\"
   let mut state = 0x9988776655443322UL
   for _ in 0..<500 {
     state = http_next(state)
     let start = ["HTTP/1.1 200 OK", "GET /path HTTP/1.1"][(state & 1UL).to_int()]
     state = http_next(state)
-    let (n_lines, sb) = (http_pick(state, 5), StringBuilder())
+    let (n, sb) = (http_pick(state, 5), StringBuilder())
     sb.write_string(start)
     sb.write_string("\r\n")
-    for _ in 0..<n_lines {
+    for _ in 0..<n {
       state = http_next(state)
-      sb.write_string(http_ascii(state, 20, header_chars))
+      sb.write_string(http_ascii(state, 20, hc))
       sb.write_string("\r\n")
     }
     sb.write_string("\r\n")
     state = http_next(state)
-    let body = http_bytes(state, 16)
-    let raw = @utf8.encode(sb.to_string()) + body
-    if parse(raw) is Ok(resp) {
-      assert_true(http_headers_ok(resp.headers))
-      assert_true(resp.status_code >= 100 && resp.status_code <= 599)
-      ignore(@http_payload.extract_entity_body(resp))
+    let raw = @utf8.encode(sb.to_string()) + http_bytes(state, 16)
+    if parse(raw) is Ok(r) {
+      assert_true(http_headers_ok(r.headers))
+      assert_true(r.status_code >= 100 && r.status_code <= 599)
+      ignore(@http_payload.extract_entity_body(r))
     }
-    if parse_req(raw) is Ok(req) {
-      assert_true(http_headers_ok(req.headers))
-      ignore(@http_payload.extract_request_entity_body(req))
+    if parse_req(raw) is Ok(q) {
+      assert_true(http_headers_ok(q.headers))
+      ignore(@http_payload.extract_request_entity_body(q))
     }
   }
 }

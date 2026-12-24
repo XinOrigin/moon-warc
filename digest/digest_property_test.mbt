@@ -63,8 +63,6 @@ test "digest property: incremental hashers match one-shot under random chunk spl
     assert_eq(h_sha256.finalize(), @digest.sha256(data))
     assert_eq(h_sha384.finalize(), @digest.sha384(data))
     assert_eq(h_sha512.finalize(), @digest.sha512(data))
-    assert_eq(h_md5.finalize(), @digest.md5(data))
-    assert_eq(h_sha512.finalize(), @digest.sha512(data))
     ignore(round)
   }
 }

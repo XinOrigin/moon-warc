@@ -50,11 +50,8 @@ pub fn CdxjIndex::entries(self : CdxjIndex) -> Array[CdxjEntry] {
 ///|
 fn strip_mime(ct : String) -> String? {
   let mime = ct.split(";").collect()[0].trim().to_owned()
-  if mime.is_empty() {
-    None
-  } else {
-    Some(mime.to_lower())
-  }
+  let _ = if mime.is_empty() { return None } else { () }
+  Some(mime.to_lower())
 }
 
 ///|
@@ -105,44 +102,41 @@ pub fn from_record(
   let wt = hdr.warc_type()
   let _ = if wt is None { return None } else { () }
   let wt = wt.unwrap()
-  match wt {
-    @header.Response
-    | @header.Resource
-    | @header.Revisit
-    | @header.Conversion => ()
-    _ => return None
-  }
+  let ok = wt is @header.Response ||
+    wt is @header.Resource ||
+    wt is @header.Revisit ||
+    wt is @header.Conversion
+  let _ = if !ok { return None } else { () }
   let url = hdr.target_uri()
   let _ = if url is None { return None } else { () }
   let url = url.unwrap()
   let surt_key = @surt.to_surt(url)
   let _ = if surt_key is Err(_) { return None } else { () }
   let surt_key = surt_key.unwrap()
-  let raw_date = hdr.warc_date()
-  let _ = if raw_date is None { return None } else { () }
-  let parsed_date = @header.WarcDate::parse(raw_date.unwrap())
-  let _ = if parsed_date is Err(_) { return None } else { () }
-  let timestamp = parsed_date.unwrap().to_cdxj_timestamp()
+  let timestamp = hdr
+    .warc_date()
+    .bind(fn(d) {
+      @header.WarcDate::parse(d)
+      .to_option()
+      .map(fn(p) { p.to_cdxj_timestamp() })
+    })
+  let _ = if timestamp is None { return None } else { () }
+  let timestamp = timestamp.unwrap()
+  let resp = @http_payload.parse_http_response(record.payload).to_option()
   let (mime, status) = match wt {
     @header.Response =>
-      match @http_payload.parse_http_response(record.payload) {
-        Ok(resp) => (resp.content_type_mime(), Some(resp.status_code))
-        Err(_) => (hdr.content_type().bind(strip_mime), None)
-      }
-    @header.Revisit =>
-      match @http_payload.parse_http_response(record.payload) {
-        Ok(resp) => (Some("warc/revisit"), Some(resp.status_code))
-        Err(_) => (Some("warc/revisit"), None)
-      }
+      resp
+      .map(fn(r) { (r.content_type_mime(), Some(r.status_code)) })
+      .unwrap_or((hdr.content_type().bind(strip_mime), None))
+    @header.Revisit => (Some("warc/revisit"), resp.map(fn(r) { r.status_code }))
     _ => (hdr.content_type().bind(strip_mime), None)
   }
-  let digest = match hdr.payload_digest() {
-    Some(d) => Some(d)
-    None =>
-      match wt {
-        @header.Resource | @header.Conversion => hdr.block_digest()
-        _ => None
-      }
+  let pd = hdr.payload_digest()
+  let digest = if pd is None &&
+    (wt is @header.Resource || wt is @header.Conversion) {
+    hdr.block_digest()
+  } else {
+    pd
   }
   Some({
     surt: surt_key,
@@ -167,15 +161,11 @@ pub fn format_line(entry : CdxjEntry) -> String {
     ("filename", Json::string(entry.filename)),
     ("warc-type", Json::string(entry.warc_type)),
   ])
-  if entry.mime is Some(m) {
-    obj["mime"] = Json::string(m)
-  }
-  if entry.status is Some(st) {
-    obj["status"] = Json::string(st.to_string())
-  }
-  if entry.digest is Some(d) {
-    obj["digest"] = Json::string(d)
-  }
+  ignore(entry.mime.map(fn(m) { obj["mime"] = Json::string(m) }))
+  ignore(
+    entry.status.map(fn(s) { obj["status"] = Json::string(s.to_string()) }),
+  )
+  ignore(entry.digest.map(fn(d) { obj["digest"] = Json::string(d) }))
   let json_str = Json::object(obj).stringify(escape_slash=false)
   entry.surt + " " + entry.timestamp + " " + json_str
 }
@@ -207,53 +197,25 @@ fn j_i64_field(
   obj : Map[String, Json],
   key : String,
 ) -> Result[Int64, CdxjError] {
-  match obj.get(key) {
-    None => Err(MissingJsonField(key))
-    Some(v) =>
-      match j_i64(v) {
-        Some(n) => Ok(n)
-        None =>
-          Err(InvalidJsonBlock("invalid non-negative integer field '\{key}'"))
-      }
-  }
+  let v = obj.get(key)
+  let _ = if v is None { return Err(MissingJsonField(key)) } else { () }
+  let n = j_i64(v.unwrap())
+  let msg = "invalid non-negative integer field '\{key}'"
+  let _ = if n is None { return Err(InvalidJsonBlock(msg)) } else { () }
+  Ok(n.unwrap())
 }
 
 ///|
 fn j_status(obj : Map[String, Json]) -> Result[Int32?, CdxjError] {
-  match obj.get("status") {
-    None | Some(Json::Null) => Ok(None)
-    Some(v) =>
-      match j_i64(v) {
-        Some(n) =>
-          if n <= 2147483647L {
-            Ok(Some(n.to_int()))
-          } else {
-            Err(InvalidJsonBlock("overflowing integer field 'status'"))
-          }
-        None =>
-          Err(InvalidJsonBlock("invalid non-negative integer field 'status'"))
-      }
-  }
-}
-
-///|
-fn safe_token(s : String) -> Bool {
-  let _ = if s.is_empty() { return false } else { () }
-  for ch in s {
-    let c = ch.to_int()
-    let _ = if c <= 32 || c == 127 { return false } else { () }
-  }
-  true
-}
-
-///|
-fn valid_ts(ts : String) -> Bool {
-  let _ = if ts.length() < 14 || ts.length() > 17 { return false } else { () }
-  for ch in ts {
-    let c = ch.to_int()
-    let _ = if c < 48 || c > 57 { return false } else { () }
-  }
-  @header.WarcDate::parse_cdxj_timestamp(ts[0:14]) is Ok(_)
+  let v = obj.get("status")
+  let _ = if v is None || v is Some(Json::Null) { return Ok(None) } else { () }
+  let n = j_i64(v.unwrap())
+  let m1 = "invalid non-negative integer field 'status'"
+  let _ = if n is None { return Err(InvalidJsonBlock(m1)) } else { () }
+  let n = n.unwrap()
+  let m2 = "overflowing integer field 'status'"
+  let _ = if n > 2147483647L { return Err(InvalidJsonBlock(m2)) } else { () }
+  Ok(Some(n.to_int()))
 }
 
 ///|
@@ -265,54 +227,57 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
   let sp2 = rest1.trim_start().split_once(" ")
   let _ = if sp2 is None { return Err(InvalidLineFormat(line)) } else { () }
   let (ts_v, json_v) = sp2.unwrap()
-  let surt_key = surt_v.to_owned()
-  let timestamp = ts_v.to_owned()
-  if !safe_token(surt_key) || timestamp.is_empty() || timestamp.has_prefix("{") {
+  let sk = surt_v.to_owned()
+  let ts = ts_v.to_owned()
+  let bad_surt = sk.is_empty() ||
+    sk.to_array().any(fn(ch) { ch.to_int() <= 32 || ch.to_int() == 127 })
+  let _ = if bad_surt || ts.is_empty() || ts.has_prefix("{") {
     return Err(InvalidLineFormat(line))
+  } else {
+    ()
   }
-  let json_raw = json_v.trim().to_owned()
-  let parsed = @json.parse(json_raw) catch {
-    _ => return Err(InvalidJsonBlock(json_raw))
-  }
-  let obj = match parsed {
+  let jr = json_v.trim().to_owned()
+  let pr = @json.parse(jr) catch { _ => return Err(InvalidJsonBlock(jr)) }
+  let o = match pr {
     Json::Object(m) => m
-    _ => return Err(InvalidJsonBlock(json_raw))
+    _ => return Err(InvalidJsonBlock(jr))
   }
-  let url = j_str(obj, "url")
+  let url = j_str(o, "url")
   let _ = if url is None { return Err(MissingJsonField("url")) } else { () }
   let url = url.unwrap()
-  let length = j_i64_field(obj, "length")
-  let _ = if length is Err(e) { return Err(e) } else { () }
-  let length = length.unwrap()
-  let offset = j_i64_field(obj, "offset")
-  let _ = if offset is Err(e) { return Err(e) } else { () }
-  let offset = offset.unwrap()
-  let status = j_status(obj)
-  let _ = if status is Err(e) { return Err(e) } else { () }
-  let status = status.unwrap()
-  let filename = j_str(obj, "filename").unwrap_or("")
-  let mime = j_str(obj, "mime")
-  let warc_type = j_str(obj, "warc-type").unwrap_or(
-    if mime is Some(m) && m.trim().to_lower() == "warc/revisit" {
-      "revisit"
-    } else {
-      "response"
-    },
-  )
-  if !valid_ts(timestamp) {
-    return Err(InvalidLineFormat(line))
+  let ln = j_i64_field(o, "length")
+  let _ = if ln is Err(e) { return Err(e) } else { () }
+  let ln = ln.unwrap()
+  let off = j_i64_field(o, "offset")
+  let _ = if off is Err(e) { return Err(e) } else { () }
+  let off = off.unwrap()
+  let st = j_status(o)
+  let _ = if st is Err(e) { return Err(e) } else { () }
+  let st = st.unwrap()
+  let fname = j_str(o, "filename").unwrap_or("")
+  let mi = j_str(o, "mime")
+  let dwt = if mi is Some(m) && m.trim().to_lower() == "warc/revisit" {
+    "revisit"
+  } else {
+    "response"
   }
+  let wt = j_str(o, "warc-type").unwrap_or(dwt)
+  let ts_ok = ts.length() >= 14 &&
+    ts.length() <= 17 &&
+    ts.to_array().all(fn(ch) { ch.to_int() >= 48 && ch.to_int() <= 57 }) &&
+    @header.WarcDate::parse_cdxj_timestamp(ts[0:14]) is Ok(_)
+  let _ = if !ts_ok { return Err(InvalidLineFormat(line)) } else { () }
   Ok({
-    surt: surt_key,
-    timestamp,
+    surt: sk,
+    timestamp: ts,
     url,
-    mime,
-    status,
-    digest: j_str(obj, "digest"),
-    length,
-    offset,
-    filename,
-    warc_type,
+    mime: mi,
+    status: st,
+    digest: j_str(o, "digest"),
+    length: ln,
+    offset: off,
+    filename: fname,
+    warc_type: wt,
   })
 }
 
@@ -407,10 +372,7 @@ pub fn CdxjIndex::lookup_prefix(
 
 ///|
 fn epoch_diff(ts : String, target : Int64) -> Int64 {
-  match ts_epoch(ts) {
-    Some(v) => (v - target).abs()
-    None => 9223372036854775807L
-  }
+  ts_epoch(ts).map(fn(v) { (v - target).abs() }).unwrap_or(9223372036854775807L)
 }
 
 ///|
@@ -419,20 +381,19 @@ pub fn CdxjIndex::lookup_closest(
   url : StringView,
   target_timestamp : StringView,
 ) -> CdxjEntry? {
-  let matches = self.lookup_exact(url)
-  let _ = if matches.is_empty() { return None } else { () }
-  let target_sec = ts_epoch(target_timestamp.trim().to_owned())
-  let _ = if target_sec is None { return Some(matches[0]) } else { () }
-  let target_sec = target_sec.unwrap()
-  let mut best = matches[0]
-  let mut best_diff = epoch_diff(best.timestamp, target_sec)
-  for i in 1..<matches.length() {
-    let cand = matches[i]
-    let diff = epoch_diff(cand.timestamp, target_sec)
-    if diff < best_diff {
-      best = cand
-      best_diff = diff
+  let ms = self.lookup_exact(url)
+  let _ = if ms.is_empty() { return None } else { () }
+  let ts = ts_epoch(target_timestamp.trim().to_owned())
+  let _ = if ts is None { return Some(ms[0]) } else { () }
+  let ts = ts.unwrap()
+  let b = ms.fold(init=ms[0], fn(b, c) {
+    let d = epoch_diff(c.timestamp, ts)
+    let bd = epoch_diff(b.timestamp, ts)
+    if d < bd {
+      c
+    } else {
+      b
     }
-  }
-  Some(best)
+  })
+  Some(b)
 }
