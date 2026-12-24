@@ -28,15 +28,6 @@ fn read_u32_le_fixed(buf : FixedArray[Byte], offset : Int32) -> UInt32 {
 }
 
 ///|
-fn write_u32_le(buf : @buffer.Buffer, v : UInt32) -> Unit {
-  buf.write_byte((v & 0xffU).to_byte())
-  buf.write_byte(((v >> 8) & 0xffU).to_byte())
-  buf.write_byte(((v >> 16) & 0xffU).to_byte())
-  buf.write_byte(((v >> 24) & 0xffU).to_byte())
-}
-
-///|
-/// Incremental RFC 1321 MD5 hasher for verifying legacy WARC `md5:` digests.
 struct Md5Hasher {
   mut a0 : UInt32
   mut b0 : UInt32
@@ -49,7 +40,6 @@ struct Md5Hasher {
 }
 
 ///|
-/// Creates a fresh MD5 hasher.
 pub fn Md5Hasher::new() -> Md5Hasher {
   {
     a0: 0x67452301U,
@@ -69,9 +59,7 @@ fn Md5Hasher::compress_block(
   block : FixedArray[Byte],
 ) -> Unit {
   let m = self.m
-  for i in 0..<16 {
-    m[i] = read_u32_le_fixed(block, i * 4)
-  }
+  ignore(Array::makei(16, fn(i) { m[i] = read_u32_le_fixed(block, i * 4) }))
   let mut a = self.a0
   let mut b = self.b0
   let mut c = self.c0
@@ -99,22 +87,14 @@ fn Md5Hasher::compress_block(
 }
 
 ///|
-/// Feeds additional input bytes into the MD5 hasher.
 pub fn Md5Hasher::update(self : Md5Hasher, data : BytesView) -> Unit {
-  let len = data.length()
-  for i in 0..<len {
-    self.block[self.block_len] = data[i]
-    self.block_len = self.block_len + 1
-    if self.block_len == 64 {
-      self.compress_block(self.block)
-      self.block_len = 0
-    }
-  }
-  self.total_bytes = self.total_bytes + len.to_uint64()
+  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
+    self.compress_block(b)
+  })
+  self.total_bytes = self.total_bytes + data.length().to_uint64()
 }
 
 ///|
-/// Finalizes a snapshot of the current MD5 state and returns the 16-byte digest.
 pub fn Md5Hasher::finalize(self : Md5Hasher) -> Bytes {
   let clone : Md5Hasher = {
     a0: self.a0,
@@ -126,36 +106,25 @@ pub fn Md5Hasher::finalize(self : Md5Hasher) -> Bytes {
     block_len: self.block_len,
     total_bytes: self.total_bytes,
   }
-  let bit_len = clone.total_bytes * 8UL
-  clone.block[clone.block_len] = b'\x80'
-  clone.block_len = clone.block_len + 1
-  if clone.block_len > 56 {
-    while clone.block_len < 64 {
-      clone.block[clone.block_len] = b'\x00'
-      clone.block_len = clone.block_len + 1
-    }
-    clone.compress_block(clone.block)
-    clone.block_len = 0
-  }
-  while clone.block_len < 56 {
-    clone.block[clone.block_len] = b'\x00'
-    clone.block_len = clone.block_len + 1
-  }
-  for i in 0..<8 {
-    let shift = i * 8
-    clone.block[56 + i] = ((bit_len >> shift) & 0xffUL).to_byte()
-  }
-  clone.compress_block(clone.block)
-  let out = @buffer.Buffer(capacity=16)
-  write_u32_le(out, clone.a0)
-  write_u32_le(out, clone.b0)
-  write_u32_le(out, clone.c0)
-  write_u32_le(out, clone.d0)
-  out.to_bytes()
+  finish_block(
+    clone.block,
+    clone.block_len,
+    clone.total_bytes,
+    64,
+    56,
+    false,
+    8,
+    fn(b) { clone.compress_block(b) },
+  )
+  let out = FixedArray::make(16, b'\x00')
+  put_u32_le(out, 0, clone.a0)
+  put_u32_le(out, 4, clone.b0)
+  put_u32_le(out, 8, clone.c0)
+  put_u32_le(out, 12, clone.d0)
+  Bytes::from_array(out[:])
 }
 
 ///|
-/// Computes the 16-byte MD5 digest of `data`.
 pub fn md5(data : BytesView) -> Bytes {
   let h = Md5Hasher::new()
   h.update(data)

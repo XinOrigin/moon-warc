@@ -40,18 +40,6 @@ fn read_u64_be_fixed(buf : FixedArray[Byte], offset : Int32) -> UInt64 {
 }
 
 ///|
-fn write_u64_be(buf : @buffer.Buffer, v : UInt64) -> Unit {
-  buf.write_byte(((v >> 56) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 48) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 40) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 32) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 24) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 16) & 0xffUL).to_byte())
-  buf.write_byte(((v >> 8) & 0xffUL).to_byte())
-  buf.write_byte((v & 0xffUL).to_byte())
-}
-
-///|
 priv struct Sha512Core {
   h : FixedArray[UInt64]
   block : FixedArray[Byte]
@@ -77,9 +65,7 @@ fn Sha512Core::compress_block(
   block : FixedArray[Byte],
 ) -> Unit {
   let w = self.w
-  for i in 0..<16 {
-    w[i] = read_u64_be_fixed(block, i * 8)
-  }
+  ignore(Array::makei(16, fn(i) { w[i] = read_u64_be_fixed(block, i * 8) }))
   for i in 16..<80 {
     let s0 = rotr64(w[i - 15], 1) ^ rotr64(w[i - 15], 8) ^ (w[i - 15] >> 7)
     let s1 = rotr64(w[i - 2], 19) ^ rotr64(w[i - 2], 61) ^ (w[i - 2] >> 6)
@@ -121,16 +107,10 @@ fn Sha512Core::compress_block(
 
 ///|
 fn Sha512Core::update(self : Sha512Core, data : BytesView) -> Unit {
-  let len = data.length()
-  for i in 0..<len {
-    self.block[self.block_len] = data[i]
-    self.block_len = self.block_len + 1
-    if self.block_len == 128 {
-      self.compress_block(self.block)
-      self.block_len = 0
-    }
-  }
-  self.total_bytes = self.total_bytes + len.to_uint64()
+  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
+    self.compress_block(b)
+  })
+  self.total_bytes = self.total_bytes + data.length().to_uint64()
 }
 
 ///|
@@ -142,43 +122,29 @@ fn Sha512Core::finalize_words(self : Sha512Core, word_count : Int32) -> Bytes {
     block_len: self.block_len,
     total_bytes: self.total_bytes,
   }
-  let bit_hi = clone.total_bytes >> 61
-  let bit_lo = clone.total_bytes << 3
-  clone.block[clone.block_len] = b'\x80'
-  clone.block_len = clone.block_len + 1
-  if clone.block_len > 112 {
-    while clone.block_len < 128 {
-      clone.block[clone.block_len] = b'\x00'
-      clone.block_len = clone.block_len + 1
-    }
-    clone.compress_block(clone.block)
-    clone.block_len = 0
-  }
-  while clone.block_len < 112 {
-    clone.block[clone.block_len] = b'\x00'
-    clone.block_len = clone.block_len + 1
-  }
-  for i in 0..<8 {
-    let shift = (7 - i) * 8
-    clone.block[112 + i] = ((bit_hi >> shift) & 0xffUL).to_byte()
-    clone.block[120 + i] = ((bit_lo >> shift) & 0xffUL).to_byte()
-  }
-  clone.compress_block(clone.block)
-  let out = @buffer.Buffer(capacity=word_count * 8)
+  finish_block(
+    clone.block,
+    clone.block_len,
+    clone.total_bytes,
+    128,
+    112,
+    true,
+    16,
+    fn(b) { clone.compress_block(b) },
+  )
+  let out = FixedArray::make(word_count * 8, b'\x00')
   for i in 0..<word_count {
-    write_u64_be(out, clone.h[i])
+    put_u64_be(out, i * 8, clone.h[i])
   }
-  out.to_bytes()
+  Bytes::from_array(out[:])
 }
 
 ///|
-/// Incremental FIPS 180-4 SHA-384 hasher.
 struct Sha384Hasher {
   core : Sha512Core
 }
 
 ///|
-/// Creates a fresh SHA-384 hasher.
 pub fn Sha384Hasher::new() -> Sha384Hasher {
   {
     core: Sha512Core::new([
@@ -189,19 +155,16 @@ pub fn Sha384Hasher::new() -> Sha384Hasher {
 }
 
 ///|
-/// Feeds additional input bytes into the SHA-384 hasher.
 pub fn Sha384Hasher::update(self : Sha384Hasher, data : BytesView) -> Unit {
   self.core.update(data)
 }
 
 ///|
-/// Finalizes a snapshot of the current SHA-384 state and returns the 48-byte digest.
 pub fn Sha384Hasher::finalize(self : Sha384Hasher) -> Bytes {
   self.core.finalize_words(6)
 }
 
 ///|
-/// Computes the 48-byte SHA-384 digest of `data`.
 pub fn sha384(data : BytesView) -> Bytes {
   let h = Sha384Hasher::new()
   h.update(data)
@@ -209,13 +172,11 @@ pub fn sha384(data : BytesView) -> Bytes {
 }
 
 ///|
-/// Incremental FIPS 180-4 SHA-512 hasher.
 struct Sha512Hasher {
   core : Sha512Core
 }
 
 ///|
-/// Creates a fresh SHA-512 hasher.
 pub fn Sha512Hasher::new() -> Sha512Hasher {
   {
     core: Sha512Core::new([
@@ -226,19 +187,16 @@ pub fn Sha512Hasher::new() -> Sha512Hasher {
 }
 
 ///|
-/// Feeds additional input bytes into the SHA-512 hasher.
 pub fn Sha512Hasher::update(self : Sha512Hasher, data : BytesView) -> Unit {
   self.core.update(data)
 }
 
 ///|
-/// Finalizes a snapshot of the current SHA-512 state and returns the 64-byte digest.
 pub fn Sha512Hasher::finalize(self : Sha512Hasher) -> Bytes {
   self.core.finalize_words(8)
 }
 
 ///|
-/// Computes the 64-byte SHA-512 digest of `data`.
 pub fn sha512(data : BytesView) -> Bytes {
   let h = Sha512Hasher::new()
   h.update(data)

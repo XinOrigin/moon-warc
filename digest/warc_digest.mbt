@@ -1,5 +1,4 @@
 ///|
-/// Parsed `WARC-Block-Digest` or `WARC-Payload-Digest` header value.
 #derive(Eq, Debug)
 pub(all) enum WarcDigest {
   Md5(Bytes)
@@ -11,93 +10,87 @@ pub(all) enum WarcDigest {
 }
 
 ///|
-/// Formats a WARC `md5:<base32>` digest string over `data`.
 pub fn format_warc_digest_md5(data : BytesView) -> String {
   "md5:" + base32_encode(md5(data))
 }
 
 ///|
-/// Formats a WARC `sha1:<base32>` digest string over `data`.
 pub fn format_warc_digest_sha1(data : BytesView) -> String {
   "sha1:" + base32_encode(sha1(data))
 }
 
 ///|
-/// Formats a WARC `sha256:<base32>` digest string over `data`.
 pub fn format_warc_digest_sha256(data : BytesView) -> String {
   "sha256:" + base32_encode(sha256(data))
 }
 
 ///|
-/// Formats a WARC `sha384:<base32>` digest string over `data`.
 pub fn format_warc_digest_sha384(data : BytesView) -> String {
   "sha384:" + base32_encode(sha384(data))
 }
 
 ///|
-/// Formats a WARC `sha512:<base32>` digest string over `data`.
 pub fn format_warc_digest_sha512(data : BytesView) -> String {
   "sha512:" + base32_encode(sha512(data))
 }
 
 ///|
-fn is_digest_algo_token(s : String) -> Bool {
-  if s.is_empty() {
-    return false
-  }
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
+fn algo_tok(s : String) -> Bool {
+  let _ = if s.is_empty() { return false } else { () }
+  for ch in s {
+    let c = ch.to_int()
     let ok = (c >= 48 && c <= 57) ||
       (c >= 65 && c <= 90) ||
       (c >= 97 && c <= 122) ||
-      c == 33 ||
-      c == 35 ||
-      c == 36 ||
-      c == 37 ||
-      c == 38 ||
-      c == 39 ||
-      c == 42 ||
-      c == 43 ||
-      c == 45 ||
-      c == 46 ||
-      c == 94 ||
-      c == 95 ||
-      c == 96 ||
-      c == 124 ||
-      c == 126
-    if !ok {
-      return false
-    }
+      "!#$%&'*+-.^_`|~".contains_char(ch)
+    let _ = if !ok { return false } else { () }
   }
   true
 }
 
 ///|
-fn is_digest_value_token(s : String) -> Bool {
-  if s.is_empty() {
-    return false
-  }
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
+fn val_tok(s : String) -> Bool {
+  let _ = if s.is_empty() { return false } else { () }
+  for ch in s {
+    let c = ch.to_int()
     let ok = (c >= 48 && c <= 57) ||
       (c >= 65 && c <= 90) ||
       (c >= 97 && c <= 122) ||
-      c == 43 ||
-      c == 45 ||
-      c == 47 ||
-      c == 61 ||
-      c == 95
-    if !ok {
-      return false
-    }
+      "+-/=_".contains_char(ch)
+    let _ = if !ok { return false } else { () }
   }
   true
 }
 
 ///|
-/// Parses a WARC digest header value (`<algorithm>:<encoded-value>`).
-/// Supports Base32 (RFC 4648), Base64 (RFC 4648 standard/URL-safe), and Hex for
-/// `md5`, `sha1`/`sha-1`, `sha256`/`sha-256`, `sha384`/`sha-384`, and `sha512`/`sha-512`.
+fn decode_val(
+  val : String,
+  hex_len : Int32,
+  b32_lens : Array[Int32],
+  b64_lens : Array[Int32],
+  expects : String,
+  decoded_msg : String,
+  byte_len : Int32,
+) -> Result[Bytes, DigestError] {
+  let len = val.length()
+  let bytes = if len == hex_len && !(hex_len == 32 && val.has_suffix("======")) {
+    hex_decode(val)
+  } else if b32_lens.contains(len) {
+    base32_decode(val)
+  } else if b64_lens.contains(len) {
+    base64_decode(val)
+  } else {
+    return Err(InvalidLength("\{expects}, got \{len}"))
+  }
+  let _ = if bytes is Err(e) { return Err(e) } else { () }
+  let bytes = bytes.unwrap()
+  if bytes.length() != byte_len {
+    return Err(InvalidLength(decoded_msg))
+  }
+  Ok(bytes)
+}
+
+///|
 pub fn parse_warc_digest(
   header_value : StringView,
 ) -> Result[WarcDigest, DigestError] {
@@ -113,161 +106,74 @@ pub fn parse_warc_digest(
           InvalidFormat("digest algorithm and value must be non-empty"),
         )
       }
-      if !is_digest_algo_token(algo) {
+      if !algo_tok(algo) {
         return Err(InvalidFormat("invalid digest algorithm token: \{algo}"))
       }
-      if algo == "md5" {
-        let bytes = if val.length() == 32 && val.has_suffix("======") {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
+      match algo {
+        "md5" =>
+          return decode_val(
+            val,
+            32,
+            [26, 32],
+            [22, 24],
+            "md5 digest expects 26/32 Base32, 22/24 Base64, or 32 hex chars",
+            "decoded md5 digest must be 16 bytes",
+            16,
+          ).map(fn(b) { Md5(b) })
+        "sha1" | "sha-1" =>
+          return decode_val(
+            val,
+            40,
+            [32],
+            [27, 28],
+            "sha1 digest expects 32 Base32, 27/28 Base64, or 40 hex chars",
+            "decoded sha1 digest must be 20 bytes",
+            20,
+          ).map(fn(b) { Sha1(b) })
+        "sha256" | "sha-256" =>
+          return decode_val(
+            val,
+            64,
+            [52, 56],
+            [43, 44],
+            "sha256 digest expects 52/56 Base32, 43/44 Base64, or 64 hex chars",
+            "decoded sha256 digest must be 32 bytes",
+            32,
+          ).map(fn(b) { Sha256(b) })
+        "sha384" | "sha-384" =>
+          return decode_val(
+            val,
+            96,
+            [77, 80],
+            [64],
+            "sha384 digest expects 77/80 Base32, 64 Base64, or 96 hex chars",
+            "decoded sha384 digest must be 48 bytes",
+            48,
+          ).map(fn(b) { Sha384(b) })
+        "sha512" | "sha-512" =>
+          return decode_val(
+            val,
+            128,
+            [103, 104],
+            [86, 88],
+            "sha512 digest expects 103/104 Base32, 86/88 Base64, or 128 hex chars",
+            "decoded sha512 digest must be 64 bytes",
+            64,
+          ).map(fn(b) { Sha512(b) })
+        _ => {
+          if !val_tok(val) {
+            return Err(
+              InvalidFormat("invalid digest value encoding characters"),
+            )
           }
-        } else if val.length() == 32 {
-          match hex_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 26 {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 22 || val.length() == 24 {
-          match base64_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else {
-          return Err(
-            InvalidLength(
-              "md5 digest expects 26/32 Base32, 22/24 Base64, or 32 hex chars, got \{val.length().to_string()}",
-            ),
-          )
+          Ok(Other(algo, val))
         }
-        if bytes.length() != 16 {
-          return Err(InvalidLength("decoded md5 digest must be 16 bytes"))
-        }
-        Ok(Md5(bytes))
-      } else if algo == "sha1" || algo == "sha-1" {
-        let bytes = if val.length() == 40 {
-          match hex_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 32 {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 27 || val.length() == 28 {
-          match base64_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else {
-          return Err(
-            InvalidLength(
-              "sha1 digest expects 32 Base32, 27/28 Base64, or 40 hex chars, got \{val.length().to_string()}",
-            ),
-          )
-        }
-        if bytes.length() != 20 {
-          return Err(InvalidLength("decoded sha1 digest must be 20 bytes"))
-        }
-        Ok(Sha1(bytes))
-      } else if algo == "sha256" || algo == "sha-256" {
-        let bytes = if val.length() == 64 {
-          match hex_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 52 || val.length() == 56 {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 43 || val.length() == 44 {
-          match base64_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else {
-          return Err(
-            InvalidLength(
-              "sha256 digest expects 52/56 Base32, 43/44 Base64, or 64 hex chars, got \{val.length().to_string()}",
-            ),
-          )
-        }
-        if bytes.length() != 32 {
-          return Err(InvalidLength("decoded sha256 digest must be 32 bytes"))
-        }
-        Ok(Sha256(bytes))
-      } else if algo == "sha384" || algo == "sha-384" {
-        let bytes = if val.length() == 96 {
-          match hex_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 77 || val.length() == 80 {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 64 {
-          match base64_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else {
-          return Err(
-            InvalidLength(
-              "sha384 digest expects 77/80 Base32, 64 Base64, or 96 hex chars, got \{val.length().to_string()}",
-            ),
-          )
-        }
-        if bytes.length() != 48 {
-          return Err(InvalidLength("decoded sha384 digest must be 48 bytes"))
-        }
-        Ok(Sha384(bytes))
-      } else if algo == "sha512" || algo == "sha-512" {
-        let bytes = if val.length() == 128 {
-          match hex_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 103 || val.length() == 104 {
-          match base32_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else if val.length() == 86 || val.length() == 88 {
-          match base64_decode(val) {
-            Ok(b) => b
-            Err(e) => return Err(e)
-          }
-        } else {
-          return Err(
-            InvalidLength(
-              "sha512 digest expects 103/104 Base32, 86/88 Base64, or 128 hex chars, got \{val.length().to_string()}",
-            ),
-          )
-        }
-        if bytes.length() != 64 {
-          return Err(InvalidLength("decoded sha512 digest must be 64 bytes"))
-        }
-        Ok(Sha512(bytes))
-      } else {
-        if !is_digest_value_token(val) {
-          return Err(InvalidFormat("invalid digest value encoding characters"))
-        }
-        Ok(Other(algo, val))
       }
     }
   }
 }
 
 ///|
-/// Verifies a WARC digest header value against raw `data`.
 pub fn verify_warc_digest(
   header_value : StringView,
   data : BytesView,
