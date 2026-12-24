@@ -8,7 +8,7 @@ Section: **Libraries and Frameworks → Text, Data, and Parsing** (append after
 `Careylq/spell.mbt`).
 
 ```markdown
-- [XinOrigin/moon-warc](https://github.com/XinOrigin/moon-warc): Pure-MoonBit ISO 28500 WARC 1.0/1.1, multi-member `.warc.gz`, WACZ 1.1.1, CDXJ/SURT, HTTP 206 remote replay, and FineWeb-inspired web-corpus cleaning toolkit.
+- [XinOrigin/moon-warc](https://github.com/XinOrigin/moon-warc): Pure-MoonBit ISO 28500 WARC 1.0/1.1, multi-member .warc.gz, WACZ 1.1.1, CDXJ/SURT, HTTP 206 remote replay, and FineWeb-inspired web-corpus cleaning toolkit.
 ```
 
 ## Suggested PR
