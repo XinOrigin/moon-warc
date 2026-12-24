@@ -1,0 +1,111 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"status\": \"ok\",\n  \"tool\": \"compare_snapshots\",\n  \"data\": {\n    \"left\": {\n      \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n      \"snapshot_id\": \"snap_JVRXFC88DMBGEYBH35FF7AX55M\",\n      \"url\": \"https://moonbit-archive.org/index.html\",\n      \"timestamp\": \"20261001080000000\",\n      \"http_status\": 200,\n      \"mime\": \"text/html\",\n      \"body_bytes\": 1072,\n      \"body_sha256\": \"sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4\"\n    },\n    \"right\": {\n      \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n      \"snapshot_id\": \"snap_7PSQ2MTCBF4XNMVE6QH10QE54C\",\n      \"url\": \"https://moonbit-archive.org/index.html\",\n      \"timestamp\": \"20261204080000000\",\n      \"http_status\": 200,\n      \"mime\": \"text/html\",\n      \"body_bytes\": 1103,\n      \"body_sha256\": \"sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b\"\n    },\n    \"metadata_diff\": {\n      \"changed\": [\n        {\n          \"field\": \"timestamp\",\n          \"left\": \"20261001080000000\",\n          \"right\": \"20261204080000000\"\n        },\n        {\n          \"field\": \"body_bytes\",\n          \"left\": 1072,\n          \"right\": 1103\n        },\n        {\n          \"field\": \"body_sha256\",\n          \"left\": \"sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4\",\n          \"right\": \"sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b\"\n        }\n      ],\n      \"unchanged\": [\n        \"url\",\n        \"http_status\",\n        \"mime\",\n        \"content_encoding\",\n        \"content-type\",\n        \"content-language\",\n        \"etag\",\n        \"last-modified\",\n        \"location\"\n      ]\n    },\n    \"body\": {\n      \"equal\": false,\n      \"mode\": \"text\",\n      \"similarity\": 0.1567,\n      \"lines_added\": 1,\n      \"lines_removed\": 1,\n      \"diff\": \"--- left\\n+++ right\\n@@ -1,1 +1,1 @@\\n-<!DOCTYPE html><html lang=\\\"en\\\"><head><meta charset=\\\"utf-8\\\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\\\"tag\\\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.7 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>\\n+<!DOCTYPE html><html lang=\\\"en\\\"><head><meta charset=\\\"utf-8\\\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\\\"tag\\\">Snapshot: 2026-12-04T08:00:00Z · v0.8.7</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.7. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>\\n\",\n      \"diff_truncated\": false,\n      \"left_sha256\": \"sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4\",\n      \"right_sha256\": \"sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b\"\n    },\n    \"summary\": \"timestamp changed 20261001080000000 → 20261204080000000; body_bytes changed 1072 → 1103; body_sha256 changed sha256:263ceb060da117613fe37467a15231c4… → sha256:c901594483f6d9608bec9196efa316fa…; 1 lines added, 1 removed; similarity 0.1567\"\n  },\n  \"job\": null,\n  \"artifacts\": [\n    {\n      \"kind\": \"archive\",\n      \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n      \"path\": \"/tmp/tmp.LEdZ84AyUm/tenants/local/blobs/sha256/9f/37/9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n      \"format\": \"wacz\",\n      \"size_bytes\": 56115,\n      \"sha256\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\"\n    }\n  ],\n  \"warnings\": [],\n  \"errors\": [],\n  \"provenance\": {\n    \"schema\": \"moon-warc.provenance/1\",\n    \"tool\": \"compare_snapshots\",\n    \"tool_version\": \"0.9.0\",\n    \"contract_version\": \"moon-warc.mcp/1\",\n    \"engine_version\": \"0.9.0\",\n    \"moon_warc_version\": \"0.8.7\",\n    \"adapter\": \"cli\",\n    \"request_id\": \"req_06HAJ5KGN14HWJG0VDQD8F8HR8\",\n    \"tenant_id\": \"local\",\n    \"agent_id\": \"local\",\n    \"inputs_hash\": \"sha256:2f30196ddeb93d9b41c25899d9bd8b542231e4d0fa6dbca1a6d98906c467ade6\",\n    \"generated_at\": \"2026-12-24T17:25:49.864Z\",\n    \"content_trust\": \"untrusted\",\n    \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n    \"archive_sha256\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n    \"snapshot_ids\": [\n      \"snap_JVRXFC88DMBGEYBH35FF7AX55M\",\n      \"snap_7PSQ2MTCBF4XNMVE6QH10QE54C\"\n    ]\n  }\n}"
+    }
+  ],
+  "structuredContent": {
+    "status": "ok",
+    "tool": "compare_snapshots",
+    "data": {
+      "left": {
+        "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+        "snapshot_id": "snap_JVRXFC88DMBGEYBH35FF7AX55M",
+        "url": "https://moonbit-archive.org/index.html",
+        "timestamp": "20261001080000000",
+        "http_status": 200,
+        "mime": "text/html",
+        "body_bytes": 1072,
+        "body_sha256": "sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4"
+      },
+      "right": {
+        "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+        "snapshot_id": "snap_7PSQ2MTCBF4XNMVE6QH10QE54C",
+        "url": "https://moonbit-archive.org/index.html",
+        "timestamp": "20261204080000000",
+        "http_status": 200,
+        "mime": "text/html",
+        "body_bytes": 1103,
+        "body_sha256": "sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b"
+      },
+      "metadata_diff": {
+        "changed": [
+          {
+            "field": "timestamp",
+            "left": "20261001080000000",
+            "right": "20261204080000000"
+          },
+          {
+            "field": "body_bytes",
+            "left": 1072,
+            "right": 1103
+          },
+          {
+            "field": "body_sha256",
+            "left": "sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4",
+            "right": "sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b"
+          }
+        ],
+        "unchanged": [
+          "url",
+          "http_status",
+          "mime",
+          "content_encoding",
+          "content-type",
+          "content-language",
+          "etag",
+          "last-modified",
+          "location"
+        ]
+      },
+      "body": {
+        "equal": false,
+        "mode": "text",
+        "similarity": 0.1567,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "diff": "--- left\n+++ right\n@@ -1,1 +1,1 @@\n-<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine (Oct 2026)</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #cbd5e1;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#e2e8f0;color:#334155;padding:2px 8px;border-radius:999px;font-size:12px}</style></head><body><header><span class=\"tag\">Snapshot: 2026-10-01T08:00:00Z</span><h1>MoonBit WARC Time Machine</h1></header><main><p>Welcome to the October 2026 historical snapshot of the MoonBit Web Archive specification portal. At this milestone, moon-warc introduced constant-memory resumable RFC 1952 Gzip streaming, ISO 28500 conformance diagnostics, SURT canonicalization, and binary PKWARE STORE WACZ packaging.</p><p>Use the timestamp selector to compare this earlier October edition against the December 2026 v0.8.7 release snapshot without ever downloading the large binary dataset stored inside the same archive.</p></main></body></html>\n+<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MoonBit WARC Time Machine</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #3b82f6;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">Snapshot: 2026-12-04T08:00:00Z · v0.8.7</span><h1>MoonBit WARC Time Machine</h1></header><main><p>This December 2026 snapshot is replayed directly over HTTP 206 Partial Content byte ranges by moon-warc v0.8.7. The Sans-IO state machine reads only the ZIP End of Central Directory, signed WACZ 1.1.1 manifests, CDXJ index, Local File Header offset, and this single compressed WARC member.</p><p>Because the 48 KiB binary dataset member in this archive is never transferred over the wire, browser and edge clients save more than 80 percent bandwidth while keeping cryptographic SHA-256 verification intact.</p></main></body></html>\n",
+        "diff_truncated": false,
+        "left_sha256": "sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4",
+        "right_sha256": "sha256:c901594483f6d9608bec9196efa316fa670a607bf97d1a7752360783d3bb9e5b"
+      },
+      "summary": "timestamp changed 20261001080000000 → 20261204080000000; body_bytes changed 1072 → 1103; body_sha256 changed sha256:263ceb060da117613fe37467a15231c4… → sha256:c901594483f6d9608bec9196efa316fa…; 1 lines added, 1 removed; similarity 0.1567"
+    },
+    "job": null,
+    "artifacts": [
+      {
+        "kind": "archive",
+        "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+        "path": "/tmp/tmp.LEdZ84AyUm/tenants/local/blobs/sha256/9f/37/9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+        "format": "wacz",
+        "size_bytes": 56115,
+        "sha256": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5"
+      }
+    ],
+    "warnings": [],
+    "errors": [],
+    "provenance": {
+      "schema": "moon-warc.provenance/1",
+      "tool": "compare_snapshots",
+      "tool_version": "0.9.0",
+      "contract_version": "moon-warc.mcp/1",
+      "engine_version": "0.9.0",
+      "moon_warc_version": "0.8.7",
+      "adapter": "cli",
+      "request_id": "req_06HAJ5KGN14HWJG0VDQD8F8HR8",
+      "tenant_id": "local",
+      "agent_id": "local",
+      "inputs_hash": "sha256:2f30196ddeb93d9b41c25899d9bd8b542231e4d0fa6dbca1a6d98906c467ade6",
+      "generated_at": "2026-12-24T17:25:49.864Z",
+      "content_trust": "untrusted",
+      "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+      "archive_sha256": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+      "snapshot_ids": [
+        "snap_JVRXFC88DMBGEYBH35FF7AX55M",
+        "snap_7PSQ2MTCBF4XNMVE6QH10QE54C"
+      ]
+    }
+  },
+  "isError": false
+}

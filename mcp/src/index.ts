@@ -19,7 +19,17 @@ for (const warning of config.warnings) {
   logger.warn("config", { warning });
 }
 
-const { server, engine } = createMoonWarcServer({ config, logger });
+let serverHandle;
+try {
+  serverHandle = await createMoonWarcServer({ config, logger });
+} catch (err) {
+  logger.error("failed to initialize moon-warc MCP server", {
+    error: err instanceof Error ? err.message : String(err),
+  });
+  process.exit(1);
+}
+
+const { server, engine } = serverHandle;
 const transport = new StdioServerTransport();
 let shuttingDown = false;
 
@@ -37,6 +47,7 @@ async function shutdown(code: number, reason: string): Promise<void> {
       error: err instanceof Error ? err.message : String(err),
     });
   }
+  await engine.close();
   process.exit(code);
 }
 
@@ -75,7 +86,9 @@ server.server.onclose = () => {
 await server.connect(transport);
 logger.info("server started", {
   version: config.serverVersion,
-  root: config.rootDir,
+  home: config.homeDir,
+  roots: config.roots,
+  adapter: config.adapter,
   engine_mode: config.engineMode,
   timeout_ms: config.timeoutMs,
   max_output_bytes: config.maxOutputBytes,

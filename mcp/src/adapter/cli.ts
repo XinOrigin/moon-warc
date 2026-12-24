@@ -1,0 +1,564 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { accessSync, constants as fsConstants, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import type { ServerConfig } from "../config.js";
+import { AppError, sanitizeMessage, sanitizeStderrTail } from "../errors.js";
+import type { Logger } from "../log.js";
+import type {
+  AdapterCommand,
+  AdapterRunResult,
+  ExecutionAdapter,
+  IndexOutput,
+  InspectOutput,
+  SnapshotOutput,
+  SnapshotRequest,
+  ValidateOutput,
+} from "./types.js";
+
+const BINARY_CANDIDATES = [
+  ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc.exe"],
+  ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc"],
+  ["_build", "native", "debug", "build", "cmd", "moon-warc", "moon-warc.exe"],
+  ["_build", "native", "debug", "build", "cmd", "moon-warc", "moon-warc"],
+];
+
+const BUILD_HINT =
+  "Build the CLI first (`moon build cmd/moon-warc --target native --release`), set MOON_WARC_BIN to a prebuilt binary, or install `moon` on PATH for moon-run mode.";
+
+function isExecutableFile(candidate: string): boolean {
+  try {
+    const st = statSync(candidate);
+    if (!st.isFile()) {
+      return false;
+    }
+    accessSync(candidate, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
+  const pathValue = env.PATH ?? env.Path ?? "";
+  const dirs = pathValue.split(path.delimiter).filter((entry) => entry.length > 0);
+  const names = process.platform === "win32" ? [`${name}.exe`, `${name}.cmd`, name] : [name];
+  for (const dir of dirs) {
+    for (const candidateName of names) {
+      const candidate = path.join(dir, candidateName);
+      if (isExecutableFile(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+function minimalEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH ?? "",
+    HOME: process.env.HOME ?? homedir(),
+    TMPDIR: process.env.TMPDIR ?? process.env.TMP ?? "/tmp",
+    LANG: "C.UTF-8",
+  };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("MOON_WARC_") && value !== undefined) {
+      env[key] = value;
+    }
+  }
+  if (process.env.MOON_HOME) {
+    env.MOON_HOME = process.env.MOON_HOME;
+  }
+  if (process.platform === "win32") {
+    for (const key of ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "ComSpec"]) {
+      const value = process.env[key];
+      if (value !== undefined) {
+        env[key] = value;
+      }
+    }
+  }
+  return env;
+}
+
+function tryParseObject(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      return value as Record<string, unknown>;
+    }
+  } catch {
+    // Not JSON.
+  }
+  return null;
+}
+
+function parseJsonOutput(stdout: string): { data: Record<string, unknown> | null; noiseLines: number } {
+  const trimmed = stdout.trim();
+  if (trimmed.length === 0) {
+    return { data: null, noiseLines: 0 };
+  }
+  const direct = tryParseObject(trimmed);
+  if (direct) {
+    return { data: direct, noiseLines: 0 };
+  }
+  const lines = trimmed.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i]?.trim() ?? "";
+    if (!line.startsWith("{")) {
+      continue;
+    }
+    const parsed = tryParseObject(line);
+    if (parsed) {
+      const noiseLines = lines.slice(0, i).filter((entry) => entry.trim().length > 0).length;
+      return { data: parsed, noiseLines };
+    }
+  }
+  return { data: null, noiseLines: lines.filter((entry) => entry.trim().length > 0).length };
+}
+
+function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.Signals | null, command: string): AppError {
+  const raw = sanitizeMessage(stderr, 512);
+  const lower = raw.toLowerCase();
+  if (/no such file or directory|failed to stat|enoent/.test(lower)) {
+    return new AppError("E_PATH_NOT_FOUND", raw || `moon-warc ${command} could not find the file.`, {
+      source: "cli",
+    });
+  }
+  if (/permission denied|access is denied|eacces|eperm/.test(lower)) {
+    return new AppError("E_FORBIDDEN", raw || `moon-warc ${command} permission denied.`, {
+      source: "cli",
+      details: { reason: "permission_denied" },
+    });
+  }
+  if (/unrecognized archive format/.test(lower)) {
+    return new AppError("E_UNSUPPORTED_FORMAT", raw || "Unrecognized archive format.", {
+      source: "cli",
+      hint: "Expected a .warc, .warc.gz, or .wacz file.",
+    });
+  }
+  if (/warc|gzip|zip|eof|truncat|corrupt|invalid|malformed|parse|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
+    return new AppError("E_ARCHIVE_CORRUPT", raw || `moon-warc ${command} reported a corrupt archive.`, {
+      source: "cli",
+      details: { stage: command },
+    });
+  }
+  return new AppError(
+    "E_ADAPTER_ERROR",
+    raw || `moon-warc ${command} exited with code ${exitCode ?? "null"}${signal ? ` (signal ${signal})` : ""}.`,
+    {
+      source: "cli",
+      details: {
+        exit_code: exitCode ?? undefined,
+        stderr_tail: sanitizeStderrTail(stderr, 512),
+      },
+    },
+  );
+}
+
+export class CliExecutionAdapter implements ExecutionAdapter {
+  readonly kind = "cli" as const;
+  private resolved: AdapterCommand | null = null;
+  private versionCache: string | null | undefined = undefined;
+  private readonly active = new Set<ChildProcess>();
+
+  constructor(
+    private readonly config: ServerConfig,
+    private readonly logger: Logger,
+  ) {}
+
+  cachedVersion(): string | null {
+    return this.versionCache ?? null;
+  }
+
+  activeCount(): number {
+    return this.active.size;
+  }
+
+  async resolveCommand(): Promise<AdapterCommand> {
+    if (this.resolved) {
+      return this.resolved;
+    }
+    const { config, logger } = this;
+    if (config.binaryPath) {
+      if (!isExecutableFile(config.binaryPath)) {
+        throw new AppError("E_ADAPTER_ERROR", `MOON_WARC_BIN is not an executable file: ${config.binaryPath}`, {
+          hint: "Point MOON_WARC_BIN at the moon-warc native binary, or unset it to auto-detect.",
+        });
+      }
+      this.resolved = { file: config.binaryPath, args: [], cwd: process.cwd(), mode: "binary" };
+      logger.info("adapter resolved", { mode: "binary", file: config.binaryPath });
+      return this.resolved;
+    }
+    if (config.engineMode !== "moon-run") {
+      for (const parts of BINARY_CANDIDATES) {
+        const candidate = path.join(config.rootDir, ...parts);
+        if (isExecutableFile(candidate)) {
+          this.resolved = { file: candidate, args: [], cwd: process.cwd(), mode: "binary" };
+          logger.info("adapter resolved", { mode: "binary", file: candidate });
+          return this.resolved;
+        }
+      }
+      if (config.engineMode === "binary") {
+        throw new AppError("E_ADAPTER_ERROR", `No prebuilt moon-warc binary found under ${config.rootDir}/_build (MOON_WARC_ENGINE=binary).`, {
+          hint: BUILD_HINT,
+        });
+      }
+    }
+    const moon = findOnPath("moon", process.env);
+    if (!moon) {
+      throw new AppError("E_ADAPTER_ERROR", "moon executable not found on PATH and no prebuilt moon-warc binary is available.", {
+        hint: BUILD_HINT,
+      });
+    }
+    this.resolved = {
+      file: moon,
+      args: ["run", "cmd/moon-warc", "--target", "native", "--"],
+      cwd: config.rootDir,
+      mode: "moon-run",
+    };
+    logger.info("adapter resolved", { mode: "moon-run", file: moon, cwd: config.rootDir });
+    return this.resolved;
+  }
+
+  async version(): Promise<string | null> {
+    if (this.versionCache !== undefined) {
+      return this.versionCache;
+    }
+    try {
+      const result = await this.run(["--version"], { timeoutMs: Math.min(this.config.timeoutMs, 15_000) });
+      if (result.exitCode === 0 && !result.spawnError && !result.timedOut) {
+        const match = /moon-warc\s+(\S+)/.exec(result.stdout);
+        this.versionCache = match?.[1] ?? null;
+      } else {
+        this.versionCache = null;
+      }
+    } catch (err) {
+      this.logger.warn("adapter version probe failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      this.versionCache = null;
+    }
+    return this.versionCache;
+  }
+
+  async run(
+    cliArgs: string[],
+    options: { timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<AdapterRunResult> {
+    const command = await this.resolveCommand();
+    const args = [...command.args, ...cliArgs];
+    const argv = [command.file, ...args];
+    const timeoutMs = options.timeoutMs ?? this.config.timeoutMs;
+    const maxOutputBytes = this.config.maxOutputBytes;
+    const maxStderrBytes = this.config.maxStderrBytes;
+    const started = performance.now();
+
+    return new Promise<AdapterRunResult>((resolve) => {
+      let child: ChildProcess;
+      try {
+        child = spawn(command.file, args, {
+          cwd: command.cwd,
+          env: minimalEnv(),
+          stdio: ["ignore", "pipe", "pipe"],
+          shell: false,
+          detached: process.platform !== "win32",
+          windowsHide: true,
+        });
+      } catch (err) {
+        resolve({
+          argv,
+          exitCode: null,
+          signal: null,
+          stdout: "",
+          stderr: "",
+          stdoutBytes: 0,
+          stderrBytes: 0,
+          durationMs: Math.round(performance.now() - started),
+          timedOut: false,
+          outputLimitExceeded: null,
+          spawnError: err as NodeJS.ErrnoException,
+        });
+        return;
+      }
+
+      this.active.add(child);
+      const stdoutChunks: Buffer[] = [];
+      const stderrChunks: Buffer[] = [];
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
+      let timedOut = false;
+      let outputLimitExceeded: "stdout" | "stderr" | null = null;
+      let spawnError: NodeJS.ErrnoException | null = null;
+      let settled = false;
+      let timer: NodeJS.Timeout | undefined;
+      let killTimer: NodeJS.Timeout | undefined;
+
+      const finish = (exitCode: number | null, signal: NodeJS.Signals | null): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (killTimer) clearTimeout(killTimer);
+        options.signal?.removeEventListener("abort", onAbort);
+        this.active.delete(child);
+        resolve({
+          argv,
+          exitCode,
+          signal,
+          stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+          stderr: Buffer.concat(stderrChunks).toString("utf8"),
+          stdoutBytes,
+          stderrBytes,
+          durationMs: Math.round(performance.now() - started),
+          timedOut,
+          outputLimitExceeded,
+          spawnError,
+        });
+      };
+
+      const terminate = (graceful: boolean): void => {
+        if (settled) return;
+        if (graceful) {
+          this.killTree(child, "SIGTERM");
+          if (!killTimer) {
+            killTimer = setTimeout(() => {
+              this.killTree(child, "SIGKILL");
+            }, 5_000);
+          }
+        } else {
+          this.killTree(child, "SIGKILL");
+        }
+      };
+
+      const onAbort = (): void => {
+        if (settled) return;
+        timedOut = false;
+        terminate(true);
+      };
+
+      if (options.signal) {
+        if (options.signal.aborted) {
+          onAbort();
+        } else {
+          options.signal.addEventListener("abort", onAbort, { once: true });
+        }
+      }
+
+      timer = setTimeout(() => {
+        if (settled) return;
+        timedOut = true;
+        this.logger.warn("adapter timed out; terminating process group", {
+          timeout_ms: timeoutMs,
+          pid: child.pid,
+        });
+        terminate(true);
+      }, timeoutMs);
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdoutBytes += chunk.length;
+        if (outputLimitExceeded === null && stdoutBytes > maxOutputBytes) {
+          outputLimitExceeded = "stdout";
+          this.logger.warn("adapter stdout limit exceeded; killing process group", {
+            limit_bytes: maxOutputBytes,
+            pid: child.pid,
+          });
+          terminate(false);
+          return;
+        }
+        if (outputLimitExceeded === null) {
+          stdoutChunks.push(chunk);
+        }
+      });
+
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderrBytes += chunk.length;
+        if (outputLimitExceeded === null && stderrBytes > maxStderrBytes) {
+          outputLimitExceeded = "stderr";
+          this.logger.warn("adapter stderr limit exceeded; killing process group", {
+            limit_bytes: maxStderrBytes,
+            pid: child.pid,
+          });
+          terminate(false);
+          return;
+        }
+        if (outputLimitExceeded === null) {
+          stderrChunks.push(chunk);
+        }
+      });
+
+      child.on("error", (err: NodeJS.ErrnoException) => {
+        spawnError = err;
+        finish(null, null);
+      });
+
+      child.on("close", (code, signal) => {
+        finish(code, signal);
+      });
+    });
+  }
+
+  private async runChecked(
+    cliArgs: string[],
+    commandName: string,
+    options: { timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<AdapterRunResult> {
+    const run = await this.run(cliArgs, options);
+    if (run.spawnError) {
+      throw new AppError(
+        "E_ADAPTER_ERROR",
+        `Failed to start moon-warc engine (${run.spawnError.code ?? "unknown"}): ${sanitizeMessage(run.spawnError.message, 256)}`,
+        {
+          hint: "Check MOON_WARC_BIN / MOON_WARC_ROOT or install `moon` on PATH.",
+          details: { stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        },
+      );
+    }
+    if (run.timedOut) {
+      throw new AppError("E_BUDGET_EXCEEDED", `moon-warc ${commandName} timed out after ${options.timeoutMs ?? this.config.timeoutMs} ms.`, {
+        details: { budget: "sync_wall_clock", limit: options.timeoutMs ?? this.config.timeoutMs },
+        hint: "Increase MOON_WARC_MCP_TIMEOUT_MS or prebuild the native binary.",
+      });
+    }
+    if (run.outputLimitExceeded) {
+      const stream = run.outputLimitExceeded;
+      const limit = stream === "stdout" ? this.config.maxOutputBytes : this.config.maxStderrBytes;
+      const observed = stream === "stdout" ? run.stdoutBytes : run.stderrBytes;
+      throw new AppError("E_LIMIT_EXCEEDED", `moon-warc CLI ${stream} exceeded the ${limit} byte limit (${observed} bytes observed).`, {
+        details: {
+          limit: stream === "stdout" ? "CLI_STDOUT_BYTES" : "CLI_STDERR_BYTES",
+          max: limit,
+          actual: observed,
+        },
+      });
+    }
+    return run;
+  }
+
+  async inspect(filePath: string, options: { signal?: AbortSignal } = {}): Promise<InspectOutput> {
+    const run = await this.runChecked(["inspect", "--json", "--", filePath], "inspect", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc inspect exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      const output = parsed.data as unknown as InspectOutput;
+      output.noise_lines = parsed.noiseLines;
+      return output;
+    }
+    throw classifyStderr(run.stderr, run.exitCode, run.signal, "inspect");
+  }
+
+  async validate(
+    filePath: string,
+    mode: "strict" | "compat",
+    options: { signal?: AbortSignal } = {},
+  ): Promise<ValidateOutput> {
+    const flag = mode === "compat" ? "--compat" : "--strict";
+    const run = await this.runChecked(["validate", flag, "--json", "--", filePath], "validate", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data || parsed.data.valid !== true) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc validate exited 0 but did not report valid=true in JSON output.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as ValidateOutput;
+    }
+    if (run.exitCode === 1 && parsed.data && parsed.data.valid === false) {
+      return parsed.data as unknown as ValidateOutput;
+    }
+    throw classifyStderr(run.stderr, run.exitCode, run.signal, "validate");
+  }
+
+  async index(filePath: string, outPath: string, options: { signal?: AbortSignal } = {}): Promise<IndexOutput> {
+    const run = await this.runChecked(
+      ["index", "--format", "cdxj", "-o", outPath, "--", filePath],
+      "index",
+      options,
+    );
+    if (run.exitCode !== 0) {
+      throw classifyStderr(run.stderr, run.exitCode, run.signal, "index");
+    }
+    let raw: string;
+    try {
+      raw = readFileSync(outPath, "utf8");
+    } catch {
+      throw new AppError("E_ADAPTER_ERROR", "moon-warc index exited 0 but did not write the CDXJ output file.", {
+        source: "cli",
+        details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+      });
+    }
+    const lines = raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    return { lines, raw };
+  }
+
+  async snapshot(request: SnapshotRequest, options: { signal?: AbortSignal } = {}): Promise<SnapshotOutput> {
+    const args = ["snapshot", "--json"];
+    if (request.snapshotId) {
+      args.push("--snapshot-id", request.snapshotId);
+    } else if (request.url) {
+      args.push("--url", request.url);
+      if (request.timestamp) {
+        args.push("--timestamp", request.timestamp);
+      }
+    }
+    if (request.maxBodyBytes !== undefined) {
+      args.push("--max-body-bytes", String(request.maxBodyBytes));
+    }
+    if (request.bodyEncoding !== undefined) {
+      args.push("--body-encoding", request.bodyEncoding);
+    }
+    args.push("--", request.path);
+    const run = await this.runChecked(args, "snapshot", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc snapshot exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as SnapshotOutput;
+    }
+    if (run.exitCode === 2 && /unknown command/i.test(run.stderr)) {
+      throw new AppError("E_NOT_IMPLEMENTED", "The installed moon-warc CLI does not provide the snapshot subcommand.", {
+        details: { capability: "snapshot", adapter: "cli" },
+        hint: "Upgrade the moon-warc CLI to a v0.9 build with the snapshot subcommand.",
+      });
+    }
+    throw classifyStderr(run.stderr, run.exitCode, run.signal, "snapshot");
+  }
+
+  killAll(): void {
+    for (const child of this.active) {
+      this.killTree(child, "SIGKILL");
+    }
+    this.active.clear();
+  }
+
+  private killTree(child: ChildProcess, signal: NodeJS.Signals): void {
+    const pid = child.pid;
+    if (pid !== undefined && process.platform !== "win32") {
+      try {
+        process.kill(-pid, signal);
+        return;
+      } catch {
+        // Fall through to killing the direct child.
+      }
+    }
+    try {
+      child.kill(signal);
+    } catch {
+      // Process already exited.
+    }
+  }
+}

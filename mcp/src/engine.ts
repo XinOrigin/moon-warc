@@ -1,321 +1,138 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import path from "node:path";
-import { performance } from "node:perf_hooks";
+import { CliExecutionAdapter } from "./adapter/cli.js";
+import type { ExecutionAdapter } from "./adapter/types.js";
 import type { ServerConfig } from "./config.js";
-import { EngineUnavailableError } from "./errors.js";
+import { AppError, isAppError } from "./errors.js";
+import { newRequestId } from "./ids.js";
 import type { Logger } from "./log.js";
+import { ArchiveServiceImpl } from "./services/archive.js";
+import { ArtifactServiceImpl } from "./services/artifacts.js";
+import { CorpusServiceImpl } from "./services/corpus.js";
+import { JobServiceImpl } from "./services/jobs.js";
+import { ReplayServiceImpl } from "./services/replay.js";
+import { SearchServiceImpl } from "./services/search.js";
+import type {
+  ArchiveService,
+  ArtifactService,
+  CorpusService,
+  JobService,
+  ReplayService,
+  Scope,
+  SearchService,
+  ServiceContext,
+} from "./services/types.js";
+import { SqliteMetadataStore } from "./store/sqlite.js";
 
-export type ResolvedEngineMode = "binary" | "moon-run";
-
-export interface EngineCommand {
-  file: string;
-  args: string[];
-  cwd: string;
-  mode: ResolvedEngineMode;
+export interface EngineOptions {
+  config: ServerConfig;
+  logger: Logger;
+  clock?: () => Date;
+  adapter?: ExecutionAdapter;
 }
-
-export interface EngineRunResult {
-  command: EngineCommand;
-  argv: string[];
-  exitCode: number | null;
-  signal: NodeJS.Signals | null;
-  stdout: string;
-  stderr: string;
-  stdoutBytes: number;
-  stderrBytes: number;
-  durationMs: number;
-  timedOut: boolean;
-  outputLimitExceeded: "stdout" | "stderr" | null;
-  spawnError: NodeJS.ErrnoException | null;
-}
-
-export interface EngineRunOptions {
-  timeoutMs?: number;
-}
-
-function isExecutableFile(candidate: string): boolean {
-  try {
-    const st = statSync(candidate);
-    if (!st.isFile()) {
-      return false;
-    }
-    accessSync(candidate, fsConstants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
-  const pathValue = env.PATH ?? env.Path ?? "";
-  const dirs = pathValue.split(path.delimiter).filter((entry) => entry.length > 0);
-  const names = process.platform === "win32" ? [`${name}.exe`, `${name}.cmd`, name] : [name];
-  for (const dir of dirs) {
-    for (const candidateName of names) {
-      const candidate = path.join(dir, candidateName);
-      if (isExecutableFile(candidate)) {
-        return candidate;
-      }
-    }
-  }
-  return null;
-}
-
-const BINARY_CANDIDATES = [
-  ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc.exe"],
-  ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc"],
-  ["_build", "native", "debug", "build", "cmd", "moon-warc", "moon-warc.exe"],
-  ["_build", "native", "debug", "build", "cmd", "moon-warc", "moon-warc"],
-];
-
-const BUILD_HINT =
-  "Build the CLI first (`moon build cmd/moon-warc --target native --release`), set MOON_WARC_BIN to a prebuilt binary, or install `moon` on PATH for moon-run mode.";
 
 export class Engine {
-  private resolved: EngineCommand | null = null;
-  private versionCache: string | null | undefined = undefined;
-  private readonly active = new Set<ChildProcess>();
+  readonly config: ServerConfig;
+  readonly logger: Logger;
+  readonly clock: () => Date;
+  readonly adapter: ExecutionAdapter;
+  readonly store: SqliteMetadataStore;
+  readonly archive: ArchiveService;
+  readonly search: SearchService;
+  readonly replay: ReplayService;
+  readonly corpus: CorpusService;
+  readonly jobs: JobService;
+  readonly artifacts: ArtifactService;
+  private readonly jobsImpl: JobServiceImpl;
+  private readonly artifactsImpl: ArtifactServiceImpl;
+  private closed = false;
 
-  constructor(
-    private readonly config: ServerConfig,
-    private readonly logger: Logger,
-  ) {}
-
-  cachedVersion(): string | null {
-    return this.versionCache ?? null;
+  private constructor(
+    options: EngineOptions,
+    store: SqliteMetadataStore,
+    adapter: ExecutionAdapter,
+  ) {
+    this.config = options.config;
+    this.logger = options.logger;
+    this.clock = options.clock ?? (() => new Date());
+    this.adapter = adapter;
+    this.store = store;
+    this.artifactsImpl = new ArtifactServiceImpl(store, this.config, this.clock, this.logger);
+    this.artifacts = this.artifactsImpl;
+    this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger);
+    this.jobs = this.jobsImpl;
+    this.archive = new ArchiveServiceImpl(
+      store,
+      this.config,
+      this.adapter,
+      this.artifactsImpl,
+      this.jobsImpl,
+      this.clock,
+      this.logger,
+    );
+    const searchImpl = new SearchServiceImpl(store, this.config, this.adapter, this.clock, this.logger);
+    this.search = searchImpl;
+    this.replay = new ReplayServiceImpl(store, this.config, this.adapter, searchImpl, this.clock, this.logger);
+    this.corpus = new CorpusServiceImpl();
   }
 
-  activeCount(): number {
-    return this.active.size;
-  }
-
-  async resolveCommand(): Promise<EngineCommand> {
-    if (this.resolved) {
-      return this.resolved;
-    }
-    const { config, logger } = this;
-    if (config.binaryPath) {
-      if (!isExecutableFile(config.binaryPath)) {
-        throw new EngineUnavailableError(
-          `MOON_WARC_BIN is not an executable file: ${config.binaryPath}`,
-          "Point MOON_WARC_BIN at the moon-warc native binary, or unset it to auto-detect.",
-        );
-      }
-      this.resolved = {
-        file: config.binaryPath,
-        args: [],
-        cwd: process.cwd(),
-        mode: "binary",
-      };
-      logger.info("engine resolved", { mode: "binary", file: config.binaryPath });
-      return this.resolved;
-    }
-    if (config.engineMode !== "moon-run") {
-      for (const parts of BINARY_CANDIDATES) {
-        const candidate = path.join(config.rootDir, ...parts);
-        if (isExecutableFile(candidate)) {
-          this.resolved = { file: candidate, args: [], cwd: process.cwd(), mode: "binary" };
-          logger.info("engine resolved", { mode: "binary", file: candidate });
-          return this.resolved;
-        }
-      }
-      if (config.engineMode === "binary") {
-        throw new EngineUnavailableError(
-          `No prebuilt moon-warc binary found under ${config.rootDir}/_build (MOON_WARC_ENGINE=binary).`,
-          BUILD_HINT,
-        );
-      }
-    }
-    const moon = findOnPath("moon", process.env);
-    if (!moon) {
-      throw new EngineUnavailableError(
-        "moon executable not found on PATH and no prebuilt moon-warc binary is available.",
-        BUILD_HINT,
-      );
-    }
-    this.resolved = {
-      file: moon,
-      args: ["run", "cmd/moon-warc", "--target", "native", "--"],
-      cwd: config.rootDir,
-      mode: "moon-run",
-    };
-    logger.info("engine resolved", { mode: "moon-run", file: moon, cwd: config.rootDir });
-    return this.resolved;
-  }
-
-  async version(): Promise<string | null> {
-    if (this.versionCache !== undefined) {
-      return this.versionCache;
-    }
+  static async create(options: EngineOptions): Promise<Engine> {
+    const adapter = options.adapter ?? new CliExecutionAdapter(options.config, options.logger);
+    const dbPath = path.join(options.config.homeDir, "metadata.sqlite3");
+    const store = await SqliteMetadataStore.open(dbPath);
+    const engine = new Engine(options, store, adapter);
+    engine.store.ensureAgent(
+      engine.config.tenantId,
+      engine.config.agentId,
+      engine.clock().toISOString(),
+    );
     try {
-      const result = await this.run(["--version"], {
-        timeoutMs: Math.min(this.config.timeoutMs, 15_000),
-      });
-      if (result.exitCode === 0 && !result.spawnError && !result.timedOut) {
-        const match = /moon-warc\s+(\S+)/.exec(result.stdout);
-        this.versionCache = match?.[1] ?? null;
-      } else {
-        this.versionCache = null;
-      }
+      await adapter.version();
     } catch (err) {
-      this.logger.warn("engine version probe failed", {
+      engine.logger.warn("adapter version probe failed at startup", {
         error: err instanceof Error ? err.message : String(err),
       });
-      this.versionCache = null;
     }
-    return this.versionCache;
+    return engine;
   }
 
-  async run(cliArgs: string[], options: EngineRunOptions = {}): Promise<EngineRunResult> {
-    const command = await this.resolveCommand();
-    const args = [...command.args, ...cliArgs];
-    const argv = [command.file, ...args];
-    const timeoutMs = options.timeoutMs ?? this.config.timeoutMs;
-    const maxOutputBytes = this.config.maxOutputBytes;
-    const maxStderrBytes = this.config.maxStderrBytes;
-    const started = performance.now();
+  createContext(overrides: Partial<ServiceContext> = {}): ServiceContext {
+    return {
+      tenant_id: this.config.tenantId,
+      agent_id: this.config.agentId,
+      scopes: [...this.config.scopes] as Scope[],
+      request_id: newRequestId(this.clock().getTime()),
+      transport: "stdio",
+      ...overrides,
+    };
+  }
 
-    return new Promise<EngineRunResult>((resolve) => {
-      let child: ChildProcess;
-      try {
-        child = spawn(command.file, args, {
-          cwd: command.cwd,
-          env: process.env,
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: process.platform !== "win32",
-          windowsHide: true,
-        });
-      } catch (err) {
-        resolve({
-          command,
-          argv,
-          exitCode: null,
-          signal: null,
-          stdout: "",
-          stderr: "",
-          stdoutBytes: 0,
-          stderrBytes: 0,
-          durationMs: Math.round(performance.now() - started),
-          timedOut: false,
-          outputLimitExceeded: null,
-          spawnError: err as NodeJS.ErrnoException,
-        });
-        return;
-      }
-
-      this.active.add(child);
-      const stdoutChunks: Buffer[] = [];
-      const stderrChunks: Buffer[] = [];
-      let stdoutBytes = 0;
-      let stderrBytes = 0;
-      let timedOut = false;
-      let outputLimitExceeded: "stdout" | "stderr" | null = null;
-      let spawnError: NodeJS.ErrnoException | null = null;
-      let settled = false;
-      let timer: NodeJS.Timeout | undefined;
-
-      const finish = (exitCode: number | null, signal: NodeJS.Signals | null): void => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        if (timer) {
-          clearTimeout(timer);
-        }
-        this.active.delete(child);
-        resolve({
-          command,
-          argv,
-          exitCode,
-          signal,
-          stdout: Buffer.concat(stdoutChunks).toString("utf8"),
-          stderr: Buffer.concat(stderrChunks).toString("utf8"),
-          stdoutBytes,
-          stderrBytes,
-          durationMs: Math.round(performance.now() - started),
-          timedOut,
-          outputLimitExceeded,
-          spawnError,
-        });
-      };
-
-      timer = setTimeout(() => {
-        if (settled) {
-          return;
-        }
-        timedOut = true;
-        this.logger.warn("engine timed out; killing process group", {
-          timeout_ms: timeoutMs,
-          pid: child.pid,
-        });
-        this.killTree(child);
-      }, timeoutMs);
-
-      child.stdout?.on("data", (chunk: Buffer) => {
-        stdoutBytes += chunk.length;
-        if (outputLimitExceeded === null && stdoutBytes > maxOutputBytes) {
-          outputLimitExceeded = "stdout";
-          this.logger.warn("engine stdout limit exceeded; killing process group", {
-            limit_bytes: maxOutputBytes,
-            pid: child.pid,
-          });
-          this.killTree(child);
-          return;
-        }
-        if (outputLimitExceeded === null) {
-          stdoutChunks.push(chunk);
-        }
-      });
-
-      child.stderr?.on("data", (chunk: Buffer) => {
-        stderrBytes += chunk.length;
-        if (outputLimitExceeded === null && stderrBytes > maxStderrBytes) {
-          outputLimitExceeded = "stderr";
-          this.logger.warn("engine stderr limit exceeded; killing process group", {
-            limit_bytes: maxStderrBytes,
-            pid: child.pid,
-          });
-          this.killTree(child);
-          return;
-        }
-        if (outputLimitExceeded === null) {
-          stderrChunks.push(chunk);
-        }
-      });
-
-      child.on("error", (err: NodeJS.ErrnoException) => {
-        spawnError = err;
-        finish(null, null);
-      });
-
-      child.on("close", (code, signal) => {
-        finish(code, signal);
-      });
-    });
+  moonWarcVersion(): string {
+    return this.adapter.cachedVersion() ?? "unknown";
   }
 
   killAll(): void {
-    for (const child of this.active) {
-      this.killTree(child);
-    }
-    this.active.clear();
+    this.adapter.killAll();
   }
 
-  private killTree(child: ChildProcess): void {
-    const pid = child.pid;
-    if (pid !== undefined && process.platform !== "win32") {
-      try {
-        process.kill(-pid, "SIGKILL");
-        return;
-      } catch {
-        // Fall through to killing the direct child.
-      }
+  async close(): Promise<void> {
+    if (this.closed) {
+      return;
     }
+    this.closed = true;
+    this.killAll();
     try {
-      child.kill("SIGKILL");
-    } catch {
-      // Process already exited.
+      this.store.close();
+    } catch (err) {
+      this.logger.debug("error closing metadata store", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
+}
+
+export function normalizeError(err: unknown): AppError {
+  if (isAppError(err)) {
+    return err;
+  }
+  return new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
 }

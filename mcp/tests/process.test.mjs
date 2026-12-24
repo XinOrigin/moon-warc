@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
-import { REPO_ROOT, SAMPLE_WACZ, SERVER_ENTRY, serverEnv } from "./helpers.mjs";
+import {
+  makeTempDir,
+  nodeServerArgs,
+  REPO_ROOT,
+  SAMPLE_WACZ,
+  SERVER_ENTRY,
+  serverEnv,
+} from "./helpers.mjs";
 
 function createRawHost(env = { MOON_WARC_MCP_LOG_LEVEL: "info" }) {
-  const child = spawn(process.execPath, [SERVER_ENTRY], {
+  const tempHome = makeTempDir("moon-warc-raw-home-");
+  const child = spawn(process.execPath, nodeServerArgs(), {
     cwd: REPO_ROOT,
-    env: serverEnv(env),
+    env: serverEnv({ ...env, MOON_WARC_HOME: tempHome.dir }),
     stdio: ["pipe", "pipe", "pipe"],
   });
   let stdoutBuffer = "";
@@ -52,6 +60,9 @@ function createRawHost(env = { MOON_WARC_MCP_LOG_LEVEL: "info" }) {
     exitPromise,
     get exited() {
       return exited;
+    },
+    cleanup() {
+      tempHome.cleanup();
     },
     request(method, params) {
       const id = nextId;
@@ -102,13 +113,13 @@ async function initialize(host, protocolVersion = "2025-06-18") {
   assert.equal(response.jsonrpc, "2.0");
   assert.ok(response.result, `initialize failed: ${JSON.stringify(response)}`);
   assert.equal(response.result.serverInfo.name, "moon-warc-mcp");
-  assert.equal(response.result.serverInfo.version, "0.1.0");
+  assert.equal(response.result.serverInfo.version, "0.9.0");
   assert.ok(response.result.capabilities.tools);
   host.notify("notifications/initialized");
   return response.result;
 }
 
-test("independent raw JSON-RPC host completes initialize, tools/list, inspect, validate, and errors", async () => {
+test("independent raw JSON-RPC host completes initialize, tools/list, register, inspect, validate, and errors", async () => {
   const host = createRawHost();
   try {
     const init = await initialize(host);
@@ -116,45 +127,58 @@ test("independent raw JSON-RPC host completes initialize, tools/list, inspect, v
 
     const list = await host.request("tools/list", {});
     const names = list.result.tools.map((tool) => tool.name).sort();
-    assert.deepEqual(names, ["inspect_archive", "validate_archive"]);
+    assert.deepEqual(names, [
+      "compare_snapshots",
+      "get_snapshot",
+      "inspect_archive",
+      "register_archive",
+      "search_snapshots",
+      "validate_archive",
+    ]);
+
+    const register = await host.request("tools/call", {
+      name: "register_archive",
+      arguments: { source: { kind: "path", path: SAMPLE_WACZ } },
+    });
+    assert.equal(register.result.isError, false);
+    const archiveId = register.result.structuredContent.result.archive_id;
+    assert.match(archiveId, /^arc_[0-9A-HJKMNP-TV-Z]{26}$/);
 
     const inspect = await host.request("tools/call", {
       name: "inspect_archive",
-      arguments: { path: SAMPLE_WACZ },
+      arguments: { archive_id: archiveId },
     });
     assert.equal(inspect.result.isError, false);
     const inspectSc = inspect.result.structuredContent;
-    assert.equal(inspectSc.status, "ok");
-    assert.equal(inspectSc.data.format, "wacz");
-    assert.equal(inspectSc.data.records, 5);
-    assert.equal(inspectSc.provenance.engine_version, "0.8.8");
-    assert.equal(inspectSc.provenance.client_name, "raw-jsonrpc-host");
-    assert.equal(inspectSc.provenance.client_version, "0.1.0");
-    assert.equal(inspectSc.provenance.protocol_version, "2025-06-18");
-    assert.ok(inspectSc.provenance.archive_id.startsWith("sha256:"));
+    assert.equal(inspectSc.ok, true);
+    assert.equal(inspectSc.result.format, "wacz");
+    assert.equal(inspectSc.result.records, 5);
+    assert.equal(inspectSc.provenance.moon_warc_version, "0.8.8");
+    assert.equal(inspectSc.provenance.tenant_id, "local");
+    assert.equal(inspectSc.provenance.agent_id, "local");
+    assert.equal(inspectSc.provenance.archive_id, archiveId);
     assert.equal(inspect.result.content[0].type, "text");
     assert.deepEqual(JSON.parse(inspect.result.content[0].text), inspectSc);
 
     const validate = await host.request("tools/call", {
       name: "validate_archive",
-      arguments: { path: SAMPLE_WACZ },
+      arguments: { archive_id: archiveId },
     });
     assert.equal(validate.result.isError, false);
-    assert.equal(validate.result.structuredContent.status, "valid");
-    assert.equal(validate.result.structuredContent.data.valid, true);
-    assert.equal(validate.result.structuredContent.provenance.client_name, "raw-jsonrpc-host");
+    assert.equal(validate.result.structuredContent.ok, true);
+    assert.equal(validate.result.structuredContent.result.valid, true);
 
     const missing = await host.request("tools/call", {
       name: "inspect_archive",
-      arguments: { path: "/nonexistent/moon-warc-missing.wacz" },
+      arguments: { archive_id: `arc_${"0".repeat(26)}` },
     });
     assert.equal(missing.result.isError, true);
-    assert.equal(missing.result.structuredContent.status, "error");
-    assert.equal(missing.result.structuredContent.errors[0].code, "FILE_NOT_FOUND");
+    assert.equal(missing.result.structuredContent.ok, false);
+    assert.equal(missing.result.structuredContent.error.code, "E_NOT_FOUND");
 
     const badArgs = await host.request("tools/call", {
       name: "inspect_archive",
-      arguments: { path: SAMPLE_WACZ, unexpected: "value" },
+      arguments: { archive_id: archiveId, unexpected: "value" },
     });
     assert.equal(badArgs.result.isError, true);
     assert.match(badArgs.result.content[0].text, /Input validation error/);
@@ -173,13 +197,17 @@ test("independent raw JSON-RPC host completes initialize, tools/list, inspect, v
     assert.match(host.stderr(), /\[moon-warc-mcp\] INFO shutting down reason="stdin end" code=0/);
   } finally {
     host.child.kill("SIGKILL");
+    host.cleanup();
   }
 });
 
 test("server writes nothing to stdout before a request and stays alive while stdin is open", async () => {
   const host = createRawHost();
   try {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const deadline = Date.now() + 5000;
+    while (!/\[moon-warc-mcp\] INFO server started/.test(host.stderr()) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
     assert.equal(host.exited, null);
     assert.equal(host.stdoutLines.length, 0);
     assert.match(host.stderr(), /\[moon-warc-mcp\] INFO server started/);
@@ -190,6 +218,7 @@ test("server writes nothing to stdout before a request and stays alive while std
     assert.equal(exit.code, 0);
   } finally {
     host.child.kill("SIGKILL");
+    host.cleanup();
   }
 });
 
@@ -205,6 +234,7 @@ test("server exits cleanly with code 0 on SIGTERM and SIGINT", async () => {
       assert.match(host.stderr(), new RegExp(`shutting down reason=${signal} code=0`));
     } finally {
       host.child.kill("SIGKILL");
+      host.cleanup();
     }
   }
 });
@@ -214,17 +244,18 @@ test("stdout stays protocol-only when tool calls fail", async () => {
   try {
     await initialize(host);
     const directory = await host.request("tools/call", {
-      name: "inspect_archive",
-      arguments: { path: REPO_ROOT },
+      name: "register_archive",
+      arguments: { source: { kind: "path", path: REPO_ROOT } },
     });
     assert.equal(directory.result.isError, true);
-    assert.equal(directory.result.structuredContent.errors[0].code, "IS_DIRECTORY");
+    assert.equal(directory.result.structuredContent.error.code, "E_PATH_NOT_FOUND");
 
     const missing = await host.request("tools/call", {
       name: "validate_archive",
-      arguments: { path: "/nonexistent/another-missing.warc" },
+      arguments: { archive_id: `arc_${"1".repeat(26)}` },
     });
     assert.equal(missing.result.isError, true);
+    assert.equal(missing.result.structuredContent.error.code, "E_NOT_FOUND");
 
     for (const line of host.stdoutLines) {
       const message = JSON.parse(line);
@@ -236,5 +267,6 @@ test("stdout stays protocol-only when tool calls fail", async () => {
     assert.equal(exit.code, 0);
   } finally {
     host.child.kill("SIGKILL");
+    host.cleanup();
   }
 });
