@@ -2,15 +2,15 @@
   "content": [
     {
       "type": "text",
-      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAJARJMFFV8CHW9EV03C9RE0\",\"snapshot_id\":\"snap_8DR6KKVNGRX6PRC67THM6XKRY8\",\"url\":\"https://moonbit-archive.org/index.html\",\"surt\":\"org,moonbit-archive)/index.html\",\"timestamp\":\"20261001080000000\",\"record_type\":\"response\",\"http_status\":200,\"mime\":\"text/html\",\"record_id\":\"<urn:uuid:70000000-0000-4000-8000-000000000002>\",\"offset\":324,\"length\":1014,\"digest\":\"sha256:EY6OWBQNUELWCP7DORT2CURRYSTUQRKLM5F7HE6QLV4CMYBHNH2A====\",\"headers\":{\"content-type\":\"text/html; charset=utf-8\",\"content-length\":\"1072\",\"x-archive-engine\":\"moon-warc/0.8.7\"},\"body\":{\"encoding\":\"utf8\",\"data\":\"<!DOCTYPE html><html lang=\\\"en\\\"><head><meta charset=\\\"utf-8\\\"><titl\",\"bytes\":64,\"total_bytes\":1072,\"sha256\":\"sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4\",\"truncated\":true,\"decoded\":true,\"content_encoding\":null}},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"get_snapshot\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.7\",\"adapter\":\"cli\",\"request_id\":\"req_06HAJASAAXHMRFPHCEHNPMMFTG\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:c3eed55079a21cbcc7cb8df76aa81ccb583cba3d1ae25f139f9fcb9562a2f3db\",\"generated_at\":\"2026-12-24T17:48:28.120Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HAJARJMFFV8CHW9EV03C9RE0\",\"archive_sha256\":\"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\"snapshot_ids\":[\"snap_8DR6KKVNGRX6PRC67THM6XKRY8\"]},\"warnings\":[]}"
+      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAJXC48P0PJR4PNZ0MEVS1KC\",\"snapshot_id\":\"snap_H2SNRQYEP8YAKD104W3VXY07X0\",\"url\":\"https://moonbit-archive.org/index.html\",\"surt\":\"org,moonbit-archive)/index.html\",\"timestamp\":\"20261001080000000\",\"record_type\":\"response\",\"http_status\":200,\"mime\":\"text/html\",\"record_id\":\"<urn:uuid:70000000-0000-4000-8000-000000000002>\",\"offset\":322,\"length\":1012,\"digest\":\"sha256:AQFQXWFBU56L54FGRIRM6WASUMF4ID4J7MGASKPOKD4I3KGQUERQ====\",\"headers\":{\"content-type\":\"text/html; charset=utf-8\",\"content-length\":\"1072\",\"x-archive-engine\":\"moon-warc/0.8.8\"},\"body\":{\"encoding\":\"utf8\",\"data\":\"<!DOCTYPE html><html lang=\\\"en\\\"><head><meta charset=\\\"utf-8\\\"><titl\",\"bytes\":64,\"total_bytes\":1072,\"sha256\":\"sha256:040b0bd8a1a77cbef0a68a22cf5812a30bc40f89fb0c0929ee50f88da8d0a123\",\"truncated\":true,\"decoded\":true,\"content_encoding\":null}},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"get_snapshot\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HAJXDJ8Y802J839SWVRWJKYR\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:f0621d872b1dabb59578361e46a8a9ccf718da9c415cdab12752006832495719\",\"generated_at\":\"2026-12-24T19:09:52.584Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HAJXC48P0PJR4PNZ0MEVS1KC\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"snapshot_ids\":[\"snap_H2SNRQYEP8YAKD104W3VXY07X0\"]},\"warnings\":[]}"
     }
   ],
   "structuredContent": {
     "ok": true,
     "status": "completed",
     "result": {
-      "archive_id": "arc_06HAJARJMFFV8CHW9EV03C9RE0",
-      "snapshot_id": "snap_8DR6KKVNGRX6PRC67THM6XKRY8",
+      "archive_id": "arc_06HAJXC48P0PJR4PNZ0MEVS1KC",
+      "snapshot_id": "snap_H2SNRQYEP8YAKD104W3VXY07X0",
       "url": "https://moonbit-archive.org/index.html",
       "surt": "org,moonbit-archive)/index.html",
       "timestamp": "20261001080000000",
@@ -18,20 +18,20 @@
       "http_status": 200,
       "mime": "text/html",
       "record_id": "<urn:uuid:70000000-0000-4000-8000-000000000002>",
-      "offset": 324,
-      "length": 1014,
-      "digest": "sha256:EY6OWBQNUELWCP7DORT2CURRYSTUQRKLM5F7HE6QLV4CMYBHNH2A====",
+      "offset": 322,
+      "length": 1012,
+      "digest": "sha256:AQFQXWFBU56L54FGRIRM6WASUMF4ID4J7MGASKPOKD4I3KGQUERQ====",
       "headers": {
         "content-type": "text/html; charset=utf-8",
         "content-length": "1072",
-        "x-archive-engine": "moon-warc/0.8.7"
+        "x-archive-engine": "moon-warc/0.8.8"
       },
       "body": {
         "encoding": "utf8",
         "data": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><titl",
         "bytes": 64,
         "total_bytes": 1072,
-        "sha256": "sha256:263ceb060da117613fe37467a15231c4a748454b674bf393d05d7826602769f4",
+        "sha256": "sha256:040b0bd8a1a77cbef0a68a22cf5812a30bc40f89fb0c0929ee50f88da8d0a123",
         "truncated": true,
         "decoded": true,
         "content_encoding": null
@@ -44,18 +44,18 @@
       "tool_version": "0.9.0",
       "contract_version": "moon-warc.mcp/1",
       "engine_version": "0.9.0",
-      "moon_warc_version": "0.8.7",
+      "moon_warc_version": "0.8.8",
       "adapter": "cli",
-      "request_id": "req_06HAJASAAXHMRFPHCEHNPMMFTG",
+      "request_id": "req_06HAJXDJ8Y802J839SWVRWJKYR",
       "tenant_id": "local",
       "agent_id": "local",
-      "inputs_hash": "sha256:c3eed55079a21cbcc7cb8df76aa81ccb583cba3d1ae25f139f9fcb9562a2f3db",
-      "generated_at": "2026-12-24T17:48:28.120Z",
+      "inputs_hash": "sha256:f0621d872b1dabb59578361e46a8a9ccf718da9c415cdab12752006832495719",
+      "generated_at": "2026-12-24T19:09:52.584Z",
       "content_trust": "untrusted",
-      "archive_id": "arc_06HAJARJMFFV8CHW9EV03C9RE0",
-      "archive_sha256": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+      "archive_id": "arc_06HAJXC48P0PJR4PNZ0MEVS1KC",
+      "archive_sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
       "snapshot_ids": [
-        "snap_8DR6KKVNGRX6PRC67THM6XKRY8"
+        "snap_H2SNRQYEP8YAKD104W3VXY07X0"
       ]
     },
     "warnings": []
