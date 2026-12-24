@@ -16,12 +16,12 @@ moon add XinOrigin/moon_warc
 
 ```toml
 import {
-  "XinOrigin/moon_warc@0.8.6",
+  "XinOrigin/moon_warc@0.8.7",
 }
 ```
 
 Pin a version explicitly if you want reproducible builds:
-`moon add XinOrigin/moon_warc@0.8.6`.
+`moon add XinOrigin/moon_warc@0.8.7`.
 
 ## 2. Import it in a package
 
@@ -67,7 +67,7 @@ moon run cmd/main --target js
 Verified output (identical on both targets):
 
 ```text
-moon-warc v0.8.6
+moon-warc v0.8.7
 records=6 valid=true errors=0 cdxj_entries=3
 org,example)/index.html 20261125120001 {"url":"https://example.org/index.html","mime":"text/html","status":"200","digest":"sha256:PYDFIEG33DIQDE7JE73F4LKHUKHF6CWBTGOAYMQJWHUEG5PKBZ7A====","length":"658","offset":"968","filename":"sample.warc","warc-type":"response"}
 org,example)/index.html 20261125121500 {"url":"https://example.org/index.html","mime":"warc/revisit","digest":"sha256:PYDFIEG33DIQDE7JE73F4LKHUKHF6CWBTGOAYMQJWHUEG5PKBZ7A====","length":"669","offset":"2519","filename":"sample.warc","warc-type":"revisit"}
@@ -89,7 +89,8 @@ org,example,cdn)/app.json 20261125120005 {"url":"https://cdn.example.org/app.jso
   `cmd/moon-warc` supports `native`, `js`, and `wasm` (its file I/O uses
   `moonbitlang/core/async/fs` on native/wasm and Node `fs` on JS).
 - Verified on 2026-12-24 with moon `0.1.20261218` / moonc `v1.0.0-rc3` and
-  `XinOrigin/moon_warc@0.8.6` from mooncakes.io.
+  `XinOrigin/moon_warc@0.8.6` from mooncakes.io; `@0.8.7` is the v0.8.7
+  release (re-verify the consumer install after publish).
 
 For a complete downstream example, see
 [`examples/corpus_to_jsonl`](../examples/corpus_to_jsonl/) and

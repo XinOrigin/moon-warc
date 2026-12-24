@@ -1,0 +1,28 @@
+# Default owner for everything in the repository.
+* @XinOrigin
+
+# Core library packages
+/digest/ @XinOrigin
+/gzip/ @XinOrigin
+/zip/ @XinOrigin
+/surt/ @XinOrigin
+/http_payload/ @XinOrigin
+/header/ @XinOrigin
+/codec/ @XinOrigin
+/cdxj/ @XinOrigin
+/validate/ @XinOrigin
+/pipeline/ @XinOrigin
+/corpus/ @XinOrigin
+/cmd/ @XinOrigin
+/examples/ @XinOrigin
+
+# CI, gates, scripts, docs, and release metadata
+/.github/ @XinOrigin
+/tools/gates/ @XinOrigin
+/scripts/ @XinOrigin
+/docs/ @XinOrigin
+/moon.mod @XinOrigin
+/moon.pkg @XinOrigin
+/NOTICE @XinOrigin
+/LICENSE @XinOrigin
+/CHANGELOG.md @XinOrigin

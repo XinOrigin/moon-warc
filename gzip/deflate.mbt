@@ -1,953 +1,550 @@
 ///|
-priv struct BitWriter {
-  buf : @buffer.Buffer
-  mut bit_buf : UInt32
-  mut bit_cnt : Int32
+priv struct BW {
+  b : @buffer.Buffer
+  mut v : UInt32
+  mut c : Int32
 }
 
 ///|
-fn BitWriter::new(capacity~ : Int32 = 256) -> BitWriter {
-  { buf: @buffer.Buffer(capacity~), bit_buf: 0U, bit_cnt: 0, }
+fn BW::new(capacity~ : Int32 = 256) -> BW {
+  { b: @buffer.Buffer(capacity~), v: 0U, c: 0, }
 }
 
 ///|
-fn BitWriter::write_bits_lsb(
-  self : BitWriter,
-  val : Int32,
-  nbits : Int32,
-) -> Unit {
-  self.bit_buf = self.bit_buf | (val.reinterpret_as_uint() << self.bit_cnt)
-  self.bit_cnt = self.bit_cnt + nbits
-  while self.bit_cnt >= 8 {
-    self.buf.write_byte((self.bit_buf & 0xffU).to_byte())
-    self.bit_buf = self.bit_buf >> 8
-    self.bit_cnt = self.bit_cnt - 8
+fn BW::p(self : BW, val : Int32, n : Int32) -> Unit {
+  self.v = self.v | (val.reinterpret_as_uint() << self.c)
+  self.c = self.c + n
+  while self.c >= 8 {
+    self.b.write_byte((self.v & 0xffU).to_byte())
+    self.v = self.v >> 8
+    self.c = self.c - 8
   }
 }
 
 ///|
-fn BitWriter::flush_bytes(self : BitWriter) -> Unit {
-  if self.bit_cnt > 0 {
-    self.buf.write_byte((self.bit_buf & 0xffU).to_byte())
-    self.bit_buf = 0U
-    self.bit_cnt = 0
+fn BW::fl(self : BW) -> Unit {
+  let _ = if self.c > 0 {
+    self.b.write_byte((self.v & 0xffU).to_byte())
+    self.v = 0U
+    self.c = 0
   }
 }
 
 ///|
-fn reverse_bits(code : Int32, nbits : Int32) -> Int32 {
-  let mut rev = 0
+fn rv(code : Int32, n : Int32) -> Int32 {
+  let mut r = 0
   let mut m = code
-  for _ in 0..<nbits {
-    rev = (rev << 1) | (m & 1)
+  for _ in 0..<n {
+    r = (r << 1) | (m & 1)
     m = m >> 1
   }
-  rev
+  r
 }
 
 ///|
-fn build_fixed_lit_lens() -> FixedArray[Int32] {
-  let a = FixedArray::make(288, 0)
-  for sym in 0..<288 {
-    if sym <= 143 {
-      a[sym] = 8
-    } else if sym <= 255 {
-      a[sym] = 9
-    } else if sym <= 279 {
-      a[sym] = 7
-    } else {
-      a[sym] = 8
-    }
-  }
+let fll : FixedArray[Int32] = {
+  let a = FixedArray::make(288, 8)
+  a.fill(9, start=144, end=256)
+  a.fill(7, start=256, end=280)
   a
 }
 
 ///|
-fn build_fixed_lit_rev() -> FixedArray[Int32] {
-  let a = FixedArray::make(288, 0)
-  for sym in 0..<288 {
-    if sym <= 143 {
-      a[sym] = reverse_bits(48 + sym, 8)
-    } else if sym <= 255 {
-      a[sym] = reverse_bits(400 + (sym - 144), 9)
-    } else if sym <= 279 {
-      a[sym] = reverse_bits(sym - 256, 7)
-    } else {
-      a[sym] = reverse_bits(192 + (sym - 280), 8)
-    }
+let flr : FixedArray[Int32] = FixedArray::makei(288, fn(sym) {
+  let (base, n) = if sym <= 143 {
+    (48 + sym, 8)
+  } else if sym <= 255 {
+    (400 + sym - 144, 9)
+  } else if sym <= 279 {
+    (sym - 256, 7)
+  } else {
+    (192 + sym - 280, 8)
   }
-  a
-}
+  rv(base, n)
+})
 
 ///|
-fn build_fixed_dist_rev() -> FixedArray[Int32] {
-  let a = FixedArray::make(32, 0)
-  for d in 0..<32 {
-    a[d] = reverse_bits(d, 5)
-  }
-  a
-}
+let fdr : FixedArray[Int32] = FixedArray::makei(32, fn(d) { rv(d, 5) })
 
 ///|
-let fixed_lit_lens : FixedArray[Int32] = build_fixed_lit_lens()
+let fdl : FixedArray[Int32] = FixedArray::make(32, 5)
 
 ///|
-let fixed_lit_rev : FixedArray[Int32] = build_fixed_lit_rev()
-
-///|
-let fixed_dist_rev : FixedArray[Int32] = build_fixed_dist_rev()
-
-///|
-fn build_len_packed_lut() -> FixedArray[Int32] {
-  let lut = FixedArray::make(259, 0)
-  for length in 3..<=257 {
+let lpl : FixedArray[Int32] = {
+  let ll = FixedArray::make(259, 0)
+  for len in 3..<=257 {
     for idx in 0..<28 {
-      let base = len_base[idx]
-      let extra_bits = len_extra[idx]
-      let span = 1 << extra_bits
-      if length >= base && length < base + span {
-        let sym = 257 + idx
-        let extra = length - base
-        lut[length] = sym | (extra << 9) | (extra_bits << 16)
+      let (b, e) = (lb[idx], le[idx])
+      if len >= b && len < b + (1 << e) {
+        ll[len] = (257 + idx) | ((len - b) << 9) | (e << 16)
         break
       }
     }
   }
-  lut[258] = 285
-  lut
+  ll[258] = 285
+  ll
 }
 
 ///|
-fn build_dist_lo_lut() -> FixedArray[Int32] {
-  let lut = FixedArray::make(256, 0)
-  for dist in 1..<=256 {
-    for idx in 0..<16 {
-      let base = dist_base[idx]
-      let extra_bits = dist_extra[idx]
-      let span = 1 << extra_bits
-      if dist >= base && dist < base + span {
-        let extra = dist - base
-        lut[dist - 1] = idx | (extra << 5) | (extra_bits << 19)
-        break
-      }
+fn edist(d : Int32) -> Int32 {
+  let mut i = 29
+  for k in 0..<30 {
+    let (b, e) = (db[k], de[k])
+    if d >= b && d < b + (1 << e) {
+      i = k
+      break
     }
   }
-  lut
+  i | ((d - db[i]) << 5) | (de[i] << 19)
 }
 
 ///|
-fn build_dist_hi_lut() -> FixedArray[Int32] {
-  let lut = FixedArray::make(256, 0)
-  for hi in 2..<256 {
-    let sample_dist = (hi << 7) + 1
-    let mut found = 29
-    for idx in 16..<30 {
-      let base = dist_base[idx]
-      let extra_bits = dist_extra[idx]
-      let span = 1 << extra_bits
-      if sample_dist >= base && sample_dist < base + span {
-        found = idx
-        break
-      }
-    }
-    lut[hi] = found
+fn ds(d : BytesView) -> Bytes {
+  let n = d.length()
+  let bw = BW::new(capacity=cap_i32(n.to_int64() + 16L))
+  if n == 0 {
+    bw.p(1, 1)
+    bw.p(0, 2)
+    bw.fl()
+    bw.b.write_bytesview(b"\x00\x00\xff\xff"[:])
+    return bw.b.to_bytes()
   }
-  lut
-}
-
-///|
-let len_packed_lut : FixedArray[Int32] = build_len_packed_lut()
-
-///|
-let dist_lo_lut : FixedArray[Int32] = build_dist_lo_lut()
-
-///|
-let dist_hi_lut : FixedArray[Int32] = build_dist_hi_lut()
-
-///|
-fn encode_dist_packed(dist : Int32) -> Int32 {
-  if dist <= 256 {
-    dist_lo_lut[dist - 1]
-  } else {
-    let d_sym = dist_hi_lut[(dist - 1) >> 7]
-    let d_extra = dist - dist_base[d_sym]
-    let d_bits = dist_extra[d_sym]
-    d_sym | (d_extra << 5) | (d_bits << 19)
+  let mut p = 0
+  while p < n {
+    let r = n - p
+    let bl = if r > 65535 { 65535 } else { r }
+    bw.p(if bl >= r { 1 } else { 0 }, 1)
+    bw.p(0, 2)
+    bw.fl()
+    let nl = bl ^ 0xffff
+    bw.b.write_byte((bl & 0xff).to_byte())
+    bw.b.write_byte(((bl >> 8) & 0xff).to_byte())
+    bw.b.write_byte((nl & 0xff).to_byte())
+    bw.b.write_byte(((nl >> 8) & 0xff).to_byte())
+    bw.b.write_bytesview(d[p:p + bl])
+    p = p + bl
   }
+  bw.b.to_bytes()
 }
 
 ///|
-fn deflate_stored(data : BytesView) -> Bytes {
-  let total = data.length()
-  let cap64 = total.to_int64() + 16L
-  let cap = if cap64 > 2147483647L { 2147483647 } else { cap64.to_int() }
-  let bw = BitWriter::new(capacity=cap)
-  if total == 0 {
-    bw.write_bits_lsb(1, 1)
-    bw.write_bits_lsb(0, 2)
-    bw.flush_bytes()
-    bw.buf.write_byte(b'\x00')
-    bw.buf.write_byte(b'\x00')
-    bw.buf.write_byte(b'\xff')
-    bw.buf.write_byte(b'\xff')
-    return bw.buf.to_bytes()
-  }
-  let mut pos = 0
-  while pos < total {
-    let rem = total - pos
-    let blk_len = if rem > 65535 { 65535 } else { rem }
-    let is_final = if blk_len >= rem { 1 } else { 0 }
-    bw.write_bits_lsb(is_final, 1)
-    bw.write_bits_lsb(0, 2)
-    bw.flush_bytes()
-    let len = blk_len
-    let nlen = len ^ 0xffff
-    bw.buf.write_byte((len & 0xff).to_byte())
-    bw.buf.write_byte(((len >> 8) & 0xff).to_byte())
-    bw.buf.write_byte((nlen & 0xff).to_byte())
-    bw.buf.write_byte(((nlen >> 8) & 0xff).to_byte())
-    bw.buf.write_bytesview(data[pos:pos + blk_len])
-    pos = pos + blk_len
-  }
-  bw.buf.to_bytes()
+priv struct DS {
+  a : FixedArray[FixedArray[Int32]]
+  w : FixedArray[FixedArray[Int64]]
 }
 
 ///|
-fn hash3_masked(data : BytesView, pos : Int32, mask : Int32) -> Int32 {
-  let b0 = data[pos].to_int()
-  let b1 = data[pos + 1].to_int()
-  let b2 = data[pos + 2].to_int()
-  ((b0 * 251) ^ (b1 << 4) ^ b2) & mask
-}
-
-///|
-priv struct DeflateScratch {
-  head : FixedArray[Int32]
-  mut prev : FixedArray[Int32]
-  mut tok_l : FixedArray[Int32]
-  mut tok_d : FixedArray[Int32]
-  lit_freq : FixedArray[Int32]
-  dist_freq : FixedArray[Int32]
-  lit_lens : FixedArray[Int32]
-  dist_lens : FixedArray[Int32]
-  lit_rev : FixedArray[Int32]
-  dist_rev : FixedArray[Int32]
-  combined : FixedArray[Int32]
-  rle_sym : FixedArray[Int32]
-  rle_extra : FixedArray[Int32]
-  cl_freq : FixedArray[Int32]
-  cl_lens : FixedArray[Int32]
-  cl_rev : FixedArray[Int32]
-  syms : FixedArray[Int32]
-  weights : FixedArray[Int64]
-  parent : FixedArray[Int32]
-  node_w : FixedArray[Int64]
-  depth : FixedArray[Int32]
-  bl_count : FixedArray[Int32]
-  next_code : FixedArray[Int32]
-}
-
-///|
-fn DeflateScratch::new() -> DeflateScratch {
+let dsl : DS = {
+  let sz = [
+    32768, 4096, 4096, 4096, 286, 30, 286, 30, 286, 30, 320, 320, 320, 19, 19, 19,
+    288, 576, 576, 16, 16,
+  ]
+  let iv = [-1, -1, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0]
   {
-    head: FixedArray::make(32768, -1),
-    prev: FixedArray::make(4096, -1),
-    tok_l: FixedArray::make(4096, 0),
-    tok_d: FixedArray::make(4096, -1),
-    lit_freq: FixedArray::make(286, 0),
-    dist_freq: FixedArray::make(30, 0),
-    lit_lens: FixedArray::make(286, 0),
-    dist_lens: FixedArray::make(30, 0),
-    lit_rev: FixedArray::make(286, 0),
-    dist_rev: FixedArray::make(30, 0),
-    combined: FixedArray::make(320, 0),
-    rle_sym: FixedArray::make(320, 0),
-    rle_extra: FixedArray::make(320, 0),
-    cl_freq: FixedArray::make(19, 0),
-    cl_lens: FixedArray::make(19, 0),
-    cl_rev: FixedArray::make(19, 0),
-    syms: FixedArray::make(288, 0),
-    weights: FixedArray::make(288, 0L),
-    parent: FixedArray::make(576, -1),
-    node_w: FixedArray::make(576, 0L),
-    depth: FixedArray::make(576, 0),
-    bl_count: FixedArray::make(16, 0),
-    next_code: FixedArray::make(16, 0),
+    a: FixedArray::makei(sz.length(), fn(i) { FixedArray::make(sz[i], iv[i]) }),
+    w: FixedArray::makei(2, fn(i) { FixedArray::make(288 + i * 288, 0L) }),
   }
 }
 
 ///|
-let deflate_scratch_shrink_threshold : Int32 = 65536
-
-///|
-fn DeflateScratch::ensure_capacity(
-  self : DeflateScratch,
-  total : Int32,
-) -> Unit {
-  if total > self.prev.length() {
-    let cap = if total < 4096 { 4096 } else { total }
-    self.prev = FixedArray::make(cap, -1)
-    self.tok_l = FixedArray::make(cap, 0)
-    self.tok_d = FixedArray::make(cap, -1)
-  }
+fn h3(d : BytesView, p : Int32, m : Int32) -> Int32 {
+  ((d[p].to_int() * 251) ^ (d[p + 1].to_int() << 4) ^ d[p + 2].to_int()) & m
 }
 
 ///|
-fn DeflateScratch::shrink_if_huge(self : DeflateScratch) -> Unit {
-  if self.prev.length() > deflate_scratch_shrink_threshold ||
-    self.tok_l.length() > deflate_scratch_shrink_threshold ||
-    self.tok_d.length() > deflate_scratch_shrink_threshold {
-    self.prev = FixedArray::make(0, -1)
-    self.tok_l = FixedArray::make(0, 0)
-    self.tok_d = FixedArray::make(0, -1)
+fn lz(d : BytesView, lv : Int32, sc : DS) -> Int32 {
+  let n = d.length()
+  if n > sc.a[1].length() {
+    let c = if n < 4096 { 4096 } else { n }
+    sc.a[1] = FixedArray::make(c, -1)
+    sc.a[2] = FixedArray::make(c, 0)
+    sc.a[3] = FixedArray::make(c, -1)
   }
-}
-
-///|
-priv struct DeflateScratchSlot {
-  mut in_use : Bool
-  scratch : DeflateScratch
-}
-
-///|
-let deflate_scratch_slot : DeflateScratchSlot = {
-  in_use: false,
-  scratch: DeflateScratch::new(),
-}
-
-///|
-fn acquire_deflate_scratch() -> (DeflateScratch, Bool) {
-  if !deflate_scratch_slot.in_use {
-    deflate_scratch_slot.in_use = true
-    (deflate_scratch_slot.scratch, true)
-  } else {
-    (DeflateScratch::new(), false)
-  }
-}
-
-///|
-fn release_deflate_scratch(sc : DeflateScratch, owns_slot : Bool) -> Unit {
-  if owns_slot {
-    sc.shrink_if_huge()
-    deflate_scratch_slot.in_use = false
-  }
-}
-
-///|
-fn collect_lz77_tokens(
-  data : BytesView,
-  level : Int32,
-  sc : DeflateScratch,
-) -> Int32 {
-  let total = data.length()
-  sc.ensure_capacity(total)
-  let hash_size = if total < 2048 {
-    1024
-  } else if total < 16384 {
-    4096
-  } else {
-    32768
-  }
-  let hash_mask = hash_size - 1
-  let head = sc.head
-  for i in 0..<hash_size {
-    head[i] = -1
-  }
-  let lit_freq = sc.lit_freq
-  for i in 0..<286 {
-    lit_freq[i] = 0
-  }
-  let dist_freq = sc.dist_freq
-  for i in 0..<30 {
-    dist_freq[i] = 0
-  }
-  let prev = sc.prev
-  let tok_l = sc.tok_l
-  let tok_d = sc.tok_d
-  let max_chain = if level >= 6 { 64 } else { 16 }
-  let mut tok_cnt = 0
-  let mut pos = 0
-  while pos < total {
-    let mut best_len = 0
-    let mut best_dist = 0
-    if total - pos >= 3 {
-      let h = hash3_masked(data, pos, hash_mask)
-      let mut cand = head[h]
-      prev[pos] = cand
-      head[h] = pos
-      let min_pos = if pos > 32768 { pos - 32768 } else { 0 }
-      let max_match = if total - pos > 258 { 258 } else { total - pos }
-      let mut steps = 0
-      while cand >= min_pos && steps < max_chain {
-        if best_len < 3 || data[cand + best_len] == data[pos + best_len] {
+  let hs = if n < 2048 { 1024 } else if n < 16384 { 4096 } else { 32768 }
+  let hm = hs - 1
+  let (hd, pv, tl, td) = (sc.a[0], sc.a[1], sc.a[2], sc.a[3])
+  let (lf, df) = (sc.a[4], sc.a[5])
+  hd.fill(-1, start=0, end=hs)
+  lf.fill(0)
+  df.fill(0)
+  let mc = if lv >= 6 { 64 } else { 16 }
+  let mut tc = 0
+  let mut p = 0
+  while p < n {
+    let mut bl = 0
+    let mut bd = 0
+    if n - p >= 3 {
+      let h = h3(d, p, hm)
+      let mut c = hd[h]
+      pv[p] = c
+      hd[h] = p
+      let mp = if p > 32768 { p - 32768 } else { 0 }
+      let mm = if n - p > 258 { 258 } else { n - p }
+      for _ in 0..<mc {
+        guard c >= mp else { break }
+        if bl < 3 || d[c + bl] == d[p + bl] {
           let mut m = 0
-          while m < max_match && data[cand + m] == data[pos + m] {
+          while m < mm && d[c + m] == d[p + m] {
             m = m + 1
           }
-          if m >= 3 && m > best_len {
-            best_len = m
-            best_dist = pos - cand
-            if best_len == max_match {
-              break
-            }
+          if m >= 3 && m > bl {
+            bl = m
+            bd = p - c
+            guard bl != mm else { break }
           }
         }
-        cand = prev[cand]
-        steps = steps + 1
+        c = pv[c]
       }
     }
-    if best_len >= 3 {
-      let l_packed = len_packed_lut[best_len]
-      let d_packed = encode_dist_packed(best_dist)
-      let l_sym = l_packed & 0x1ff
-      let d_sym = d_packed & 0x1f
-      lit_freq[l_sym] = lit_freq[l_sym] + 1
-      dist_freq[d_sym] = dist_freq[d_sym] + 1
-      tok_l[tok_cnt] = l_packed
-      tok_d[tok_cnt] = d_packed
-      tok_cnt = tok_cnt + 1
-      let advance_end = pos + best_len
-      for p in (pos + 1)..<advance_end {
-        if total - p >= 3 {
-          let hh = hash3_masked(data, p, hash_mask)
-          prev[p] = head[hh]
-          head[hh] = p
-        }
+    if bl >= 3 {
+      let lp = lpl[bl]
+      let dp = edist(bd)
+      lf[lp & 0x1ff] = lf[lp & 0x1ff] + 1
+      df[dp & 0x1f] = df[dp & 0x1f] + 1
+      tl[tc] = lp
+      td[tc] = dp
+      tc = tc + 1
+      for q in (p + 1)..<(p + bl) {
+        guard n - q >= 3 else { continue }
+        let hh = h3(d, q, hm)
+        pv[q] = hd[hh]
+        hd[hh] = q
       }
-      pos = pos + best_len
+      p = p + bl
     } else {
-      let lit = data[pos].to_int()
-      lit_freq[lit] = lit_freq[lit] + 1
-      tok_l[tok_cnt] = lit
-      tok_d[tok_cnt] = -1
-      tok_cnt = tok_cnt + 1
-      pos = pos + 1
+      let lit = d[p].to_int()
+      lf[lit] = lf[lit] + 1
+      tl[tc] = lit
+      td[tc] = -1
+      tc = tc + 1
+      p = p + 1
     }
   }
-  lit_freq[256] = lit_freq[256] + 1
-  tok_cnt
+  lf[256] = lf[256] + 1
+  tc
 }
 
 ///|
-/// Zero-allocation Van Leeuwen two-queue Huffman tree + Kraft length-limited code length builder (`<= max_bits`).
-/// Guarantees `sum(2^-len) == 1` when active symbols `>= 2`, and assigns length 1 to `(only, sibling)` when `n == 1`.
-fn compute_code_lengths_into(
-  freqs : FixedArray[Int32],
-  num_syms : Int32,
-  max_bits : Int32,
-  lens : FixedArray[Int32],
-  sc : DeflateScratch,
-) -> Unit {
-  for i in 0..<num_syms {
-    lens[i] = 0
+fn clen(a : (FixedArray[Int32], Int32, Int32, FixedArray[Int32], DS)) -> Unit {
+  let (fr, n, mb, ls, sc) = a
+  ls.fill(0, start=0, end=n)
+  let (sy, wt) = (sc.a[16], sc.w[0])
+  let mut k = 0
+  for sym in 0..<n {
+    let f = fr[sym]
+    guard f > 0 else { continue }
+    sy[k] = sym
+    wt[k] = f.to_int64()
+    k = k + 1
   }
-  let syms = sc.syms
-  let weights = sc.weights
-  let mut n = 0
-  for sym in 0..<num_syms {
-    let f = freqs[sym]
-    if f > 0 {
-      syms[n] = sym
-      weights[n] = f.to_int64()
-      n = n + 1
-    }
-  }
-  if n == 0 {
+  guard k != 0 else { return }
+  if k == 1 {
+    ls[sy[0]] = 1
+    ls[if sy[0] == 0 { 1 } else { 0 }] = 1
     return
   }
-  if n == 1 {
-    let only = syms[0]
-    let other = if only == 0 { 1 } else { 0 }
-    lens[only] = 1
-    if other < num_syms {
-      lens[other] = 1
-    }
-    return
-  }
-  // Insertion-sort active `(weight, sym)` ascending (n <= 286).
-  for i in 1..<n {
-    let key_s = syms[i]
-    let key_w = weights[i]
+  for i in 1..<k {
+    let (ks, kw) = (sy[i], wt[i])
     let mut j = i - 1
-    while j >= 0 &&
-          (weights[j] > key_w || (weights[j] == key_w && syms[j] > key_s)) {
-      syms[j + 1] = syms[j]
-      weights[j + 1] = weights[j]
+    while j >= 0 && (wt[j] > kw || (wt[j] == kw && sy[j] > ks)) {
+      sy[j + 1] = sy[j]
+      wt[j + 1] = wt[j]
       j = j - 1
     }
-    syms[j + 1] = key_s
-    weights[j + 1] = key_w
+    sy[j + 1] = ks
+    wt[j + 1] = kw
   }
-  let parent = sc.parent
-  let node_w = sc.node_w
-  let depth = sc.depth
-  for i in 0..<n {
-    node_w[i] = weights[i]
-    parent[i] = -1
+  let (pa, nw, dp) = (sc.a[17], sc.w[1], sc.a[18])
+  wt.blit_to(nw, len=k)
+  pa.fill(-1, end=k)
+  let mut l = 0
+  let mut i = k
+  let mut m = k
+  for _ in 0..<(k - 1) {
+    let c1 = l < k && (i >= m || nw[l] <= nw[i])
+    let (ln, l1, i1) = if c1 { (l, l + 1, i) } else { (i, l, i + 1) }
+    let c2 = l1 < k && (i1 >= m || nw[l1] <= nw[i1])
+    let (rn, l2, i2) = if c2 { (l1, l1 + 1, i1) } else { (i1, l1, i1 + 1) }
+    l = l2
+    i = i2
+    nw[m] = nw[ln] + nw[rn]
+    pa[ln] = m
+    pa[rn] = m
+    m = m + 1
   }
-  let mut leaf_idx = 0
-  let mut int_idx = n
-  let mut next_node = n
-  for _ in 0..<(n - 1) {
-    let left_node = if leaf_idx < n &&
-      (int_idx >= next_node || node_w[leaf_idx] <= node_w[int_idx]) {
-      let id = leaf_idx
-      leaf_idx = leaf_idx + 1
-      id
-    } else {
-      let id = int_idx
-      int_idx = int_idx + 1
-      id
-    }
-    let right_node = if leaf_idx < n &&
-      (int_idx >= next_node || node_w[leaf_idx] <= node_w[int_idx]) {
-      let id = leaf_idx
-      leaf_idx = leaf_idx + 1
-      id
-    } else {
-      let id = int_idx
-      int_idx = int_idx + 1
-      id
-    }
-    let cur = next_node
-    next_node = next_node + 1
-    node_w[cur] = node_w[left_node] + node_w[right_node]
-    parent[left_node] = cur
-    parent[right_node] = cur
-    parent[cur] = -1
+  pa[m - 1] = -1
+  let root = m - 1
+  dp[root] = 0
+  for j in 0..<root {
+    let node = root - 1 - j
+    dp[node] = dp[pa[node]] + 1
   }
-  let root = next_node - 1
-  depth[root] = 0
-  let mut node = root - 1
-  while node >= 0 {
-    depth[node] = depth[parent[node]] + 1
-    node = node - 1
-  }
-  let bl_count = sc.bl_count
-  for bits in 0..<=max_bits {
-    bl_count[bits] = 0
-  }
-  let target = 1 << max_bits
+  let bc = sc.a[19]
+  bc.fill(0, start=0, end=mb + 1)
+  let target = 1 << mb
   let mut kraft = 0
-  for i in 0..<n {
-    let d = depth[i]
-    let c = if d > max_bits { max_bits } else { d }
-    bl_count[c] = bl_count[c] + 1
-    kraft = kraft + (1 << (max_bits - c))
+  for j in 0..<k {
+    let d = dp[j]
+    let c = if d > mb { mb } else { d }
+    bc[c] = bc[c] + 1
+    kraft = kraft + (1 << (mb - c))
   }
   while kraft > target {
-    let mut bits = max_bits - 1
-    while bits > 1 && bl_count[bits] == 0 {
+    let mut bits = mb - 1
+    while bits > 1 && bc[bits] == 0 {
       bits = bits - 1
     }
-    bl_count[bits] = bl_count[bits] - 1
-    bl_count[bits + 1] = bl_count[bits + 1] + 2
-    bl_count[max_bits] = bl_count[max_bits] - 1
+    bc[bits] = bc[bits] - 1
+    bc[bits + 1] = bc[bits + 1] + 2
+    bc[mb] = bc[mb] - 1
     kraft = kraft - 1
   }
-  let mut sym_idx = 0
-  let mut bits = max_bits
+  let mut si = 0
+  let mut bits = mb
   while bits >= 1 {
-    let cnt = bl_count[bits]
+    let cnt = bc[bits]
     for _ in 0..<cnt {
-      lens[syms[sym_idx]] = bits
-      sym_idx = sym_idx + 1
+      ls[sy[si]] = bits
+      si = si + 1
     }
     bits = bits - 1
   }
 }
 
 ///|
-fn build_reversed_codes_into(
-  lens : FixedArray[Int32],
-  num_syms : Int32,
-  max_bits : Int32,
-  rev_codes : FixedArray[Int32],
-  sc : DeflateScratch,
-) -> Unit {
-  let bl_count = sc.bl_count
-  for bits in 0..<=max_bits {
-    bl_count[bits] = 0
+fn rc(a : (FixedArray[Int32], Int32, Int32, FixedArray[Int32], DS)) -> Unit {
+  let (ls, n, mb, out, sc) = a
+  let bc = sc.a[19]
+  bc.fill(0, start=0, end=mb + 1)
+  for l in ls[0:n] {
+    let _ = if l > 0 { bc[l] = bc[l] + 1 }
   }
-  for sym in 0..<num_syms {
-    let l = lens[sym]
-    if l > 0 {
-      bl_count[l] = bl_count[l] + 1
-    }
+  let nc = sc.a[20]
+  nc[0] = 0
+  let mut c = 0
+  for b in 1..<=mb {
+    c = (c + bc[b - 1]) << 1
+    nc[b] = c
   }
-  let next_code = sc.next_code
-  next_code[0] = 0
-  let mut code = 0
-  for bits in 1..<=max_bits {
-    code = (code + bl_count[bits - 1]) << 1
-    next_code[bits] = code
-  }
-  for sym in 0..<num_syms {
-    let l = lens[sym]
-    if l > 0 {
-      rev_codes[sym] = reverse_bits(next_code[l], l)
-      next_code[l] = next_code[l] + 1
-    } else {
-      rev_codes[sym] = 0
-    }
+  for s in 0..<n {
+    let l = ls[s]
+    let c = l > 0
+    let _ = if c { out[s] = rv(nc[l], l) }
+    let _ = if c { nc[l] = nc[l] + 1 }
+    let _ = if !c { out[s] = 0 }
   }
 }
 
 ///|
-fn rle_encode_lengths_into(
-  lens : FixedArray[Int32],
-  total_len : Int32,
-  cl_freq : FixedArray[Int32],
-  rle_sym : FixedArray[Int32],
-  rle_extra : FixedArray[Int32],
-) -> Int32 {
-  for s in 0..<19 {
-    cl_freq[s] = 0
-  }
-  let mut out_len = 0
+fn re_(sc : DS, o : Int32, s : Int32, e : Int32) -> Int32 {
+  sc.a[13][s] = sc.a[13][s] + 1
+  sc.a[11][o] = s
+  sc.a[12][o] = e
+  o + 1
+}
+
+///|
+fn rle(sc : DS, n : Int32) -> Int32 {
+  let (ls, cf) = (sc.a[10], sc.a[13])
+  cf.fill(0)
+  let mut o = 0
   let mut i = 0
-  while i < total_len {
-    let val = lens[i]
-    let mut run = 1
-    while i + run < total_len && lens[i + run] == val {
-      run = run + 1
+  while i < n {
+    let v = ls[i]
+    let mut k = 1
+    while i + k < n && ls[i + k] == v {
+      k = k + 1
     }
-    if val == 0 {
-      let mut rem = run
-      while rem >= 3 {
-        if rem >= 11 {
-          let chunk = if rem > 138 { 138 } else { rem }
-          cl_freq[18] = cl_freq[18] + 1
-          rle_sym[out_len] = 18
-          rle_extra[out_len] = chunk - 11
-          out_len = out_len + 1
-          rem = rem - chunk
+    if v == 0 {
+      let mut r = k
+      while r >= 3 {
+        if r >= 11 {
+          let c = if r > 138 { 138 } else { r }
+          o = re_(sc, o, 18, c - 11)
+          r = r - c
         } else {
-          cl_freq[17] = cl_freq[17] + 1
-          rle_sym[out_len] = 17
-          rle_extra[out_len] = rem - 3
-          out_len = out_len + 1
-          rem = 0
+          o = re_(sc, o, 17, r - 3)
+          r = 0
         }
       }
-      while rem > 0 {
-        cl_freq[0] = cl_freq[0] + 1
-        rle_sym[out_len] = 0
-        rle_extra[out_len] = 0
-        out_len = out_len + 1
-        rem = rem - 1
+      for _ in 0..<r {
+        o = re_(sc, o, 0, 0)
       }
     } else {
-      cl_freq[val] = cl_freq[val] + 1
-      rle_sym[out_len] = val
-      rle_extra[out_len] = 0
-      out_len = out_len + 1
-      let mut rem = run - 1
-      while rem >= 3 {
-        let chunk = if rem > 6 { 6 } else { rem }
-        cl_freq[16] = cl_freq[16] + 1
-        rle_sym[out_len] = 16
-        rle_extra[out_len] = chunk - 3
-        out_len = out_len + 1
-        rem = rem - chunk
+      o = re_(sc, o, v, 0)
+      let mut r = k - 1
+      while r >= 3 {
+        let c = if r > 6 { 6 } else { r }
+        o = re_(sc, o, 16, c - 3)
+        r = r - c
       }
-      while rem > 0 {
-        cl_freq[val] = cl_freq[val] + 1
-        rle_sym[out_len] = val
-        rle_extra[out_len] = 0
-        out_len = out_len + 1
-        rem = rem - 1
+      for _ in 0..<r {
+        o = re_(sc, o, v, 0)
       }
     }
-    i = i + run
+    i = i + k
   }
-  out_len
+  o
 }
 
 ///|
-fn compute_extra_bits(
-  lit_freq : FixedArray[Int32],
-  dist_freq : FixedArray[Int32],
-) -> Int64 {
-  let mut bits = 0L
-  for k in 0..<29 {
-    let c = lit_freq[257 + k].to_int64()
-    if c > 0L {
-      bits = bits + c * len_extra[k].to_int64()
-    }
+fn et(bw : BW, sc : DS, tc : Int32, fx : Bool) -> Unit {
+  let (lr, ll, dr, dl) = if fx {
+    (flr, fll, fdr, fdl)
+  } else {
+    (sc.a[8], sc.a[6], sc.a[9], sc.a[7])
   }
-  for d in 0..<30 {
-    let c = dist_freq[d].to_int64()
-    if c > 0L {
-      bits = bits + c * dist_extra[d].to_int64()
-    }
-  }
-  bits
-}
-
-///|
-fn compute_fixed_bits(
-  lit_freq : FixedArray[Int32],
-  dist_freq : FixedArray[Int32],
-  extra_bits : Int64,
-) -> Int64 {
-  let mut bits = 3L + extra_bits
-  for sym in 0..<286 {
-    let c = lit_freq[sym].to_int64()
-    if c > 0L {
-      bits = bits + c * fixed_lit_lens[sym].to_int64()
-    }
-  }
-  for d in 0..<30 {
-    let c = dist_freq[d].to_int64()
-    if c > 0L {
-      bits = bits + c * 5L
-    }
-  }
-  bits
-}
-
-///|
-fn encode_fixed_tokens(
-  sc : DeflateScratch,
-  tok_cnt : Int32,
-  est_cap : Int32,
-) -> Bytes {
-  let bw = BitWriter::new(capacity=est_cap)
-  bw.write_bits_lsb(1, 1)
-  bw.write_bits_lsb(1, 2)
-  let tok_l = sc.tok_l
-  let tok_d = sc.tok_d
-  for i in 0..<tok_cnt {
-    let d_packed = tok_d[i]
-    if d_packed < 0 {
-      let lit = tok_l[i]
-      bw.write_bits_lsb(fixed_lit_rev[lit], fixed_lit_lens[lit])
+  let (tl, td) = (sc.a[2], sc.a[3])
+  for i in 0..<tc {
+    let dp = td[i]
+    if dp < 0 {
+      let lit = tl[i]
+      bw.p(lr[lit], ll[lit])
     } else {
-      let l_packed = tok_l[i]
-      let l_sym = l_packed & 0x1ff
-      let l_extra = (l_packed >> 9) & 0x1f
-      let l_bits = (l_packed >> 16) & 0x7
-      bw.write_bits_lsb(fixed_lit_rev[l_sym], fixed_lit_lens[l_sym])
-      if l_bits > 0 {
-        bw.write_bits_lsb(l_extra, l_bits)
-      }
-      let d_sym = d_packed & 0x1f
-      let d_extra = (d_packed >> 5) & 0x1fff
-      let d_bits = (d_packed >> 19) & 0xf
-      bw.write_bits_lsb(fixed_dist_rev[d_sym], 5)
-      if d_bits > 0 {
-        bw.write_bits_lsb(d_extra, d_bits)
-      }
+      let lp = tl[i]
+      let (ls, lx, lb) = (lp & 0x1ff, (lp >> 9) & 0x1f, (lp >> 16) & 0x7)
+      bw.p(lr[ls], ll[ls])
+      let _ = if lb > 0 { bw.p(lx, lb) }
+      let (ds, dx, db) = (dp & 0x1f, (dp >> 5) & 0x1fff, (dp >> 19) & 0xf)
+      bw.p(dr[ds], dl[ds])
+      let _ = if db > 0 { bw.p(dx, db) }
     }
   }
-  bw.write_bits_lsb(fixed_lit_rev[256], fixed_lit_lens[256])
-  bw.flush_bytes()
-  bw.buf.to_bytes()
+  bw.p(lr[256], ll[256])
 }
 
 ///|
-fn prepare_dynamic_tables(
-  sc : DeflateScratch,
-  extra_bits : Int64,
-) -> (Int32, Int32, Int32, Int32, Int64) {
-  let lit_freq = sc.lit_freq
-  let dist_freq = sc.dist_freq
-  let lit_lens = sc.lit_lens
-  let dist_lens = sc.dist_lens
-  compute_code_lengths_into(lit_freq, 286, 15, lit_lens, sc)
-  compute_code_lengths_into(dist_freq, 30, 15, dist_lens, sc)
+fn ef(sc : DS, tc : Int32, cap : Int32) -> Bytes {
+  let bw = BW::new(capacity=cap)
+  bw.p(1, 1)
+  bw.p(1, 2)
+  et(bw, sc, tc, true)
+  bw.fl()
+  bw.b.to_bytes()
+}
+
+///|
+fn pd(a : (DS, Int64)) -> (Int32, Int32, Int32, Int32, Int64) {
+  let (sc, eb) = a
+  let (lf, df, ll, dl) = (sc.a[4], sc.a[5], sc.a[6], sc.a[7])
+  clen((lf, 286, 15, ll, sc))
+  clen((df, 30, 15, dl, sc))
   let mut hlit = 286
-  while hlit > 257 && lit_lens[hlit - 1] == 0 {
+  while hlit > 257 && ll[hlit - 1] == 0 {
     hlit = hlit - 1
   }
   let mut hdist = 30
-  while hdist > 1 && dist_lens[hdist - 1] == 0 {
+  while hdist > 1 && dl[hdist - 1] == 0 {
     hdist = hdist - 1
   }
-  let combined = sc.combined
-  for i in 0..<hlit {
-    combined[i] = lit_lens[i]
-  }
-  for i in 0..<hdist {
-    combined[hlit + i] = dist_lens[i]
-  }
-  let cl_freq = sc.cl_freq
-  let rle_sym = sc.rle_sym
-  let rle_extra = sc.rle_extra
-  let rle_len = rle_encode_lengths_into(
-    combined,
-    hlit + hdist,
-    cl_freq,
-    rle_sym,
-    rle_extra,
-  )
-  let cl_lens = sc.cl_lens
-  compute_code_lengths_into(cl_freq, 19, 7, cl_lens, sc)
+  let (cb, cf) = (sc.a[10], sc.a[13])
+  ll.blit_to(cb, len=hlit)
+  dl.blit_to(cb, len=hdist, dst_offset=hlit)
+  let rl = rle(sc, hlit + hdist)
+  let cl = sc.a[14]
+  clen((cf, 19, 7, cl, sc))
   let mut hclen = 19
-  while hclen > 4 && cl_lens[codelen_order[hclen - 1]] == 0 {
+  while hclen > 4 && cl[co[hclen - 1]] == 0 {
     hclen = hclen - 1
   }
-  let mut bits = (17 + 3 * hclen).to_int64() + extra_bits
+  let mut bits = (17 + 3 * hclen).to_int64() + eb
   for s in 0..<19 {
-    let c = cl_freq[s].to_int64()
-    if c > 0L {
-      bits = bits + c * cl_lens[s].to_int64()
-    }
+    bits = bits + cf[s].to_int64() * cl[s].to_int64()
   }
   bits = bits +
-    cl_freq[16].to_int64() * 2L +
-    cl_freq[17].to_int64() * 3L +
-    cl_freq[18].to_int64() * 7L
+    cf[16].to_int64() * 2L +
+    cf[17].to_int64() * 3L +
+    cf[18].to_int64() * 7L
   for sym in 0..<hlit {
-    let c = lit_freq[sym].to_int64()
-    if c > 0L {
-      bits = bits + c * lit_lens[sym].to_int64()
-    }
+    bits = bits + lf[sym].to_int64() * ll[sym].to_int64()
   }
   for d in 0..<hdist {
-    let c = dist_freq[d].to_int64()
-    if c > 0L {
-      bits = bits + c * dist_lens[d].to_int64()
-    }
+    bits = bits + df[d].to_int64() * dl[d].to_int64()
   }
-  (hlit, hdist, hclen, rle_len, bits)
+  (hlit, hdist, hclen, rl, bits)
 }
 
 ///|
-fn encode_dynamic_tokens(
-  sc : DeflateScratch,
-  tok_cnt : Int32,
-  hlit : Int32,
-  hdist : Int32,
-  hclen : Int32,
-  rle_len : Int32,
-  out_bytes : Int32,
-) -> Bytes {
-  let cl_lens = sc.cl_lens
-  let cl_rev = sc.cl_rev
-  let lit_lens = sc.lit_lens
-  let lit_rev = sc.lit_rev
-  let dist_lens = sc.dist_lens
-  let dist_rev = sc.dist_rev
-  build_reversed_codes_into(cl_lens, 19, 7, cl_rev, sc)
-  build_reversed_codes_into(lit_lens, hlit, 15, lit_rev, sc)
-  build_reversed_codes_into(dist_lens, hdist, 15, dist_rev, sc)
-
-  let bw = BitWriter::new(capacity=out_bytes + 4)
-  bw.write_bits_lsb(1, 1)
-  bw.write_bits_lsb(2, 2)
-  bw.write_bits_lsb(hlit - 257, 5)
-  bw.write_bits_lsb(hdist - 1, 5)
-  bw.write_bits_lsb(hclen - 4, 4)
+fn ed(a : (DS, Int32, Int32, Int32, Int32, Int32, Int32)) -> Bytes {
+  let (sc, tc, hlit, hdist, hclen, rl, ob) = a
+  let (cl, cr, ll) = (sc.a[14], sc.a[15], sc.a[6])
+  let (lr, dl, dr) = (sc.a[8], sc.a[7], sc.a[9])
+  rc((cl, 19, 7, cr, sc))
+  rc((ll, hlit, 15, lr, sc))
+  rc((dl, hdist, 15, dr, sc))
+  let bw = BW::new(capacity=ob + 4)
+  bw.p(1, 1)
+  bw.p(2, 2)
+  bw.p(hlit - 257, 5)
+  bw.p(hdist - 1, 5)
+  bw.p(hclen - 4, 4)
   for i in 0..<hclen {
-    bw.write_bits_lsb(cl_lens[codelen_order[i]], 3)
+    bw.p(cl[co[i]], 3)
   }
-  let rle_sym = sc.rle_sym
-  let rle_extra = sc.rle_extra
-  for i in 0..<rle_len {
-    let sym = rle_sym[i]
-    bw.write_bits_lsb(cl_rev[sym], cl_lens[sym])
-    if sym == 16 {
-      bw.write_bits_lsb(rle_extra[i], 2)
-    } else if sym == 17 {
-      bw.write_bits_lsb(rle_extra[i], 3)
-    } else if sym == 18 {
-      bw.write_bits_lsb(rle_extra[i], 7)
-    }
+  let (rs, re) = (sc.a[11], sc.a[12])
+  for i in 0..<rl {
+    let sym = rs[i]
+    bw.p(cr[sym], cl[sym])
+    let eb = if sym == 16 { 2 } else if sym == 17 { 3 } else { 7 }
+    let _ = if sym >= 16 { bw.p(re[i], eb) }
   }
-  let tok_l = sc.tok_l
-  let tok_d = sc.tok_d
-  for i in 0..<tok_cnt {
-    let d_packed = tok_d[i]
-    if d_packed < 0 {
-      let lit = tok_l[i]
-      bw.write_bits_lsb(lit_rev[lit], lit_lens[lit])
-    } else {
-      let l_packed = tok_l[i]
-      let l_sym = l_packed & 0x1ff
-      let l_extra = (l_packed >> 9) & 0x1f
-      let l_bits = (l_packed >> 16) & 0x7
-      bw.write_bits_lsb(lit_rev[l_sym], lit_lens[l_sym])
-      if l_bits > 0 {
-        bw.write_bits_lsb(l_extra, l_bits)
-      }
-      let d_sym = d_packed & 0x1f
-      let d_extra = (d_packed >> 5) & 0x1fff
-      let d_bits = (d_packed >> 19) & 0xf
-      bw.write_bits_lsb(dist_rev[d_sym], dist_lens[d_sym])
-      if d_bits > 0 {
-        bw.write_bits_lsb(d_extra, d_bits)
-      }
-    }
-  }
-  bw.write_bits_lsb(lit_rev[256], lit_lens[256])
-  bw.flush_bytes()
-  bw.buf.to_bytes()
+  et(bw, sc, tc, false)
+  bw.fl()
+  bw.b.to_bytes()
 }
 
 ///|
-fn clamp_capacity_i32(n : Int64) -> Int32 {
-  if n <= 0L {
-    16
-  } else if n > 2147483640L {
-    2147483640
-  } else {
-    n.to_int()
-  }
+fn cc(n : Int64) -> Int32 {
+  let r = if n <= 0L { 16 } else { n.to_int() }
+  let r = if n > 2147483640L { 2147483640 } else { r }
+  r
 }
 
 ///|
-/// Compresses `data` into an RFC 1951 DEFLATE raw stream (`level == 0` uses Stored blocks;
-/// `level 1..5` uses LZ77 + Fixed Huffman; `level >= 6` selects the smallest of Dynamic Huffman `BTYPE=2`, Fixed Huffman `BTYPE=1`, and Stored `BTYPE=0`).
 pub fn deflate_raw(data : BytesView, level~ : Int32 = 6) -> Bytes {
-  if level <= 0 {
-    return deflate_stored(data)
-  }
+  guard level > 0 else { return ds(data) }
   let total = data.length()
   if total == 0 {
-    let bw = BitWriter::new(capacity=8)
-    bw.write_bits_lsb(1, 1)
-    bw.write_bits_lsb(1, 2)
-    bw.write_bits_lsb(fixed_lit_rev[256], fixed_lit_lens[256])
-    bw.flush_bytes()
-    return bw.buf.to_bytes()
+    let bw = BW::new(capacity=8)
+    bw.p(1, 1)
+    bw.p(1, 2)
+    bw.p(flr[256], fll[256])
+    bw.fl()
+    return bw.b.to_bytes()
   }
-  let (sc, owns_slot) = acquire_deflate_scratch()
-  let tok_cnt = collect_lz77_tokens(data, level, sc)
-  let extra_bits = compute_extra_bits(sc.lit_freq, sc.dist_freq)
-  let fixed_bits = compute_fixed_bits(sc.lit_freq, sc.dist_freq, extra_bits)
-  let fixed_bytes_i64 = (fixed_bits + 7L) / 8L
+  let sc = dsl
+  let tc = lz(data, level, sc)
+  let (lf, df) = (sc.a[4], sc.a[5])
+  let mut eb = 0L
+  for k in 0..<29 {
+    eb = eb + lf[257 + k].to_int64() * le[k].to_int64()
+  }
+  for d in 0..<30 {
+    eb = eb + df[d].to_int64() * de[d].to_int64()
+  }
+  let mut fb = 3L + eb
+  for sym in 0..<286 {
+    fb = fb + lf[sym].to_int64() * fll[sym].to_int64()
+  }
+  for d in 0..<30 {
+    fb = fb + df[d].to_int64() * 5L
+  }
+  let fby = (fb + 7L) / 8L
   let out = if level >= 6 && total >= 64 {
-    let (hlit, hdist, hclen, rle_len, dyn_bits) = prepare_dynamic_tables(
-      sc, extra_bits,
-    )
-    let dyn_bytes_i64 = (dyn_bits + 7L) / 8L
-    let total_i64 = total.to_int64()
-    let stored_bytes_i64 = total_i64 + 5L * ((total_i64 + 65534L) / 65535L)
-    let best_huff = if dyn_bytes_i64 < fixed_bytes_i64 {
-      dyn_bytes_i64
+    let (hlit, hdist, hclen, rl, db) = pd((sc, eb))
+    let dby = (db + 7L) / 8L
+    let ti = total.to_int64()
+    let sby = ti + 5L * ((ti + 65534L) / 65535L)
+    let best = if dby < fby { dby } else { fby }
+    if sby < best {
+      ds(data)
+    } else if dby < fby {
+      ed((sc, tc, hlit, hdist, hclen, rl, cc(dby)))
     } else {
-      fixed_bytes_i64
-    }
-    if stored_bytes_i64 < best_huff {
-      deflate_stored(data)
-    } else if dyn_bytes_i64 < fixed_bytes_i64 {
-      encode_dynamic_tokens(
-        sc,
-        tok_cnt,
-        hlit,
-        hdist,
-        hclen,
-        rle_len,
-        clamp_capacity_i32(dyn_bytes_i64),
-      )
-    } else {
-      encode_fixed_tokens(sc, tok_cnt, clamp_capacity_i32(fixed_bytes_i64 + 4L))
+      ef(sc, tc, cc(fby + 4L))
     }
   } else {
-    encode_fixed_tokens(sc, tok_cnt, clamp_capacity_i32(fixed_bytes_i64 + 4L))
+    ef(sc, tc, cc(fby + 4L))
   }
-  release_deflate_scratch(sc, owns_slot)
   out
 }

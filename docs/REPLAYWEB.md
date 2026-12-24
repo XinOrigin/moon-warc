@@ -9,13 +9,13 @@ the exact samples, commands, screenshots, and cross-browser checks run on
 
 | Sample | Size | Contents | How it was produced |
 | --- | --- | --- | --- |
-| [`docs/sample-timemachine.wacz`](sample-timemachine.wacz) | 56,112 B | 5 records: warcinfo, 3 HTML responses (2 English, 1 Chinese), 1 48 KiB binary resource; 4 CDXJ entries | `scripts/build_web_demo.py` (WACZ 1.1.1, PKWARE STORE) |
+| [`docs/sample-timemachine.wacz`](sample-timemachine.wacz) | 56,115 B | 5 records: warcinfo, 3 HTML responses (2 English, 1 Chinese), 1 48 KiB binary resource; 4 CDXJ entries | `scripts/build_web_demo.py` (WACZ 1.1.1, PKWARE STORE) |
 | [`examples/replayweb/sample-cli.wacz`](../examples/replayweb/sample-cli.wacz) | 3,639 B | 4 records: warcinfo, request, HTML response, 404 response; 2 CDXJ entries | `moon-warc pack docs/sample-cli.warc.gz` |
 | `examples/replayweb/cc-robotstxt.wacz` (generated, not committed) | 2,129,529 B | 1,759 records from a real Common Crawl `CC-MAIN-2025-38` robotstxt segment; 879 responses, 879 range-verified records | `moon-warc pack` on the real CC segment (see [`COMMON_CRAWL.md`](COMMON_CRAWL.md)) |
 
-At the time of this verification, the `sample-timemachine.wacz` title string
-said `v0.8.5`; the archive structure, manifests, CDXJ, and replay behavior are
-independent of that title.
+The `sample-timemachine.wacz` title string now says `v0.8.7` (rebuilt with
+`moonc v1.0.0-rc3+59b6157b9`); the archive structure, manifests, CDXJ, and
+replay behavior are independent of that title.
 
 ## Quick start (local)
 

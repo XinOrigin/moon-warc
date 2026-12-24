@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.8.7` preparation tree; current release `v0.8.6`)
+# moon-warc Architecture Guide (`v0.8.7`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.6`; `v0.8.7` preparation tree adds the real-file CLI, 24 interop fixtures, and strict/compat validation; **397 tests** on main `8c1a6f3`, across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`). Minimum toolchain: `moonc v1.0.0-rc3`.
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1) + WARC/0.17**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.7`; adds the real-file CLI including `replay` and directory batch mode, 24 interop fixtures, strict/compat validation, WARC/0.17, WACZ MD5, CDX-11 and SURT non-ASCII interop; **549 tests** on main `987ffbd` (wasm-gc 521), across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`). Minimum toolchain: `moonc v1.0.0-rc3`.
 
 ---
 
@@ -14,7 +14,7 @@ flowchart TD
   EX --> PIPE
   ROOT --> CODEC["codec (Sans-IO Stream Reader, Limits & .warc.gz)"]
   ROOT --> CDXJ["cdxj (Private Sorted Index & Binary Search)"]
-  ROOT --> VAL["validate (38 Diagnostic Codes, Strict/Compat Modes & Revisit Resolver)"]
+  ROOT --> VAL["validate (40 Diagnostic Codes, Strict/Compat Modes & Revisit Resolver)"]
   ROOT --> PIPE["pipeline (§9, Filter, CDX-11, WACZ 1.1.1, Remote 206 & JSONL)"]
   ROOT --> CORPUS["corpus (FineWeb HTML Cleaner, Lang/Quality, SimHash/MinHash LSH)"]
   ROOT --> HDR["header (WARC 1.0/1.1 Headers & UTC Date)"]
@@ -184,12 +184,13 @@ flowchart TD
 
 | Subcommand | Behavior |
 | --- | --- |
-| `inspect <file> [--json]` | Detects `.warc` / `.warc.gz` / `.wacz`; prints record count, type distribution, and offset summary |
-| `validate <file> [--strict\|--compat] [--json]` | ISO 28500 validation; exit `0` valid, `1` invalid, `2` usage/I/O error |
-| `index <file> [--format cdxj\|cdx11] [-o out]` | Builds a CDXJ (default) or CDX-11 index |
+| `inspect <file-or-dir...> [--json]` | Detects `.warc` / `.warc.gz` / `.wacz`; prints record count, type distribution, and offset summary; batch mode adds `files[]` + `summary` |
+| `validate <file-or-dir...> [--strict\|--compat] [--json]` | ISO 28500 validation; exit `0` valid, `1` invalid, `2` usage/I/O error; batch mode adds `files[]` + `summary` |
+| `index <file> [--format cdxj\|cdx11] [-o out]` | Builds a CDXJ (default) or CDX-11 index (CDX-11 strips the digest algorithm prefix) |
 | `pack <file> -o <out.wacz> [--title ...] [--url ...] [--date ...] [--json]` | Packages a `.warc` / `.warc.gz` archive as WACZ 1.1.1 (`PKWARE STORE`) |
-| `verify <file.wacz> [--json]` | Verifies container, manifests, CDXJ, and WARC byte ranges |
-| `clean <file> -o <out.jsonl> [--json]` | Cleans and deduplicates HTML captures into corpus JSONL |
+| `verify <file.wacz> [--json]` | Verifies container, SHA-256/MD5 manifests, CDXJ, and WARC byte ranges |
+| `clean <file-or-dir...> -o <out.jsonl> [--json]` | Cleans and deduplicates HTML captures into corpus JSONL (batch merges inputs with cross-file dedup) |
+| `replay <wacz-url> [--url ...] [--timestamp\|--date ...] [--tail-bytes n] [-o out] [--json]` | Remote HTTP 206 Range replay via `WaczRemoteSession` + `moonbitlang/core/async/http`; sends `Accept-Encoding: identity`; exit `0` success, `1` replay/verification failure, `2` usage/network/I/O error |
 
 ### 6.2 Interop fixtures & verifier
 
@@ -197,10 +198,10 @@ flowchart TD
 
 ### 6.3 Strict/compat dual-track
 
-`validate/mode.mbt` adds `ValidationMode::{Strict,Compat}`, `ValidationOptions`, `validate_archive_with_options`, `validate_archive_compat`, `parse_archive_lenient`, and `parse_archive_gz_lenient` (`LenientParseResult { records, diagnostics, complete }`). `validate_archive` remains the strict default wrapper and relaxes nothing. Compat mode downgrades only `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` to a Warning; truncated archives return `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) with `complete = false` and are never silently treated as complete. Duplicate `WARC-Record-ID` diagnostics are summarized once per duplicated ID.
+`validate/mode.mbt` adds `ValidationMode::{Strict,Compat}`, `ValidationOptions`, `validate_archive_with_options`, `validate_archive_compat`, `parse_archive_lenient`, and `parse_archive_gz_lenient` (`LenientParseResult { records, diagnostics, complete }`). `validate_archive` remains the strict default wrapper and relaxes nothing. Compat mode downgrades `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`, `PAYLOAD_DIGEST_MATCHES_RAW_BODY` (stale HTTP `Content-Length` captures such as ArchiveWeb.page/warcio.js), `HTTP_REQUEST_LINE_WITHOUT_VERSION`, identical repeated `warcinfo` duplicate IDs, and wget `<1.14.1` metadata duplicate IDs to Warnings; structural corruption stays an error. Truncated archives return `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) with `complete = false` and are never silently treated as complete. Duplicate `WARC-Record-ID` diagnostics are summarized once per duplicated ID. The CLI `validate --compat` delegates to `ValidationOptions::compat()`.
 
 ### 6.4 Boundaries and non-goals
 
 Performance note: on real WARC (CC-MAIN-2025-38 31.57 MB prefix) `moon-warc` is slower than C-backed `warcio` / `FastWARC`; the selling point is pure MoonBit, zero FFI, four-target portability (see [BENCHMARKS.md](BENCHMARKS.md)).
 
-See [LIMITATIONS.md](LIMITATIONS.md) for the explicit list: ISO 28500 WARC 1.0/1.1 only (no ARC or WARC/0.17), gzip/DEFLATE only (no Zstd/LZ4/Brotli), no WACZ publisher signature verification, no distributed processing or network I/O (Sans-IO), no full FineWeb reproduction, no legacy charset transcoding beyond UTF-8 / ISO-8859-1 / Windows-1252, and no partial-range decompression of `DEFLATE`-compressed WACZ entries.
+See [LIMITATIONS.md](LIMITATIONS.md) for the explicit list: ISO 28500 WARC 1.0/1.1 plus WARC/0.17 (no ARC), gzip/DEFLATE only (no Zstd/LZ4/Brotli), no WACZ publisher signature verification, no distributed processing or network I/O (the library is Sans-IO; the CLI `replay` subcommand performs HTTP 206 Range requests), no full FineWeb reproduction, no legacy charset transcoding beyond UTF-8 / ISO-8859-1 / Windows-1252, and no partial-range decompression of `DEFLATE`-compressed WACZ entries.

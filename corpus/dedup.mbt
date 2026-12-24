@@ -1,14 +1,10 @@
 ///|
-/// Deterministic MinHash signature containing per-permutation minimum 64-bit hashes.
 #derive(Eq, Debug)
 pub(all) struct MinHashSignature {
   hashes : Array[UInt64]
 }
 
 ///|
-/// 4-Band 16-bit pigeonhole LSH index over 64-bit Charikar SimHash fingerprints.
-/// Guarantees zero false negatives whenever `max_hamming <= 3`, while safely ignoring
-/// `None` fingerprints without breaking document-index alignment.
 struct SimHashIndex {
   max_hamming : Int32
   fingerprints : Array[UInt64?]
@@ -16,9 +12,6 @@ struct SimHashIndex {
 }
 
 ///|
-/// Dynamic banded LSH index over MinHash signatures for fast near-duplicate candidate
-/// retrieval with exact Jaccard threshold verification, full tail-permutation coverage,
-/// and short-signature symmetry.
 struct MinHashLshIndex {
   threshold : Double
   num_perm : Int32
@@ -31,145 +24,78 @@ struct MinHashLshIndex {
 
 ///|
 fn is_unified_ideograph_code(cp : Int32) -> Bool {
-  (cp >= 0x4E00 && cp <= 0x9FFF) ||
-  (cp >= 0x3400 && cp <= 0x4DBF) ||
-  (cp >= 0x20000 && cp <= 0x2A6DF) ||
-  (cp >= 0xF900 && cp <= 0xFAFF) ||
-  (cp >= 0x3041 && cp <= 0x3096) ||
-  (cp >= 0x30A1 && cp <= 0x30FA) ||
-  (cp >= 0x31F0 && cp <= 0x31FF) ||
-  (cp >= 0xFF66 && cp <= 0xFF9F)
+  match cp {
+    0x4E00..<=0x9FFF | 0x3400..<=0x4DBF | 0xF900..<=0xFAFF => true
+    0x20000..<=0x2A6DF | 0x3041..<=0x3096 | 0x30A1..<=0x30FA => true
+    0x31F0..<=0x31FF | 0xFF66..<=0xFF9F => true
+    _ => false
+  }
 }
 
 ///|
 fn is_unicode_digit_code(cp : Int32) -> Bool {
-  (cp >= 48 && cp <= 57) ||
-  (cp >= 0x0660 && cp <= 0x0669) ||
-  (cp >= 0x06F0 && cp <= 0x06F9) ||
-  (cp >= 0x0966 && cp <= 0x096F) ||
-  (cp >= 0x09E6 && cp <= 0x09EF) ||
-  (cp >= 0x0A66 && cp <= 0x0A6F) ||
-  (cp >= 0x0AE6 && cp <= 0x0AEF) ||
-  (cp >= 0x0B66 && cp <= 0x0B6F) ||
-  (cp >= 0x0BE6 && cp <= 0x0BEF) ||
-  (cp >= 0x0C66 && cp <= 0x0C6F) ||
-  (cp >= 0x0CE6 && cp <= 0x0CEF) ||
-  (cp >= 0x0D66 && cp <= 0x0D6F) ||
-  (cp >= 0x0E50 && cp <= 0x0E59) ||
-  (cp >= 0x0ED0 && cp <= 0x0ED9) ||
-  (cp >= 0xFF10 && cp <= 0xFF19)
+  match cp {
+    48..<=57 | 0x0660..<=0x0669 | 0x06F0..<=0x06F9 => true
+    0x0966..<=0x096F | 0x09E6..<=0x09EF | 0x0A66..<=0x0A6F => true
+    0x0AE6..<=0x0AEF | 0x0B66..<=0x0B6F | 0x0BE6..<=0x0BEF => true
+    0x0C66..<=0x0C6F | 0x0CE6..<=0x0CEF | 0x0D66..<=0x0D6F => true
+    0x0E50..<=0x0E59 | 0x0ED0..<=0x0ED9 | 0xFF10..<=0xFF19 => true
+    _ => false
+  }
 }
 
 ///|
 fn is_indic_or_thai_letter_code(cp : Int32) -> Bool {
-  if cp >= 0x0900 && cp <= 0x0D7F {
-    !is_unicode_digit_code(cp)
-  } else if cp >= 0x0E00 && cp <= 0x0E7F {
-    !is_unicode_digit_code(cp)
-  } else {
-    false
+  match cp {
+    0x0900..<=0x0D7F | 0x0E00..<=0x0E7F => !is_unicode_digit_code(cp)
+    _ => false
   }
 }
 
 ///|
 fn is_unified_letter_code(cp : Int32) -> Bool {
-  (cp >= 65 && cp <= 90) ||
-  (cp >= 97 && cp <= 122) ||
-  (cp >= 0x00C0 && cp <= 0x00FF && cp != 0x00D7 && cp != 0x00F7) ||
-  (cp >= 0x0100 && cp <= 0x024F) ||
-  (cp >= 0x1E00 && cp <= 0x1EFF) ||
-  (cp >= 0x0370 && cp <= 0x0373) ||
-  (cp >= 0x0376 && cp <= 0x0377) ||
-  (cp >= 0x037A && cp <= 0x037D) ||
-  cp == 0x037F ||
-  cp == 0x0386 ||
-  (cp >= 0x0388 && cp <= 0x038A) ||
-  cp == 0x038C ||
-  (cp >= 0x038E && cp <= 0x03A1) ||
-  (cp >= 0x03A3 && cp <= 0x03F5) ||
-  (cp >= 0x03F7 && cp <= 0x03FF) ||
-  (cp >= 0x0400 && cp <= 0x04FF) ||
-  (cp >= 0x05D0 && cp <= 0x05EA) ||
-  (cp >= 0x0620 && cp <= 0x063F) ||
-  (cp >= 0x0641 && cp <= 0x064A) ||
-  (cp >= 0x066E && cp <= 0x066F) ||
-  (cp >= 0x0671 && cp <= 0x06D3) ||
-  cp == 0x06D5 ||
-  (cp >= 0x06EE && cp <= 0x06EF) ||
-  (cp >= 0x06FA && cp <= 0x06FC) ||
-  cp == 0x06FF ||
-  (cp >= 0x0750 && cp <= 0x077F) ||
-  is_indic_or_thai_letter_code(cp) ||
-  (cp >= 0xAC00 && cp <= 0xD7AF) ||
-  (cp >= 0x1100 && cp <= 0x11FF) ||
-  (cp >= 0x3130 && cp <= 0x318F) ||
-  (cp >= 0xFF21 && cp <= 0xFF3A) ||
-  (cp >= 0xFF41 && cp <= 0xFF5A) ||
-  is_unified_ideograph_code(cp)
+  match cp {
+    65..<=90 | 97..<=122 | 0x00C0..<=0x00D6 | 0x00D8..<=0x00F6 => true
+    0x00F8..<=0x00FF | 0x0100..<=0x024F | 0x1E00..<=0x1EFF => true
+    0x0370..<=0x0373 | 0x0376..<=0x0377 | 0x037A..<=0x037D | 0x037F => true
+    0x0386 | 0x0388..<=0x038A | 0x038C | 0x038E..<=0x03A1 => true
+    0x03A3..<=0x03F5 | 0x03F7..<=0x03FF | 0x0400..<=0x04FF => true
+    0x05D0..<=0x05EA | 0x0620..<=0x063F | 0x0641..<=0x064A => true
+    0x066E..<=0x066F | 0x0671..<=0x06D3 | 0x06D5 | 0x06EE..<=0x06EF => true
+    0x06FA..<=0x06FC | 0x06FF | 0x0750..<=0x077F => true
+    0x0900..<=0x0D7F | 0x0E00..<=0x0E7F => is_indic_or_thai_letter_code(cp)
+    0xAC00..<=0xD7AF | 0x1100..<=0x11FF | 0x3130..<=0x318F => true
+    0xFF21..<=0xFF3A | 0xFF41..<=0xFF5A => true
+    _ => is_unified_ideograph_code(cp)
+  }
 }
 
 ///|
 fn fold_case_code(cp : Int32) -> Int32 {
-  if cp >= 65 && cp <= 90 {
-    cp + 32
-  } else if cp >= 0x00C0 && cp <= 0x00DE && cp != 0x00D7 {
-    cp + 32
-  } else if cp == 0x0130 {
-    105
-  } else if cp >= 0x0100 && cp <= 0x0137 && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x0139 && cp <= 0x0148 && (cp & 1) == 1 {
-    cp + 1
-  } else if cp >= 0x014A && cp <= 0x0177 && (cp & 1) == 0 {
-    cp + 1
-  } else if cp == 0x0178 {
-    0x00FF
-  } else if cp >= 0x0179 && cp <= 0x017E && (cp & 1) == 1 {
-    cp + 1
-  } else if cp == 0x017F {
-    115
-  } else if cp == 0x01A0 || cp == 0x01AF {
-    cp + 1
-  } else if cp >= 0x01CD && cp <= 0x01DC && (cp & 1) == 1 {
-    cp + 1
-  } else if cp >= 0x01DE && cp <= 0x01EF && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x01F8 && cp <= 0x021F && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x0222 && cp <= 0x0233 && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x0246 && cp <= 0x024F && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x0391 && cp <= 0x03A1 {
-    cp + 32
-  } else if cp >= 0x03A3 && cp <= 0x03AB {
-    cp + 32
-  } else if cp == 0x0386 {
-    0x03AC
-  } else if cp >= 0x0388 && cp <= 0x038A {
-    cp + 0x25
-  } else if cp == 0x038C {
-    0x03CC
-  } else if cp == 0x038E || cp == 0x038F {
-    cp + 0x3F
-  } else if cp == 0x03C2 {
-    0x03C3
-  } else if cp >= 0x0410 && cp <= 0x042F {
-    cp + 32
-  } else if cp >= 0x0400 && cp <= 0x040F {
-    cp + 0x50
-  } else if cp >= 0x1E00 && cp <= 0x1E95 && (cp & 1) == 0 {
-    cp + 1
-  } else if cp >= 0x1EA0 && cp <= 0x1EFF && (cp & 1) == 0 {
-    cp + 1
-  } else if cp == 0x1E9E {
-    0x00DF
-  } else if cp >= 0xFF21 && cp <= 0xFF3A {
-    cp - 0xFF21 + 97
-  } else if cp >= 0xFF41 && cp <= 0xFF5A {
-    cp - 0xFF41 + 97
-  } else {
-    cp
+  match cp {
+    0x0130 => 105
+    65..<=90 | 0x00C0..<=0x00D6 | 0x00D8..<=0x00DE => cp + 32
+    0x0391..<=0x03A1 | 0x03A3..<=0x03AB | 0x0410..<=0x042F => cp + 32
+    0x0400..<=0x040F => cp + 0x50
+    0xFF21..<=0xFF3A => cp - 0xFEC0
+    0xFF41..<=0xFF5A => cp - 0xFEE0
+    0x0100..<=0x0137 | 0x014A..<=0x0177 | 0x01DE..<=0x01EF if (cp & 1) == 0 =>
+      cp + 1
+    0x01F8..<=0x021F | 0x0222..<=0x0233 | 0x0246..<=0x024F if (cp & 1) == 0 =>
+      cp + 1
+    0x1E00..<=0x1E95 | 0x1EA0..<=0x1EFF if (cp & 1) == 0 => cp + 1
+    0x0139..<=0x0148 | 0x0179..<=0x017E | 0x01CD..<=0x01DC if (cp & 1) == 1 =>
+      cp + 1
+    0x0178 => 0x00FF
+    0x017F => 115
+    0x01A0 | 0x01AF => cp + 1
+    0x0386 => 0x03AC
+    0x0388 | 0x0389 | 0x038A => cp + 0x25
+    0x038C => 0x03CC
+    0x038E | 0x038F => cp + 0x3F
+    0x03C2 => 0x03C3
+    0x1E9E => 0x00DF
+    _ => cp
   }
 }
 
@@ -177,11 +103,7 @@ fn fold_case_code(cp : Int32) -> Int32 {
 fn fold_case_unicode(s : String) -> String {
   let sb = StringBuilder()
   for ch in s {
-    let folded = fold_case_code(ch.to_int())
-    match folded.to_char() {
-      Some(c) => sb.write_char(c)
-      None => sb.write_char(ch)
-    }
+    sb.write_char(fold_case_code(ch.to_int()).to_char().unwrap_or(ch))
   }
   sb.to_string()
 }
@@ -201,11 +123,7 @@ fn tokenize_words_internal(text : String) -> Array[String] {
     } else if cp == 0x0640 || (cp >= 0x064B && cp <= 0x065F) {
       continue
     } else if is_unicode_digit_code(cp) || is_unified_letter_code(cp) {
-      let folded = fold_case_code(cp)
-      match folded.to_char() {
-        Some(norm) => word.write_char(norm)
-        None => word.write_char(ch)
-      }
+      word.write_char(fold_case_code(cp).to_char().unwrap_or(ch))
     } else if !word.is_empty() {
       tokens.push(word.to_string())
       word = StringBuilder()
@@ -218,9 +136,6 @@ fn tokenize_words_internal(text : String) -> Array[String] {
 }
 
 ///|
-/// Tokenizes text into normalized lowercase multilingual script words plus individual
-/// unsegmented CJK/Hiragana/Katakana ideographs, and emits sliding n-gram shingles of
-/// length `shingle_size` (falling back to unigrams when fewer than `shingle_size` tokens exist).
 pub fn tokenize_shingles(
   text : String,
   shingle_size~ : Int32 = 3,
@@ -262,31 +177,13 @@ fn fnv1a_byte(h : UInt64, b : Int32) -> UInt64 {
 ///|
 fn fnv1a_string_step(h0 : UInt64, s : String) -> UInt64 {
   let mut h = h0
-  for ch in s {
-    let cp = ch.to_int()
-    if cp <= 0x7F {
-      h = fnv1a_byte(h, cp)
-    } else if cp <= 0x7FF {
-      h = fnv1a_byte(h, 0xC0 | (cp >> 6))
-      h = fnv1a_byte(h, 0x80 | (cp & 0x3F))
-    } else if cp <= 0xFFFF {
-      h = fnv1a_byte(h, 0xE0 | (cp >> 12))
-      h = fnv1a_byte(h, 0x80 | ((cp >> 6) & 0x3F))
-      h = fnv1a_byte(h, 0x80 | (cp & 0x3F))
-    } else {
-      h = fnv1a_byte(h, 0xF0 | (cp >> 18))
-      h = fnv1a_byte(h, 0x80 | ((cp >> 12) & 0x3F))
-      h = fnv1a_byte(h, 0x80 | ((cp >> 6) & 0x3F))
-      h = fnv1a_byte(h, 0x80 | (cp & 0x3F))
-    }
+  for b in @utf8.encode(s) {
+    h = fnv1a_byte(h, b.to_int())
   }
   h
 }
 
 ///|
-/// Computes a deterministic 64-bit FNV-1a hash over the UTF-8 encoding of `s`
-/// followed by a SplitMix64 avalanche finalizer. Pure `UInt64` integer math ensures
-/// bit-identical outputs across `wasm`, `wasm-gc`, `js`, and `native`.
 pub fn hash64_fnv1a(s : String) -> UInt64 {
   splitmix64_mix(fnv1a_string_step(0xcbf29ce484222325UL, s))
 }
@@ -317,39 +214,23 @@ fn simhash64_from_tokens(
     return None
   }
   let k = if shingle_size <= 0 { 1 } else { shingle_size }
-  let weights : FixedArray[Int32] = FixedArray::make(64, 0)
+  let w : FixedArray[Int32] = FixedArray::make(64, 0)
   let mut min_shingle = 0xffffffffffffffffUL
-  if total < k {
-    let h = hash_shingle_span(tokens, 0, total)
-    min_shingle = h
+  let add = fn(h : UInt64) {
     for bit in 0..<64 {
-      if ((h >> bit) & 1UL) == 1UL {
-        weights[bit] = weights[bit] + 1
-      } else {
-        weights[bit] = weights[bit] - 1
-      }
-    }
-  } else {
-    let limit = total - k
-    for i in 0..<=limit {
-      let h = hash_shingle_span(tokens, i, k)
-      if h < min_shingle {
-        min_shingle = h
-      }
-      for bit in 0..<64 {
-        if ((h >> bit) & 1UL) == 1UL {
-          weights[bit] = weights[bit] + 1
-        } else {
-          weights[bit] = weights[bit] - 1
-        }
-      }
+      w[bit] += if ((h >> bit) & 1UL) == 1UL { 1 } else { -1 }
     }
   }
-  let tie_hash = splitmix64_mix(min_shingle)
+  let limit = if total < k { 0 } else { total - k }
+  for i in 0..<=limit {
+    let h = hash_shingle_span(tokens, i, if total < k { total } else { k })
+    min_shingle = if h < min_shingle { h } else { min_shingle }
+    add(h)
+  }
+  let tie = splitmix64_mix(min_shingle)
   let mut fp = 0UL
   for bit in 0..<64 {
-    if weights[bit] > 0 ||
-      (weights[bit] == 0 && ((tie_hash >> bit) & 1UL) == 1UL) {
+    if w[bit] > 0 || (w[bit] == 0 && ((tie >> bit) & 1UL) == 1UL) {
       fp = fp | (1UL << bit)
     }
   }
@@ -357,21 +238,16 @@ fn simhash64_from_tokens(
 }
 
 ///|
-/// Computes an optional 64-bit Charikar SimHash fingerprint over sliding n-gram shingles,
-/// returning `None` when `text` contains no indexable tokens.
 pub fn simhash64_opt(text : String, shingle_size~ : Int32 = 3) -> UInt64? {
   simhash64_from_tokens(tokenize_words_internal(text), shingle_size~)
 }
 
 ///|
-/// Computes a 64-bit Charikar SimHash fingerprint over sliding n-gram shingles
-/// (returning `0UL` when `text` contains no indexable tokens).
 pub fn simhash64(text : String, shingle_size~ : Int32 = 3) -> UInt64 {
   simhash64_opt(text, shingle_size~).unwrap_or(0UL)
 }
 
 ///|
-/// Computes the exact Hamming distance (`0..64`) between two 64-bit fingerprints.
 pub fn hamming_distance64(a : UInt64, b : UInt64) -> Int32 {
   let mut x = a ^ b
   x = x - ((x >> 1) & 0x5555555555555555UL)
@@ -381,17 +257,11 @@ pub fn hamming_distance64(a : UInt64, b : UInt64) -> Int32 {
 }
 
 ///|
-/// Formats a 64-bit fingerprint as a fixed 16-character lowercase hexadecimal string.
 pub fn simhash_hex(fp : UInt64) -> String {
   let sb = StringBuilder()
   for i in 0..<16 {
-    let shift = (15 - i) * 4
-    let nibble = ((fp >> shift) & 0x0fUL).to_int()
-    let ch = if nibble < 10 {
-      (48 + nibble).to_char().unwrap()
-    } else {
-      (97 + nibble - 10).to_char().unwrap()
-    }
+    let nib = ((fp >> ((15 - i) * 4)) & 0x0fUL).to_int()
+    let ch = ((if nib < 10 { 48 } else { 87 }) + nib).to_char().unwrap()
     sb.write_char(ch)
   }
   sb.to_string()
@@ -403,8 +273,6 @@ fn simhash_band_key(fp : UInt64, band : Int32) -> Int32 {
 }
 
 ///|
-/// Creates an empty SimHash index with maximum Hamming distance `max_hamming`.
-/// Allocates 4-band 16-bit LSH tables only when `max_hamming <= 3`.
 pub fn SimHashIndex::new(max_hamming~ : Int32 = 3) -> SimHashIndex {
   let k = if max_hamming < 0 { 0 } else { max_hamming }
   let bands : Array[Map[Int32, Array[Int32]]] = if k <= 3 {
@@ -416,8 +284,6 @@ pub fn SimHashIndex::new(max_hamming~ : Int32 = 3) -> SimHashIndex {
 }
 
 ///|
-/// Searches the index for an existing non-`None` fingerprint within `max_hamming` bits
-/// of `fp`. Returns `None` immediately when `fp` is `None`.
 pub fn SimHashIndex::find_near_duplicate_opt(
   self : SimHashIndex,
   fp : UInt64?,
@@ -429,29 +295,21 @@ pub fn SimHashIndex::find_near_duplicate_opt(
   if self.max_hamming <= 3 {
     for b in 0..<4 {
       let key = simhash_band_key(target, b)
-      match self.bands[b].get(key) {
-        Some(bucket) =>
-          for doc_idx in bucket {
-            match self.fingerprints[doc_idx] {
-              Some(existing) =>
-                if hamming_distance64(existing, target) <= self.max_hamming {
-                  return Some(doc_idx)
-                }
-              None => ()
-            }
+      if self.bands[b].get(key) is Some(bucket) {
+        for doc_idx in bucket {
+          if self.fingerprints[doc_idx] is Some(existing) &&
+            hamming_distance64(existing, target) <= self.max_hamming {
+            return Some(doc_idx)
           }
-        None => ()
+        }
       }
     }
     None
   } else {
     for i in 0..<self.fingerprints.length() {
-      match self.fingerprints[i] {
-        Some(existing) =>
-          if hamming_distance64(existing, target) <= self.max_hamming {
-            return Some(i)
-          }
-        None => ()
+      if self.fingerprints[i] is Some(existing) &&
+        hamming_distance64(existing, target) <= self.max_hamming {
+        return Some(i)
       }
     }
     None
@@ -459,9 +317,6 @@ pub fn SimHashIndex::find_near_duplicate_opt(
 }
 
 ///|
-/// Searches the index for an existing fingerprint within `max_hamming` bits of `fp`.
-/// Uses 4-band 16-bit LSH lookup with zero false negatives when `max_hamming <= 3`,
-/// falling back to exact linear scan when `max_hamming > 3`.
 pub fn SimHashIndex::find_near_duplicate(
   self : SimHashIndex,
   fp : UInt64,
@@ -470,35 +325,28 @@ pub fn SimHashIndex::find_near_duplicate(
 }
 
 ///|
-/// Inserts an optional 64-bit fingerprint into the index and returns its assigned
-/// document index. `None` occupies its slot without entering any LSH band bucket.
 pub fn SimHashIndex::insert_opt(self : SimHashIndex, fp : UInt64?) -> Int32 {
   let idx = self.fingerprints.length()
   self.fingerprints.push(fp)
-  match fp {
-    Some(v) =>
-      if self.max_hamming <= 3 {
-        for b in 0..<4 {
-          let key = simhash_band_key(v, b)
-          match self.bands[b].get(key) {
-            Some(bucket) => bucket.push(idx)
-            None => self.bands[b][key] = [idx]
-          }
-        }
+  if fp is Some(v) && self.max_hamming <= 3 {
+    for b in 0..<4 {
+      let key = simhash_band_key(v, b)
+      if self.bands[b].get(key) is Some(bucket) {
+        bucket.push(idx)
+      } else {
+        self.bands[b][key] = [idx]
       }
-    None => ()
+    }
   }
   idx
 }
 
 ///|
-/// Inserts a 64-bit fingerprint into the index and returns its assigned document index.
 pub fn SimHashIndex::insert(self : SimHashIndex, fp : UInt64) -> Int32 {
   self.insert_opt(Some(fp))
 }
 
 ///|
-/// Returns the number of document slots currently stored in the index.
 pub fn SimHashIndex::length(self : SimHashIndex) -> Int32 {
   self.fingerprints.length()
 }
@@ -515,9 +363,9 @@ fn minhash_from_tokens(
     return { hashes: [], }
   }
   let k = if shingle_size <= 0 { 1 } else { shingle_size }
-  let base_hashes : Array[UInt64] = []
+  let base : Array[UInt64] = []
   if total < k {
-    base_hashes.push(hash_shingle_span(tokens, 0, total))
+    base.push(hash_shingle_span(tokens, 0, total))
   } else {
     let seen : Map[UInt64, Unit] = Map([])
     let limit = total - k
@@ -525,32 +373,28 @@ fn minhash_from_tokens(
       let h = hash_shingle_span(tokens, i, k)
       if !seen.contains(h) {
         seen[h] = ()
-        base_hashes.push(h)
+        base.push(h)
       }
     }
   }
-  let mut seed_state = 0x9e3779b97f4a7c15UL
+  let mut seed = 0x9e3779b97f4a7c15UL
   let hashes : Array[UInt64] = []
   for _ in 0..<n {
-    seed_state = seed_state + 0x9e3779b97f4a7c15UL
-    let a = splitmix64_mix(seed_state) | 1UL
-    seed_state = seed_state + 0x9e3779b97f4a7c15UL
-    let b = splitmix64_mix(seed_state)
-    let mut min_val = 0xffffffffffffffffUL
-    for h in base_hashes {
-      let perm = splitmix64_mix(a * h + b)
-      if perm < min_val {
-        min_val = perm
-      }
+    seed = seed + 0x9e3779b97f4a7c15UL
+    let a = splitmix64_mix(seed) | 1UL
+    seed = seed + 0x9e3779b97f4a7c15UL
+    let b = splitmix64_mix(seed)
+    let mut mv = 0xffffffffffffffffUL
+    for h in base {
+      let p = splitmix64_mix(a * h + b)
+      mv = if p < mv { p } else { mv }
     }
-    hashes.push(min_val)
+    hashes.push(mv)
   }
   { hashes, }
 }
 
 ///|
-/// Computes a deterministic `num_perm`-permutation MinHash signature over n-gram shingles
-/// using SplitMix64-derived odd universal multipliers `(a_i, b_i)` and pure `UInt64` math.
 pub fn minhash_signature(
   text : String,
   num_perm~ : Int32 = 64,
@@ -560,7 +404,6 @@ pub fn minhash_signature(
 }
 
 ///|
-/// Estimates Jaccard similarity (`0.0..1.0`) between two MinHash signatures.
 pub fn minhash_jaccard(a : MinHashSignature, b : MinHashSignature) -> Double {
   let n = if a.hashes.length() < b.hashes.length() {
     a.hashes.length()
@@ -570,13 +413,13 @@ pub fn minhash_jaccard(a : MinHashSignature, b : MinHashSignature) -> Double {
   if n <= 0 {
     return 0.0
   }
-  let mut matches = 0
+  let mut m = 0
   for i in 0..<n {
     if a.hashes[i] == b.hashes[i] {
-      matches = matches + 1
+      m = m + 1
     }
   }
-  matches.to_double() / n.to_double()
+  m.to_double() / n.to_double()
 }
 
 ///|
@@ -595,11 +438,6 @@ fn pow_int(base : Double, exp : Int32) -> Double {
 }
 
 ///|
-/// Selects the smallest band count `b` with `rows_per_band >= 2` achieving >= 99.5%
-/// theoretical recall at `threshold`. Returns `0` when no `r >= 2` configuration
-/// satisfies the recall target (e.g., low thresholds or tiny `num_perm`), causing
-/// `MinHashLshIndex` to fall back safely to exact linear scan instead of creating
-/// degenerate `r = 1` single-row buckets.
 fn select_lsh_bands(num_perm : Int32, threshold : Double) -> Int32 {
   if num_perm < 2 || threshold <= 0.25 {
     return 0
@@ -607,13 +445,13 @@ fn select_lsh_bands(num_perm : Int32, threshold : Double) -> Int32 {
   if threshold >= 1.0 {
     return 1
   }
-  let max_bands = num_perm / 2
-  for b in 1..<=max_bands {
-    let base_r = num_perm / b
+  let mb = num_perm / 2
+  for b in 1..<=mb {
+    let br = num_perm / b
     let rem = num_perm % b
-    let p_miss_long = 1.0 - pow_int(threshold, base_r + 1)
-    let p_miss_short = 1.0 - pow_int(threshold, base_r)
-    let miss = pow_int(p_miss_long, rem) * pow_int(p_miss_short, b - rem)
+    let pl = 1.0 - pow_int(threshold, br + 1)
+    let ps = 1.0 - pow_int(threshold, br)
+    let miss = pow_int(pl, rem) * pow_int(ps, b - rem)
     if 1.0 - miss >= 0.995 {
       return b
     }
@@ -636,41 +474,25 @@ fn minhash_band_key_range(
 }
 
 ///|
-/// Creates an empty banded MinHash LSH index with threshold sanitization and
-/// automatic high-recall band tuning when `bands <= 0` (the default).
 pub fn MinHashLshIndex::new(
   threshold~ : Double = 0.8,
   num_perm~ : Int32 = 64,
   bands~ : Int32 = 0,
 ) -> MinHashLshIndex {
-  let clean_threshold = if threshold.is_nan() {
-    0.8
-  } else if threshold < 0.0 {
-    0.0
-  } else if threshold > 1.0 {
-    1.0
-  } else {
-    threshold
-  }
+  let ct = sanitize_ratio(threshold, 0.8)
   let p = if num_perm <= 0 { 64 } else { num_perm }
-  let (b, use_lsh) = if clean_threshold <= 0.0 {
-    (0, false)
+  let b = if ct <= 0.0 {
+    0
   } else if bands > 0 {
-    let max_bands = p / 2
-    let clamped = if bands > max_bands { max_bands } else { bands }
-    if clamped <= 0 {
-      (0, false)
+    if bands > p / 2 {
+      p / 2
     } else {
-      (clamped, true)
+      bands
     }
   } else {
-    let auto_b = select_lsh_bands(p, clean_threshold)
-    if auto_b <= 0 {
-      (0, false)
-    } else {
-      (auto_b, true)
-    }
+    select_lsh_bands(p, ct)
   }
+  let use_lsh = b > 0
   let tables : Array[Map[UInt64, Array[Int32]]] = []
   if use_lsh {
     for _ in 0..<b {
@@ -678,7 +500,7 @@ pub fn MinHashLshIndex::new(
     }
   }
   {
-    threshold: clean_threshold,
+    threshold: ct,
     num_perm: p,
     bands: b,
     use_lsh,
@@ -689,8 +511,15 @@ pub fn MinHashLshIndex::new(
 }
 
 ///|
-/// Searches the LSH index for an existing non-empty signature whose exact MinHash Jaccard
-/// similarity with `sig` is at least `threshold`.
+fn band_range(b : Int32, br : Int32, rem : Int32) -> (Int32, Int32) {
+  if b < rem {
+    (b * (br + 1), br + 1)
+  } else {
+    (b * br + rem, br)
+  }
+}
+
+///|
 pub fn MinHashLshIndex::find_near_duplicate(
   self : MinHashLshIndex,
   sig : MinHashSignature,
@@ -698,46 +527,41 @@ pub fn MinHashLshIndex::find_near_duplicate(
   if sig.hashes.is_empty() {
     return None
   }
+  let check = fn(i : Int32) -> Bool {
+    !self.signatures[i].hashes.is_empty() &&
+    minhash_jaccard(self.signatures[i], sig) >= self.threshold
+  }
   if !self.use_lsh ||
     self.threshold <= 0.0 ||
     sig.hashes.length() < self.num_perm {
     for i in 0..<self.signatures.length() {
-      if !self.signatures[i].hashes.is_empty() &&
-        minhash_jaccard(self.signatures[i], sig) >= self.threshold {
+      if check(i) {
         return Some(i)
       }
     }
     return None
   }
   let checked : Map[Int32, Bool] = Map([])
-  let base_r = self.num_perm / self.bands
+  let br = self.num_perm / self.bands
   let rem = self.num_perm % self.bands
   for b in 0..<self.bands {
-    let (start, rows) = if b < rem {
-      (b * (base_r + 1), base_r + 1)
-    } else {
-      (b * base_r + rem, base_r)
-    }
+    let (start, rows) = band_range(b, br, rem)
     let key = minhash_band_key_range(sig, b, start, rows)
-    match self.tables[b].get(key) {
-      Some(bucket) =>
-        for doc_idx in bucket {
-          if !checked.contains(doc_idx) {
-            checked[doc_idx] = true
-            if !self.signatures[doc_idx].hashes.is_empty() &&
-              minhash_jaccard(self.signatures[doc_idx], sig) >= self.threshold {
-              return Some(doc_idx)
-            }
+    if self.tables[b].get(key) is Some(bucket) {
+      for doc_idx in bucket {
+        if !checked.contains(doc_idx) {
+          checked[doc_idx] = true
+          if check(doc_idx) {
+            return Some(doc_idx)
           }
         }
-      None => ()
+      }
     }
   }
   for doc_idx in self.short_indices {
     if !checked.contains(doc_idx) {
       checked[doc_idx] = true
-      if !self.signatures[doc_idx].hashes.is_empty() &&
-        minhash_jaccard(self.signatures[doc_idx], sig) >= self.threshold {
+      if check(doc_idx) {
         return Some(doc_idx)
       }
     }
@@ -746,8 +570,6 @@ pub fn MinHashLshIndex::find_near_duplicate(
 }
 
 ///|
-/// Inserts a defensive copy of a MinHash signature into the LSH index and returns
-/// its assigned document index.
 pub fn MinHashLshIndex::insert(
   self : MinHashLshIndex,
   sig : MinHashSignature,
@@ -760,18 +582,15 @@ pub fn MinHashLshIndex::insert(
   }
   if self.use_lsh {
     if copied.hashes.length() >= self.num_perm {
-      let base_r = self.num_perm / self.bands
+      let br = self.num_perm / self.bands
       let rem = self.num_perm % self.bands
       for b in 0..<self.bands {
-        let (start, rows) = if b < rem {
-          (b * (base_r + 1), base_r + 1)
-        } else {
-          (b * base_r + rem, base_r)
-        }
+        let (start, rows) = band_range(b, br, rem)
         let key = minhash_band_key_range(copied, b, start, rows)
-        match self.tables[b].get(key) {
-          Some(bucket) => bucket.push(idx)
-          None => self.tables[b][key] = [idx]
+        if self.tables[b].get(key) is Some(bucket) {
+          bucket.push(idx)
+        } else {
+          self.tables[b][key] = [idx]
         }
       }
     } else {
@@ -782,7 +601,6 @@ pub fn MinHashLshIndex::insert(
 }
 
 ///|
-/// Returns the number of signatures currently stored in the index.
 pub fn MinHashLshIndex::length(self : MinHashLshIndex) -> Int32 {
   self.signatures.length()
 }

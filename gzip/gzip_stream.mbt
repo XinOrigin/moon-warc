@@ -1,5 +1,4 @@
 ///|
-/// Status returned by a single incremental step of `GzipMemberStream`.
 #derive(Eq, Debug)
 pub(all) enum GzipStreamStatus {
   NeedMoreInput
@@ -9,7 +8,6 @@ pub(all) enum GzipStreamStatus {
 }
 
 ///|
-/// Result of one resumable `GzipMemberStream::step` invocation.
 #derive(Eq, Debug)
 pub(all) struct GzipStreamStep {
   consumed : Int32
@@ -20,695 +18,387 @@ pub(all) struct GzipStreamStep {
 ///|
 #derive(Eq)
 priv enum GzipPhase {
-  Idle
-  HeaderFixed
-  HeaderXlen
-  HeaderExtra
-  HeaderName
-  HeaderComment
-  HeaderCrc16
-  Deflate
-  Trailer
-  Errored
+  I
+  HF
+  HX
+  HE
+  HS
+  HC
+  D
+  T
+  E
 }
 
 ///|
-/// Incremental, constant-memory RFC 1952 multi-member Gzip stream decoder.
-/// Processes arbitrary input chunk sizes and output buffer capacities while
-/// tracking exact compressed `(offset, length)` per member and validating
-/// `FHCRC16`, `CRC-32`, and `ISIZE (mod 2^32)` without buffering entire members.
 struct GzipMemberStream {
-  inflate : InflateStream
-  crc : Crc32Hasher
-  header_crc : Crc32Hasher
-  mut phase : GzipPhase
-  hdr_buf : FixedArray[Byte]
-  mut hdr_got : Int32
-  mut flg : Int32
-  xlen_buf : FixedArray[Byte]
-  mut xlen_got : Int32
-  mut extra_rem : Int32
-  hcrc_buf : FixedArray[Byte]
-  mut hcrc_got : Int32
-  trailer_buf : FixedArray[Byte]
-  mut trailer_got : Int32
-  mut base_offset : Int64
-  mut stream_offset : Int64
-  mut member_start_offset : Int64
-  mut member_compressed_bytes : Int64
-  mut member_out_bytes : Int64
-  mut max_member_output_bytes : Int64
-  mut max_compressed_bytes : Int64
-  mut failed_err : GzipError?
+  i : InflateStream
+  hs : FixedArray[Crc32Hasher]
+  mut ph : GzipPhase
+  b : FixedArray[Byte]
+  s : FixedArray[Int32]
+  l : FixedArray[Int64]
+  mut e : GzipError?
 }
 
 ///|
-/// Creates a fresh incremental RFC 1952 multi-member Gzip stream decoder.
 pub fn GzipMemberStream::new(
   base_offset~ : Int64 = 0L,
   max_member_output_bytes~ : Int64 = 67108864L,
   max_compressed_bytes~ : Int64 = -1L,
 ) -> GzipMemberStream {
-  {
-    inflate: InflateStream::new(max_output_bytes=max_member_output_bytes),
-    crc: Crc32Hasher::new(),
-    header_crc: Crc32Hasher::new(),
-    phase: Idle,
-    hdr_buf: FixedArray::make(10, b'\x00'),
-    hdr_got: 0,
-    flg: 0,
-    xlen_buf: FixedArray::make(2, b'\x00'),
-    xlen_got: 0,
-    extra_rem: 0,
-    hcrc_buf: FixedArray::make(2, b'\x00'),
-    hcrc_got: 0,
-    trailer_buf: FixedArray::make(8, b'\x00'),
-    trailer_got: 0,
-    base_offset,
-    stream_offset: base_offset,
-    member_start_offset: base_offset,
-    member_compressed_bytes: 0L,
-    member_out_bytes: 0L,
-    max_member_output_bytes,
-    max_compressed_bytes,
-    failed_err: None,
+  let st = {
+    i: InflateStream::new(max_output_bytes=max_member_output_bytes),
+    hs: [Crc32Hasher::new(), Crc32Hasher::new()],
+    ph: I,
+    b: FixedArray::make(10, b'\x00'),
+    s: FixedArray::make(4, 0),
+    l: FixedArray::make(7, 0L),
+    e: None,
   }
+  st.l.fill(base_offset, end=3)
+  st.l[5] = max_member_output_bytes
+  st.l[6] = max_compressed_bytes
+  st
 }
 
 ///|
-/// Returns `true` when positioned cleanly on a member boundary (no partial member in progress).
 pub fn GzipMemberStream::is_idle(self : GzipMemberStream) -> Bool {
-  self.phase == Idle
+  self.ph == I
 }
 
 ///|
-/// Returns the cumulative number of compressed input bytes consumed across all completed
-/// and in-progress members since `base_offset`.
 pub fn GzipMemberStream::bytes_consumed(self : GzipMemberStream) -> Int64 {
-  self.stream_offset - self.base_offset
+  self.l[1] - self.l[0]
 }
 
 ///|
-/// Returns the starting compressed byte offset of the current (or next) member.
 pub fn GzipMemberStream::current_member_offset(
   self : GzipMemberStream,
 ) -> Int64 {
-  self.member_start_offset
+  self.l[2]
 }
 
 ///|
-/// Returns the number of compressed bytes consumed within the current member so far.
 pub fn GzipMemberStream::current_member_bytes(self : GzipMemberStream) -> Int64 {
-  self.member_compressed_bytes
+  self.l[3]
 }
 
 ///|
-/// Resets the decoder to a clean member boundary at `base_offset`, optionally
-/// updating `max_member_output_bytes` and/or `max_compressed_bytes`.
 pub fn GzipMemberStream::reset(
   self : GzipMemberStream,
   base_offset~ : Int64 = 0L,
   max_member_output_bytes? : Int64,
   max_compressed_bytes? : Int64,
 ) -> Unit {
-  match max_member_output_bytes {
-    Some(v) => self.max_member_output_bytes = v
-    None => ()
-  }
-  match max_compressed_bytes {
-    Some(v) => self.max_compressed_bytes = v
-    None => ()
-  }
-  self.inflate.reset(max_output_bytes=self.max_member_output_bytes)
-  self.crc.reset()
-  self.header_crc.reset()
-  self.phase = Idle
-  self.hdr_got = 0
-  self.flg = 0
-  self.xlen_got = 0
-  self.extra_rem = 0
-  self.hcrc_got = 0
-  self.trailer_got = 0
-  self.base_offset = base_offset
-  self.stream_offset = base_offset
-  self.member_start_offset = base_offset
-  self.member_compressed_bytes = 0L
-  self.member_out_bytes = 0L
-  self.failed_err = None
+  self.l[5] = max_member_output_bytes.unwrap_or(self.l[5])
+  self.l[6] = max_compressed_bytes.unwrap_or(self.l[6])
+  self.i.reset(max_output_bytes=self.l[5])
+  self.hs[0].reset()
+  self.hs[1].reset()
+  self.ph = I
+  self.s.fill(0)
+  self.l.fill(base_offset, end=3)
+  self.l.fill(0L, start=3, end=5)
+  self.e = None
 }
 
 ///|
-fn GzipMemberStream::fail(
+fn GzipMemberStream::fa(
   self : GzipMemberStream,
-  err : GzipError,
-  consumed : Int32,
-  produced : Int32,
+  a : (GzipError, Int32, Int32),
 ) -> GzipStreamStep {
-  self.failed_err = Some(err)
-  self.phase = Errored
+  let (err, consumed, produced) = a
+  self.e = Some(err)
+  self.ph = E
   { consumed, produced, status: Failed(err), }
 }
 
 ///|
-fn GzipMemberStream::advance_after_fixed_header(
+fn GzipMemberStream::bd(
   self : GzipMemberStream,
-) -> Unit {
-  if (self.flg & 0x04) != 0 {
-    self.xlen_got = 0
-    self.phase = HeaderXlen
-  } else if (self.flg & 0x08) != 0 {
-    self.phase = HeaderName
-  } else if (self.flg & 0x10) != 0 {
-    self.phase = HeaderComment
-  } else if (self.flg & 0x02) != 0 {
-    self.hcrc_got = 0
-    self.phase = HeaderCrc16
-  } else {
-    self.start_deflate()
-  }
+  msg : String,
+  p : (Int32, Int32),
+) -> GzipStreamStep {
+  self.fa((InvalidHeader(msg), p.0, p.1))
 }
 
 ///|
-fn GzipMemberStream::advance_after_extra(self : GzipMemberStream) -> Unit {
-  if (self.flg & 0x08) != 0 {
-    self.phase = HeaderName
-  } else if (self.flg & 0x10) != 0 {
-    self.phase = HeaderComment
-  } else if (self.flg & 0x02) != 0 {
-    self.hcrc_got = 0
-    self.phase = HeaderCrc16
-  } else {
-    self.start_deflate()
-  }
+fn gnm(consumed : Int32, produced : Int32) -> GzipStreamStep {
+  { consumed, produced, status: NeedMoreInput, }
 }
 
 ///|
-fn GzipMemberStream::advance_after_name(self : GzipMemberStream) -> Unit {
-  if (self.flg & 0x10) != 0 {
-    self.phase = HeaderComment
-  } else if (self.flg & 0x02) != 0 {
-    self.hcrc_got = 0
-    self.phase = HeaderCrc16
-  } else {
-    self.start_deflate()
-  }
+fn gof(consumed : Int32, produced : Int32) -> GzipStreamStep {
+  { consumed, produced, status: OutputFull, }
 }
 
 ///|
-fn GzipMemberStream::advance_after_comment(self : GzipMemberStream) -> Unit {
-  if (self.flg & 0x02) != 0 {
-    self.hcrc_got = 0
-    self.phase = HeaderCrc16
-  } else {
-    self.start_deflate()
-  }
+fn GzipMemberStream::ov(self : GzipMemberStream) -> Bool {
+  self.l[6] >= 0L && self.l[3] > self.l[6]
 }
 
 ///|
-fn GzipMemberStream::start_deflate(self : GzipMemberStream) -> Unit {
-  self.inflate.reset(max_output_bytes=self.max_member_output_bytes)
-  self.crc.reset()
-  self.member_out_bytes = 0L
-  self.phase = Deflate
+fn GzipMemberStream::ot(self : GzipMemberStream, p : Int32) -> Bool {
+  let n = if p >= 8 { 0L } else { 8L - p.to_int64() }
+  self.l[6] >= 0L && (self.l[6] < n || self.l[3] > self.l[6] - n)
 }
 
 ///|
-fn GzipMemberStream::check_comp_limit(
+fn GzipMemberStream::ce(
   self : GzipMemberStream,
-  consumed : Int32,
-  produced : Int32,
-) -> GzipStreamStep? {
-  if self.max_compressed_bytes >= 0L &&
-    self.member_compressed_bytes > self.max_compressed_bytes {
-    return Some(
-      self.fail(
-        LimitExceeded(
-          "incomplete RFC 1952 Gzip member (\{self.member_compressed_bytes.to_string()} bytes) exceeds compressed member limit (\{self.max_compressed_bytes.to_string()})",
-        ),
-        consumed,
-        produced,
-      ),
-    )
-  }
-  None
+  p : (Int32, Int32),
+) -> GzipStreamStep {
+  let msg = "incomplete RFC 1952 Gzip member (\{self.l[3].to_string()} bytes) exceeds compressed member limit (\{self.l[6].to_string()})"
+  self.fa((LimitExceeded(msg), p.0, p.1))
 }
 
 ///|
-fn GzipMemberStream::check_comp_limit_with_trailer(
-  self : GzipMemberStream,
-  consumed : Int32,
-  produced : Int32,
-  prefetched_trailer : Int32,
-) -> GzipStreamStep? {
-  let needed = if prefetched_trailer >= 8 {
-    0L
+fn GzipMemberStream::ah(self : GzipMemberStream, stage : Int32) -> Unit {
+  if stage <= 0 && (self.s[1] & 0x04) != 0 {
+    self.s[0] = 0
+    self.ph = HX
+  } else if stage <= 1 && (self.s[1] & 0x08) != 0 {
+    self.s[3] = 2
+    self.ph = HS
+  } else if stage <= 2 && (self.s[1] & 0x10) != 0 {
+    self.s[3] = 3
+    self.ph = HS
+  } else if (self.s[1] & 0x02) != 0 {
+    self.s[0] = 0
+    self.ph = HC
   } else {
-    8L - prefetched_trailer.to_int64()
+    self.sd()
   }
-  if self.max_compressed_bytes >= 0L &&
-    (
-      self.max_compressed_bytes < needed ||
-      self.member_compressed_bytes > self.max_compressed_bytes - needed
-    ) {
-    return Some(
-      self.fail(
-        LimitExceeded(
-          "incomplete RFC 1952 Gzip member (\{self.member_compressed_bytes.to_string()} bytes) exceeds compressed member limit (\{self.max_compressed_bytes.to_string()})",
-        ),
-        consumed,
-        produced,
-      ),
-    )
-  }
-  None
 }
 
 ///|
-fn read_u32_le_fixed(buf : FixedArray[Byte], off : Int32) -> UInt32 {
-  buf[off].to_uint() |
-  (buf[off + 1].to_uint() << 8) |
-  (buf[off + 2].to_uint() << 16) |
-  (buf[off + 3].to_uint() << 24)
+fn GzipMemberStream::sd(self : GzipMemberStream) -> Unit {
+  self.i.reset(max_output_bytes=self.l[5])
+  self.hs[0].reset()
+  self.l[4] = 0L
+  self.ph = D
 }
 
 ///|
-/// Advances incremental Gzip decoding over `src`, writing uncompressed payload
-/// bytes into `dst[dst_off .. dst_off + dst_len]`. Stops cleanly at `MemberEnd`
-/// (after verifying CRC-32 and ISIZE) so callers can commit per-member metadata.
+fn GzipMemberStream::hb(
+  self : GzipMemberStream,
+  s : BytesView,
+  ip : Int32,
+  n : Int32,
+  hcrc : Bool,
+) -> Int32 {
+  let mut p = ip
+  while self.s[0] < n && p < s.length() {
+    let b = s[p]
+    p = p + 1
+    self.l[1] = self.l[1] + 1L
+    self.l[3] = self.l[3] + 1L
+    self.b[self.s[0]] = b
+    let _ = if hcrc { self.hs[1].update_byte(b) }
+    self.s[0] = self.s[0] + 1
+  }
+  p
+}
+
+///|
+fn r4(buf : FixedArray[Byte], o : Int32) -> UInt32 {
+  buf[o].to_uint() |
+  (buf[o + 1].to_uint() << 8) |
+  (buf[o + 2].to_uint() << 16) |
+  (buf[o + 3].to_uint() << 24)
+}
+
+///|
 pub fn GzipMemberStream::step(
   self : GzipMemberStream,
-  src : BytesView,
-  dst : FixedArray[Byte],
-  dst_off : Int32,
-  dst_len : Int32,
+  s : BytesView,
+  d : FixedArray[Byte],
+  o : Int32,
+  dl : Int32,
 ) -> GzipStreamStep {
-  if dst_off < 0 || dst_len < 0 || dst_len > dst.length() - dst_off {
-    return self.fail(
-      InvalidHeader("invalid GzipMemberStream destination slice"),
-      0,
-      0,
-    )
+  guard o >= 0 && dl >= 0 && dl <= d.length() - o else {
+    return self.bd("invalid GzipMemberStream destination slice", (0, 0))
   }
-  let src_len = src.length()
-  let mut in_pos = 0
-  let mut out_pos = dst_off
-  let dst_end = dst_off + dst_len
-
+  let sl = s.length()
+  let mut ip = 0
+  let mut op = o
+  let en = o + dl
   while true {
-    match self.phase {
-      Errored => {
-        let err = self.failed_err.unwrap_or(
-          InvalidHeader("GzipMemberStream in errored state"),
-        )
-        return {
-          consumed: in_pos,
-          produced: out_pos - dst_off,
-          status: Failed(err),
-        }
+    match self.ph {
+      E => {
+        let m = "GzipMemberStream in errored state"
+        return self.fa((self.e.unwrap_or(InvalidHeader(m)), ip, op - o))
       }
-      Idle => {
-        if in_pos >= src_len {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: NeedMoreInput,
-          }
-        }
-        self.member_start_offset = self.stream_offset
-        self.member_compressed_bytes = 0L
-        self.member_out_bytes = 0L
-        self.hdr_got = 0
-        self.flg = 0
-        self.header_crc.reset()
-        self.phase = HeaderFixed
+      I => {
+        guard ip < sl else { return gnm(ip, op - o) }
+        self.l[2] = self.l[1]
+        self.l.fill(0L, start=3, end=5)
+        self.s.fill(0, end=2)
+        self.hs[1].reset()
+        self.ph = HF
       }
-      HeaderFixed => {
-        if self.max_compressed_bytes >= 0L &&
-          self.max_compressed_bytes < 10L &&
-          src_len.to_int64() > self.max_compressed_bytes {
-          return self.fail(
-            LimitExceeded(
-              "incomplete RFC 1952 Gzip member (\{self.member_compressed_bytes.to_string()} bytes) exceeds compressed member limit (\{self.max_compressed_bytes.to_string()})",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
+      HF => {
+        if self.l[6] >= 0L && self.l[6] < 10L && sl.to_int64() > self.l[6] {
+          return self.ce((ip, op - o))
         }
-        while self.hdr_got < 10 {
-          if in_pos >= src_len {
-            match self.check_comp_limit(in_pos, out_pos - dst_off) {
-              Some(s) => return s
-              None => ()
-            }
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let b = src[in_pos]
-          in_pos = in_pos + 1
-          self.stream_offset = self.stream_offset + 1L
-          self.member_compressed_bytes = self.member_compressed_bytes + 1L
-          self.hdr_buf[self.hdr_got] = b
-          self.header_crc.update_byte(b)
-          self.hdr_got = self.hdr_got + 1
+        ip = self.hb(s, ip, 10, true)
+        guard self.s[0] == 10 else {
+          guard !self.ov() else { return self.ce((ip, op - o)) }
+          return gnm(ip, op - o)
         }
-        if self.hdr_buf[0] != b'\x1f' || self.hdr_buf[1] != b'\x8b' {
-          return self.fail(
-            InvalidHeader(
-              "invalid gzip magic bytes at offset \{self.member_start_offset.to_string()}",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
+        let m = "invalid gzip magic bytes at offset \{self.l[2].to_string()}"
+        let _ = if self.b[0] != b'\x1f' || self.b[1] != b'\x8b' {
+          return self.bd(m, (ip, op - o))
         }
-        if self.hdr_buf[2] != b'\x08' {
-          return self.fail(
-            InvalidHeader(
-              "unsupported gzip compression method \{self.hdr_buf[2].to_int().to_string()}",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
+        let m = "unsupported gzip compression method \{self.b[2].to_int().to_string()}"
+        let _ = if self.b[2] != b'\x08' { return self.bd(m, (ip, op - o)) }
+        let flg = self.b[3].to_int()
+        let _ = if (flg & 0xe0) != 0 {
+          return self.bd("reserved gzip header flags set", (ip, op - o))
         }
-        let flg = self.hdr_buf[3].to_int()
-        if (flg & 0xe0) != 0 {
-          return self.fail(
-            InvalidHeader("reserved gzip header flags set"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        self.flg = flg
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
-        match self.check_comp_limit_with_trailer(in_pos, out_pos - dst_off, 0) {
-          Some(s) => return s
-          None => ()
-        }
-        self.advance_after_fixed_header()
+        self.s[1] = flg
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        guard !self.ot(0) else { return self.ce((ip, op - o)) }
+        self.ah(0)
       }
-      HeaderXlen => {
-        while self.xlen_got < 2 {
-          if in_pos >= src_len {
-            match self.check_comp_limit(in_pos, out_pos - dst_off) {
-              Some(s) => return s
-              None => ()
-            }
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let b = src[in_pos]
-          in_pos = in_pos + 1
-          self.stream_offset = self.stream_offset + 1L
-          self.member_compressed_bytes = self.member_compressed_bytes + 1L
-          self.xlen_buf[self.xlen_got] = b
-          if (self.flg & 0x02) != 0 {
-            self.header_crc.update_byte(b)
-          }
-          self.xlen_got = self.xlen_got + 1
+      HX => {
+        ip = self.hb(s, ip, 2, (self.s[1] & 0x02) != 0)
+        guard self.s[0] == 2 else {
+          guard !self.ov() else { return self.ce((ip, op - o)) }
+          return gnm(ip, op - o)
         }
-        let xlen = self.xlen_buf[0].to_int() | (self.xlen_buf[1].to_int() << 8)
-        self.extra_rem = xlen
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
+        let xlen = self.b[0].to_int() | (self.b[1].to_int() << 8)
+        self.s[2] = xlen
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        let _ = if xlen == 0 { self.ah(1) } else { self.ph = HE }
+      }
+      HE => {
+        while self.s[2] > 0 {
+          guard ip < sl else { return gnm(ip, op - o) }
+          let avail = sl - ip
+          let take = if self.s[2] < avail { self.s[2] } else { avail }
+          let _ = if (self.s[1] & 0x02) != 0 {
+            self.hs[1].update(s[ip:ip + take])
+          }
+          ip = ip + take
+          self.l[1] = self.l[1] + take.to_int64()
+          self.l[3] = self.l[3] + take.to_int64()
+          self.s[2] = self.s[2] - take
+          guard !self.ov() else { return self.ce((ip, op - o)) }
         }
-        if xlen == 0 {
-          self.advance_after_extra()
+        self.ah(1)
+      }
+      HS => {
+        let mut done = false
+        while ip < sl {
+          let b = s[ip]
+          ip = ip + 1
+          self.l[1] = self.l[1] + 1L
+          self.l[3] = self.l[3] + 1L
+          let _ = if (self.s[1] & 0x02) != 0 { self.hs[1].update_byte(b) }
+          let _ = if b == b'\x00' { done = true }
+          let _ = if b == b'\x00' { break }
+          guard !self.ov() else { return self.ce((ip, op - o)) }
+        }
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        guard done else { return gnm(ip, op - o) }
+        self.ah(self.s[3])
+      }
+      HC => {
+        ip = self.hb(s, ip, 2, false)
+        guard self.s[0] == 2 else {
+          guard !self.ov() else { return self.ce((ip, op - o)) }
+          return gnm(ip, op - o)
+        }
+        let expected = self.b[0].to_int() | (self.b[1].to_int() << 8)
+        let actual = (self.hs[1].finalize() & 0xffffU).reinterpret_as_int()
+        let m = "gzip header FHCRC16 mismatch"
+        let _ = if expected != actual {
+          return self.fa((ChecksumMismatch(m), ip, op - o))
+        }
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        self.sd()
+      }
+      D => {
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        let mut step_end = sl
+        let allowed = if self.l[6] < 0L {
+          2147483647L
         } else {
-          self.phase = HeaderExtra
+          self.l[6] - self.l[3] + 1L
         }
-      }
-      HeaderExtra => {
-        while self.extra_rem > 0 {
-          if in_pos >= src_len {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let avail = src_len - in_pos
-          let take = if self.extra_rem < avail { self.extra_rem } else { avail }
-          if (self.flg & 0x02) != 0 {
-            self.header_crc.update(src[in_pos:in_pos + take])
-          }
-          in_pos = in_pos + take
-          self.stream_offset = self.stream_offset + take.to_int64()
-          self.member_compressed_bytes = self.member_compressed_bytes +
-            take.to_int64()
-          self.extra_rem = self.extra_rem - take
-          match self.check_comp_limit(in_pos, out_pos - dst_off) {
-            Some(s) => return s
-            None => ()
-          }
+        let avail = (sl - ip).to_int64()
+        let _ = if allowed < avail { step_end = ip + allowed.to_int() }
+        let res = self.i.step(s[ip:step_end], d, op, en - op)
+        ip = ip + res.consumed
+        self.l[1] = self.l[1] + res.consumed.to_int64()
+        self.l[3] = self.l[3] + res.consumed.to_int64()
+        let _ = if res.produced > 0 {
+          self.hs[0].update_fixed_array(d, op, res.produced)
         }
-        self.advance_after_extra()
-      }
-      HeaderName => {
-        let mut done_name = false
-        while in_pos < src_len {
-          let b = src[in_pos]
-          in_pos = in_pos + 1
-          self.stream_offset = self.stream_offset + 1L
-          self.member_compressed_bytes = self.member_compressed_bytes + 1L
-          if (self.flg & 0x02) != 0 {
-            self.header_crc.update_byte(b)
-          }
-          if b == b'\x00' {
-            done_name = true
-            break
-          }
-          match self.check_comp_limit(in_pos, out_pos - dst_off) {
-            Some(s) => return s
-            None => ()
-          }
+        let _ = if res.produced > 0 { op = op + res.produced }
+        let _ = if res.produced > 0 {
+          self.l[4] = self.l[4] + res.produced.to_int64()
         }
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
-        if !done_name {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: NeedMoreInput,
-          }
-        }
-        self.advance_after_name()
-      }
-      HeaderComment => {
-        let mut done_comment = false
-        while in_pos < src_len {
-          let b = src[in_pos]
-          in_pos = in_pos + 1
-          self.stream_offset = self.stream_offset + 1L
-          self.member_compressed_bytes = self.member_compressed_bytes + 1L
-          if (self.flg & 0x02) != 0 {
-            self.header_crc.update_byte(b)
-          }
-          if b == b'\x00' {
-            done_comment = true
-            break
-          }
-          match self.check_comp_limit(in_pos, out_pos - dst_off) {
-            Some(s) => return s
-            None => ()
-          }
-        }
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
-        if !done_comment {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: NeedMoreInput,
-          }
-        }
-        self.advance_after_comment()
-      }
-      HeaderCrc16 => {
-        while self.hcrc_got < 2 {
-          if in_pos >= src_len {
-            match self.check_comp_limit(in_pos, out_pos - dst_off) {
-              Some(s) => return s
-              None => ()
-            }
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let b = src[in_pos]
-          in_pos = in_pos + 1
-          self.stream_offset = self.stream_offset + 1L
-          self.member_compressed_bytes = self.member_compressed_bytes + 1L
-          self.hcrc_buf[self.hcrc_got] = b
-          self.hcrc_got = self.hcrc_got + 1
-        }
-        let expected_hcrc = self.hcrc_buf[0].to_int() |
-          (self.hcrc_buf[1].to_int() << 8)
-        let actual_hcrc = (self.header_crc.finalize() & 0xffffU).reinterpret_as_int()
-        if expected_hcrc != actual_hcrc {
-          return self.fail(
-            ChecksumMismatch("gzip header FHCRC16 mismatch"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
-        self.start_deflate()
-      }
-      Deflate => {
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
-        let mut step_end = src_len
-        if self.max_compressed_bytes >= 0L {
-          let rem = self.max_compressed_bytes - self.member_compressed_bytes
-          let allowed = rem + 1L
-          let avail = (src_len - in_pos).to_int64()
-          if allowed < avail {
-            step_end = in_pos + allowed.to_int()
-          }
-        }
-        let res = self.inflate.step(
-          src[in_pos:step_end],
-          dst,
-          out_pos,
-          dst_end - out_pos,
-        )
-        in_pos = in_pos + res.consumed
-        self.stream_offset = self.stream_offset + res.consumed.to_int64()
-        self.member_compressed_bytes = self.member_compressed_bytes +
-          res.consumed.to_int64()
-        if res.produced > 0 {
-          self.crc.update_fixed_array(dst, out_pos, res.produced)
-          out_pos = out_pos + res.produced
-          self.member_out_bytes = self.member_out_bytes +
-            res.produced.to_int64()
-        }
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
-        }
+        guard !self.ov() else { return self.ce((ip, op - o)) }
         match res.status {
-          Failed(e) => return self.fail(e, in_pos, out_pos - dst_off)
-          NeedMoreInput =>
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          OutputFull =>
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: OutputFull,
-            }
+          Failed(e) => return self.fa((e, ip, op - o))
+          NeedMoreInput => return gnm(ip, op - o)
+          OutputFull => return gof(ip, op - o)
           StreamEnd => {
-            match
-              self.check_comp_limit_with_trailer(
-                in_pos,
-                out_pos - dst_off,
-                self.inflate.trailing_bytes_count(),
-              ) {
-              Some(s) => return s
-              None => ()
-            }
-            self.trailer_got = 0
-            self.phase = Trailer
+            let tr = self.i.trailing_bytes_count()
+            guard !self.ot(tr) else { return self.ce((ip, op - o)) }
+            self.s[0] = 0
+            self.ph = T
           }
         }
       }
-      Trailer => {
-        while self.trailer_got < 8 {
-          match self.inflate.take_trailing_byte() {
-            Some(b) => {
-              // Already accounted in stream_offset / member_compressed_bytes from prior chunk
-              self.trailer_buf[self.trailer_got] = b
-              self.trailer_got = self.trailer_got + 1
-            }
+      T => {
+        while self.s[0] < 8 {
+          let b = match self.i.take_trailing_byte() {
+            Some(b) => b
             None => {
-              if in_pos >= src_len {
-                match self.check_comp_limit(in_pos, out_pos - dst_off) {
-                  Some(s) => return s
-                  None => ()
-                }
-                return {
-                  consumed: in_pos,
-                  produced: out_pos - dst_off,
-                  status: NeedMoreInput,
-                }
+              guard ip < sl else {
+                guard !self.ov() else { return self.ce((ip, op - o)) }
+                return gnm(ip, op - o)
               }
-              let b = src[in_pos]
-              in_pos = in_pos + 1
-              self.stream_offset = self.stream_offset + 1L
-              self.member_compressed_bytes = self.member_compressed_bytes + 1L
-              self.trailer_buf[self.trailer_got] = b
-              self.trailer_got = self.trailer_got + 1
-              match self.check_comp_limit(in_pos, out_pos - dst_off) {
-                Some(s) => return s
-                None => ()
-              }
+              let b = s[ip]
+              ip = ip + 1
+              self.l[1] = self.l[1] + 1L
+              self.l[3] = self.l[3] + 1L
+              b
             }
           }
+          self.b[self.s[0]] = b
+          self.s[0] = self.s[0] + 1
+          guard !self.ov() else { return self.ce((ip, op - o)) }
         }
-        match self.check_comp_limit(in_pos, out_pos - dst_off) {
-          Some(s) => return s
-          None => ()
+        guard !self.ov() else { return self.ce((ip, op - o)) }
+        let expected_crc = r4(self.b, 0)
+        let expected_isize = r4(self.b, 4)
+        let actual_crc = self.hs[0].finalize()
+        let m = "gzip member CRC-32 mismatch at offset \{self.l[2].to_string()}"
+        let _ = if actual_crc != expected_crc {
+          return self.fa((ChecksumMismatch(m), ip, op - o))
         }
-        let expected_crc = read_u32_le_fixed(self.trailer_buf, 0)
-        let expected_isize = read_u32_le_fixed(self.trailer_buf, 4)
-        let actual_crc = self.crc.finalize()
-        if actual_crc != expected_crc {
-          return self.fail(
-            ChecksumMismatch(
-              "gzip member CRC-32 mismatch at offset \{self.member_start_offset.to_string()}",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
+        let actual_isize = self.l[4].to_uint()
+        let m = "gzip member ISIZE mismatch at offset \{self.l[2].to_string()}"
+        let _ = if actual_isize != expected_isize {
+          return self.fa((SizeMismatch(m), ip, op - o))
         }
-        let actual_isize = (self.member_out_bytes & 0xffffffffL)
-          .to_int()
-          .reinterpret_as_uint()
-        if actual_isize != expected_isize {
-          return self.fail(
-            SizeMismatch(
-              "gzip member ISIZE mismatch at offset \{self.member_start_offset.to_string()}",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        let member_offset = self.member_start_offset
-        let member_len = self.member_compressed_bytes
-        self.phase = Idle
-        self.member_start_offset = self.stream_offset
-        self.member_compressed_bytes = 0L
-        self.member_out_bytes = 0L
+        let member_offset = self.l[2]
+        let member_len = self.l[3]
+        self.ph = I
+        self.l[2] = self.l[1]
+        self.l[3] = 0L
+        self.l[4] = 0L
         return {
-          consumed: in_pos,
-          produced: out_pos - dst_off,
+          consumed: ip,
+          produced: op - o,
           status: MemberEnd(member_offset, member_len, actual_crc),
         }
       }
     }
   }
-  { consumed: in_pos, produced: out_pos - dst_off, status: NeedMoreInput, }
+  { consumed: ip, produced: op - o, status: NeedMoreInput, }
 }

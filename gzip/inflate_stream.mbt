@@ -1,5 +1,4 @@
 ///|
-/// Status returned by a single step of `InflateStream`.
 #derive(Eq, Debug)
 pub(all) enum InflateStatus {
   NeedMoreInput
@@ -9,7 +8,6 @@ pub(all) enum InflateStatus {
 }
 
 ///|
-/// Result of one resumable `InflateStream::step` invocation.
 #derive(Eq, Debug)
 pub(all) struct InflateStep {
   consumed : Int32
@@ -20,1009 +18,484 @@ pub(all) struct InflateStep {
 ///|
 #derive(Eq)
 priv enum InflatePhase {
-  BlockHeader
-  StoredHeader
-  StoredBody
-  DynHeader
-  DynCodeLens
-  DynSymLens
-  DecodeLitLen
-  ReadLenExtra
-  DecodeDist
-  ReadDistExtra
-  CopyMatch
-  Done
-  Errored
+  BH
+  SH
+  SB
+  DH
+  DC
+  DS
+  DL
+  LE
+  DD
+  DE
+  CM
+  Dn
+  Er
 }
 
 ///|
-/// Resumable, constant-memory RFC 1951 DEFLATE streaming decompressor using a
-/// 64-bit bit accumulator (`UInt64`) and a fixed 32 KiB sliding ring window.
 struct InflateStream {
-  mut bit_buf : UInt64
-  mut bit_cnt : Int32
-  window : FixedArray[Byte]
-  mut win_pos : Int32
-  mut win_filled : Int32
-  mut total_out : Int64
-  mut max_output_bytes : Int64
-  mut is_final : Bool
-  mut use_fixed : Bool
-  mut phase : InflatePhase
-  cl_tbl : HuffmanTable
-  lit_tbl : HuffmanTable
-  dist_tbl : HuffmanTable
-  offsets : FixedArray[Int32]
-  bl_code : FixedArray[Int32]
-  cl_lens : FixedArray[Int32]
-  all_lens : FixedArray[Int32]
-  stored_hdr : FixedArray[Byte]
-  mut stored_hdr_got : Int32
-  mut stored_rem : Int32
-  mut dyn_hlit : Int32
-  mut dyn_hdist : Int32
-  mut dyn_hclen : Int32
-  mut dyn_idx : Int32
-  mut dyn_rep_sym : Int32
-  mut cur_len_idx : Int32
-  mut cur_match_len : Int32
-  mut cur_dist_sym : Int32
-  mut cur_copy_rem : Int32
-  mut cur_copy_dist : Int32
-  mut failed_err : GzipError?
+  mut bb : UInt64
+  s : FixedArray[Int32]
+  l : FixedArray[Int64]
+  w : FixedArray[Byte]
+  mut fin : Bool
+  mut fx : Bool
+  mut ph : InflatePhase
+  h : FixedArray[Hf]
+  all : FixedArray[Int32]
+  hd : FixedArray[Byte]
+  mut e : GzipError?
 }
 
 ///|
-/// Creates a fresh resumable `InflateStream` with a 32 KiB sliding dictionary window.
-/// Pass `max_output_bytes < 0L` to disable the decompression output cap.
 pub fn InflateStream::new(
   max_output_bytes~ : Int64 = 67108864L,
 ) -> InflateStream {
-  {
-    bit_buf: 0UL,
-    bit_cnt: 0,
-    window: FixedArray::make(32768, b'\x00'),
-    win_pos: 0,
-    win_filled: 0,
-    total_out: 0L,
-    max_output_bytes,
-    is_final: false,
-    use_fixed: true,
-    phase: BlockHeader,
-    cl_tbl: HuffmanTable::new_empty(19, 7),
-    lit_tbl: HuffmanTable::new_empty(288, 9),
-    dist_tbl: HuffmanTable::new_empty(32, 8),
-    offsets: FixedArray::make(16, 0),
-    bl_code: FixedArray::make(16, 0),
-    cl_lens: FixedArray::make(19, 0),
-    all_lens: FixedArray::make(320, 0),
-    stored_hdr: FixedArray::make(4, b'\x00'),
-    stored_hdr_got: 0,
-    stored_rem: 0,
-    dyn_hlit: 0,
-    dyn_hdist: 0,
-    dyn_hclen: 0,
-    dyn_idx: 0,
-    dyn_rep_sym: 0,
-    cur_len_idx: 0,
-    cur_match_len: 0,
-    cur_dist_sym: 0,
-    cur_copy_rem: 0,
-    cur_copy_dist: 0,
-    failed_err: None,
+  let st = {
+    bb: 0UL,
+    s: FixedArray::make(16, 0),
+    l: FixedArray::make(2, 0L),
+    w: FixedArray::make(32768, b'\x00'),
+    fin: false,
+    fx: true,
+    ph: BH,
+    h: [Hf::new(19, 7), Hf::new(288, 9), Hf::new(32, 8)],
+    all: FixedArray::make(339, 0),
+    hd: FixedArray::make(4, b'\x00'),
+    e: None,
   }
+  st.l[1] = max_output_bytes
+  st
 }
 
 ///|
-/// Resets the stream for a new independent DEFLATE member without reallocating
-/// the 32 KiB sliding window or Huffman lookup tables.
 pub fn InflateStream::reset(
   self : InflateStream,
   max_output_bytes? : Int64,
 ) -> Unit {
-  self.bit_buf = 0UL
-  self.bit_cnt = 0
-  self.win_pos = 0
-  self.win_filled = 0
-  self.total_out = 0L
-  match max_output_bytes {
-    Some(cap) => self.max_output_bytes = cap
-    None => ()
-  }
-  self.is_final = false
-  self.use_fixed = true
-  self.phase = BlockHeader
-  self.stored_hdr_got = 0
-  self.stored_rem = 0
-  self.dyn_hlit = 0
-  self.dyn_hdist = 0
-  self.dyn_hclen = 0
-  self.dyn_idx = 0
-  self.dyn_rep_sym = 0
-  self.cur_len_idx = 0
-  self.cur_match_len = 0
-  self.cur_dist_sym = 0
-  self.cur_copy_rem = 0
-  self.cur_copy_dist = 0
-  self.failed_err = None
+  self.bb = 0UL
+  self.s.fill(0)
+  self.l[0] = 0L
+  self.l[1] = max_output_bytes.unwrap_or(self.l[1])
+  self.fin = false
+  self.fx = true
+  self.ph = BH
+  self.e = None
 }
 
 ///|
-/// Returns the total number of uncompressed bytes produced in the current DEFLATE stream.
 pub fn InflateStream::total_out(self : InflateStream) -> Int64 {
-  self.total_out
+  self.l[0]
 }
 
 ///|
-/// Returns the number of whole trailing bytes prefetched from an earlier input chunk
-/// that remain buffered after `StreamEnd`.
 pub fn InflateStream::trailing_bytes_count(self : InflateStream) -> Int32 {
-  if self.phase == Done {
-    self.bit_cnt / 8
-  } else {
-    0
-  }
+  let r = if self.ph == Dn { self.s[0] / 8 } else { 0 }
+  r
 }
 
 ///|
-/// Pops the next whole trailing byte buffered in the bit accumulator after `StreamEnd`, if any.
 pub fn InflateStream::take_trailing_byte(self : InflateStream) -> Byte? {
-  if self.phase == Done && self.bit_cnt >= 8 {
-    let b = (self.bit_buf & 0xffUL).to_int().to_byte()
-    self.bit_buf = self.bit_buf >> 8
-    self.bit_cnt = self.bit_cnt - 8
-    Some(b)
-  } else {
-    None
-  }
+  guard self.ph == Dn && self.s[0] >= 8 else { return None }
+  let b = (self.bb & 0xffUL).to_int().to_byte()
+  self.bb = self.bb >> 8
+  self.s[0] = self.s[0] - 8
+  Some(b)
 }
 
 ///|
-fn InflateStream::align_to_byte(self : InflateStream) -> Unit {
-  let drop = self.bit_cnt & 7
-  if drop > 0 {
-    self.bit_buf = self.bit_buf >> drop
-    self.bit_cnt = self.bit_cnt - drop
-  }
+fn InflateStream::ag(self : InflateStream) -> Unit {
+  let d = self.s[0] & 7
+  self.bb = self.bb >> d
+  self.s[0] = self.s[0] - d
 }
 
 ///|
-fn InflateStream::fail(
+fn InflateStream::fl(self : InflateStream, s : BytesView, ip : Int32) -> Int32 {
+  let mut p = ip
+  while self.s[0] <= 56 && p < s.length() {
+    self.bb = self.bb | (s[p].to_uint().to_uint64() << self.s[0])
+    self.s[0] = self.s[0] + 8
+    p = p + 1
+  }
+  p
+}
+
+///|
+fn InflateStream::tk(self : InflateStream, n : Int32) -> Int32 {
+  let v = (self.bb & ((1UL << n) - 1UL)).to_int()
+  self.bb = self.bb >> n
+  self.s[0] = self.s[0] - n
+  v
+}
+
+///|
+fn InflateStream::em(
   self : InflateStream,
-  err : GzipError,
-  consumed : Int32,
-  produced : Int32,
+  a : (FixedArray[Byte], Int32, Byte),
+) -> Int32 {
+  let (d, op, b) = a
+  d[op] = b
+  self.w[self.s[1]] = b
+  self.s[1] = (self.s[1] + 1) & 0x7fff
+  self.s[2] = if self.s[2] < 32768 { self.s[2] + 1 } else { self.s[2] }
+  self.l[0] = self.l[0] + 1L
+  op + 1
+}
+
+///|
+fn InflateStream::fa(
+  self : InflateStream,
+  a : (GzipError, Int32, Int32),
 ) -> InflateStep {
-  self.failed_err = Some(err)
-  self.phase = Errored
-  { consumed, produced, status: Failed(err), }
+  let (e, ip, op) = a
+  self.e = Some(e)
+  self.ph = Er
+  { consumed: ip, produced: op, status: Failed(e), }
 }
 
 ///|
-/// Non-destructively peeks the next Huffman symbol and its bit length `(sym, bit_len)`
-/// across both the fast prefix table and the 10..15-bit slow path without mutating `bit_buf`.
-fn InflateStream::try_peek_huffman(
+fn InflateStream::bd(
   self : InflateStream,
-  table : HuffmanTable,
+  a : (String, Int32, Int32),
+) -> InflateStep {
+  let (m, ip, op) = a
+  self.fa((InvalidDeflateStream(m), ip, op))
+}
+
+///|
+fn InflateStream::lm(self : InflateStream, p : (Int32, Int32)) -> InflateStep {
+  self.fa((LimitExceeded(lm_msg), p.0, p.1))
+}
+
+///|
+fn InflateStream::ov(self : InflateStream, n : Int64) -> Bool {
+  self.l[1] >= 0L && self.l[1] - self.l[0] < n
+}
+
+///|
+fn nm(consumed : Int32, produced : Int32) -> InflateStep {
+  { consumed, produced, status: NeedMoreInput, }
+}
+
+///|
+fn of(consumed : Int32, produced : Int32) -> InflateStep {
+  { consumed, produced, status: OutputFull, }
+}
+
+///|
+fn InflateStream::pk(
+  self : InflateStream,
+  t : Hf,
 ) -> Result[(Int32, Int32), GzipError]? {
-  if table.total_syms == 0 {
-    return Some(
-      Err(InvalidDeflateStream("cannot decode symbol from empty Huffman tree")),
-    )
-  }
-  let entry = table.fast[(self.bit_buf & table.fast_mask.to_uint64()).to_int()]
-  if entry != 0 {
-    let len = entry >> 16
-    if self.bit_cnt >= len {
-      return Some(Ok((entry & 0xffff, len)))
-    }
-    return None
-  }
-  let mut tmp = self.bit_buf
-  let mut code = 0
-  let mut first = 0
-  let mut index = 0
-  for len in 1..<=table.max_bits {
-    if len > self.bit_cnt {
-      return None
-    }
+  let m1 = "cannot decode symbol from empty Huffman tree"
+  guard t.n != 0 else { return Some(Err(InvalidDeflateStream(m1))) }
+  let e = t.f[(self.bb & t.m.to_uint64()).to_int()]
+  let l = e >> 16
+  let _ = if e != 0 && self.s[0] >= l { return Some(Ok((e & 0xffff, l))) }
+  let _ = if e != 0 { return None }
+  let mut tmp = self.bb
+  let mut c = 0
+  let mut f = 0
+  let mut i = 0
+  for len in 1..<=t.l {
+    guard len <= self.s[0] else { return None }
     let bit = (tmp & 1UL).to_int()
     tmp = tmp >> 1
-    code = code | bit
-    let count = table.counts[len]
-    if code - count < first {
-      return Some(Ok((table.symbols[index + (code - first)], len)))
-    }
-    index = index + count
-    first = (first + count) << 1
-    code = code << 1
+    c = c | bit
+    let n = t.c[len]
+    let _ = if c - n < f { return Some(Ok((t.s[i + (c - f)], len))) }
+    i = i + n
+    f = (f + n) << 1
+    c = c << 1
   }
   Some(Err(InvalidDeflateStream("invalid Huffman code in DEFLATE stream")))
 }
 
 ///|
-fn InflateStream::try_decode_huffman(
-  self : InflateStream,
-  table : HuffmanTable,
-) -> Result[Int32, GzipError]? {
-  match self.try_peek_huffman(table) {
+fn InflateStream::dc(self : InflateStream, t : Hf) -> Result[Int32, GzipError]? {
+  match self.pk(t) {
     None => None
     Some(Err(e)) => Some(Err(e))
     Some(Ok((sym, len))) => {
-      self.bit_buf = self.bit_buf >> len
-      self.bit_cnt = self.bit_cnt - len
+      self.bb = self.bb >> len
+      self.s[0] = self.s[0] - len
       Some(Ok(sym))
     }
   }
 }
 
 ///|
-fn InflateStream::finish_stream(
-  self : InflateStream,
-  in_pos : Int32,
-  produced : Int32,
-) -> InflateStep {
-  self.align_to_byte()
-  let unread = self.bit_cnt / 8
-  let back = if unread <= in_pos { unread } else { in_pos }
-  let final_consumed = in_pos - back
-  if back > 0 {
-    self.bit_cnt = self.bit_cnt - back * 8
-    if self.bit_cnt == 0 {
-      self.bit_buf = 0UL
-    } else {
-      let mask = (1UL << self.bit_cnt) - 1UL
-      self.bit_buf = self.bit_buf & mask
-    }
-  }
-  self.phase = Done
-  { consumed: final_consumed, produced, status: StreamEnd, }
+fn InflateStream::fsh(self : InflateStream, a : (Int32, Int32)) -> InflateStep {
+  let (ip, p) = a
+  self.ag()
+  let u = self.s[0] / 8
+  let b = if u <= ip { u } else { ip }
+  let fc = ip - b
+  let _ = if b > 0 { self.s[0] = self.s[0] - b * 8 }
+  let _ = if b > 0 { self.bb = self.bb & ((1UL << self.s[0]) - 1UL) }
+  self.ph = Dn
+  { consumed: fc, produced: p, status: StreamEnd, }
 }
 
 ///|
-/// Advances DEFLATE decompression using compressed bytes from `src` and writing
-/// uncompressed bytes into `dst[dst_off .. dst_off + dst_len]`.
 pub fn InflateStream::step(
   self : InflateStream,
-  src : BytesView,
-  dst : FixedArray[Byte],
-  dst_off : Int32,
-  dst_len : Int32,
+  s : BytesView,
+  d : FixedArray[Byte],
+  o : Int32,
+  dl : Int32,
 ) -> InflateStep {
-  if dst_off < 0 || dst_len < 0 || dst_len > dst.length() - dst_off {
-    return self.fail(
-      InvalidDeflateStream("invalid InflateStream destination slice"),
-      0,
-      0,
-    )
+  guard o >= 0 && dl >= 0 && dl <= d.length() - o else {
+    return self.bd(("invalid InflateStream destination slice", 0, 0))
   }
-  let src_len = src.length()
-  let dst_end = dst_off + dst_len
-  let mut in_pos = 0
-  let mut out_pos = dst_off
-  let window = self.window
-
+  let en = o + dl
+  let mut ip = 0
+  let mut op = o
   while true {
-    match self.phase {
-      Errored => {
-        let err = self.failed_err.unwrap_or(
-          InvalidDeflateStream("InflateStream in errored state"),
-        )
-        return {
-          consumed: in_pos,
-          produced: out_pos - dst_off,
-          status: Failed(err),
+    match self.ph {
+      Er => {
+        let m = "InflateStream in errored state"
+        return self.fa((self.e.unwrap_or(InvalidDeflateStream(m)), ip, op - o))
+      }
+      Dn => return { consumed: ip, produced: op - o, status: StreamEnd, }
+      BH => {
+        ip = self.fl(s, ip)
+        guard self.s[0] >= 3 else { return nm(ip, op - o) }
+        self.fin = (self.bb & 1UL) != 0UL
+        let bt = ((self.bb >> 1) & 3UL).to_int()
+        self.bb = self.bb >> 3
+        self.s[0] = self.s[0] - 3
+        let _ = if bt == 0 { self.ag() }
+        let _ = if bt == 0 { self.s[3] = 0 }
+        let _ = if bt == 0 { self.ph = SH }
+        let _ = if bt == 1 { self.fx = true }
+        let _ = if bt == 1 { self.ph = DL }
+        let _ = if bt == 2 { self.fx = false }
+        let _ = if bt == 2 { self.ph = DH }
+        let _ = if bt > 2 {
+          return self.bd(("reserved DEFLATE block type 3", ip, op - o))
         }
       }
-      Done =>
-        return {
-          consumed: in_pos,
-          produced: out_pos - dst_off,
-          status: StreamEnd,
+      SH => {
+        while self.s[3] < 4 {
+          ip = self.fl(s, ip)
+          guard self.s[0] >= 8 else { return nm(ip, op - o) }
+          self.hd[self.s[3]] = (self.bb & 0xffUL).to_int().to_byte()
+          self.bb = self.bb >> 8
+          self.s[0] = self.s[0] - 8
+          self.s[3] = self.s[3] + 1
         }
-      BlockHeader => {
-        while self.bit_cnt <= 56 && in_pos < src_len {
-          self.bit_buf = self.bit_buf |
-            (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-          self.bit_cnt = self.bit_cnt + 8
-          in_pos = in_pos + 1
-        }
-        if self.bit_cnt < 3 {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: NeedMoreInput,
-          }
-        }
-        let bfinal = (self.bit_buf & 1UL).to_int()
-        let btype = ((self.bit_buf >> 1) & 3UL).to_int()
-        self.bit_buf = self.bit_buf >> 3
-        self.bit_cnt = self.bit_cnt - 3
-        self.is_final = bfinal != 0
-        if btype == 0 {
-          self.align_to_byte()
-          self.stored_hdr_got = 0
-          self.phase = StoredHeader
-        } else if btype == 1 {
-          self.use_fixed = true
-          self.phase = DecodeLitLen
-        } else if btype == 2 {
-          self.use_fixed = false
-          self.phase = DynHeader
-        } else {
-          return self.fail(
-            InvalidDeflateStream("reserved DEFLATE block type 3"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
+        let len = self.hd[0].to_int() | (self.hd[1].to_int() << 8)
+        let nlen = self.hd[2].to_int() | (self.hd[3].to_int() << 8)
+        let m = "stored block LEN/NLEN mismatch"
+        guard (len ^ 0xffff) == nlen else { return self.bd((m, ip, op - o)) }
+        self.s[4] = len
+        self.ph = if len == 0 { BH } else { SB }
+        guard len != 0 || !self.fin else { return self.fsh((ip, op - o)) }
       }
-      StoredHeader => {
-        while self.stored_hdr_got < 4 {
-          if self.bit_cnt >= 8 {
-            self.stored_hdr[self.stored_hdr_got] = (self.bit_buf & 0xffUL)
-              .to_int()
-              .to_byte()
-            self.bit_buf = self.bit_buf >> 8
-            self.bit_cnt = self.bit_cnt - 8
-            self.stored_hdr_got = self.stored_hdr_got + 1
-          } else if in_pos < src_len {
-            self.stored_hdr[self.stored_hdr_got] = src[in_pos]
-            in_pos = in_pos + 1
-            self.stored_hdr_got = self.stored_hdr_got + 1
-          } else {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
+      SB => {
+        while self.s[4] > 0 {
+          guard op < en else { return of(ip, op - o) }
+          guard !self.ov(1) else { return self.lm((ip, op - o)) }
+          ip = self.fl(s, ip)
+          guard self.s[0] >= 8 else { return nm(ip, op - o) }
+          let b = (self.bb & 0xffUL).to_int().to_byte()
+          self.bb = self.bb >> 8
+          self.s[0] = self.s[0] - 8
+          op = self.em((d, op, b))
+          self.s[4] = self.s[4] - 1
         }
-        let len = self.stored_hdr[0].to_int() |
-          (self.stored_hdr[1].to_int() << 8)
-        let nlen = self.stored_hdr[2].to_int() |
-          (self.stored_hdr[3].to_int() << 8)
-        if (len ^ 0xffff) != nlen {
-          return self.fail(
-            InvalidDeflateStream("stored block LEN/NLEN mismatch"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        self.stored_rem = len
-        if len == 0 {
-          if self.is_final {
-            return self.finish_stream(in_pos, out_pos - dst_off)
-          }
-          self.phase = BlockHeader
-        } else {
-          self.phase = StoredBody
-        }
+        guard !self.fin else { return self.fsh((ip, op - o)) }
+        self.ph = BH
       }
-      StoredBody => {
-        while self.stored_rem > 0 {
-          if out_pos >= dst_end {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: OutputFull,
-            }
-          }
-          if self.max_output_bytes >= 0L &&
-            self.total_out >= self.max_output_bytes {
-            return self.fail(
-              LimitExceeded(
-                "decompressed stream exceeds max_output_bytes limit",
-              ),
-              in_pos,
-              out_pos - dst_off,
-            )
-          }
-          if self.bit_cnt >= 8 {
-            let b = (self.bit_buf & 0xffUL).to_int().to_byte()
-            self.bit_buf = self.bit_buf >> 8
-            self.bit_cnt = self.bit_cnt - 8
-            dst[out_pos] = b
-            out_pos = out_pos + 1
-            window[self.win_pos] = b
-            self.win_pos = (self.win_pos + 1) & 0x7fff
-            if self.win_filled < 32768 {
-              self.win_filled = self.win_filled + 1
-            }
-            self.total_out = self.total_out + 1L
-            self.stored_rem = self.stored_rem - 1
-          } else if in_pos < src_len {
-            let avail_in = src_len - in_pos
-            let avail_out = dst_end - out_pos
-            let mut n = if self.stored_rem < avail_in {
-              self.stored_rem
-            } else {
-              avail_in
-            }
-            if avail_out < n {
-              n = avail_out
-            }
-            if self.max_output_bytes >= 0L {
-              let rem_cap = self.max_output_bytes - self.total_out
-              if rem_cap <= 0L {
-                return self.fail(
-                  LimitExceeded(
-                    "decompressed stream exceeds max_output_bytes limit",
-                  ),
-                  in_pos,
-                  out_pos - dst_off,
-                )
-              }
-              if rem_cap < n.to_int64() {
-                n = rem_cap.to_int()
-              }
-            }
-            let mut wp = self.win_pos
-            for i in 0..<n {
-              let b = src[in_pos + i]
-              dst[out_pos + i] = b
-              window[wp] = b
-              wp = (wp + 1) & 0x7fff
-            }
-            in_pos = in_pos + n
-            out_pos = out_pos + n
-            self.win_pos = wp
-            let next_filled = self.win_filled + n
-            self.win_filled = if next_filled > 32768 {
-              32768
-            } else {
-              next_filled
-            }
-            self.total_out = self.total_out + n.to_int64()
-            self.stored_rem = self.stored_rem - n
-          } else {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
+      DH => {
+        ip = self.fl(s, ip)
+        guard self.s[0] >= 14 else { return nm(ip, op - o) }
+        let hlit = (self.bb & 0x1fUL).to_int() + 257
+        let hdist = ((self.bb >> 5) & 0x1fUL).to_int() + 1
+        let hclen = ((self.bb >> 10) & 0xfUL).to_int() + 4
+        self.bb = self.bb >> 14
+        self.s[0] = self.s[0] - 14
+        guard hlit <= 286 && hdist <= 30 else {
+          return self.bd(("invalid dynamic Huffman symbol counts", ip, op - o))
         }
-        if self.is_final {
-          return self.finish_stream(in_pos, out_pos - dst_off)
-        }
-        self.phase = BlockHeader
+        self.all.fill(0, start=320, end=339)
+        self.s[5] = hlit
+        self.s[6] = hdist
+        self.s[7] = hclen
+        self.s[8] = 0
+        self.ph = DC
       }
-      DynHeader => {
-        while self.bit_cnt <= 56 && in_pos < src_len {
-          self.bit_buf = self.bit_buf |
-            (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-          self.bit_cnt = self.bit_cnt + 8
-          in_pos = in_pos + 1
+      DC => {
+        while self.s[8] < self.s[7] {
+          ip = self.fl(s, ip)
+          guard self.s[0] >= 3 else { return nm(ip, op - o) }
+          let v = (self.bb & 7UL).to_int()
+          self.bb = self.bb >> 3
+          self.s[0] = self.s[0] - 3
+          self.all[320 + co[self.s[8]]] = v
+          self.s[8] = self.s[8] + 1
         }
-        if self.bit_cnt < 14 {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: NeedMoreInput,
-          }
+        bh(self.all[320:339], self.h[0], 0) catch {
+          e => return self.fa((gz_err(e), ip, op - o))
         }
-        let hlit = (self.bit_buf & 0x1fUL).to_int() + 257
-        let hdist = ((self.bit_buf >> 5) & 0x1fUL).to_int() + 1
-        let hclen = ((self.bit_buf >> 10) & 0xfUL).to_int() + 4
-        self.bit_buf = self.bit_buf >> 14
-        self.bit_cnt = self.bit_cnt - 14
-        if hlit > 286 || hdist > 30 {
-          return self.fail(
-            InvalidDeflateStream("invalid dynamic Huffman symbol counts"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        for i in 0..<19 {
-          self.cl_lens[i] = 0
-        }
-        self.dyn_hlit = hlit
-        self.dyn_hdist = hdist
-        self.dyn_hclen = hclen
-        self.dyn_idx = 0
-        self.phase = DynCodeLens
+        self.s[8] = 0
+        self.s[9] = 0
+        self.ph = DS
       }
-      DynCodeLens => {
-        while self.dyn_idx < self.dyn_hclen {
-          while self.bit_cnt <= 56 && in_pos < src_len {
-            self.bit_buf = self.bit_buf |
-              (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-            self.bit_cnt = self.bit_cnt + 8
-            in_pos = in_pos + 1
-          }
-          if self.bit_cnt < 3 {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
+      DS => {
+        let total = self.s[5] + self.s[6]
+        while self.s[8] < total {
+          ip = self.fl(s, ip)
+          if self.s[9] != 0 {
+            let sym = self.s[9]
+            let eb = if sym == 16 { 2 } else if sym == 17 { 3 } else { 7 }
+            let base = if sym == 18 { 11 } else { 3 }
+            let rl = if sym == 16 { self.all[self.s[8] - 1] } else { 0 }
+            guard self.s[0] >= eb else { return nm(ip, op - o) }
+            let ex = self.tk(eb)
+            self.s[9] = 0
+            let rc = base + ex
+            let m = "dynamic Huffman code lengths overflow table"
+            guard self.s[8] + rc <= total else {
+              return self.bd((m, ip, op - o))
             }
-          }
-          let v = (self.bit_buf & 7UL).to_int()
-          self.bit_buf = self.bit_buf >> 3
-          self.bit_cnt = self.bit_cnt - 3
-          self.cl_lens[codelen_order[self.dyn_idx]] = v
-          self.dyn_idx = self.dyn_idx + 1
-        }
-        match
-          build_huffman_into(
-            self.cl_lens,
-            0,
-            19,
-            self.cl_tbl,
-            self.offsets,
-            self.bl_code,
-            allow_empty=false,
-            allow_single_symbol=false,
-          ) {
-          Ok(_) => ()
-          Err(e) => return self.fail(e, in_pos, out_pos - dst_off)
-        }
-        self.dyn_idx = 0
-        self.dyn_rep_sym = 0
-        self.phase = DynSymLens
-      }
-      DynSymLens => {
-        let total = self.dyn_hlit + self.dyn_hdist
-        while self.dyn_idx < total {
-          while self.bit_cnt <= 56 && in_pos < src_len {
-            self.bit_buf = self.bit_buf |
-              (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-            self.bit_cnt = self.bit_cnt + 8
-            in_pos = in_pos + 1
-          }
-          if self.dyn_rep_sym != 0 {
-            let sym = self.dyn_rep_sym
-            let (ebits, base, rep_len) = if sym == 16 {
-              (2, 3, self.all_lens[self.dyn_idx - 1])
-            } else if sym == 17 {
-              (3, 3, 0)
-            } else {
-              (7, 11, 0)
-            }
-            if self.bit_cnt < ebits {
-              return {
-                consumed: in_pos,
-                produced: out_pos - dst_off,
-                status: NeedMoreInput,
-              }
-            }
-            let extra = (self.bit_buf & ((1UL << ebits) - 1UL)).to_int()
-            self.bit_buf = self.bit_buf >> ebits
-            self.bit_cnt = self.bit_cnt - ebits
-            self.dyn_rep_sym = 0
-            let rep_cnt = base + extra
-            if self.dyn_idx + rep_cnt > total {
-              return self.fail(
-                InvalidDeflateStream(
-                  "dynamic Huffman code lengths overflow table",
-                ),
-                in_pos,
-                out_pos - dst_off,
-              )
-            }
-            for _ in 0..<rep_cnt {
-              self.all_lens[self.dyn_idx] = rep_len
-              self.dyn_idx = self.dyn_idx + 1
+            for _ in 0..<rc {
+              self.all[self.s[8]] = rl
+              self.s[8] = self.s[8] + 1
             }
           } else {
-            match self.try_decode_huffman(self.cl_tbl) {
-              None =>
-                return {
-                  consumed: in_pos,
-                  produced: out_pos - dst_off,
-                  status: NeedMoreInput,
-                }
-              Some(Err(e)) => return self.fail(e, in_pos, out_pos - dst_off)
+            match self.dc(self.h[0]) {
+              None => return nm(ip, op - o)
+              Some(Err(e)) => return self.fa((e, ip, op - o))
               Some(Ok(sym)) =>
                 if sym < 16 {
-                  self.all_lens[self.dyn_idx] = sym
-                  self.dyn_idx = self.dyn_idx + 1
+                  self.all[self.s[8]] = sym
+                  self.s[8] = self.s[8] + 1
                 } else {
-                  if sym == 16 && self.dyn_idx == 0 {
-                    return self.fail(
-                      InvalidDeflateStream("code length repeat 16 at index 0"),
-                      in_pos,
-                      out_pos - dst_off,
-                    )
+                  let m = "code length repeat 16 at index 0"
+                  guard !(sym == 16 && self.s[8] == 0) else {
+                    return self.bd((m, ip, op - o))
                   }
-                  self.dyn_rep_sym = sym
+                  self.s[9] = sym
                 }
             }
           }
         }
-        if self.all_lens[256] == 0 {
-          return self.fail(
-            InvalidDeflateStream("missing end-of-block symbol 256"),
-            in_pos,
-            out_pos - dst_off,
-          )
+        guard self.all[256] != 0 else {
+          return self.bd(("missing end-of-block symbol 256", ip, op - o))
         }
-        match
-          build_huffman_into(
-            self.all_lens,
-            0,
-            self.dyn_hlit,
-            self.lit_tbl,
-            self.offsets,
-            self.bl_code,
-            allow_empty=false,
-          ) {
-          Ok(_) => ()
-          Err(e) => return self.fail(e, in_pos, out_pos - dst_off)
+        bh(self.all[0:self.s[5]], self.h[1], 2) catch {
+          e => return self.fa((gz_err(e), ip, op - o))
         }
-        match
-          build_huffman_into(
-            self.all_lens,
-            self.dyn_hlit,
-            self.dyn_hdist,
-            self.dist_tbl,
-            self.offsets,
-            self.bl_code,
-            allow_empty=true,
-          ) {
-          Ok(_) => ()
-          Err(e) => return self.fail(e, in_pos, out_pos - dst_off)
+        bh(self.all[self.s[5]:self.s[5] + self.s[6]], self.h[2], 3) catch {
+          e => return self.fa((gz_err(e), ip, op - o))
         }
-        self.phase = DecodeLitLen
+        self.ph = DL
       }
-      DecodeLitLen => {
-        let (lit_tbl, dist_tbl) = if self.use_fixed {
-          fixed_tables
-        } else {
-          (self.lit_tbl, self.dist_tbl)
-        }
-        // Fast path: when avail_in >= 6 and avail_out >= 258 (and cap slack >= 258)
-        let lit_fast = lit_tbl.fast
-        let lit_mask = lit_tbl.fast_mask.to_uint64()
-        let dist_fast = dist_tbl.fast
-        let dist_mask = dist_tbl.fast_mask.to_uint64()
-        while src_len - in_pos >= 6 && dst_end - out_pos >= 258 {
-          if self.max_output_bytes >= 0L &&
-            self.max_output_bytes - self.total_out < 258L {
-            break
+      DL => {
+        let lt = if self.fx { ft.0 } else { self.h[1] }
+        ip = self.fl(s, ip)
+        if op >= en {
+          let r = self.pk(lt)
+          if r is Some(Ok((256, clen))) {
+            self.bb = self.bb >> clen
+            self.s[0] = self.s[0] - clen
+            guard !self.fin else { return self.fsh((ip, op - o)) }
+            self.ph = BH
+            continue
           }
-          while self.bit_cnt <= 56 && in_pos < src_len {
-            self.bit_buf = self.bit_buf |
-              (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-            self.bit_cnt = self.bit_cnt + 8
-            in_pos = in_pos + 1
-          }
-          let entry = lit_fast[(self.bit_buf & lit_mask).to_int()]
-          if entry == 0 {
-            break
-          }
-          let clen = entry >> 16
-          let sym = entry & 0xffff
-          self.bit_buf = self.bit_buf >> clen
-          self.bit_cnt = self.bit_cnt - clen
-          if sym < 256 {
-            let b = sym.to_byte()
-            dst[out_pos] = b
-            out_pos = out_pos + 1
-            window[self.win_pos] = b
-            self.win_pos = (self.win_pos + 1) & 0x7fff
-            if self.win_filled < 32768 {
-              self.win_filled = self.win_filled + 1
-            }
-            self.total_out = self.total_out + 1L
-          } else if sym == 256 {
-            if self.is_final {
-              return self.finish_stream(in_pos, out_pos - dst_off)
-            }
-            self.phase = BlockHeader
-            break
-          } else {
-            let l_idx = sym - 257
-            if l_idx < 0 || l_idx >= 29 {
-              return self.fail(
-                InvalidDeflateStream(
-                  "invalid literal/length symbol \{sym.to_string()}",
-                ),
-                in_pos,
-                out_pos - dst_off,
-              )
-            }
-            let le = len_extra[l_idx]
-            let extra_l = if le > 0 {
-              let v = (self.bit_buf & ((1UL << le) - 1UL)).to_int()
-              self.bit_buf = self.bit_buf >> le
-              self.bit_cnt = self.bit_cnt - le
-              v
-            } else {
-              0
-            }
-            let match_len = len_base[l_idx] + extra_l
-            let d_entry = dist_fast[(self.bit_buf & dist_mask).to_int()]
-            if d_entry == 0 {
-              self.cur_match_len = match_len
-              self.phase = DecodeDist
-              break
-            }
-            let dlen = d_entry >> 16
-            let d_sym = d_entry & 0xffff
-            self.bit_buf = self.bit_buf >> dlen
-            self.bit_cnt = self.bit_cnt - dlen
-            if d_sym < 0 || d_sym >= 30 {
-              return self.fail(
-                InvalidDeflateStream(
-                  "invalid distance symbol \{d_sym.to_string()}",
-                ),
-                in_pos,
-                out_pos - dst_off,
-              )
-            }
-            let de = dist_extra[d_sym]
-            let extra_d = if de > 0 {
-              let v = (self.bit_buf & ((1UL << de) - 1UL)).to_int()
-              self.bit_buf = self.bit_buf >> de
-              self.bit_cnt = self.bit_cnt - de
-              v
-            } else {
-              0
-            }
-            let dist = dist_base[d_sym] + extra_d
-            if dist <= 0 || dist > self.win_filled {
-              return self.fail(
-                InvalidDeflateStream(
-                  "DEFLATE match distance exceeds output history",
-                ),
-                in_pos,
-                out_pos - dst_off,
-              )
-            }
-            let mut wp = self.win_pos
-            for _ in 0..<match_len {
-              let b = window[(wp - dist) & 0x7fff]
-              dst[out_pos] = b
-              out_pos = out_pos + 1
-              window[wp] = b
-              wp = (wp + 1) & 0x7fff
-            }
-            self.win_pos = wp
-            let next_filled = self.win_filled + match_len
-            self.win_filled = if next_filled > 32768 {
-              32768
-            } else {
-              next_filled
-            }
-            self.total_out = self.total_out + match_len.to_int64()
-          }
+          let _ = if r is Some(Err(e)) { return self.fa((e, ip, op - o)) }
+          return if op == o { nm(ip, 0) } else { of(ip, op - o) }
         }
-        if self.phase != DecodeLitLen {
-          continue
-        }
-        // General resumable single-symbol path
-        while self.bit_cnt <= 56 && in_pos < src_len {
-          self.bit_buf = self.bit_buf |
-            (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-          self.bit_cnt = self.bit_cnt + 8
-          in_pos = in_pos + 1
-        }
-        // Check output space before consuming a literal; EOB (256) of ANY length (1..15 bits) needs 0 output space!
-        if out_pos >= dst_end {
-          match self.try_peek_huffman(lit_tbl) {
-            Some(Ok((256, clen))) => {
-              self.bit_buf = self.bit_buf >> clen
-              self.bit_cnt = self.bit_cnt - clen
-              if self.is_final {
-                return self.finish_stream(in_pos, out_pos - dst_off)
-              }
-              self.phase = BlockHeader
-              continue
-            }
-            Some(Err(e)) => return self.fail(e, in_pos, out_pos - dst_off)
-            None =>
-              if out_pos == dst_off {
-                return { consumed: in_pos, produced: 0, status: NeedMoreInput, }
-              } else {
-                return {
-                  consumed: in_pos,
-                  produced: out_pos - dst_off,
-                  status: OutputFull,
-                }
-              }
-            Some(Ok(_)) =>
-              return {
-                consumed: in_pos,
-                produced: out_pos - dst_off,
-                status: OutputFull,
-              }
-          }
-        }
-        match self.try_decode_huffman(lit_tbl) {
-          None =>
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          Some(Err(e)) => return self.fail(e, in_pos, out_pos - dst_off)
+        match self.dc(lt) {
+          None => return nm(ip, op - o)
+          Some(Err(e)) => return self.fa((e, ip, op - o))
           Some(Ok(sym)) =>
             if sym < 256 {
-              if self.max_output_bytes >= 0L &&
-                self.total_out >= self.max_output_bytes {
-                return self.fail(
-                  LimitExceeded(
-                    "decompressed stream exceeds max_output_bytes limit",
-                  ),
-                  in_pos,
-                  out_pos - dst_off,
-                )
-              }
-              let b = sym.to_byte()
-              dst[out_pos] = b
-              out_pos = out_pos + 1
-              window[self.win_pos] = b
-              self.win_pos = (self.win_pos + 1) & 0x7fff
-              if self.win_filled < 32768 {
-                self.win_filled = self.win_filled + 1
-              }
-              self.total_out = self.total_out + 1L
+              guard !self.ov(1) else { return self.lm((ip, op - o)) }
+              op = self.em((d, op, sym.to_byte()))
             } else if sym == 256 {
-              if self.is_final {
-                return self.finish_stream(in_pos, out_pos - dst_off)
-              }
-              self.phase = BlockHeader
+              guard !self.fin else { return self.fsh((ip, op - o)) }
+              self.ph = BH
             } else {
-              let l_idx = sym - 257
-              if l_idx < 0 || l_idx >= 29 {
-                return self.fail(
-                  InvalidDeflateStream(
-                    "invalid literal/length symbol \{sym.to_string()}",
-                  ),
-                  in_pos,
-                  out_pos - dst_off,
-                )
+              let li = sym - 257
+              let m = "invalid literal/length symbol \{sym.to_string()}"
+              guard li >= 0 && li < 29 else {
+                return self.fa((InvalidDeflateStream(m), ip, op - o))
               }
-              self.cur_len_idx = l_idx
-              self.phase = ReadLenExtra
+              self.s[10] = li
+              self.ph = LE
             }
         }
       }
-      ReadLenExtra => {
-        let le = len_extra[self.cur_len_idx]
-        if le > 0 {
-          while self.bit_cnt <= 56 && in_pos < src_len {
-            self.bit_buf = self.bit_buf |
-              (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-            self.bit_cnt = self.bit_cnt + 8
-            in_pos = in_pos + 1
-          }
-          if self.bit_cnt < le {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let extra_l = (self.bit_buf & ((1UL << le) - 1UL)).to_int()
-          self.bit_buf = self.bit_buf >> le
-          self.bit_cnt = self.bit_cnt - le
-          self.cur_match_len = len_base[self.cur_len_idx] + extra_l
-        } else {
-          self.cur_match_len = len_base[self.cur_len_idx]
-        }
-        self.phase = DecodeDist
+      LE => {
+        let eb = le[self.s[10]]
+        self.s[11] = lb[self.s[10]]
+        let _ = if eb > 0 { ip = self.fl(s, ip) }
+        let _ = if eb > 0 && self.s[0] < eb { return nm(ip, op - o) }
+        let _ = if eb > 0 { self.s[11] = self.s[11] + self.tk(eb) }
+        self.ph = DD
       }
-      DecodeDist => {
-        let dist_tbl = if self.use_fixed {
-          fixed_tables.1
-        } else {
-          self.dist_tbl
-        }
-        while self.bit_cnt <= 56 && in_pos < src_len {
-          self.bit_buf = self.bit_buf |
-            (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-          self.bit_cnt = self.bit_cnt + 8
-          in_pos = in_pos + 1
-        }
-        match self.try_decode_huffman(dist_tbl) {
-          None =>
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
+      DD => {
+        let dt = if self.fx { ft.1 } else { self.h[2] }
+        ip = self.fl(s, ip)
+        match self.dc(dt) {
+          None => return nm(ip, op - o)
+          Some(Err(e)) => return self.fa((e, ip, op - o))
+          Some(Ok(ds)) => {
+            let m = "invalid distance symbol \{ds.to_string()}"
+            guard ds >= 0 && ds < 30 else {
+              return self.fa((InvalidDeflateStream(m), ip, op - o))
             }
-          Some(Err(e)) => return self.fail(e, in_pos, out_pos - dst_off)
-          Some(Ok(d_sym)) => {
-            if d_sym < 0 || d_sym >= 30 {
-              return self.fail(
-                InvalidDeflateStream(
-                  "invalid distance symbol \{d_sym.to_string()}",
-                ),
-                in_pos,
-                out_pos - dst_off,
-              )
-            }
-            self.cur_dist_sym = d_sym
-            self.phase = ReadDistExtra
+            self.s[12] = ds
+            self.ph = DE
           }
         }
       }
-      ReadDistExtra => {
-        let de = dist_extra[self.cur_dist_sym]
-        let extra_d = if de > 0 {
-          while self.bit_cnt <= 56 && in_pos < src_len {
-            self.bit_buf = self.bit_buf |
-              (src[in_pos].to_uint().to_uint64() << self.bit_cnt)
-            self.bit_cnt = self.bit_cnt + 8
-            in_pos = in_pos + 1
-          }
-          if self.bit_cnt < de {
-            return {
-              consumed: in_pos,
-              produced: out_pos - dst_off,
-              status: NeedMoreInput,
-            }
-          }
-          let v = (self.bit_buf & ((1UL << de) - 1UL)).to_int()
-          self.bit_buf = self.bit_buf >> de
-          self.bit_cnt = self.bit_cnt - de
-          v
-        } else {
-          0
+      DE => {
+        let eb = de[self.s[12]]
+        let mut ex = 0
+        let _ = if eb > 0 { ip = self.fl(s, ip) }
+        let _ = if eb > 0 && self.s[0] < eb { return nm(ip, op - o) }
+        let _ = if eb > 0 { ex = self.tk(eb) }
+        let dist = db[self.s[12]] + ex
+        let m = "DEFLATE match distance exceeds output history"
+        guard dist > 0 && dist <= self.s[2] else {
+          return self.fa((InvalidDeflateStream(m), ip, op - o))
         }
-        let dist = dist_base[self.cur_dist_sym] + extra_d
-        if dist <= 0 || dist > self.win_filled {
-          return self.fail(
-            InvalidDeflateStream(
-              "DEFLATE match distance exceeds output history",
-            ),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        self.cur_copy_dist = dist
-        self.cur_copy_rem = self.cur_match_len
-        self.phase = CopyMatch
+        self.s[14] = dist
+        self.s[13] = self.s[11]
+        self.ph = CM
       }
-      CopyMatch => {
-        if self.cur_copy_rem > 0 && out_pos >= dst_end {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: OutputFull,
-          }
+      CM => {
+        guard self.s[13] == 0 || op < en else { return of(ip, op - o) }
+        guard !self.ov(self.s[13].to_int64()) else {
+          return self.lm((ip, op - o))
         }
-        if self.max_output_bytes >= 0L &&
-          self.max_output_bytes - self.total_out < self.cur_copy_rem.to_int64() {
-          return self.fail(
-            LimitExceeded("decompressed stream exceeds max_output_bytes limit"),
-            in_pos,
-            out_pos - dst_off,
-          )
-        }
-        let avail_out = dst_end - out_pos
-        let step_n = if self.cur_copy_rem < avail_out {
-          self.cur_copy_rem
-        } else {
-          avail_out
-        }
-        let dist = self.cur_copy_dist
-        let mut wp = self.win_pos
-        for _ in 0..<step_n {
-          let b = window[(wp - dist) & 0x7fff]
-          dst[out_pos] = b
-          out_pos = out_pos + 1
-          window[wp] = b
+        let ao = en - op
+        let sn = if self.s[13] < ao { self.s[13] } else { ao }
+        let w = self.w
+        let mut wp = self.s[1]
+        let dist = self.s[14]
+        for _ in 0..<sn {
+          let b = w[(wp - dist) & 0x7fff]
+          d[op] = b
+          op = op + 1
+          w[wp] = b
           wp = (wp + 1) & 0x7fff
         }
-        self.win_pos = wp
-        let next_filled = self.win_filled + step_n
-        self.win_filled = if next_filled > 32768 { 32768 } else { next_filled }
-        self.total_out = self.total_out + step_n.to_int64()
-        self.cur_copy_rem = self.cur_copy_rem - step_n
-        if self.cur_copy_rem > 0 {
-          return {
-            consumed: in_pos,
-            produced: out_pos - dst_off,
-            status: OutputFull,
-          }
-        }
-        self.phase = DecodeLitLen
+        self.s[1] = wp
+        let nx = self.s[2] + sn
+        self.s[2] = if nx > 32768 { 32768 } else { nx }
+        self.l[0] = self.l[0] + sn.to_int64()
+        self.s[13] = self.s[13] - sn
+        guard self.s[13] <= 0 else { return of(ip, op - o) }
+        self.ph = DL
       }
     }
   }
-  { consumed: in_pos, produced: out_pos - dst_off, status: NeedMoreInput, }
+  { consumed: ip, produced: op - o, status: NeedMoreInput, }
 }

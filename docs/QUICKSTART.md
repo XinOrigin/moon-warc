@@ -1,4 +1,4 @@
-# Quickstart — 3 real-file commands
+# Quickstart — real-file CLI
 
 `moon-warc` ships a real-file CLI in `cmd/moon-warc` (targets `native`, `js`, `wasm`; `wasm-gc` is excluded so it does not affect the four-target library test matrix). It reads `.warc`, `.warc.gz`, and `.wacz` files in 64 KiB chunks for WARC streams and never loads a whole archive into memory for `inspect`.
 
@@ -24,7 +24,7 @@ moon run cmd/moon-warc --target native -- validate docs/sample-cli.warc.gz --jso
 ```
 
 - Default is `--strict` (ISO 28500 conformance; known producer quirks are errors).
-- `--compat` downgrades only the documented producer quirks to explicit warnings: raw-chunked `WARC-Payload-Digest` (`PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`) and truncated archive prefixes (`TRUNCATED_ARCHIVE`, never treated as complete).
+- `--compat` delegates to the library `ValidationOptions::compat()` profile and downgrades only documented producer quirks to explicit warnings: raw-chunked `WARC-Payload-Digest` (`PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`), stale HTTP `Content-Length` raw-body digests (`PAYLOAD_DIGEST_MATCHES_RAW_BODY`), versionless request lines (`HTTP_REQUEST_LINE_WITHOUT_VERSION`), and truncated archive prefixes (`TRUNCATED_ARCHIVE`, never treated as complete). Structural corruption (bad version, `Content-Length`, header, CRC mismatch, limit exceeded) remains an error.
 - Exit codes: `0` valid, `1` validation/verification/data error, `2` usage or I/O error.
 
 ## 3. Package as WACZ 1.1.1 and verify
@@ -34,7 +34,42 @@ moon run cmd/moon-warc --target native -- pack docs/sample-cli.warc.gz -o /tmp/s
 moon run cmd/moon-warc --target native -- verify /tmp/sample-cli.wacz --json
 ```
 
-`pack` writes a `PKWARE STORE` WACZ 1.1.1 archive with `datapackage.json`, `datapackage-digest.json`, `pages/pages.jsonl`, and `indexes/index.cdxj`. `verify` checks the container, manifests, CDXJ, and WARC byte ranges. A `.warc` input is encoded to multi-member `.warc.gz` first so compressed offsets match the index.
+`pack` writes a `PKWARE STORE` WACZ 1.1.1 archive with `datapackage.json`, `datapackage-digest.json`, `pages/pages.jsonl`, and `indexes/index.cdxj`. `verify` checks the container, manifests (SHA-256 or MD5), CDXJ, and WARC byte ranges. A `.warc` input is encoded to multi-member `.warc.gz` first so compressed offsets match the index.
+
+## 4. Remote HTTP 206 replay
+
+```bash
+# Replay the latest capture of the first pages.jsonl entry (real live sample)
+moon run cmd/moon-warc --target native -- replay https://xinorigin.github.io/moon-warc/sample-timemachine.wacz --tail-bytes 2048
+
+# Pick a target URL / timestamp, save the raw body, and print JSON stats
+moon run cmd/moon-warc --target native -- replay <wacz-url> \
+  --url https://moonbit-archive.org/index.html \
+  --timestamp 20261204080000 \
+  --tail-bytes 2048 -o body.html --json
+```
+
+- Options: `--url <target-url>` (default: first page in `pages.jsonl`), `--timestamp <ts>` (default: latest capture for that URL; `--date` is an alias), `--tail-bytes <n>` (ZIP tail probe size, default `65664`; small archives can use `2048`), `-o <out>` (write the raw response body), `--json`.
+- Measured on the live sample (`--tail-bytes 2048`, native and js identical): 7 HTTP 206 Range requests, 3 RTTs, 6,424 of 56,115 B fetched (88.6% saved), replaying `https://moonbit-archive.org/index.html` @ `20261204080000` as HTTP 200 `text/html` 1,103 B.
+- Exit codes: `0` success; `1` remote WACZ verification/index/replay failure (e.g. URL not in CDXJ); `2` usage, network, or I/O error (e.g. 404, server without Range support).
+- Implementation: `WaczRemoteSession` (Sans-IO 206 state machine) + `moonbitlang/core/async/http`; requests send `Accept-Encoding: identity` so CDNs do not gzip Range responses and break `Content-Range` offsets.
+
+## 5. Directory batch mode
+
+```bash
+# Recursively scan a directory (.warc / .warc.gz / .wacz, hidden files skipped) or pass multiple files
+moon run cmd/moon-warc --target native -- inspect <dir-or-files...> --json
+moon run cmd/moon-warc --target native -- validate <dir-or-files...> --strict --json
+moon run cmd/moon-warc --target native -- validate <dir-or-files...> --compat --json
+moon run cmd/moon-warc --target native -- clean <dir-or-files...> -o corpus.jsonl --json
+```
+
+- Single-file behavior and JSON shape are unchanged; multiple files or a directory enter batch mode:
+  - `inspect --json`: `{"files": [...], "summary": {"files", "ok", "failed", "records", "total_bytes"}}`
+  - `validate --json`: `{"files": [...], "summary": {"files", "valid", "invalid", "failed", "error_count", "warning_count"}}`
+  - `clean --json`: `{"output", "files": [...], "file_count", "records", "kept_documents", "dropped": {...}, "jsonl_bytes"}`; all inputs are merged into one JSONL with cross-file deduplication.
+- Batch exit codes: any file I/O error → `2`; otherwise any invalid/failed file → `1`; all pass → `0`; empty directory (no archive files) → `2`.
+- Text mode prints one block per file plus a trailing `Summary:` line.
 
 ## More commands
 
@@ -74,4 +109,4 @@ Then call the root facade (`parse_archive`, `validate_archive`, `build_cdxj_inde
 bash scripts/verify_cli.sh
 ```
 
-This runs the CLI smoke matrix on both `native` and `js` targets, including exit-code checks and corrupt-archive rejection. CI runs the same script on `ubuntu-latest`.
+This runs the CLI smoke matrix on both `native` and `js` targets, including exit-code checks, corrupt-archive rejection, a local Python Range server (206 / 404 / non-Range 200), replay, batch mode, and compat classification. CI runs the same script on `ubuntu-latest`.
