@@ -11,13 +11,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 ASSETS = DOCS / "assets"
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, fmt: str, *args: object) -> None:
-        pass
+    def log_message(self, fmt: str, *args: object) -> None: pass
 class QuietServer(http.server.ThreadingHTTPServer):
     def handle_error(self, request, client_address) -> None:
         exc = sys.exc_info()[1]
-        if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
-            return
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError)): return
         super().handle_error(request, client_address)
 def start_server():
     httpd = QuietServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(DOCS)))
@@ -27,17 +25,13 @@ def wait_until(page, predicate, timeout_s: float = 20.0) -> bool:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         try:
-            if predicate():
-                return True
-        except Exception:
-            pass
+            if predicate(): return True
+        except Exception: pass
         page.wait_for_timeout(250)
     return False
-def text(page, selector: str) -> str:
-    return page.locator(selector).inner_text(timeout=2000).strip()
+def text(page, selector: str) -> str: return page.locator(selector).inner_text(timeout=2000).strip()
 def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
-    try:
-        browser = getattr(playwright, name).launch(headless=True)
+    try: browser = getattr(playwright, name).launch(headless=True)
     except Exception as exc:
         print(f"SKIP {name}: {str(exc).splitlines()[0][:160]}")
         return False
@@ -56,24 +50,20 @@ def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
             print(f"FAIL {name}: engine did not load"); ok = False
         if not wait_until(page, lambda: "PASS" in text(page, "#st-valid")):
             print(f"FAIL {name}: initial built-in sample did not validate"); ok = False
-        else:
-            print(f"PASS {name}: initial built-in sample")
+        else: print(f"PASS {name}: initial built-in sample")
         page.click("#btn-real-cli")
         if not wait_until(page, lambda: "4" in text(page, "#st-count")):
             print(f"FAIL {name}: real sample-cli.warc.gz did not load"); ok = False
         else:
             fmt, valid = text(page, "#st-format"), text(page, "#st-valid")
-            if "warc.gz" not in fmt or "PASS" not in valid:
-                print(f"FAIL {name}: real sample-cli.warc.gz unexpected state: {fmt} / {valid}"); ok = False
-            else:
-                print(f"PASS {name}: real sample-cli.warc.gz -> {fmt}, {valid}")
+            if "warc.gz" not in fmt or "PASS" not in valid: print(f"FAIL {name}: real sample-cli.warc.gz unexpected state: {fmt} / {valid}"); ok = False
+            else: print(f"PASS {name}: real sample-cli.warc.gz -> {fmt}, {valid}")
         page.click("#btn-real-wacz")
         if not wait_until(page, lambda: "5" in text(page, "#st-count")):
             print(f"FAIL {name}: real sample-timemachine.wacz did not load"); ok = False
         else:
             fmt, valid = text(page, "#st-format"), text(page, "#st-valid")
-            if "WACZ" not in fmt or "PASS" not in valid:
-                print(f"FAIL {name}: real sample-timemachine.wacz unexpected state: {fmt} / {valid}"); ok = False
+            if "WACZ" not in fmt or "PASS" not in valid: print(f"FAIL {name}: real sample-timemachine.wacz unexpected state: {fmt} / {valid}"); ok = False
             else:
                 print(f"PASS {name}: real sample-timemachine.wacz -> {fmt}, {valid}")
                 if screenshots and name == "chromium":
@@ -83,27 +73,21 @@ def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
         page.click("#btn-start-corpus")
         if not wait_until(page, lambda: text(page, "#cp-kept") not in ("-", "")):
             print(f"FAIL {name}: corpus cleaning did not run"); ok = False
-        else:
-            print(f"PASS {name}: corpus cleaning -> kept {text(page, '#cp-kept')}")
+        else: print(f"PASS {name}: corpus cleaning -> kept {text(page, '#cp-kept')}")
         page.click("#btn-start-remote")
         if not wait_until(page, lambda: page.locator("#tab-remote206").is_visible()):
             print(f"FAIL {name}: remote 206 tab did not open"); ok = False
         page.click("#btn-remote-sim")
         if not wait_until(page, lambda: "56,115" in text(page, "#tm-total")):
             print(f"FAIL {name}: offline 206 simulation did not finish"); ok = False
-        else:
-            print(f"PASS {name}: offline 206 simulation -> total {text(page, '#tm-total')}, saved {text(page, '#tm-saved')}, {text(page, '#tm-reqs')}")
+        else: print(f"PASS {name}: offline 206 simulation -> total {text(page, '#tm-total')}, saved {text(page, '#tm-saved')}, {text(page, '#tm-reqs')}")
     finally:
         context.close()
         browser.close()
-    if page_errors:
-        ok = False; print(f"FAIL {name}: page errors: {page_errors[:3]}")
-    if console_errors:
-        ok = False; print(f"FAIL {name}: console errors: {console_errors[:5]}")
-    if bad_responses:
-        ok = False; print(f"FAIL {name}: HTTP errors: {bad_responses[:5]}")
-    if ok:
-        print(f"INFO {name}: 0 console errors, 0 page errors, 0 HTTP errors")
+    if page_errors: ok = False; print(f"FAIL {name}: page errors: {page_errors[:3]}")
+    if console_errors: ok = False; print(f"FAIL {name}: console errors: {console_errors[:5]}")
+    if bad_responses: ok = False; print(f"FAIL {name}: HTTP errors: {bad_responses[:5]}")
+    if ok: print(f"INFO {name}: 0 console errors, 0 page errors, 0 HTTP errors")
     return ok
 def main() -> int:
     DESCRIPTION = 'Cross-browser smoke test for the moon-warc GitHub Pages demo (docs/index.html).\n\nRequires Playwright (optional, not needed for the library/CLI itself):\n\n    python3 -m pip install playwright\n    python3 -m playwright install chromium firefox webkit\n\nUsage:\n\n    python3 scripts/verify_pages.py\n    python3 scripts/verify_pages.py --browsers chromium,firefox,webkit --screenshots\n'
@@ -111,8 +95,7 @@ def main() -> int:
     parser.add_argument("--browsers", default="chromium,firefox,webkit", help="Comma-separated Playwright browsers (default: chromium,firefox,webkit)")
     parser.add_argument("--screenshots", action="store_true", help="Write Chromium screenshot to docs/assets/pages-start-here.jpg")
     args = parser.parse_args()
-    try:
-        from playwright.sync_api import sync_playwright
+    try: from playwright.sync_api import sync_playwright
     except ImportError:
         print("ERROR: playwright is not installed. Run: python3 -m pip install playwright", file=sys.stderr)
         return 2
@@ -122,13 +105,11 @@ def main() -> int:
     results: list[tuple[str, bool]] = []
     try:
         with sync_playwright() as playwright:
-            for name in [b.strip() for b in args.browsers.split(",") if b.strip()]:
-                results.append((name, run_browser(playwright, name, base, args.screenshots)))
+            for name in [b.strip() for b in args.browsers.split(",") if b.strip()]: results.append((name, run_browser(playwright, name, base, args.screenshots)))
     finally:
         httpd.shutdown()
         httpd.server_close()
     passed = [name for name, ok in results if ok]
     print(f"SUMMARY: {len(passed)}/{len(results)} browsers passed ({', '.join(passed) or 'none'})")
     return 0 if results and len(passed) == len(results) else 1
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == "__main__": sys.exit(main())

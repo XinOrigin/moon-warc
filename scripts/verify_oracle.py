@@ -8,10 +8,8 @@ import io
 import json
 import os
 from pathlib import Path
-try:
-    import pwd
-except ImportError:
-    pwd = None
+try: import pwd
+except ImportError: pwd = None
 import shutil
 import subprocess
 import sys
@@ -27,67 +25,50 @@ def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
         moon_bin = str(Path(which_moon).resolve().parent)
         return moon_bin, str(Path(moon_bin).parent)
     candidates: List[Path] = []
-    if os.environ.get("MOON_HOME"):
-        candidates.append(Path(os.environ["MOON_HOME"]))
+    if os.environ.get("MOON_HOME"): candidates.append(Path(os.environ["MOON_HOME"]))
     candidates.append(Path.home() / ".moon")
     if pwd is not None and hasattr(os, "getuid"):
-        try:
-            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-        except KeyError:
-            pass
+        try: candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except KeyError: pass
     for home_dir in candidates:
         exe = home_dir / "bin" / exe_name
-        if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)):
-            return str(exe.parent), str(home_dir)
+        if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)): return str(exe.parent), str(home_dir)
     return None, None
 def moon_env() -> Dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
-    if not moon_bin:
-        raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home; export MOON_HOME or add ~/.moon/bin to PATH.")
+    if not moon_bin: raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home; export MOON_HOME or add ~/.moon/bin to PATH.")
     path_parts = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
-    if moon_bin not in path_parts:
-        env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
-    if moon_home and "MOON_HOME" not in env:
-        env["MOON_HOME"] = moon_home
+    if moon_bin not in path_parts: env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
+    if moon_home and "MOON_HOME" not in env: env["MOON_HOME"] = moon_home
     return env
 def run_cmd(cmd: List[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     proc = subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, encoding="utf-8", check=False)
-    if proc.returncode != 0:
-        raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+    if proc.returncode != 0: raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
     return proc
-def py_warc_sha1(data: bytes) -> str:
-    return "sha1:" + base64.b32encode(hashlib.sha1(data).digest()).decode("ascii")
-def py_warc_sha256(data: bytes) -> str:
-    return "sha256:" + base64.b32encode(hashlib.sha256(data).digest()).decode("ascii")
+def py_warc_sha1(data: bytes) -> str: return "sha1:" + base64.b32encode(hashlib.sha1(data).digest()).decode("ascii")
+def py_warc_sha256(data: bytes) -> str: return "sha256:" + base64.b32encode(hashlib.sha256(data).digest()).decode("ascii")
 def py_decode_chunked(raw: bytes) -> bytes:
     out = bytearray()
     pos = 0
     n = len(raw)
     while True:
-        if pos >= n:
-            raise ValueError("truncated chunk stream")
+        if pos >= n: raise ValueError("truncated chunk stream")
         crlf = raw.find(b"\r\n", pos)
-        if crlf == -1:
-            raise ValueError("missing CRLF after chunk size")
+        if crlf == -1: raise ValueError("missing CRLF after chunk size")
         chunk_size = int(raw[pos:crlf].decode("ascii").split(";", 1)[0].strip(), 16)
         pos = crlf + 2
         if chunk_size == 0:
             while True:
-                if pos + 2 > n:
-                    raise ValueError("truncated chunk trailer")
-                if raw[pos : pos + 2] == b"\r\n":
-                    return bytes(out)
+                if pos + 2 > n: raise ValueError("truncated chunk trailer")
+                if raw[pos : pos + 2] == b"\r\n": return bytes(out)
                 next_crlf = raw.find(b"\r\n", pos)
-                if next_crlf == -1:
-                    raise ValueError("missing trailer CRLF")
+                if next_crlf == -1: raise ValueError("missing trailer CRLF")
                 pos = next_crlf + 2
-        if pos + chunk_size + 2 > n:
-            raise ValueError("truncated chunk payload")
+        if pos + chunk_size + 2 > n: raise ValueError("truncated chunk payload")
         out.extend(raw[pos : pos + chunk_size])
         pos += chunk_size
-        if raw[pos : pos + 2] != b"\r\n":
-            raise ValueError("missing CRLF after chunk payload")
+        if raw[pos : pos + 2] != b"\r\n": raise ValueError("missing CRLF after chunk payload")
         pos += 2
 def _is_ipv4(host: str) -> bool:
     parts = host.split(".")
@@ -96,18 +77,13 @@ def _normalize_path(raw_path: str) -> str:
     trailing_slash = raw_path.endswith("/")
     segments: List[str] = []
     for seg in raw_path.split("/"):
-        if seg == "" or seg == ".":
-            continue
+        if seg == "" or seg == ".": continue
         if seg == "..":
-            if segments:
-                segments.pop()
-        else:
-            segments.append(seg)
-    if not segments:
-        return "/"
+            if segments: segments.pop()
+        else: segments.append(seg)
+    if not segments: return "/"
     rendered = "/" + "/".join(segments)
-    if trailing_slash and not raw_path.endswith("/.") and not raw_path.endswith("/.."):
-        rendered += "/"
+    if trailing_slash and not raw_path.endswith("/.") and not raw_path.endswith("/.."): rendered += "/"
     return rendered
 def py_to_surt(raw_url: str) -> str:
     trimmed = raw_url.strip()
@@ -116,8 +92,7 @@ def py_to_surt(raw_url: str) -> str:
     auth_end = len(after_scheme)
     for ch in ("/", "?", "#"):
         idx = after_scheme.find(ch)
-        if idx != -1 and idx < auth_end:
-            auth_end = idx
+        if idx != -1 and idx < auth_end: auth_end = idx
     authority, tail = after_scheme[:auth_end], after_scheme[auth_end:]
     host_port = authority.rsplit("@", 1)[-1]
     port: Optional[int] = None
@@ -125,17 +100,14 @@ def py_to_surt(raw_url: str) -> str:
         rb = host_port.find("]")
         host = host_port[: rb + 1].lower()
         rest = host_port[rb + 1 :]
-        if rest.startswith(":"):
-            port = int(rest[1:])
+        if rest.startswith(":"): port = int(rest[1:])
     elif ":" in host_port:
         h, p = host_port.rsplit(":", 1)
         host = h.lower()
         port = int(p)
-    else:
-        host = host_port.lower()
+    else: host = host_port.lower()
     clean_host = host[:-1] if host.endswith(".") and len(host) > 1 else host
-    if clean_host.startswith("[") or _is_ipv4(clean_host):
-        surt_host = clean_host
+    if clean_host.startswith("[") or _is_ipv4(clean_host): surt_host = clean_host
     else:
         labels = [lbl for lbl in clean_host.split(".") if lbl]
         labels.reverse()
@@ -143,83 +115,62 @@ def py_to_surt(raw_url: str) -> str:
     default_ports = {"http": 80, "https": 443, "ftp": 21, "ws": 80, "wss": 443}
     port_part = "" if port is None or default_ports.get(scheme) == port else f":{port}"
     before_frag = tail.split("#", 1)[0]
-    if "?" in before_frag:
-        path_raw, query = before_frag.split("?", 1)
-    else:
-        path_raw, query = before_frag, None
+    if "?" in before_frag: path_raw, query = before_frag.split("?", 1)
+    else: path_raw, query = before_frag, None
     path = _normalize_path(path_raw if path_raw else "/")
     query_part = ""
     if query is not None:
         items = []
         for part in query.split("&"):
-            if not part:
-                continue
+            if not part: continue
             k, v = part.split("=", 1) if "=" in part else (part, "")
             items.append((k, v, part))
         items.sort(key=lambda x: (x[0], x[1], x[2]))
-        if items:
-            query_part = "?" + "&".join(item[2] for item in items)
+        if items: query_part = "?" + "&".join(item[2] for item in items)
     return f"{surt_host}{port_part}){path}{query_part}"
-def py_build_warc_record(fields: List[Tuple[str, str]], payload: bytes, version: str = "WARC/1.1") -> bytes:
-    return ("\r\n".join([version] + [f"{k}: {v}" for k, v in fields]) + "\r\n\r\n").encode("utf-8") + payload + b"\r\n\r\n"
+def py_build_warc_record(fields: List[Tuple[str, str]], payload: bytes, version: str = "WARC/1.1") -> bytes: return ("\r\n".join([version] + [f"{k}: {v}" for k, v in fields]) + "\r\n\r\n").encode("utf-8") + payload + b"\r\n\r\n"
 def mbt_bytes_expr(data: bytes) -> str:
-    if not data:
-        return 'b""'
+    if not data: return 'b""'
     return " + ".join('b"' + "".join(f"\\x{b:02x}" for b in data[i : i + 48]) + '"' for i in range(0, len(data), 48))
 def verify_cli_outputs() -> None:
     native_out = run_cmd(["moon", "run", "cmd/main", "--target", "native"], REPO_ROOT).stdout
     js_out = run_cmd(["moon", "run", "cmd/main", "--target", "js"], REPO_ROOT).stdout
-    if native_out != js_out:
-        raise AssertionError("CLI stdout differs between native and js targets")
+    if native_out != js_out: raise AssertionError("CLI stdout differs between native and js targets")
     required_markers = ["moon-warc v0.8.7", "Sample archive size: 3188 bytes", "=== Records (6) ===", "type=warcinfo", "type=request", "type=response", "type=metadata", "type=resource", "type=revisit", "=== ISO 28500 Validation: valid=true records=6 errors=0 warnings=0 ===", "=== Sorted CDXJ Index (3 entries) ===", "lookup_exact('https://example.org:443/index.html#top') -> 2 hit(s)", "lookup_closest('https://example.org/index.html', '20261125121000') -> ts=20261125121500 warc_type=revisit", "=== Revisit Resolution (1) ===", "kind=ByRecordId target=<urn:uuid:00000000-0000-4000-8000-000000000003>", "=== Round-trip byte equality: true (3188 == 3188 bytes) ===", "=== ISO 28500 §9 Segmentation & Reassembly ===", "payload_exact=true", "=== Subset Filter & Export (CDX-11 / JSONL) ===", "CDX-11 lines=4 (1 header + 3 rows) | JSONL lines=6", "=== Multi-Member .warc.gz & Compressed CDXJ ===", "Multi-member .warc.gz: members=6", "=== Streaming WarcGzReader & Crawler HTTP Exchange ===", "scan_archive_gz streamed=6 records (6 emitted)", "WarcGzReader (17B chunks): records=6", "finish_ok=true", "Crawler HTTP exchange .warc.gz: records=3", "=== AI Corpus Cleaning & SimHash/MinHash Dedup ===", "Corpus records=7 kept=2 exact_dup=1 near_dup=1 low_quality=1 http_status=1 non_html=1", "=== Remote HTTP 206 Range WACZ Time Machine ===", "Remote WACZ 206 replay:"]
     for marker in required_markers:
-        if marker not in native_out:
-            raise AssertionError(f"Missing expected CLI marker: {marker!r}")
+        if marker not in native_out: raise AssertionError(f"Missing expected CLI marker: {marker!r}")
     remote_cli_lines = [line for line in native_out.splitlines() if line.startswith("Remote WACZ 206 replay:")]
-    if len(remote_cli_lines) != 1:
-        raise AssertionError(f"Expected 1 CLI Remote WACZ 206 replay line, got {remote_cli_lines}")
+    if len(remote_cli_lines) != 1: raise AssertionError(f"Expected 1 CLI Remote WACZ 206 replay line, got {remote_cli_lines}")
     remote_cli_line = remote_cli_lines[0]
     for tok in ("rtts=3", "status=200", "saved="):
-        if tok not in remote_cli_line:
-            raise AssertionError(f"Missing {tok!r} in CLI Remote 206 output: {remote_cli_line!r}")
+        if tok not in remote_cli_line: raise AssertionError(f"Missing {tok!r} in CLI Remote 206 output: {remote_cli_line!r}")
     saved_cli_str = remote_cli_line.split("saved=", 1)[1].split()[0]
-    if not saved_cli_str.endswith("%") or float(saved_cli_str[:-1]) <= 65.0:
-        raise AssertionError(f"Expected >65% bandwidth savings in CLI Remote 206 output: {remote_cli_line!r}")
+    if not saved_cli_str.endswith("%") or float(saved_cli_str[:-1]) <= 65.0: raise AssertionError(f"Expected >65% bandwidth savings in CLI Remote 206 output: {remote_cli_line!r}")
     sample_html = b"<!doctype html><html><body><h1>Hello WARC</h1></body></html>\n"
     sample_json = b'{"status":"ok","version":1}\n'
-    if f"payload-digest={py_warc_sha256(sample_html)}" not in native_out:
-        raise AssertionError("CLI response payload-digest does not match Python SHA-256")
-    if f"block-digest={py_warc_sha256(sample_json)}" not in native_out:
-        raise AssertionError("CLI resource block-digest does not match Python SHA-256")
+    if f"payload-digest={py_warc_sha256(sample_html)}" not in native_out: raise AssertionError("CLI response payload-digest does not match Python SHA-256")
+    if f"block-digest={py_warc_sha256(sample_json)}" not in native_out: raise AssertionError("CLI resource block-digest does not match Python SHA-256")
     cdxj_lines = [line for line in native_out.splitlines() if line.startswith("org,example")]
-    if len(cdxj_lines) != 3:
-        raise AssertionError(f"Expected 3 CDXJ lines from CLI, got {len(cdxj_lines)}")
+    if len(cdxj_lines) != 3: raise AssertionError(f"Expected 3 CDXJ lines from CLI, got {len(cdxj_lines)}")
     parsed_keys = []
     for line in cdxj_lines:
         surt_key, ts, json_part = line.split(" ", 2)
         obj = json.loads(json_part)
-        if py_to_surt(obj["url"]) != surt_key:
-            raise AssertionError(f"CDXJ SURT mismatch: {surt_key} vs {obj['url']}")
+        if py_to_surt(obj["url"]) != surt_key: raise AssertionError(f"CDXJ SURT mismatch: {surt_key} vs {obj['url']}")
         parsed_keys.append((surt_key, ts, int(obj["offset"])))
-    if parsed_keys != sorted(parsed_keys):
-        raise AssertionError(f"CLI CDXJ entries are not sorted: {parsed_keys}")
+    if parsed_keys != sorted(parsed_keys): raise AssertionError(f"CLI CDXJ entries are not sorted: {parsed_keys}")
     ex_native = run_cmd(["moon", "run", "examples/crawler_to_rag", "--target", "native"], REPO_ROOT).stdout
     ex_js = run_cmd(["moon", "run", "examples/crawler_to_rag", "--target", "js"], REPO_ROOT).stdout
-    if ex_native != ex_js:
-        raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
+    if ex_native != ex_js: raise AssertionError("Example crawler_to_rag stdout differs between native and js targets")
     for marker in ["moon-warc v0.8.7 Example:", "records=5 valid=true errors=0", "WACZ 1.1.1 datapackage bytes=", "WACZ binary .wacz: bytes=", "range_verified=2", "cdxj_entries=2", '"text":"<html><body>MoonBit WARC</body></html>"', '"text":"<html><body>MoonBit WARC v2</body></html>"', "Remote HTTP 206 replay:", "Corpus pipeline: records=7 kept=2 exact_dup=1 near_dup=1 low_quality=1 jsonl_lines=2"]:
-        if marker not in ex_native:
-            raise AssertionError(f"Missing expected example marker: {marker!r}")
+        if marker not in ex_native: raise AssertionError(f"Missing expected example marker: {marker!r}")
     remote_ex_lines = [line for line in ex_native.splitlines() if line.startswith("Remote HTTP 206 replay:")]
-    if len(remote_ex_lines) != 1:
-        raise AssertionError(f"Expected 1 example Remote HTTP 206 replay line, got {remote_ex_lines}")
+    if len(remote_ex_lines) != 1: raise AssertionError(f"Expected 1 example Remote HTTP 206 replay line, got {remote_ex_lines}")
     remote_ex_line = remote_ex_lines[0]
     for tok in ("rtts=3", "status=200", "saved="):
-        if tok not in remote_ex_line:
-            raise AssertionError(f"Missing {tok!r} in example Remote 206 output: {remote_ex_line!r}")
+        if tok not in remote_ex_line: raise AssertionError(f"Missing {tok!r} in example Remote 206 output: {remote_ex_line!r}")
     saved_ex_str = remote_ex_line.split("saved=", 1)[1].split()[0]
-    if not saved_ex_str.endswith("%") or float(saved_ex_str[:-1]) <= 65.0:
-        raise AssertionError(f"Expected >65% bandwidth savings in example Remote 206 output: {remote_ex_line!r}")
+    if not saved_ex_str.endswith("%") or float(saved_ex_str[:-1]) <= 65.0: raise AssertionError(f"Expected >65% bandwidth savings in example Remote 206 output: {remote_ex_line!r}")
 def run_differential_probe() -> None:
     rec = py_build_warc_record
     sha1, sha256 = py_warc_sha1, py_warc_sha256
@@ -248,8 +199,7 @@ def run_differential_probe() -> None:
     py_gz_stream = bytearray()
     for idx_m, part in enumerate(parts_a):
         raw_buf = io.BytesIO()
-        with gzip.GzipFile(filename=f"rec-{idx_m}.warc", mode="wb", fileobj=raw_buf, compresslevel=9, mtime=1700000000 + idx_m) as gzf:
-            gzf.write(part)
+        with gzip.GzipFile(filename=f"rec-{idx_m}.warc", mode="wb", fileobj=raw_buf, compresslevel=9, mtime=1700000000 + idx_m) as gzf: gzf.write(part)
         m_bytes = raw_buf.getvalue()
         py_gz_members.append((len(py_gz_stream), len(m_bytes), m_bytes))
         py_gz_stream.extend(m_bytes)
@@ -281,37 +231,18 @@ def run_differential_probe() -> None:
     seg2_payload = b"seg-part-2!"
     seg_logical_pd = sha256(b"seg-part-1-seg-part-2!")
     head_req = b"HEAD /head HTTP/1.1\r\nHost: example.org\r\n\r\n"
-    conformance_valid_archive = b"".join([
-        rec([("WARC-Type", "request"), ("WARC-Record-ID", "<urn:uuid:ora-v082-req>"), ("WARC-Date", "2026-12-04T12:00:00Z"), ("WARC-Target-URI", "https://example.org/api"), ("Content-Type", "application/http; msgtype=request"), ("WARC-Block-Digest", sha256(post_chunked)), ("WARC-Payload-Digest", post_b64_sha256), ("Content-Length", str(len(post_chunked)))], post_chunked),
-        rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-dns>"), ("WARC-Date", "2026-12-04T12:00:01Z"), ("WARC-Target-URI", "dns:example.org"), ("Content-Type", "text/dns"), ("WARC-Block-Digest", sha256(dns_payload)), ("WARC-Payload-Digest", sha1(dns_payload)), ("Content-Length", str(len(dns_payload)))], dns_payload),
-        rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-wget>"), ("WARC-Date", "2026-12-04T12:00:02Z"), ("WARC-Target-URI", "<http://example.org/wget.html>"), ("Content-Type", "application/http;msgtype=response"), ("WARC-Block-Digest", sha256(wget_http)), ("WARC-Payload-Digest", sha256(b"<p>wget</p>")), ("Content-Length", str(len(wget_http)))], wget_http, version="WARC/1.0"),
-        rec([("WARC-Type", "request"), ("WARC-Record-ID", "<urn:uuid:ora-v082-head-req>"), ("WARC-Date", "2026-12-04T12:00:03Z"), ("WARC-Target-URI", "https://example.org/head"), ("Content-Type", "application/http; msgtype=request"), ("WARC-Block-Digest", sha256(head_req)), ("Content-Length", str(len(head_req)))], head_req),
-        rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-head>"), ("WARC-Date", "2026-12-04T12:00:03Z"), ("WARC-Target-URI", "https://example.org/head"), ("WARC-Concurrent-To", "<urn:uuid:ora-v082-head-req>"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Block-Digest", sha256(head_chunked)), ("WARC-Payload-Digest", sha256(b"")), ("Content-Length", str(len(head_chunked)))], head_chunked),
-        rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-v082-s512>"), ("WARC-Date", "2026-12-04T12:00:04Z"), ("WARC-Target-URI", "https://example.org/s512"), ("WARC-Block-Digest", sha512_hex), ("WARC-Payload-Digest", sha512_hex), ("Content-Length", "11")], b"sha512-body"),
-        rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-seg1>"), ("WARC-Date", "2026-12-04T12:00:05Z"), ("WARC-Target-URI", "https://example.org/seg"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Segment-Number", "1"), ("WARC-Block-Digest", sha256(seg1_payload)), ("WARC-Payload-Digest", seg_logical_pd), ("Content-Length", str(len(seg1_payload)))], seg1_payload),
-        rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-v082-seg2>"), ("WARC-Date", "2026-12-04T12:00:05Z"), ("WARC-Target-URI", "https://example.org/seg"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-v082-seg1>"), ("WARC-Segment-Number", "2"), ("WARC-Segment-Total-Length", str(len(seg1_payload) + len(seg2_payload))), ("WARC-Block-Digest", sha256(seg2_payload)), ("WARC-Payload-Digest", seg_logical_pd), ("Content-Length", str(len(seg2_payload)))], seg2_payload),
-    ])
-    missing_final_seg_archive = b"".join([
-        rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-miss-1>"), ("WARC-Date", "2026-12-04T12:01:00Z"), ("WARC-Target-URI", "https://example.org/miss"), ("WARC-Segment-Number", "1"), ("Content-Length", "6")], b"part1-"),
-        rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-miss-2>"), ("WARC-Date", "2026-12-04T12:01:00Z"), ("WARC-Target-URI", "https://example.org/miss"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-miss-1>"), ("WARC-Segment-Number", "2"), ("Content-Length", "6")], b"part2-"),
-    ])
+    conformance_valid_archive = b"".join([ rec([("WARC-Type", "request"), ("WARC-Record-ID", "<urn:uuid:ora-v082-req>"), ("WARC-Date", "2026-12-04T12:00:00Z"), ("WARC-Target-URI", "https://example.org/api"), ("Content-Type", "application/http; msgtype=request"), ("WARC-Block-Digest", sha256(post_chunked)), ("WARC-Payload-Digest", post_b64_sha256), ("Content-Length", str(len(post_chunked)))], post_chunked), rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-dns>"), ("WARC-Date", "2026-12-04T12:00:01Z"), ("WARC-Target-URI", "dns:example.org"), ("Content-Type", "text/dns"), ("WARC-Block-Digest", sha256(dns_payload)), ("WARC-Payload-Digest", sha1(dns_payload)), ("Content-Length", str(len(dns_payload)))], dns_payload), rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-wget>"), ("WARC-Date", "2026-12-04T12:00:02Z"), ("WARC-Target-URI", "<http://example.org/wget.html>"), ("Content-Type", "application/http;msgtype=response"), ("WARC-Block-Digest", sha256(wget_http)), ("WARC-Payload-Digest", sha256(b"<p>wget</p>")), ("Content-Length", str(len(wget_http)))], wget_http, version="WARC/1.0"), rec([("WARC-Type", "request"), ("WARC-Record-ID", "<urn:uuid:ora-v082-head-req>"), ("WARC-Date", "2026-12-04T12:00:03Z"), ("WARC-Target-URI", "https://example.org/head"), ("Content-Type", "application/http; msgtype=request"), ("WARC-Block-Digest", sha256(head_req)), ("Content-Length", str(len(head_req)))], head_req), rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-head>"), ("WARC-Date", "2026-12-04T12:00:03Z"), ("WARC-Target-URI", "https://example.org/head"), ("WARC-Concurrent-To", "<urn:uuid:ora-v082-head-req>"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Block-Digest", sha256(head_chunked)), ("WARC-Payload-Digest", sha256(b"")), ("Content-Length", str(len(head_chunked)))], head_chunked), rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-v082-s512>"), ("WARC-Date", "2026-12-04T12:00:04Z"), ("WARC-Target-URI", "https://example.org/s512"), ("WARC-Block-Digest", sha512_hex), ("WARC-Payload-Digest", sha512_hex), ("Content-Length", "11")], b"sha512-body"), rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v082-seg1>"), ("WARC-Date", "2026-12-04T12:00:05Z"), ("WARC-Target-URI", "https://example.org/seg"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Segment-Number", "1"), ("WARC-Block-Digest", sha256(seg1_payload)), ("WARC-Payload-Digest", seg_logical_pd), ("Content-Length", str(len(seg1_payload)))], seg1_payload), rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-v082-seg2>"), ("WARC-Date", "2026-12-04T12:00:05Z"), ("WARC-Target-URI", "https://example.org/seg"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-v082-seg1>"), ("WARC-Segment-Number", "2"), ("WARC-Segment-Total-Length", str(len(seg1_payload) + len(seg2_payload))), ("WARC-Block-Digest", sha256(seg2_payload)), ("WARC-Payload-Digest", seg_logical_pd), ("Content-Length", str(len(seg2_payload)))], seg2_payload), ])
+    missing_final_seg_archive = b"".join([ rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-miss-1>"), ("WARC-Date", "2026-12-04T12:01:00Z"), ("WARC-Target-URI", "https://example.org/miss"), ("WARC-Segment-Number", "1"), ("Content-Length", "6")], b"part1-"), rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-miss-2>"), ("WARC-Date", "2026-12-04T12:01:00Z"), ("WARC-Target-URI", "https://example.org/miss"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-miss-1>"), ("WARC-Segment-Number", "2"), ("Content-Length", "6")], b"part2-"), ])
     dup_cl_smuggle_archive = rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-dup-cl>"), ("WARC-Date", "2026-12-04T12:02:00Z"), ("WARC-Target-URI", "https://example.org/dup"), ("Content-Length", "5"), ("Content-Length", "9999")], b"hello")
     v084_hash_sample = b"moon-warc v0.8.4 cryptographic parity payload!\x00\xff"
     v084_md5_hex = hashlib.md5(v084_hash_sample).hexdigest()
     v084_sha384_hex = hashlib.sha384(v084_hash_sample).hexdigest()
     v084_sha512_hex = hashlib.sha512(v084_hash_sample).hexdigest()
-    v084_sha999_seg_archive = b"".join([
-        rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-sha999-1>"), ("WARC-Date", "2026-12-07T12:00:00Z"), ("WARC-Target-URI", "https://example.org/sha999"), ("WARC-Segment-Number", "1"), ("WARC-Block-Digest", "sha999:deadbeef"), ("Content-Length", "6")], b"TAMPER"),
-        rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-sha999-2>"), ("WARC-Date", "2026-12-07T12:00:00Z"), ("WARC-Target-URI", "https://example.org/sha999"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-sha999-1>"), ("WARC-Segment-Number", "2"), ("WARC-Segment-Total-Length", "10"), ("WARC-Block-Digest", sha256(b"tail")), ("Content-Length", "4")], b"tail"),
-    ])
+    v084_sha999_seg_archive = b"".join([ rec([("WARC-Type", "resource"), ("WARC-Record-ID", "<urn:uuid:ora-sha999-1>"), ("WARC-Date", "2026-12-07T12:00:00Z"), ("WARC-Target-URI", "https://example.org/sha999"), ("WARC-Segment-Number", "1"), ("WARC-Block-Digest", "sha999:deadbeef"), ("Content-Length", "6")], b"TAMPER"), rec([("WARC-Type", "continuation"), ("WARC-Record-ID", "<urn:uuid:ora-sha999-2>"), ("WARC-Date", "2026-12-07T12:00:00Z"), ("WARC-Target-URI", "https://example.org/sha999"), ("WARC-Segment-Origin-ID", "<urn:uuid:ora-sha999-1>"), ("WARC-Segment-Number", "2"), ("WARC-Segment-Total-Length", "10"), ("WARC-Block-Digest", sha256(b"tail")), ("Content-Length", "4")], b"tail"), ])
     v084_cl_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nHelloEXTRA"
-    v084_equiv_archive = b"".join([
-        rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v084-cl>"), ("WARC-Date", "2026-12-07T12:01:00Z"), ("WARC-Target-URI", "https://example.org/docs/page?k=~1"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Block-Digest", "sha384:" + hashlib.sha384(v084_cl_http).hexdigest()), ("WARC-Payload-Digest", "md5:" + hashlib.md5(b"Hello").hexdigest()), ("Content-Length", str(len(v084_cl_http)))], v084_cl_http),
-        rec([("WARC-Type", "revisit"), ("WARC-Record-ID", "<urn:uuid:ora-v084-rev>"), ("WARC-Date", "2026-12-07T12:02:00Z"), ("WARC-Target-URI", "HTTPS://Example.ORG:443/docs/./sub/../page?k=%7e1"), ("WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest"), ("WARC-Payload-Digest", "md5:" + base64.b32encode(hashlib.md5(b"Hello").digest()).decode("ascii")), ("Content-Length", "0")], b""),
-    ])
+    v084_equiv_archive = b"".join([ rec([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:ora-v084-cl>"), ("WARC-Date", "2026-12-07T12:01:00Z"), ("WARC-Target-URI", "https://example.org/docs/page?k=~1"), ("Content-Type", "application/http; msgtype=response"), ("WARC-Block-Digest", "sha384:" + hashlib.sha384(v084_cl_http).hexdigest()), ("WARC-Payload-Digest", "md5:" + hashlib.md5(b"Hello").hexdigest()), ("Content-Length", str(len(v084_cl_http)))], v084_cl_http), rec([("WARC-Type", "revisit"), ("WARC-Record-ID", "<urn:uuid:ora-v084-rev>"), ("WARC-Date", "2026-12-07T12:02:00Z"), ("WARC-Target-URI", "HTTPS://Example.ORG:443/docs/./sub/../page?k=%7e1"), ("WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest"), ("WARC-Payload-Digest", "md5:" + base64.b32encode(hashlib.md5(b"Hello").digest()).decode("ascii")), ("Content-Length", "0")], b""), ])
     probe_dir = REPO_ROOT / PROBE_DIR_NAME
-    if probe_dir.exists():
-        shutil.rmtree(probe_dir)
+    if probe_dir.exists(): shutil.rmtree(probe_dir)
     atexit.register(lambda: shutil.rmtree(probe_dir, ignore_errors=True))
     try:
         probe_dir.mkdir(parents=True, exist_ok=True)
@@ -531,40 +462,30 @@ fn main {{
         (probe_dir / "main.mbt").write_text(main_mbt, encoding="utf-8")
         proc = run_cmd(["moon", "run", PROBE_DIR_NAME, "--deny-warn", "--target", "native"], REPO_ROOT)
         proc_js = run_cmd(["moon", "run", PROBE_DIR_NAME, "--deny-warn", "--target", "js"], REPO_ROOT)
-        if proc_js.stdout != proc.stdout:
-            raise AssertionError("Differential probe stdout differs between native and js targets")
-    finally:
-        shutil.rmtree(probe_dir, ignore_errors=True)
-    if probe_dir.exists():
-        raise AssertionError(f"Failed to remove temporary probe directory: {probe_dir}")
+        if proc_js.stdout != proc.stdout: raise AssertionError("Differential probe stdout differs between native and js targets")
+    finally: shutil.rmtree(probe_dir, ignore_errors=True)
+    if probe_dir.exists(): raise AssertionError(f"Failed to remove temporary probe directory: {probe_dir}")
     by_prefix: Dict[str, List[str]] = {}
-    for line in proc.stdout.splitlines():
-        by_prefix.setdefault(line.split("|", 1)[0], []).append(line)
-    def kv(line: str) -> Dict[str, str]:
-        return dict(item.split("=", 1) for item in line.split("|")[1:])
+    for line in proc.stdout.splitlines(): by_prefix.setdefault(line.split("|", 1)[0], []).append(line)
+    def kv(line: str) -> Dict[str, str]: return dict(item.split("=", 1) for item in line.split("|")[1:])
     assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.7"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
     dig_lines = by_prefix.get("DIG", [])
-    if len(dig_lines) != len(digest_probes):
-        raise AssertionError(f"Expected {len(digest_probes)} DIG lines, got {dig_lines}")
+    if len(dig_lines) != len(digest_probes): raise AssertionError(f"Expected {len(digest_probes)} DIG lines, got {dig_lines}")
     for i, d in enumerate(digest_probes):
         expected_line = f"DIG|{i}|{sha1(d)}|{sha256(d)}"
-        if dig_lines[i] != expected_line:
-            raise AssertionError(f"Digest mismatch: {dig_lines[i]} != {expected_line}")
+        if dig_lines[i] != expected_line: raise AssertionError(f"Digest mismatch: {dig_lines[i]} != {expected_line}")
     surt_lines = by_prefix.get("SURT", [])
-    if len(surt_lines) != len(expected_surts):
-        raise AssertionError(f"Expected {len(expected_surts)} SURT lines, got {surt_lines}")
+    if len(surt_lines) != len(expected_surts): raise AssertionError(f"Expected {len(expected_surts)} SURT lines, got {surt_lines}")
     for i, exp_surt in enumerate(expected_surts):
         expected_line = f"SURT|{i}|{exp_surt}"
-        if surt_lines[i] != expected_line:
-            raise AssertionError(f"SURT mismatch: {surt_lines[i]} != {expected_line}")
+        if surt_lines[i] != expected_line: raise AssertionError(f"SURT mismatch: {surt_lines[i]} != {expected_line}")
     assert by_prefix["ARCHIVE_A_COUNT"] == ["ARCHIVE_A_COUNT|6"]
     expected_payloads = [wi_body, req_body, resp_http, bin_body, b"", b""]
     rec_lines = by_prefix["REC_A"]
     assert len(rec_lines) == 6
     for i in range(6):
         exp = f"REC_A|{i}|{expected_offsets_a[i]}|{len(parts_a[i])}|{hashlib.sha256(expected_payloads[i]).hexdigest()}"
-        if rec_lines[i] != exp:
-            raise AssertionError(f"Record A[{i}] mismatch: {rec_lines[i]} != {exp}")
+        if rec_lines[i] != exp: raise AssertionError(f"Record A[{i}] mismatch: {rec_lines[i]} != {exp}")
     assert by_prefix["STREAM7_MATCH"] == ["STREAM7_MATCH|true"]
     assert by_prefix["ARCHIVE_A_REENC_SHA256"] == [f"ARCHIVE_A_REENC_SHA256|{archive_a_sha256}"]
     assert by_prefix["ENTITY_A_SHA256"] == [f"ENTITY_A_SHA256|{hashlib.sha256(resp_entity).hexdigest()}"]
@@ -572,12 +493,7 @@ fn main {{
     assert by_prefix["CDXJ_A_COUNT"] == ["CDXJ_A_COUNT|4"]
     cdx_a_lines = [line.split("|", 1)[1] for line in by_prefix["CDXJ_A_LINE"]]
     assert len(cdx_a_lines) == 4
-    expected_cdx_tuples = [
-        (py_to_surt("http://192.0.2.10:80/blob?b=2&a=1"), "20261125090002", expected_offsets_a[3], len(parts_a[3]), "resource", sha256(bin_body)),
-        (py_to_surt("https://docs.example.org:443/a/./b/../c?z=9&a=1#frag"), "20261125090001", expected_offsets_a[2], len(parts_a[2]), "response", sha256(resp_entity)),
-        (py_to_surt("https://docs.example.org/a/c?a=1&z=9"), "20261125090500", expected_offsets_a[4], len(parts_a[4]), "revisit", sha256(resp_entity)),
-        (py_to_surt("https://docs.example.org:443/a/./b/../c?z=9&a=1#frag"), "20261125091000", expected_offsets_a[5], len(parts_a[5]), "revisit", sha256(resp_entity)),
-    ]
+    expected_cdx_tuples = [ (py_to_surt("http://192.0.2.10:80/blob?b=2&a=1"), "20261125090002", expected_offsets_a[3], len(parts_a[3]), "resource", sha256(bin_body)), (py_to_surt("https://docs.example.org:443/a/./b/../c?z=9&a=1#frag"), "20261125090001", expected_offsets_a[2], len(parts_a[2]), "response", sha256(resp_entity)), (py_to_surt("https://docs.example.org/a/c?a=1&z=9"), "20261125090500", expected_offsets_a[4], len(parts_a[4]), "revisit", sha256(resp_entity)), (py_to_surt("https://docs.example.org:443/a/./b/../c?z=9&a=1#frag"), "20261125091000", expected_offsets_a[5], len(parts_a[5]), "revisit", sha256(resp_entity)), ]
     expected_cdx_tuples.sort(key=lambda t: (t[0], t[1], t[2]))
     for idx, line in enumerate(cdx_a_lines):
         surt_k, ts, json_part = line.split(" ", 2)
@@ -656,8 +572,7 @@ fn main {{
     with zipfile.ZipFile(io.BytesIO(wacz_bin), "r") as zf:
         assert zf.testzip() is None
         assert zf.namelist() == ["archive/sample-oracle.warc.gz", "indexes/index.cdx", "pages/pages.jsonl", "datapackage.json", "datapackage-digest.json"]
-        for zinfo in zf.infolist():
-            assert zinfo.compress_type == zipfile.ZIP_STORED and zinfo.flag_bits == 0x0800 and zinfo.extra == b""
+        for zinfo in zf.infolist(): assert zinfo.compress_type == zipfile.ZIP_STORED and zinfo.flag_bits == 0x0800 and zinfo.extra == b""
         bin_dp_bytes = zf.read("datapackage.json")
         bin_dd = json.loads(zf.read("datapackage-digest.json").decode("utf-8"))
         assert bin_dd["hash"] == "sha256:" + hashlib.sha256(bin_dp_bytes).hexdigest()
@@ -709,13 +624,11 @@ fn main {{
     all_corpus_docs = [json.loads(l) for l in corpus_jsonl_lines] + exact_docs
     forbidden_boilerplate = ["Script Trap", "console.log", "display: flex", "Home", "首页", "博客", "Example Web Archive Consortium", "Syndicated by Mirror Network", "开放归档实验室", "Sponsored Cloud Promo Banner"]
     for doc in all_corpus_docs:
-        for bad in forbidden_boilerplate:
-            assert bad not in doc["text"] and bad not in (doc.get("title") or "")
+        for bad in forbidden_boilerplate: assert bad not in doc["text"] and bad not in (doc.get("title") or "")
     tm_meta = kv(by_prefix["REMOTE_WACZ_META"][0])
     tm_body_text = bytes.fromhex(by_prefix["REMOTE_WACZ_BODY_HEX"][0].split("|", 1)[1]).decode("utf-8")
     tm_wacz_bytes = bytes.fromhex(by_prefix["REMOTE_WACZ_HEX"][0].split("|", 1)[1])
-    with zipfile.ZipFile(io.BytesIO(tm_wacz_bytes), "r") as tm_zf:
-        assert tm_zf.testzip() is None
+    with zipfile.ZipFile(io.BytesIO(tm_wacz_bytes), "r") as tm_zf: assert tm_zf.testzip() is None
     tm_total, tm_fetched = int(tm_meta["total_archive_bytes"]), int(tm_meta["fetched_bytes"])
     assert tm_total == len(tm_wacz_bytes) and tm_fetched < tm_total
     assert tm_meta["round_trips"] == "3" and tm_meta["index_entries"] == "3" and tm_meta["request_count"] == tm_meta["log_len"] == "7"
@@ -744,5 +657,4 @@ def main() -> int:
     run_differential_probe()
     print("PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.7, MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests, chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, WACZ 1.1.1 manifests + binary PKWARE STORE .wacz (zipfile.testzip + zero-RTT Range), v0.7.1 AI corpus cleaning/SimHash-MinHash/ExactOnly dedup (@corpus), Sans-IO HTTP 206 Range remote .wacz Time Machine (3-RTT + 4-RTT AwaitCd + zipfile + P0-01 tamper rejection), and segmentation/subset/CDX-11/JSONL verified.")
     return 0
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == "__main__": sys.exit(main())

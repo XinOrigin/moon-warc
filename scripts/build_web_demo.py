@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import atexit, json, os, re, shutil, subprocess, sys
 from pathlib import Path
-try:
-    import pwd
-except ImportError:
-    pwd = None
-
+try: import pwd
+except ImportError: pwd = None
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TMP_PKG = "_web_build_tmp"
 TMP_ARENA_PKG = "_wasm_arena_tmp"
-
-
 def resolve_moon_bin() -> tuple[str | None, str | None]:
     exe_name = "moon.exe" if os.name == "nt" else "moon"
     which_moon = shutil.which(exe_name) or shutil.which("moon")
@@ -21,54 +15,36 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
         return moon_bin, str(Path(moon_bin).parent)
     candidates = ([Path(os.environ["MOON_HOME"])] if os.environ.get("MOON_HOME") else []) + [Path.home() / ".moon"]
     if pwd is not None and hasattr(os, "getuid"):
-        try:
-            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-        except (KeyError, OSError):
-            pass
+        try: candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except (KeyError, OSError): pass
     for home_dir in candidates:
         candidate = home_dir / "bin" / exe_name
-        if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
-            return str(candidate.parent), str(home_dir)
+        if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)): return str(candidate.parent), str(home_dir)
     return None, None
-
-
 def read_upstream_core_notice_comment() -> str:
     notice_text = (REPO_ROOT / "NOTICE").read_text(encoding="utf-8")
     m = re.search(r"BEGIN UPSTREAM \`moonbitlang/core\` NOTICE.*?={10,}\n(.*?)\n={10,}\nEND UPSTREAM", notice_text, re.S)
-    if not m:
-        raise ValueError(f"Missing verbatim upstream moonbitlang/core NOTICE block in {REPO_ROOT / 'NOTICE'}")
+    if not m: raise ValueError(f"Missing verbatim upstream moonbitlang/core NOTICE block in {REPO_ROOT / 'NOTICE'}")
     core_notice = m.group(1).strip()
     missing = [r for r in ("International Digital Economy Academy", "The Go Authors", "Redistribution and use in source and binary forms", "THIS SOFTWARE IS PROVIDED") if r not in core_notice]
-    if missing:
-        raise ValueError(f"Upstream NOTICE block missing required clause: {missing[0]!r}")
+    if missing: raise ValueError(f"Upstream NOTICE block missing required clause: {missing[0]!r}")
     comment_body = "\n".join(f" * {line.replace('*/', '* /')}" if line else " *" for line in core_notice.splitlines())
     return "/* Built from XinOrigin/moon_warc via MoonBit --target js --release (Apache-2.0).\n * Includes compiled code from moonbitlang/core (https://github.com/moonbitlang/core),\n * licensed under Apache License 2.0 with the following verbatim upstream NOTICE\n * and third-party BSD/MIT/SunPro attributions (Go Authors Eisel-Lemire/bigint/rand,\n * V8, fdlibm, musl, SunPro, FreeBSD, IDEA) retained under Apache-2.0 §4(d):\n *\n" + comment_body + "\n */\n"
-
-
 def moon_env() -> dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
-    if not moon_bin:
-        raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home.")
+    if not moon_bin: raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home.")
     parts = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
-    if moon_bin not in parts:
-        env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
-    if moon_home and "MOON_HOME" not in env:
-        env["MOON_HOME"] = moon_home
+    if moon_bin not in parts: env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
+    if moon_home and "MOON_HOME" not in env: env["MOON_HOME"] = moon_home
     return env
-
-
 def resolve_node_bin() -> str:
     node_bin = shutil.which("node.exe" if os.name == "nt" else "node") or shutil.which("node")
-    if not node_bin:
-        raise FileNotFoundError("Could not locate 'node' executable on PATH.")
+    if not node_bin: raise FileNotFoundError("Could not locate 'node' executable on PATH.")
     return node_bin
-
-
 MOON_PKG = """import { "XinOrigin/moon_warc" @warc, "XinOrigin/moon_warc/codec", "XinOrigin/moon_warc/cdxj", "XinOrigin/moon_warc/corpus", "XinOrigin/moon_warc/digest", "XinOrigin/moon_warc/gzip", "XinOrigin/moon_warc/header", "XinOrigin/moon_warc/http_payload", "XinOrigin/moon_warc/pipeline", "XinOrigin/moon_warc/surt", "XinOrigin/moon_warc/zip", "moonbitlang/core/buffer", "moonbitlang/core/encoding/utf8" }
 pkgtype(kind: "foreign_library")
 """
-
 WEB_MBT = r'''fn truncate_str(s : String, max_chars : Int32) -> String {
   let sb = StringBuilder(); let mut count = 0
   for ch in s { if count >= max_chars { sb.write_string("\n... (truncated)"); break }; sb.write_char(ch); count = count + 1 }
@@ -441,11 +417,9 @@ pub fn inspect_archive_hex(hex_bytes : String, filename : String, surt_prefix : 
   inspect_archive_bytes(raw, filename, surt_prefix, closest_url, closest_ts)
 }
 '''
-
 _ARENA_EXPORTS = ["arena_bench_parse_warc", "arena_bench_parse_gz", "arena_bench_stream_gz_64b", "arena_bench_wacz_roundtrip", "arena_bench_corpus_fineweb", "arena_bytes_per_iter", "arena_last_checksum", "arena_input_begin", "arena_input_push_u32", "arena_input_push_byte", "arena_bench_loaded"]
 _ARENA_EXPORT_LINES = ",\n".join(f'        "{name}"' for name in _ARENA_EXPORTS)
 ARENA_MOON_PKG = 'import {\n  "XinOrigin/moon_warc" @warc,\n  "XinOrigin/moon_warc/codec",\n  "XinOrigin/moon_warc/gzip",\n}\n\noptions(\n  link: {\n    "wasm": {\n      "exports": [\n' + _ARENA_EXPORT_LINES + ',\n      ],\n    },\n    "wasm-gc": {\n      "exports": [\n' + _ARENA_EXPORT_LINES + ',\n      ],\n    },\n  },\n)\n'
-
 ARENA_CORE_MBT = r'''let arena_checksum : Ref[Int32] = { val: 0 }
 let arena_loaded_len : Ref[Int32] = { val: 0 }
 let arena_fixtures_ready : Ref[Bool] = { val: false }
@@ -528,7 +502,6 @@ fn arena_core_bench_custom(raw : BytesView, iters : Int32) -> Int32 {
   arena_checksum.val = (last_count * 1009) ^ (first_payload_len * 31) ^ raw_crc; total
 }
 '''
-
 _WASM_BENCH_EXPORTS = [("arena_bench_parse_warc", "arena_core_bench_parse_warc"), ("arena_bench_parse_gz", "arena_core_bench_parse_gz"), ("arena_bench_stream_gz_64b", "arena_core_bench_stream_gz_64b"), ("arena_bench_wacz_roundtrip", "arena_core_bench_wacz_roundtrip"), ("arena_bench_corpus_fineweb", "arena_core_bench_corpus_fineweb")]
 _WASM_INPUT_MBT = r'''let arena_in_buf : Ref[FixedArray[Byte]] = { val: FixedArray::make(0, b'\x00') }
 let arena_in_len : Ref[Int32] = { val: 0 }
@@ -555,55 +528,18 @@ pub fn arena_bench_loaded(iters : Int32) -> Int32 {
 '''
 WASM_ARENA_EXPORTS_MBT = "\n".join(f"pub fn {n}(iters : Int32) -> Int32 {{ {c}(iters) }}" for n, c in _WASM_BENCH_EXPORTS) + "\npub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 { arena_core_bytes_per_iter(bench_id) }\npub fn arena_last_checksum() -> Int32 { arena_checksum.val }\n" + _WASM_INPUT_MBT
 ARENA_MBT = ARENA_CORE_MBT + "\n" + WASM_ARENA_EXPORTS_MBT
-
 _WEB_BENCH_EXPORTS = [("arenaBenchParseWarc", "arena_bench_parse_warc", "arena_core_bench_parse_warc"), ("arenaBenchParseGz", "arena_bench_parse_gz", "arena_core_bench_parse_gz"), ("arenaBenchStreamGz64b", "arena_bench_stream_gz_64b", "arena_core_bench_stream_gz_64b"), ("arenaBenchWaczRoundtrip", "arena_bench_wacz_roundtrip", "arena_core_bench_wacz_roundtrip"), ("arenaBenchCorpusFineweb", "arena_bench_corpus_fineweb", "arena_core_bench_corpus_fineweb")]
 WEB_ARENA_EXPORTS_MBT = "\n".join(f'#export_name("{e}")\npub fn {n}(iters : Int32) -> Int32 {{ {c}(iters) }}' for e, n, c in _WEB_BENCH_EXPORTS) + '\n#export_name("arenaBytesPerIter")\npub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 { arena_core_bytes_per_iter(bench_id) }\n#export_name("arenaLastChecksum")\npub fn arena_last_checksum() -> Int32 { arena_checksum.val }\n#export_name("arenaBenchCustomBytes")\npub fn arena_bench_custom_bytes(raw : Bytes, iters : Int32) -> Int32 { arena_core_bench_custom(raw[:], iters) }\n'
-
-NORMALIZE_JS = (
-    "function normalizeBytes(input, fnName) {\n" "  if (input instanceof Uint8Array) { return input; }\n" "  if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') {\n" "    return new Uint8Array(input);\n" "  }\n"
-    "  if (ArrayBuffer.isView(input)) {\n" "    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);\n" "  }\n" "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n" "}\n"
-    "function normalizeStr(v, fallback = '') {\n" "  if (v === undefined || v === null) { return fallback; }\n" "  return String(v);\n" "}\n"
-    "function normalizeInt(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  const t = Math.trunc(n);\n"
-    "  if (minVal !== undefined && t < minVal) { return minVal; }\n" "  if (maxVal !== undefined && t > maxVal) { return maxVal; }\n" "  if (minVal === undefined && t < -2147483648) { return fallback; }\n" "  if (maxVal === undefined && t > 2147483647) { return fallback; }\n" "  return t | 0;\n" "}\n"
-    "function normalizeFloat(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  if (minVal !== undefined && n < minVal) { return minVal; }\n" "  if (maxVal !== undefined && n > maxVal) { return maxVal; }\n" "  return n;\n" "}\n"
-)
-
-_WRAP_SPECS = [
-    ("inspectArchiveBytes", "raw, filename, surtPrefix, closestUrl, closestTs", ["normalizeBytes(raw, 'inspectArchiveBytes')", "normalizeStr(filename, '')", "normalizeStr(surtPrefix, '')", "normalizeStr(closestUrl, '')", "normalizeStr(closestTs, '')"], ""),
-    ("packageWaczBytes", "raw, filename, title", ["normalizeBytes(raw, 'packageWaczBytes')", "normalizeStr(filename, '')", "normalizeStr(title, '')"], ""),
-    ("inspectArchiveHex", "hex, filename, surtPrefix, closestUrl, closestTs", ["normalizeStr(hex, '')", "normalizeStr(filename, '')", "normalizeStr(surtPrefix, '')", "normalizeStr(closestUrl, '')", "normalizeStr(closestTs, '')"], ""),
-    ("buildCorpusBytes", "raw, minChars, simhashHamming, minhashJaccard, langFilter, dedupMode", ["normalizeBytes(raw, 'buildCorpusBytes')", "normalizeInt(minChars, 80, 0, 10000000)", "normalizeInt(simhashHamming, 3, 0, 64)", "normalizeFloat(minhashJaccard, 0.8, 0.0, 1.0)", "normalizeStr(langFilter, '')", "normalizeStr(dedupMode, 'hybrid')"], ""),
-    ("remoteWaczCreate", "totalSizeStr, tailBytes", ["normalizeStr(totalSizeStr, '0')", "normalizeInt(tailBytes, 0, 0, 10485760)"], ""),
-    ("remoteWaczSupplyRange", "sid, tag, rangeStartStr, data", ["normalizeInt(sid, -1)", "normalizeStr(tag, '')", "normalizeStr(rangeStartStr, '0')", "normalizeBytes(data, 'remoteWaczSupplyRange')"], ""),
-    ("remoteWaczRequestReplay", "sid, url, ts", ["normalizeInt(sid, -1)", "normalizeStr(url, '')", "normalizeStr(ts, '')"], ""),
-    ("remoteWaczRequestReplayIndex", "sid, entryIdx", ["normalizeInt(sid, -1)", "normalizeInt(entryIdx, -1)"], ""),
-    ("remoteWaczSupplyReplay", "sid, data", ["normalizeInt(sid, -1)", "normalizeBytes(data, 'remoteWaczSupplyReplay')"], ""),
-    ("remoteWaczCancelReplay", "sid", ["normalizeInt(sid, -1)"], ""),
-    ("remoteWaczClose", "sid", ["normalizeInt(sid, -1)"], ""),
-    ("arenaBenchParseWarc", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""),
-    ("arenaBenchParseGz", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""),
-    ("arenaBenchStreamGz64b", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""),
-    ("arenaBenchWaczRoundtrip", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""),
-    ("arenaBenchCorpusFineweb", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""),
-    ("arenaBytesPerIter", "benchId", ["normalizeInt(benchId, -1)"], ""),
-    ("arenaLastChecksum", "", [], " | 0"),
-    ("arenaBenchCustomBytes", "raw, iters", ["normalizeBytes(raw, 'arenaBenchCustomBytes')", "normalizeInt(iters, 1, 1, 10000000)"], ""),
-]
-
-
+NORMALIZE_JS = ( "function normalizeBytes(input, fnName) {\n" "  if (input instanceof Uint8Array) { return input; }\n" "  if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') {\n" "    return new Uint8Array(input);\n" "  }\n" "  if (ArrayBuffer.isView(input)) {\n" "    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);\n" "  }\n" "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n" "}\n" "function normalizeStr(v, fallback = '') {\n" "  if (v === undefined || v === null) { return fallback; }\n" "  return String(v);\n" "}\n" "function normalizeInt(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  const t = Math.trunc(n);\n" "  if (minVal !== undefined && t < minVal) { return minVal; }\n" "  if (maxVal !== undefined && t > maxVal) { return maxVal; }\n" "  if (minVal === undefined && t < -2147483648) { return fallback; }\n" "  if (maxVal === undefined && t > 2147483647) { return fallback; }\n" "  return t | 0;\n" "}\n" "function normalizeFloat(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  if (minVal !== undefined && n < minVal) { return minVal; }\n" "  if (maxVal !== undefined && n > maxVal) { return maxVal; }\n" "  return n;\n" "}\n" )
+_WRAP_SPECS = [ ("inspectArchiveBytes", "raw, filename, surtPrefix, closestUrl, closestTs", ["normalizeBytes(raw, 'inspectArchiveBytes')", "normalizeStr(filename, '')", "normalizeStr(surtPrefix, '')", "normalizeStr(closestUrl, '')", "normalizeStr(closestTs, '')"], ""), ("packageWaczBytes", "raw, filename, title", ["normalizeBytes(raw, 'packageWaczBytes')", "normalizeStr(filename, '')", "normalizeStr(title, '')"], ""), ("inspectArchiveHex", "hex, filename, surtPrefix, closestUrl, closestTs", ["normalizeStr(hex, '')", "normalizeStr(filename, '')", "normalizeStr(surtPrefix, '')", "normalizeStr(closestUrl, '')", "normalizeStr(closestTs, '')"], ""), ("buildCorpusBytes", "raw, minChars, simhashHamming, minhashJaccard, langFilter, dedupMode", ["normalizeBytes(raw, 'buildCorpusBytes')", "normalizeInt(minChars, 80, 0, 10000000)", "normalizeInt(simhashHamming, 3, 0, 64)", "normalizeFloat(minhashJaccard, 0.8, 0.0, 1.0)", "normalizeStr(langFilter, '')", "normalizeStr(dedupMode, 'hybrid')"], ""), ("remoteWaczCreate", "totalSizeStr, tailBytes", ["normalizeStr(totalSizeStr, '0')", "normalizeInt(tailBytes, 0, 0, 10485760)"], ""), ("remoteWaczSupplyRange", "sid, tag, rangeStartStr, data", ["normalizeInt(sid, -1)", "normalizeStr(tag, '')", "normalizeStr(rangeStartStr, '0')", "normalizeBytes(data, 'remoteWaczSupplyRange')"], ""), ("remoteWaczRequestReplay", "sid, url, ts", ["normalizeInt(sid, -1)", "normalizeStr(url, '')", "normalizeStr(ts, '')"], ""), ("remoteWaczRequestReplayIndex", "sid, entryIdx", ["normalizeInt(sid, -1)", "normalizeInt(entryIdx, -1)"], ""), ("remoteWaczSupplyReplay", "sid, data", ["normalizeInt(sid, -1)", "normalizeBytes(data, 'remoteWaczSupplyReplay')"], ""), ("remoteWaczCancelReplay", "sid", ["normalizeInt(sid, -1)"], ""), ("remoteWaczClose", "sid", ["normalizeInt(sid, -1)"], ""), ("arenaBenchParseWarc", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""), ("arenaBenchParseGz", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""), ("arenaBenchStreamGz64b", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""), ("arenaBenchWaczRoundtrip", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""), ("arenaBenchCorpusFineweb", "iters", ["normalizeInt(iters, 1, 1, 10000000)"], ""), ("arenaBytesPerIter", "benchId", ["normalizeInt(benchId, -1)"], ""), ("arenaLastChecksum", "", [], " | 0"), ("arenaBenchCustomBytes", "raw, iters", ["normalizeBytes(raw, 'arenaBenchCustomBytes')", "normalizeInt(iters, 1, 1, 10000000)"], ""), ]
 def _wrap_js(body: str, api_obj: str) -> str:
     blocks = []
     for name, params, args, suffix in _WRAP_SPECS:
-        if not args:
-            call = f"rawApi.{name}(){suffix}"
-        elif len(args) == 1:
-            call = f"rawApi.{name}({args[0]}){suffix}"
-        else:
-            call = f"rawApi.{name}(\n" + ",\n".join("      " + a for a in args) + "\n    )" + suffix
+        if not args: call = f"rawApi.{name}(){suffix}"
+        elif len(args) == 1: call = f"rawApi.{name}({args[0]}){suffix}"
+        else: call = f"rawApi.{name}(\n" + ",\n".join("      " + a for a in args) + "\n    )" + suffix
         blocks.append(f"if (typeof rawApi.{name} === 'function') {{\n  api.{name} = function({params}) {{\n    return {call};\n  }};\n}}\n")
     return read_upstream_core_notice_comment() + "(function(globalScope){\n" + body + "\n" + NORMALIZE_JS + f"const rawApi = {api_obj};\n" + "const api = Object.assign({}, rawApi);\n" + "".join(blocks) + "if (typeof module !== 'undefined' && module.exports) { module.exports = api; }\nif (globalScope) { globalScope.MoonWarcWeb = api; }\n})(typeof window !== 'undefined' ? window : globalThis);\n"
-
-
 NODE_SCRIPT_BODY = r'''
 const fs = require('fs');
 const api = require(outPath);
@@ -783,16 +719,13 @@ function pushWasmInput(exports, u8) {
   console.log('ARENA_3BACKEND_OK gc_kb=' + gcKb + ' wasm_kb=' + wasmKb + ' js_kb=' + jsKb + ' parity=BIT_EXACT');
 })().catch((err) => { console.error('ARENA_3BACKEND_FAIL', err); process.exit(1); });
 '''
-
-
 def main() -> int:
     env = moon_env()
     node_cmd = resolve_node_bin()
     tmp_dir = REPO_ROOT / TMP_PKG
     arena_dir = REPO_ROOT / TMP_ARENA_PKG
     stage_dir = REPO_ROOT / "_build" / "_web_demo_stage"
-    for d in (tmp_dir, arena_dir, stage_dir):
-        shutil.rmtree(d, ignore_errors=True)
+    for d in (tmp_dir, arena_dir, stage_dir): shutil.rmtree(d, ignore_errors=True)
     atexit.register(lambda: [shutil.rmtree(d, ignore_errors=True) for d in (tmp_dir, arena_dir, stage_dir)])
     tmp_dir.mkdir(parents=True, exist_ok=True)
     stage_dir.mkdir(parents=True, exist_ok=True)
@@ -802,26 +735,21 @@ def main() -> int:
     exe_name = "moon.exe" if os.name == "nt" else "moon"
     moon_cmd = str(Path(moon_bin) / exe_name) if moon_bin and (Path(moon_bin) / exe_name).is_file() else "moon"
     proc = subprocess.run([moon_cmd, "build", TMP_PKG, "--target", "js", "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, encoding="utf-8", check=False)
-    if proc.returncode != 0:
-        print(proc.stdout); print(proc.stderr, file=sys.stderr); return proc.returncode
+    if proc.returncode != 0: print(proc.stdout); print(proc.stderr, file=sys.stderr); return proc.returncode
     built_js = REPO_ROOT / "_build" / "js" / "release" / "build" / TMP_PKG / f"{TMP_PKG}.js"
-    if not built_js.exists():
-        raise FileNotFoundError(f"Expected built JS bundle at {built_js}")
+    if not built_js.exists(): raise FileNotFoundError(f"Expected built JS bundle at {built_js}")
     raw_js = built_js.read_text(encoding="utf-8")
     m = re.search(r"export\s*\{([^}]+)\}\s*;?\s*$", raw_js)
-    if not m:
-        raise RuntimeError(f"Unexpected JS export footer in {built_js}:\n{raw_js[-400:]}")
+    if not m: raise RuntimeError(f"Unexpected JS export footer in {built_js}:\n{raw_js[-400:]}")
     body = raw_js[: m.start()].rstrip()
     pairs = []
     for item in m.group(1).split(","):
         item = item.strip()
-        if not item:
-            continue
+        if not item: continue
         if " as " in item:
             src, dst = item.split(" as ", 1)
             pairs.append(f"{dst.strip()}: {src.strip()}")
-        else:
-            pairs.append(f"{item}: {item}")
+        else: pairs.append(f"{item}: {item}")
     wrapped = _wrap_js(body, "{ " + ", ".join(pairs) + " }")
     out_path = REPO_ROOT / "docs" / "moon_warc_web.js"
     sample_tm_path = REPO_ROOT / "docs" / "sample-timemachine.wacz"
@@ -837,25 +765,18 @@ def main() -> int:
     (arena_dir / "arena.mbt").write_text(ARENA_MBT, encoding="utf-8")
     for target, dest_path in [("wasm-gc", gc_stage), ("wasm", w1_stage)]:
         wasm_proc = subprocess.run([moon_cmd, "build", TMP_ARENA_PKG, "--target", target, "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, encoding="utf-8", check=False)
-        if wasm_proc.returncode != 0:
-            print(wasm_proc.stdout); print(wasm_proc.stderr, file=sys.stderr); return wasm_proc.returncode
+        if wasm_proc.returncode != 0: print(wasm_proc.stdout); print(wasm_proc.stderr, file=sys.stderr); return wasm_proc.returncode
         built_wasm = REPO_ROOT / "_build" / target / "release" / "build" / TMP_ARENA_PKG / f"{TMP_ARENA_PKG}.wasm"
-        if not built_wasm.exists():
-            raise FileNotFoundError(f"Expected built {target} arena binary at {built_wasm}")
+        if not built_wasm.exists(): raise FileNotFoundError(f"Expected built {target} arena binary at {built_wasm}")
         shutil.copy2(built_wasm, dest_path)
     node_script = f"const outPath = {json.dumps(str(js_stage))};\nconst sampleTmPath = {json.dumps(str(sample_tm_path))};\nconst gcWasmPath = {json.dumps(str(gc_stage))};\nconst wasmPath = {json.dumps(str(w1_stage))};\n" + NODE_SCRIPT_BODY
     node_proc = subprocess.run([node_cmd, "-e", node_script], capture_output=True, text=True, encoding="utf-8", check=False)
     print(node_proc.stdout.strip())
-    if node_proc.returncode != 0:
-        print(node_proc.stderr, file=sys.stderr); return node_proc.returncode
+    if node_proc.returncode != 0: print(node_proc.stderr, file=sys.stderr); return node_proc.returncode
     os.replace(js_stage, out_path); os.replace(gc_stage, gc_wasm_path); os.replace(w1_stage, wasm_path)
     print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)")
     print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
     print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")
-    if sample_tm_path.exists():
-        print(f"Wrote {sample_tm_path} ({sample_tm_path.stat().st_size} bytes)")
+    if sample_tm_path.exists(): print(f"Wrote {sample_tm_path} ({sample_tm_path.stat().st_size} bytes)")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == "__main__": sys.exit(main())

@@ -7,10 +7,8 @@ import gzip
 import hashlib
 import os
 from pathlib import Path
-try:
-    import pwd
-except ImportError:
-    pwd = None
+try: import pwd
+except ImportError: pwd = None
 import shutil
 import subprocess
 import sys
@@ -24,29 +22,22 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
         moon_bin = str(Path(which_moon).resolve().parent)
         return moon_bin, str(Path(moon_bin).parent)
     candidates: list[Path] = []
-    if os.environ.get("MOON_HOME"):
-        candidates.append(Path(os.environ["MOON_HOME"]))
+    if os.environ.get("MOON_HOME"): candidates.append(Path(os.environ["MOON_HOME"]))
     candidates.append(Path.home() / ".moon")
     if pwd is not None and hasattr(os, "getuid"):
-        try:
-            candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
-        except (KeyError, OSError):
-            pass
+        try: candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
+        except (KeyError, OSError): pass
     for home_dir in candidates:
         exe = home_dir / "bin" / "moon"
-        if exe.is_file() and os.access(exe, os.X_OK):
-            return str(exe.parent), str(home_dir)
+        if exe.is_file() and os.access(exe, os.X_OK): return str(exe.parent), str(home_dir)
     return None, None
 def moon_env() -> dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
-    if not moon_bin:
-        raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home.")
+    if not moon_bin: raise FileNotFoundError("Unable to locate 'moon' binary via PATH, MOON_HOME, HOME, or passwd home.")
     parts = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
-    if moon_bin not in parts:
-        env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
-    if moon_home and "MOON_HOME" not in env:
-        env["MOON_HOME"] = moon_home
+    if moon_bin not in parts: env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
+    if moon_home and "MOON_HOME" not in env: env["MOON_HOME"] = moon_home
     return env
 MOON_PKG = """import {
   "XinOrigin/moon_warc" @warc,
@@ -105,16 +96,14 @@ fn main {
 '''
 def measure_warm_min(cmd: list[str], cwd: Path, repeats: int = 3) -> tuple[float, str]:
     warm = subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, check=False)
-    if warm.returncode != 0:
-        raise RuntimeError(f"Run failed ({warm.returncode}): {' '.join(cmd)}\n{warm.stdout}\n{warm.stderr}")
+    if warm.returncode != 0: raise RuntimeError(f"Run failed ({warm.returncode}): {' '.join(cmd)}\n{warm.stdout}\n{warm.stderr}")
     best_dt = float("inf")
     best_out = warm.stdout
     for _ in range(repeats):
         t0 = time.perf_counter()
         proc = subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, check=False)
         dt = time.perf_counter() - t0
-        if proc.returncode != 0:
-            raise RuntimeError(f"Run failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}")
+        if proc.returncode != 0: raise RuntimeError(f"Run failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}")
         if dt < best_dt:
             best_dt = dt
             best_out = proc.stdout
@@ -153,17 +142,7 @@ def main() -> int:
     plain_parts = []
     gz_parts = []
     for i in range(240):
-        hdr = (
-            "WARC/1.1\r\n"
-            "WARC-Type: response\r\n"
-            f"WARC-Record-ID: <urn:uuid:bench-{i}>\r\n"
-            "WARC-Date: 2026-11-26T12:00:00Z\r\n"
-            f"WARC-Target-URI: https://bench{i % 20}.example.org/page/{i}.html\r\n"
-            "Content-Type: application/http; msgtype=response\r\n"
-            f"Content-Length: {len(raw_http)}\r\n"
-            f"WARC-Block-Digest: {block_dig}\r\n"
-            f"WARC-Payload-Digest: {entity_dig}\r\n\r\n"
-        ).encode("utf-8")
+        hdr = ( "WARC/1.1\r\n" "WARC-Type: response\r\n" f"WARC-Record-ID: <urn:uuid:bench-{i}>\r\n" "WARC-Date: 2026-11-26T12:00:00Z\r\n" f"WARC-Target-URI: https://bench{i % 20}.example.org/page/{i}.html\r\n" "Content-Type: application/http; msgtype=response\r\n" f"Content-Length: {len(raw_http)}\r\n" f"WARC-Block-Digest: {block_dig}\r\n" f"WARC-Payload-Digest: {entity_dig}\r\n\r\n" ).encode("utf-8")
         rec = hdr + raw_http + b"\r\n\r\n"
         plain_parts.append(rec)
         gz_parts.append(gzip.compress(rec, compresslevel=6))
@@ -184,10 +163,8 @@ def main() -> int:
             uri = ""
             clen = 0
             for ln in raw[p:hend].split(b"\r\n")[1:]:
-                if ln.startswith(b"WARC-Target-URI: "):
-                    uri = ln[17:].decode("ascii")
-                elif ln.startswith(b"Content-Length: "):
-                    clen = int(ln[16:])
+                if ln.startswith(b"WARC-Target-URI: "): uri = ln[17:].decode("ascii")
+                elif ln.startswith(b"Content-Length: "): clen = int(ln[16:])
             pstart = hend + 4
             out.append((uri, raw[pstart : pstart + clen]))
             p = pstart + clen + 4
@@ -213,11 +190,9 @@ def main() -> int:
         target_key = "org,example,bench0)/page/0.html"
         for _k in range(50):
             pos = bisect.bisect_left(keys, target_key)
-            if pos < len(keys) and keys[pos] == target_key:
-                py_cdx_hits += 1
+            if pos < len(keys) and keys[pos] == target_key: py_cdx_hits += 1
     py_dt = time.perf_counter() - py_t0
     py_total_mb = (len(py_plain) * iters * 4) / (1024 * 1024)
     print(f"python3-c-ext (zlib+hashlib+surt+cdx): wall={py_dt:.3f}s pipeline={py_total_mb:.2f}MiB throughput={py_total_mb/py_dt:.2f} MiB/s cdx_hits={py_cdx_hits} py_corpus_plain={len(py_plain)}B py_corpus_gz_lvl6={len(py_gz)}B")
     return 0
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == "__main__": sys.exit(main())
