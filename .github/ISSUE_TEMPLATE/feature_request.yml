@@ -1,0 +1,62 @@
+name: Feature request
+description: Propose a new capability, API, fixture, or documentation improvement.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `moon-warc` aims to stay pure-MoonBit, zero-dependency, Sans-IO, and
+        portable across `wasm`, `wasm-gc`, `js`, and `native`. Please explain
+        how the proposal fits those constraints.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to do, and what is missing or painful today?
+      placeholder: "I want to replay a WACZ from S3 with HTTP Range requests..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, CLI behavior, format support, or docs you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches, workarounds, or reference implementations.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - WARC / WARC.GZ codec
+        - WACZ / ZIP
+        - HTTP payload / remote 206 replay
+        - SURT / CDXJ / CDX-11
+        - Validation / diagnostics
+        - Corpus cleaning / dedup
+        - CLI
+        - Browser demo / Pages
+        - Interop fixtures / benchmarks
+        - Documentation / ecosystem
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Real-world evidence (optional)
+      description: Sample files, spec sections, or reference tool behavior that motivate the request.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I am willing to help implement or test this (optional).

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>moon-warc WACZ 回放 — ReplayWeb.page</title>
+  <script src="https://cdn.jsdelivr.net/npm/replaywebpage@2.6.0/ui.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 40px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+    h1 { margin: 0 0 4px; font-size: 1.45rem; }
+    p { margin: 0; color: #475569; }
+    .frame {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    replay-web-page { display: block; width: 100%; height: 640px; }
+    .meta { margin-top: 12px; font-size: 0.82rem; color: #64748b; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #e2e8f0; padding: 1px 5px; border-radius: 4px; }
+    a { color: #2563eb; }
+    @media (max-width: 720px) { replay-web-page { height: 480px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>moon-warc WACZ 回放</h1>
+        <p>这个页面用 ReplayWeb.page 官方 <code>&lt;replay-web-page&gt;</code> 组件回放由 <code>moon-warc</code> 生成的 <code>sample-timemachine.wacz</code>（WACZ 1.1.1，PKWARE STORE，HTTP 206 Range 友好）。</p>
+      </div>
+      <p><a href="./index.html">← 返回 moon-warc 浏览器工作台</a></p>
+    </header>
+
+    <div class="frame">
+      <replay-web-page
+        source="./sample-timemachine.wacz"
+        url="https://moonbit-archive.org/index.html"
+        embed="replay-with-info"
+      ></replay-web-page>
+    </div>
+
+    <p class="meta">
+      回放组件与 Service Worker 固定为 <code>replaywebpage@2.6.0</code>（jsDelivr CDN）。
+      本地验证：<code>python3 -m http.server 8000 --directory docs</code>，打开
+      <code>http://127.0.0.1:8000/replayweb.html</code>。
+      步骤与截图见 <a href="https://github.com/XinOrigin/moon-warc/blob/main/docs/REPLAYWEB.md">docs/REPLAYWEB.md</a>。
+    </p>
+  </div>
+</body>
+</html>

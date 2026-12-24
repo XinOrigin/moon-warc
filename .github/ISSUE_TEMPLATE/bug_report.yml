@@ -1,0 +1,96 @@
+name: Bug report
+description: Report a crash, wrong result, or validation false positive/negative.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please reduce the input to a minimal archive
+        if possible, and do not attach private or sensitive web archives.
+        For security vulnerabilities, use private reporting instead:
+        https://github.com/XinOrigin/moon-warc/security/advisories/new
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and why you believe it is wrong.
+      placeholder: "Example: validate reports BLOCK_DIGEST_MISMATCH on a valid WARC/1.0 file..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Exact commands or MoonBit code, plus the smallest input that triggers the issue.
+      render: shell
+      placeholder: |
+        moon run cmd/moon-warc --target native -- validate sample.warc.gz --json
+        # or a small MoonBit snippet using @warc.parse_archive(...)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: "validate should report valid=true with 0 errors..."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+      description: Paste the full error, JSON output, or panic message.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: moon-warc version / commit
+      placeholder: "0.8.6 or commit 120c82e"
+    validations:
+      required: true
+  - type: input
+    id: moon-version
+    attributes:
+      label: MoonBit toolchain version
+      description: Output of `moon version --all`.
+      placeholder: "moon 0.1.20261218 / moonc v1.0.0-rc3"
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      multiple: true
+      options:
+        - native
+        - js
+        - wasm
+        - wasm-gc
+        - browser demo (docs/index.html)
+        - CLI (cmd/moon-warc)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Ubuntu 24.04, macOS 15, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Fixture provenance, related issues, or anything else that helps.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I can share a minimal, license-clean reproducer (or describe how to construct one).
+          required: true
