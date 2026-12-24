@@ -125,8 +125,8 @@ deterministic (`SEED = 20261224`); timings vary slightly between runs.
 
 ## Deterministic quality filters (F02)
 
-`corpus/filters.mbt` adds five deterministic, zero-dependency filters with unit tests and
-negative cases in `corpus/filters_test.mbt`:
+`corpus/filters.mbt` adds four deterministic, zero-dependency filters plus a profile
+composer, with unit tests and negative cases in `corpus/filters_test.mbt`:
 
 | Filter / API | Rules (thresholds) |
 | --- | --- |
