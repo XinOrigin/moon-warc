@@ -98,7 +98,7 @@ test("audit events record successes and failures without secrets or archive cont
       assert.equal(failure.tool_name, "register_archive");
       const success = rows.find((row) => row.outcome === "success");
       assert.ok(success);
-      assert.match(success.target_id, /^sha256:[0-9a-f]{64}$/);
+      assert.match(success.target_id, /^arc_[0-9A-HJKMNP-TV-Z]{26}$/);
       for (const row of rows) {
         assert.ok((row.detail_json ?? "").length <= 4096);
         assert.ok(!(row.detail_json ?? "").includes("not an archive"));

@@ -11,7 +11,7 @@ import {
 import { requestHash as hashRequest, stripControlFields } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError, isAppError, sanitizeMessage } from "../errors.js";
-import { newRequestId } from "../ids.js";
+import { newArchiveId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { JobHandle, Progress } from "../result.js";
 import type { ArchiveRow, SqliteMetadataStore } from "../store/sqlite.js";
@@ -244,12 +244,9 @@ export class ArchiveServiceImpl implements ArchiveService {
           });
           return record;
         }
-        const archiveId = sha256;
-        const collision = this.store.getArchive(archiveId);
-        if (collision) {
-          throw new AppError("E_CONFLICT", "An archive with this content hash already exists for another owner.", {
-            details: { reason: "archive_id_collision" },
-          });
+        let archiveId = newArchiveId(this.clock().getTime());
+        while (this.store.getArchive(archiveId) !== null) {
+          archiveId = newArchiveId(this.clock().getTime());
         }
         const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
         let blobCreated = false;
@@ -423,14 +420,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     const includeWacz = input.include_wacz !== false;
     const storeReport = input.store_report === true;
     const retention = input.retention ?? "ephemeral";
-    const semantic = {
-      archive_id: input.archive_id,
-      mode,
-      max_diagnostics: maxDiagnostics,
-      include_wacz: includeWacz,
-      store_report: storeReport,
-      retention,
-    };
+    const semantic = stripControlFields(input as unknown as Record<string, unknown>);
     const requestHash = hashRequest(semantic);
     this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
     const idempotencyKey = input.idempotency_key;

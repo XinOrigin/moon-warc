@@ -44,8 +44,8 @@ test("validate_archive store_report writes a verified validation_report artifact
     });
     assert.equal(res.isError, false);
     const sc = res.structuredContent;
-    assert.equal(sc.status, "valid");
-    const artifact = sc.data.artifact;
+    assert.equal(sc.ok, true);
+    const artifact = sc.result.artifact;
     assert.ok(artifact);
     assert.match(artifact.artifact_id, /^art_[0-9A-HJKMNP-TV-Z]{26}$/);
     assert.equal(artifact.kind, "validation_report");
@@ -55,9 +55,10 @@ test("validate_archive store_report writes a verified validation_report artifact
     assert.equal(artifact.partial, false);
     assert.ok(artifact.expires_at);
     assert.ok(Date.parse(artifact.expires_at) > Date.now() + 29 * 86_400_000);
-    assert.equal(sc.artifacts.length, 2);
-    assert.equal(sc.artifacts[1].artifact_id, artifact.artifact_id);
+    assert.equal(sc.job, null);
     assert.deepEqual(sc.provenance.artifact_ids, [artifact.artifact_id]);
+    assert.equal(sc.provenance.archive_id, record.archive_id);
+    assert.equal(sc.provenance.archive_sha256, record.sha256);
 
     const dir = path.join(fresh.home, "tenants", "local", "artifacts", artifact.artifact_id);
     const reportPath = path.join(dir, "report.json");
@@ -71,7 +72,6 @@ test("validate_archive store_report writes a verified validation_report artifact
     assert.equal(reportJson.archive_id, record.archive_id);
     const sidecar = JSON.parse(readFileSync(sidecarPath, "utf8"));
     assert.equal(sidecar.schema, "moon-warc.provenance/1");
-    assert.equal(sidecar.tool, "validate_archive");
     assert.equal(sidecar.archive_id, record.archive_id);
     assert.equal(sidecar.job_id, sc.provenance.job_id);
     assert.equal(sidecar.content_trust, "untrusted");
@@ -120,7 +120,7 @@ test("validate_archive idempotency replays results and rejects conflicting reque
     assert.equal(replay.isError, false);
     assert.equal(replay.structuredContent.provenance.job_id, jobId);
     assert.equal(replay.structuredContent.provenance.idempotency_replayed, true);
-    assert.deepEqual(replay.structuredContent.data, first.structuredContent.data);
+    assert.deepEqual(replay.structuredContent.result, first.structuredContent.result);
 
     const conflict = await fresh.call("validate_archive", {
       archive_id: record.archive_id,
@@ -128,15 +128,15 @@ test("validate_archive idempotency replays results and rejects conflicting reque
       idempotency_key: key,
     });
     assert.equal(conflict.isError, true);
-    assert.equal(conflict.structuredContent.errors[0].code, "E_IDEMPOTENCY_CONFLICT");
-    assert.equal(conflict.structuredContent.errors[0].details.existing_job_id, jobId);
+    assert.equal(conflict.structuredContent.error.code, "E_IDEMPOTENCY_CONFLICT");
+    assert.equal(conflict.structuredContent.error.details.existing_job_id, jobId);
 
     const resumeWithoutKey = await fresh.call("validate_archive", {
       archive_id: record.archive_id,
       resume: true,
     });
     assert.equal(resumeWithoutKey.isError, true);
-    assert.equal(resumeWithoutKey.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+    assert.equal(resumeWithoutKey.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
     const db = openDb(fresh.home);
     try {
@@ -162,10 +162,10 @@ test("validate_archive caps diagnostics and reports truncation while keeping ful
       max_diagnostics: 1,
     });
     assert.equal(res.isError, false);
-    assert.equal(res.structuredContent.status, "valid");
-    assert.equal(res.structuredContent.data.diagnostics.length, 1);
-    assert.equal(res.structuredContent.data.diagnostics_truncated, true);
-    assert.equal(res.structuredContent.data.warning_count, 2);
+    assert.equal(res.structuredContent.ok, true);
+    assert.equal(res.structuredContent.result.diagnostics.length, 1);
+    assert.equal(res.structuredContent.result.diagnostics_truncated, true);
+    assert.equal(res.structuredContent.result.warning_count, 2);
   } finally {
     await fresh.close();
   }
@@ -209,9 +209,9 @@ test("validate_archive handles large diagnostic reports within MAX_INLINE_BYTES"
     const sc = res.structuredContent;
     const serialized = Buffer.byteLength(JSON.stringify(sc), "utf8");
     assert.ok(serialized <= 262144, `serialized ${serialized} exceeds MAX_INLINE_BYTES`);
-    assert.equal(sc.data.diagnostics_truncated, true);
-    assert.equal(sc.data.warning_count, 1000);
-    assert.ok(sc.data.diagnostics.length > 0 && sc.data.diagnostics.length < 1000);
+    assert.equal(sc.result.diagnostics_truncated, true);
+    assert.equal(sc.result.warning_count, 1000);
+    assert.ok(sc.result.diagnostics.length > 0 && sc.result.diagnostics.length < 1000);
   } finally {
     await fresh.close();
   }
@@ -233,8 +233,8 @@ test("validate_archive marks the job failed on adapter errors and does not consu
       idempotency_key: key,
     });
     assert.equal(res.isError, true);
-    assert.equal(res.structuredContent.errors[0].code, "E_ADAPTER_ERROR");
-    assert.equal(res.structuredContent.errors[0].details.exit_code, 3);
+    assert.equal(res.structuredContent.error.code, "E_ADAPTER_ERROR");
+    assert.equal(res.structuredContent.error.details.exit_code, 3);
 
     const db = openDb(fresh.home);
     try {
@@ -252,15 +252,64 @@ test("validate_archive marks the job failed on adapter errors and does not consu
 });
 
 test("validate_archive reports E_NOT_FOUND for unknown archives and validates WARC samples", async () => {
-  const missing = await host.call("validate_archive", { archive_id: `sha256:${"0".repeat(64)}` });
+  const missing = await host.call("validate_archive", { archive_id: `arc_${"0".repeat(26)}` });
   assert.equal(missing.isError, true);
-  assert.equal(missing.structuredContent.errors[0].code, "E_NOT_FOUND");
+  assert.equal(missing.structuredContent.error.code, "E_NOT_FOUND");
 
   const record = await registerArchive(host, SAMPLE_WARC);
   const res = await host.call("validate_archive", { archive_id: record.archive_id, include_wacz: false });
   assert.equal(res.isError, false);
-  assert.equal(res.structuredContent.status, "valid");
-  assert.equal(res.structuredContent.data.wacz_verified, null);
-  assert.equal(res.structuredContent.data.wacz_version, null);
-  assert.equal(res.structuredContent.data.record_count, 4);
+  assert.equal(res.structuredContent.ok, true);
+  assert.equal(res.structuredContent.result.wacz_verified, null);
+  assert.equal(res.structuredContent.result.wacz_version, null);
+  assert.equal(res.structuredContent.result.record_count, 4);
+});
+
+test("validate_archive returns an accepted envelope with a JobHandle when an idempotent job is still running", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const record = await registerArchive(fresh, SAMPLE_WACZ);
+    const key = "validate-accepted-key-0001";
+    const first = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(first.isError, false);
+    const jobId = first.structuredContent.provenance.job_id;
+
+    const db = openDb(fresh.home);
+    try {
+      db.prepare("UPDATE jobs SET state = 'running', result_json = NULL, progress_json = ? WHERE job_id = ?").run(
+        JSON.stringify({ phase: "running", done: 0, total: null, unit: "records", pct: null }),
+        jobId,
+      );
+      db.prepare("UPDATE idempotency_keys SET response_json = NULL WHERE idempotency_key = ?").run(key);
+    } finally {
+      db.close();
+    }
+
+    const accepted = await fresh.call("validate_archive", {
+      archive_id: record.archive_id,
+      idempotency_key: key,
+    });
+    assert.equal(accepted.isError, false);
+    const sc = accepted.structuredContent;
+    assert.equal(sc.ok, true);
+    assert.equal(sc.status, "accepted");
+    assert.equal(sc.result, null);
+    assert.deepEqual(Object.keys(sc).sort(), ["job", "ok", "provenance", "result", "status", "warnings"]);
+    assert.equal(sc.job.job_id, jobId);
+    assert.equal(sc.job.state, "running");
+    assert.deepEqual(sc.job.progress, { phase: "running", done: 0, total: null, unit: "records", pct: null });
+    assert.equal(sc.job.poll_after_ms, 1000);
+    assert.equal(sc.job.poll_tool, "get_job_status");
+    assert.deepEqual(Object.keys(sc.job).sort(), ["job_id", "poll_after_ms", "poll_tool", "progress", "state"]);
+    assert.equal(sc.provenance.job_id, jobId);
+    assert.equal(sc.provenance.archive_id, record.archive_id);
+    assert.equal(sc.provenance.archive_sha256, record.sha256);
+    assert.equal(sc.provenance.content_trust, "untrusted");
+    assert.equal(accepted.content[0].text, JSON.stringify(sc));
+  } finally {
+    await fresh.close();
+  }
 });

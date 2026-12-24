@@ -2,8 +2,8 @@ import { z } from "zod";
 
 const archiveIdSchema = z
   .string()
-  .regex(/^sha256:[0-9a-f]{64}$/, "archive_id must be sha256:<64 lowercase hex>")
-  .describe("Content-addressed archive ID returned by register_archive (sha256:<hex>).");
+  .regex(/^arc_[0-9A-HJKMNP-TV-Z]{26}$/, "archive_id must be arc_<26 Crockford Base32 chars>")
+  .describe("Archive ID returned by register_archive (arc_<ULID>).");
 
 const snapshotIdSchema = z
   .string()

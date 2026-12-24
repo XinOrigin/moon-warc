@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -45,11 +46,15 @@ function renderDiagnostics(diagnostics) {
   ].join("\n");
 }
 
+const tempHome = process.env.MOON_WARC_HOME ? null : mkdtempSync(path.join(os.tmpdir(), "moon-warc-demo-home-"));
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: nodeServerArgs(),
   cwd: REPO_ROOT,
-  env: serverEnv({ MOON_WARC_MCP_LOG_LEVEL: "error" }),
+  env: serverEnv({
+    MOON_WARC_MCP_LOG_LEVEL: "error",
+    ...(tempHome ? { MOON_WARC_HOME: tempHome } : {}),
+  }),
   stderr: "pipe",
 });
 const client = new Client({ name: "moon-warc-demo-agent", version: "0.9.0" });
@@ -61,14 +66,14 @@ const registerResponse = await client.callTool({
   arguments: { source: { kind: "path", path: archivePath }, title: "demo archive" },
 });
 const register = registerResponse.structuredContent;
-const archiveId = register?.data?.archive_id;
+const archiveId = register?.result?.archive_id;
 const inspectResponse = await client.callTool({ name: "inspect_archive", arguments: { archive_id: archiveId } });
 const inspect = inspectResponse.structuredContent;
 const validateResponse = await client.callTool({ name: "validate_archive", arguments: { archive_id: archiveId } });
 const validate = validateResponse.structuredContent;
 const searchResponse = await client.callTool({ name: "search_snapshots", arguments: { archive_id: archiveId, limit: 5 } });
 const search = searchResponse.structuredContent;
-const firstSnapshot = search?.data?.items?.[0] ?? null;
+const firstSnapshot = search?.result?.items?.[0] ?? null;
 let getResponse = null;
 let get = null;
 let compareResponse = null;
@@ -89,6 +94,9 @@ if (firstSnapshot) {
   compare = compareResponse.structuredContent;
 }
 await client.close();
+if (tempHome) {
+  rmSync(tempHome, { recursive: true, force: true });
+}
 
 const calls = [
   ["register_archive", registerResponse, register],
@@ -98,12 +106,12 @@ const calls = [
   ...(getResponse ? [["get_snapshot", getResponse, get]] : []),
   ...(compareResponse ? [["compare_snapshots", compareResponse, compare]] : []),
 ];
-const allOk = calls.every(([, response, sc]) => response.isError !== true && sc?.status !== "error");
-const verdict = allOk && validate?.status === "valid" ? "PASS" : "FAIL";
+const allOk = calls.every(([, response, sc]) => response.isError !== true && sc?.ok === true);
+const verdict = allOk && validate?.result?.valid === true ? "PASS" : "FAIL";
 
-const data = inspect?.data ?? {};
+const data = inspect?.result ?? {};
 const wacz = data.wacz ?? null;
-const vdata = validate?.data ?? {};
+const vdata = validate?.result ?? {};
 const types = data.types ?? {};
 const offsets = data.offsets ?? {};
 
@@ -113,7 +121,7 @@ report.push("");
 report.push(`- Generated: ${new Date().toISOString()}`);
 report.push(`- Archive: \`${archivePath}\``);
 report.push(`- Archive ID: \`${archiveId ?? "n/a"}\``);
-report.push(`- Verdict: **${verdict}** — ${calls.map(([name, , sc]) => `${name}=\`${sc?.status ?? "error"}\``).join(", ")}`);
+report.push(`- Verdict: **${verdict}** — ${calls.map(([name, , sc]) => `${name}=\`${sc?.ok ? sc.status : "error"}\``).join(", ")}`);
 report.push("");
 report.push("## 1. Agent ↔ MCP session");
 report.push("");
@@ -127,7 +135,7 @@ report.push("|---|------|--------|---------|---------------|-------------|");
 for (const [index, [name, response, sc]] of calls.entries()) {
   const prov = sc?.provenance ?? {};
   report.push(
-    `| ${index + 1} | \`${name}\` | \`${sc?.status ?? "error"}\` | ${response.isError === true} | \`${prov.content_trust ?? "n/a"}\` | \`${prov.inputs_hash ?? "n/a"}\` |`,
+    `| ${index + 1} | \`${name}\` | \`${sc?.ok ? sc.status : "error"}\` | ${response.isError === true} | \`${prov.content_trust ?? "n/a"}\` | \`${prov.inputs_hash ?? "n/a"}\` |`,
   );
 }
 report.push("");
@@ -160,15 +168,15 @@ report.push(renderDiagnostics(vdata.diagnostics));
 report.push("");
 report.push("## 6. Search / replay summary");
 report.push("");
-report.push(`- Snapshots matched: ${search?.data?.items?.length ?? 0} (total ${search?.data?.total ?? "n/a"})`);
+report.push(`- Snapshots matched: ${search?.result?.items?.length ?? 0} (total ${search?.result?.total_estimate ?? "n/a"})`);
 if (firstSnapshot) {
   report.push(`- First snapshot: \`${firstSnapshot.snapshot_id}\` — ${firstSnapshot.url} (${firstSnapshot.timestamp}, status ${firstSnapshot.http_status ?? "n/a"}, ${firstSnapshot.mime ?? "n/a"})`);
 }
-if (get?.data) {
-  report.push(`- get_snapshot body: ${get.data.body ? `${get.data.body.bytes} bytes (${get.data.body.encoding}, truncated=${get.data.body.truncated}, decoded=${get.data.body.decoded})` : "none"}`);
+if (get?.result) {
+  report.push(`- get_snapshot body: ${get.result.body ? `${get.result.body.bytes} bytes (${get.result.body.encoding}, truncated=${get.result.body.truncated}, decoded=${get.result.body.decoded})` : "none"}`);
 }
-if (compare?.data) {
-  report.push(`- compare_snapshots: equal=${compare.data.body.equal}, mode=${compare.data.body.mode}, similarity=${compare.data.body.similarity ?? "n/a"}`);
+if (compare?.result) {
+  report.push(`- compare_snapshots: equal=${compare.result.body.equal}, mode=${compare.result.body.mode}, similarity=${compare.result.body.similarity ?? "n/a"}`);
 }
 report.push("");
 report.push("## Appendix — Raw structured results");

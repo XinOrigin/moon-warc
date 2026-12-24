@@ -44,11 +44,10 @@ test("register_archive stores a content-addressed blob, metadata, and audit even
     });
     assert.equal(res.isError, false);
     const sc = res.structuredContent;
-    assert.equal(sc.status, "ok");
-    assert.equal(sc.tool, "register_archive");
-    const record = sc.data;
+    assert.equal(sc.ok, true);
+    const record = sc.result;
     const expectedSha = sha256File(SAMPLE_WACZ);
-    assert.equal(record.archive_id, `sha256:${expectedSha}`);
+    assert.match(record.archive_id, /^arc_[0-9A-HJKMNP-TV-Z]{26}$/);
     assert.equal(record.sha256, `sha256:${expectedSha}`);
     assert.equal(record.size_bytes, 56113);
     assert.equal(record.format, "wacz");
@@ -60,10 +59,9 @@ test("register_archive stores a content-addressed blob, metadata, and audit even
     assert.equal(record.owner_agent_id, "local");
     assert.deepEqual(record.source, { kind: "path", path: SAMPLE_WACZ });
 
-    assert.equal(sc.artifacts.length, 1);
-    assert.equal(sc.artifacts[0].kind, "archive");
-    assert.equal(sc.artifacts[0].archive_id, record.archive_id);
-    assert.equal(sc.artifacts[0].sha256, record.sha256);
+    assert.equal(sc.status, "completed");
+    assert.equal(sc.job, null);
+    assert.deepEqual(sc.warnings, []);
     assert.equal(sc.provenance.content_trust, "mixed");
     assert.equal(sc.provenance.archive_id, record.archive_id);
     assert.equal(sc.provenance.archive_sha256, record.sha256);
@@ -135,7 +133,7 @@ test("register_archive idempotency key replays the stored response and rejects h
       idempotency_key: key,
     });
     assert.equal(first.isError, false);
-    const firstRecord = first.structuredContent.data;
+    const firstRecord = first.structuredContent.result;
     assert.equal(first.structuredContent.provenance.idempotency_replayed, undefined);
 
     const replay = await fresh.call("register_archive", {
@@ -143,8 +141,8 @@ test("register_archive idempotency key replays the stored response and rejects h
       idempotency_key: key,
     });
     assert.equal(replay.isError, false);
-    assert.equal(replay.structuredContent.data.archive_id, firstRecord.archive_id);
-    assert.equal(replay.structuredContent.data.created_at, firstRecord.created_at);
+    assert.equal(replay.structuredContent.result.archive_id, firstRecord.archive_id);
+    assert.equal(replay.structuredContent.result.created_at, firstRecord.created_at);
     assert.equal(replay.structuredContent.provenance.idempotency_replayed, true);
 
     const conflict = await fresh.call("register_archive", {
@@ -152,8 +150,8 @@ test("register_archive idempotency key replays the stored response and rejects h
       idempotency_key: key,
     });
     assert.equal(conflict.isError, true);
-    assert.equal(conflict.structuredContent.errors[0].code, "E_IDEMPOTENCY_CONFLICT");
-    assert.match(conflict.structuredContent.errors[0].details.existing_request_hash, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(conflict.structuredContent.error.code, "E_IDEMPOTENCY_CONFLICT");
+    assert.match(conflict.structuredContent.error.details.existing_request_hash, /^sha256:[0-9a-f]{64}$/);
 
     const db = openDb(fresh.home);
     try {
@@ -188,44 +186,44 @@ test("register_archive enforces the path jail", async () => {
 
     const outsideRes = await jailed.call("register_archive", { source: { kind: "path", path: outside } });
     assert.equal(outsideRes.isError, true);
-    assert.equal(outsideRes.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
-    assert.equal(outsideRes.structuredContent.errors[0].details.root_count, 1);
+    assert.equal(outsideRes.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(outsideRes.structuredContent.error.details.root_count, 1);
 
     const symlinkRes = await jailed.call("register_archive", { source: { kind: "path", path: link } });
     assert.equal(symlinkRes.isError, true);
-    assert.equal(symlinkRes.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(symlinkRes.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
 
     const traversal = await jailed.call("register_archive", {
       source: { kind: "path", path: `${rootDir}/../jail-outside/outside.warc` },
     });
     assert.equal(traversal.isError, true);
-    assert.equal(traversal.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(traversal.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
 
     const nul = await jailed.call("register_archive", {
       source: { kind: "path", path: `${inside}\u0000.warc` },
     });
     assert.equal(nul.isError, true);
-    assert.equal(nul.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+    assert.equal(nul.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
     const drive = await jailed.call("register_archive", {
       source: { kind: "path", path: "C:\\Windows\\win.ini" },
     });
     assert.equal(drive.isError, true);
-    assert.equal(drive.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(drive.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
 
     const unc = await jailed.call("register_archive", {
       source: { kind: "path", path: "\\\\server\\share\\x.warc" },
     });
     assert.equal(unc.isError, true);
-    assert.equal(unc.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(unc.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
 
     const fifo = path.join(rootDir, "pipe.warc");
     const mkfifo = spawnSync("mkfifo", [fifo]);
     if (mkfifo.status === 0) {
       const fifoRes = await jailed.call("register_archive", { source: { kind: "path", path: fifo } });
       assert.equal(fifoRes.isError, true);
-      assert.equal(fifoRes.structuredContent.errors[0].code, "E_PATH_NOT_FOUND");
-      assert.equal(fifoRes.structuredContent.errors[0].details.reason, "not_regular_file");
+      assert.equal(fifoRes.structuredContent.error.code, "E_PATH_NOT_FOUND");
+      assert.equal(fifoRes.structuredContent.error.details.reason, "not_regular_file");
     }
   } finally {
     await jailed.close();
@@ -237,10 +235,10 @@ test("register_archive enforces MAX_ARCHIVE_BYTES", async () => {
   try {
     const res = await limited.call("register_archive", { source: { kind: "path", path: SAMPLE_WACZ } });
     assert.equal(res.isError, true);
-    assert.equal(res.structuredContent.errors[0].code, "E_LIMIT_EXCEEDED");
-    assert.equal(res.structuredContent.errors[0].details.limit, "MAX_ARCHIVE_BYTES");
-    assert.equal(res.structuredContent.errors[0].details.max, 100);
-    assert.equal(res.structuredContent.errors[0].details.actual, 56113);
+    assert.equal(res.structuredContent.error.code, "E_LIMIT_EXCEEDED");
+    assert.equal(res.structuredContent.error.details.limit, "MAX_ARCHIVE_BYTES");
+    assert.equal(res.structuredContent.error.details.max, 100);
+    assert.equal(res.structuredContent.error.details.actual, 56113);
   } finally {
     await limited.close();
   }
@@ -262,8 +260,8 @@ test("register_archive URL source enforces the SSRF guard without network access
   for (const [url, reason] of cases) {
     const res = await host.call("register_archive", { source: { kind: "url", url } });
     assert.equal(res.isError, true, `expected error for ${url}`);
-    assert.equal(res.structuredContent.errors[0].code, "E_NETWORK_BLOCKED", `url ${url}`);
-    assert.equal(res.structuredContent.errors[0].details.reason, reason, `url ${url}`);
+    assert.equal(res.structuredContent.error.code, "E_NETWORK_BLOCKED", `url ${url}`);
+    assert.equal(res.structuredContent.error.details.reason, reason, `url ${url}`);
   }
 });
 
@@ -306,8 +304,8 @@ test("register_archive and inspect_archive are safe with shell metacharacters an
       const record = await registerArchive(fresh, filePath);
       assert.equal(record.source.path, filePath);
       const inspect = await fresh.call("inspect_archive", { archive_id: record.archive_id });
-      assert.equal(inspect.isError, false, JSON.stringify(inspect.structuredContent?.errors));
-      assert.equal(inspect.structuredContent.data.records, expectedRecords);
+      assert.equal(inspect.isError, false, JSON.stringify(inspect.structuredContent?.error));
+      assert.equal(inspect.structuredContent.result.records, expectedRecords);
     }
     assert.equal(existsSync(marker), false, "shell metacharacters must not be interpreted");
   } finally {
@@ -341,5 +339,71 @@ test("adapter passes a minimal environment to the CLI child process", async () =
     assert.ok(dumped.includes("LANG=C.UTF-8"));
   } finally {
     await fresh.close();
+  }
+});
+
+test("register_archive assigns distinct arc_<ULID> IDs for identical bytes across tenants and agents", async () => {
+  const sharedHome = makeTempDir("moon-warc-shared-home-");
+  const hostA = await connectSdkHost({
+    env: {
+      MOON_WARC_HOME: sharedHome.dir,
+      MOON_WARC_TENANT_ID: "tenant-a",
+      MOON_WARC_AGENT_ID: "agent-a",
+    },
+  });
+  const hostB = await connectSdkHost({
+    env: {
+      MOON_WARC_HOME: sharedHome.dir,
+      MOON_WARC_TENANT_ID: "tenant-b",
+      MOON_WARC_AGENT_ID: "agent-b",
+    },
+  });
+  const hostA2 = await connectSdkHost({
+    env: {
+      MOON_WARC_HOME: sharedHome.dir,
+      MOON_WARC_TENANT_ID: "tenant-a",
+      MOON_WARC_AGENT_ID: "agent-b",
+    },
+  });
+  try {
+    const a = await registerArchive(hostA, SAMPLE_WACZ);
+    const b = await registerArchive(hostB, SAMPLE_WACZ);
+    const a2 = await registerArchive(hostA2, SAMPLE_WACZ);
+    for (const record of [a, b, a2]) {
+      assert.match(record.archive_id, /^arc_[0-9A-HJKMNP-TV-Z]{26}$/);
+      assert.equal(record.sha256, `sha256:${sha256File(SAMPLE_WACZ)}`);
+    }
+    assert.notEqual(a.archive_id, b.archive_id);
+    assert.notEqual(a.archive_id, a2.archive_id);
+    assert.notEqual(b.archive_id, a2.archive_id);
+
+    const db = openDb(sharedHome.dir);
+    try {
+      const archives = db.prepare("SELECT archive_id, tenant_id, owner_agent_id, sha256 FROM archives ORDER BY tenant_id, owner_agent_id").all();
+      assert.equal(archives.length, 3);
+      assert.deepEqual(
+        archives.map((row) => [row.tenant_id, row.owner_agent_id]),
+        [
+          ["tenant-a", "agent-a"],
+          ["tenant-a", "agent-b"],
+          ["tenant-b", "agent-b"],
+        ],
+      );
+      const blobs = db.prepare("SELECT tenant_id, refcount FROM blobs ORDER BY tenant_id").all();
+      assert.deepEqual(
+        blobs.map((row) => [row.tenant_id, row.refcount]),
+        [
+          ["tenant-a", 2],
+          ["tenant-b", 1],
+        ],
+      );
+    } finally {
+      db.close();
+    }
+  } finally {
+    await hostA.close();
+    await hostB.close();
+    await hostA2.close();
+    sharedHome.cleanup();
   }
 });

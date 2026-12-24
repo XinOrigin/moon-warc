@@ -28,6 +28,10 @@ export function ulid(nowMs: number = Date.now()): string {
   return encodeCrockfordBase32(bytes);
 }
 
+export function newArchiveId(nowMs?: number): string {
+  return `arc_${ulid(nowMs)}`;
+}
+
 export function newJobId(nowMs?: number): string {
   return `job_${ulid(nowMs)}`;
 }
@@ -64,7 +68,7 @@ export function clusterIdFor(keptRecordId: string): string {
   return `clu_${encodeCrockfordBase32(digest.subarray(0, 16))}`;
 }
 
-export const ARCHIVE_ID_PATTERN = /^sha256:[0-9a-f]{64}$/;
+export const ARCHIVE_ID_PATTERN = /^arc_[0-9A-HJKMNP-TV-Z]{26}$/;
 export const SNAPSHOT_ID_PATTERN = /^snap_[0-9A-HJKMNP-TV-Z]{26}$/;
 export const JOB_ID_PATTERN = /^job_[0-9A-HJKMNP-TV-Z]{26}$/;
 export const ARTIFACT_ID_PATTERN = /^art_[0-9A-HJKMNP-TV-Z]{26}$/;

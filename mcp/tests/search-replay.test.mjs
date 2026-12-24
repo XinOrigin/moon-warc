@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
+import { snapshotIdFor } from "../dist/ids.js";
 import {
   buildWarc,
   connectSdkHost,
@@ -16,8 +17,11 @@ import {
 let tmp;
 let host;
 let waczId;
+let waczSha;
 let warcId;
+let warcSha;
 let synthId;
+let synthSha;
 let synthFile;
 
 const HTML_V1 = "<html><head><title>One</title></head><body><p>hello world alpha beta</p></body></html>";
@@ -26,8 +30,12 @@ const HTML_V2 = "<html><head><title>Two</title></head><body><p>hello world alpha
 before(async () => {
   tmp = makeTempDir("moon-warc-search-");
   host = await connectSdkHost();
-  waczId = (await registerArchive(host, SAMPLE_WACZ)).archive_id;
-  warcId = (await registerArchive(host, SAMPLE_WARC)).archive_id;
+  const waczRecord = await registerArchive(host, SAMPLE_WACZ);
+  waczId = waczRecord.archive_id;
+  waczSha = waczRecord.sha256;
+  const warcRecord = await registerArchive(host, SAMPLE_WARC);
+  warcId = warcRecord.archive_id;
+  warcSha = warcRecord.sha256;
   const gzBody = gzipSync(Buffer.from("<html><body>gzipped content here</body></html>"));
   const chunked = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
   synthFile = path.join(tmp.dir, "synth.warc");
@@ -75,7 +83,9 @@ before(async () => {
       },
     ]),
   );
-  synthId = (await registerArchive(host, synthFile)).archive_id;
+  const synthRecord = await registerArchive(host, synthFile);
+  synthId = synthRecord.archive_id;
+  synthSha = synthRecord.sha256;
 });
 
 after(async () => {
@@ -87,9 +97,8 @@ test("search_snapshots builds the index lazily and returns deterministic snapsho
   const first = await host.call("search_snapshots", { archive_id: waczId });
   assert.equal(first.isError, false);
   const sc = first.structuredContent;
-  assert.equal(sc.status, "ok");
-  assert.equal(sc.tool, "search_snapshots");
-  const page = sc.data;
+  assert.equal(sc.ok, true);
+  const page = sc.result;
   assert.equal(page.archive_id, waczId);
   assert.equal(page.items.length, 4);
   assert.equal(page.total_estimate, 4);
@@ -114,13 +123,16 @@ test("search_snapshots builds the index lazily and returns deterministic snapsho
     assert.ok(Number.isInteger(item.length));
   }
   assert.equal(sc.provenance.archive_id, waczId);
-  assert.equal(sc.provenance.archive_sha256, waczId);
+  assert.equal(sc.provenance.archive_sha256, waczSha);
   assert.equal(sc.provenance.content_trust, "untrusted");
+  for (const item of page.items) {
+    assert.equal(item.snapshot_id, snapshotIdFor(waczId, item.offset, item.length));
+  }
 
   const second = await host.call("search_snapshots", { archive_id: waczId });
-  assert.equal(second.structuredContent.data.index.built_at, page.index.built_at);
+  assert.equal(second.structuredContent.result.index.built_at, page.index.built_at);
   assert.deepEqual(
-    second.structuredContent.data.items.map((item) => item.snapshot_id),
+    second.structuredContent.result.items.map((item) => item.snapshot_id),
     page.items.map((item) => item.snapshot_id),
   );
 
@@ -128,9 +140,15 @@ test("search_snapshots builds the index lazily and returns deterministic snapsho
   try {
     const freshRecord = await registerArchive(fresh, SAMPLE_WACZ);
     const freshSearch = await fresh.call("search_snapshots", { archive_id: freshRecord.archive_id });
+    const freshItems = freshSearch.structuredContent.result.items;
+    assert.notEqual(freshRecord.archive_id, waczId);
     assert.deepEqual(
-      freshSearch.structuredContent.data.items.map((item) => item.snapshot_id),
-      page.items.map((item) => item.snapshot_id),
+      freshItems.map((item) => item.snapshot_id),
+      freshItems.map((item) => snapshotIdFor(freshRecord.archive_id, item.offset, item.length)),
+    );
+    assert.deepEqual(
+      freshItems.map((item) => [item.url, item.offset, item.length]),
+      page.items.map((item) => [item.url, item.offset, item.length]),
     );
   } finally {
     await fresh.close();
@@ -156,69 +174,69 @@ test("search_snapshots applies URL, prefix, text, time, MIME, status, and record
   for (const [filter, expected] of cases) {
     const res = await host.call("search_snapshots", { archive_id: waczId, ...filter });
     assert.equal(res.isError, false, JSON.stringify(filter));
-    assert.equal(res.structuredContent.data.items.length, expected, JSON.stringify(filter));
-    assert.equal(res.structuredContent.data.total_estimate, expected, JSON.stringify(filter));
+    assert.equal(res.structuredContent.result.items.length, expected, JSON.stringify(filter));
+    assert.equal(res.structuredContent.result.total_estimate, expected, JSON.stringify(filter));
   }
 });
 
 test("search_snapshots sorts and paginates with keyset cursors bound to the query", async () => {
   const asc = await host.call("search_snapshots", { archive_id: waczId, sort: "time_asc" });
-  const ascTimestamps = asc.structuredContent.data.items.map((item) => item.timestamp);
+  const ascTimestamps = asc.structuredContent.result.items.map((item) => item.timestamp);
   assert.deepEqual(ascTimestamps, [...ascTimestamps].sort());
 
   const desc = await host.call("search_snapshots", { archive_id: waczId, sort: "time_desc" });
-  const descTimestamps = desc.structuredContent.data.items.map((item) => item.timestamp);
+  const descTimestamps = desc.structuredContent.result.items.map((item) => item.timestamp);
   assert.deepEqual(descTimestamps, [...descTimestamps].sort().reverse());
 
   const page1 = await host.call("search_snapshots", { archive_id: waczId, limit: 2 });
-  assert.equal(page1.structuredContent.data.items.length, 2);
-  assert.equal(page1.structuredContent.data.has_more, true);
-  assert.ok(page1.structuredContent.data.next_cursor);
+  assert.equal(page1.structuredContent.result.items.length, 2);
+  assert.equal(page1.structuredContent.result.has_more, true);
+  assert.ok(page1.structuredContent.result.next_cursor);
   const page2 = await host.call("search_snapshots", {
     archive_id: waczId,
     limit: 2,
-    cursor: page1.structuredContent.data.next_cursor,
+    cursor: page1.structuredContent.result.next_cursor,
   });
-  assert.equal(page2.structuredContent.data.items.length, 2);
-  assert.equal(page2.structuredContent.data.has_more, false);
-  assert.equal(page2.structuredContent.data.next_cursor, null);
+  assert.equal(page2.structuredContent.result.items.length, 2);
+  assert.equal(page2.structuredContent.result.has_more, false);
+  assert.equal(page2.structuredContent.result.next_cursor, null);
   const combined = [
-    ...page1.structuredContent.data.items,
-    ...page2.structuredContent.data.items,
+    ...page1.structuredContent.result.items,
+    ...page2.structuredContent.result.items,
   ].map((item) => item.snapshot_id);
   assert.equal(new Set(combined).size, 4);
 
   const mismatch = await host.call("search_snapshots", {
     archive_id: waczId,
     mime: "text/*",
-    cursor: page1.structuredContent.data.next_cursor,
+    cursor: page1.structuredContent.result.next_cursor,
   });
   assert.equal(mismatch.isError, true);
-  assert.equal(mismatch.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
-  assert.equal(mismatch.structuredContent.errors[0].details.field, "cursor");
+  assert.equal(mismatch.structuredContent.error.code, "E_INVALID_ARGUMENT");
+  assert.equal(mismatch.structuredContent.error.details.field, "cursor");
 
   const malformed = await host.call("search_snapshots", { archive_id: waczId, cursor: "not-a-cursor" });
   assert.equal(malformed.isError, true);
-  assert.equal(malformed.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(malformed.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   const otherArchive = await host.call("search_snapshots", { archive_id: warcId, limit: 1 });
   assert.equal(otherArchive.isError, false);
   const crossArchive = await host.call("search_snapshots", {
     archive_id: waczId,
-    cursor: otherArchive.structuredContent.data.next_cursor ?? "e30",
+    cursor: otherArchive.structuredContent.result.next_cursor ?? "e30",
   });
   assert.equal(crossArchive.isError, true);
-  assert.equal(crossArchive.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(crossArchive.structuredContent.error.code, "E_INVALID_ARGUMENT");
 });
 
 test("search_snapshots rejects invalid filters and injection strings safely", async () => {
-  const unknown = await host.call("search_snapshots", { archive_id: `sha256:${"0".repeat(64)}` });
+  const unknown = await host.call("search_snapshots", { archive_id: `arc_${"0".repeat(26)}` });
   assert.equal(unknown.isError, true);
-  assert.equal(unknown.structuredContent.errors[0].code, "E_NOT_FOUND");
+  assert.equal(unknown.structuredContent.error.code, "E_NOT_FOUND");
 
   const badRange = await host.call("search_snapshots", { archive_id: waczId, from: "20261231", to: "20260101" });
   assert.equal(badRange.isError, true);
-  assert.equal(badRange.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(badRange.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   for (const args of [
     { archive_id: waczId, from: "2026-01-01" },
@@ -237,13 +255,13 @@ test("search_snapshots rejects invalid filters and injection strings safely", as
   for (const injection of ["' OR 1=1 --", "%", "_", "'; DROP TABLE snapshots; --"]) {
     const res = await host.call("search_snapshots", { archive_id: waczId, text: injection });
     assert.equal(res.isError, false);
-    assert.equal(res.structuredContent.data.items.length, 0);
+    assert.equal(res.structuredContent.result.items.length, 0);
   }
 });
 
 test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with bounded previews", async () => {
   const search = await host.call("search_snapshots", { archive_id: waczId });
-  const items = search.structuredContent.data.items;
+  const items = search.structuredContent.result.items;
   const target = items.find((item) => item.url.endsWith("index.html") && item.timestamp.startsWith("20261001"));
   assert.ok(target);
 
@@ -254,9 +272,8 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
   });
   assert.equal(byId.isError, false);
   const sc = byId.structuredContent;
-  assert.equal(sc.status, "ok");
-  assert.equal(sc.tool, "get_snapshot");
-  const detail = sc.data;
+  assert.equal(sc.ok, true);
+  const detail = sc.result;
   assert.equal(detail.archive_id, waczId);
   assert.equal(detail.snapshot_id, target.snapshot_id);
   assert.equal(detail.url, target.url);
@@ -277,6 +294,7 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
   assert.equal(detail.headers["content-type"].startsWith("text/html"), true);
   assert.deepEqual(sc.provenance.snapshot_ids, [target.snapshot_id]);
   assert.equal(sc.provenance.archive_id, waczId);
+  assert.equal(sc.provenance.archive_sha256, waczSha);
   assert.equal(sc.provenance.content_trust, "untrusted");
 
   const byUrlLatest = await host.call("get_snapshot", {
@@ -284,9 +302,9 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
     url: "https://moonbit-archive.org/index.html",
   });
   assert.equal(byUrlLatest.isError, false);
-  assert.equal(byUrlLatest.structuredContent.data.timestamp, "20261204080000000");
-  assert.equal(byUrlLatest.structuredContent.data.body.truncated, false);
-  assert.equal(byUrlLatest.structuredContent.data.body.bytes, byUrlLatest.structuredContent.data.body.total_bytes);
+  assert.equal(byUrlLatest.structuredContent.result.timestamp, "20261204080000000");
+  assert.equal(byUrlLatest.structuredContent.result.body.truncated, false);
+  assert.equal(byUrlLatest.structuredContent.result.body.bytes, byUrlLatest.structuredContent.result.body.total_bytes);
 
   const byUrlTimestamp = await host.call("get_snapshot", {
     archive_id: waczId,
@@ -294,7 +312,7 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
     timestamp: "20261001",
   });
   assert.equal(byUrlTimestamp.isError, false);
-  assert.equal(byUrlTimestamp.structuredContent.data.timestamp, "20261001080000000");
+  assert.equal(byUrlTimestamp.structuredContent.result.timestamp, "20261001080000000");
 
   const noBody = await host.call("get_snapshot", {
     archive_id: waczId,
@@ -302,7 +320,7 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
     include_body: false,
   });
   assert.equal(noBody.isError, false);
-  assert.equal(noBody.structuredContent.data.body, null);
+  assert.equal(noBody.structuredContent.result.body, null);
 
   const base64 = await host.call("get_snapshot", {
     archive_id: waczId,
@@ -311,23 +329,23 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
     body_encoding: "base64",
   });
   assert.equal(base64.isError, false);
-  assert.equal(base64.structuredContent.data.body.encoding, "base64");
-  assert.equal(base64.structuredContent.data.body.bytes, 32);
-  assert.equal(Buffer.from(base64.structuredContent.data.body.data, "base64").length, 32);
+  assert.equal(base64.structuredContent.result.body.encoding, "base64");
+  assert.equal(base64.structuredContent.result.body.bytes, 32);
+  assert.equal(Buffer.from(base64.structuredContent.result.body.data, "base64").length, 32);
 });
 
 test("get_snapshot decodes gzip and chunked bodies and returns unsupported encodings raw", async () => {
   const gz = await host.call("get_snapshot", { archive_id: synthId, url: "https://example.test/gz" });
   assert.equal(gz.isError, false);
-  assert.equal(gz.structuredContent.data.body.decoded, true);
-  assert.equal(gz.structuredContent.data.body.content_encoding, "gzip");
-  assert.equal(gz.structuredContent.data.body.data, "<html><body>gzipped content here</body></html>");
-  assert.equal(gz.structuredContent.data.body.truncated, false);
+  assert.equal(gz.structuredContent.result.body.decoded, true);
+  assert.equal(gz.structuredContent.result.body.content_encoding, "gzip");
+  assert.equal(gz.structuredContent.result.body.data, "<html><body>gzipped content here</body></html>");
+  assert.equal(gz.structuredContent.result.body.truncated, false);
 
   const chunked = await host.call("get_snapshot", { archive_id: synthId, url: "https://example.test/chunked" });
   assert.equal(chunked.isError, false);
-  assert.equal(chunked.structuredContent.data.body.data, "hello world");
-  assert.equal(chunked.structuredContent.data.body.decoded, true);
+  assert.equal(chunked.structuredContent.result.body.data, "hello world");
+  assert.equal(chunked.structuredContent.result.body.decoded, true);
 
   const br = await host.call("get_snapshot", {
     archive_id: synthId,
@@ -335,14 +353,14 @@ test("get_snapshot decodes gzip and chunked bodies and returns unsupported encod
     body_encoding: "base64",
   });
   assert.equal(br.isError, false);
-  assert.equal(br.structuredContent.data.body.decoded, false);
-  assert.equal(br.structuredContent.data.body.content_encoding, "br");
-  assert.deepEqual([...Buffer.from(br.structuredContent.data.body.data, "base64")], [0x1b, 0x02, 0x03, 0x04]);
+  assert.equal(br.structuredContent.result.body.decoded, false);
+  assert.equal(br.structuredContent.result.body.content_encoding, "br");
+  assert.deepEqual([...Buffer.from(br.structuredContent.result.body.data, "base64")], [0x1b, 0x02, 0x03, 0x04]);
 
   const binary = await host.call("get_snapshot", { archive_id: synthId, url: "https://example.test/data.bin" });
   assert.equal(binary.isError, false);
-  assert.equal(binary.structuredContent.data.body.encoding, "base64");
-  assert.deepEqual([...Buffer.from(binary.structuredContent.data.body.data, "base64")], [0, 1, 2, 3, 4, 5, 255]);
+  assert.equal(binary.structuredContent.result.body.encoding, "base64");
+  assert.deepEqual([...Buffer.from(binary.structuredContent.result.body.data, "base64")], [0, 1, 2, 3, 4, 5, 255]);
 });
 
 test("get_snapshot reports selector and lookup errors", async () => {
@@ -351,22 +369,22 @@ test("get_snapshot reports selector and lookup errors", async () => {
     snapshot_id: "snap_00000000000000000000000000",
   });
   assert.equal(missingSnapshot.isError, true);
-  assert.equal(missingSnapshot.structuredContent.errors[0].code, "E_NOT_FOUND");
-  assert.equal(missingSnapshot.structuredContent.errors[0].details.resource, "snapshot");
+  assert.equal(missingSnapshot.structuredContent.error.code, "E_NOT_FOUND");
+  assert.equal(missingSnapshot.structuredContent.error.details.resource, "snapshot");
 
   const missingUrl = await host.call("get_snapshot", {
     archive_id: waczId,
     url: "https://moonbit-archive.org/does-not-exist",
   });
   assert.equal(missingUrl.isError, true);
-  assert.equal(missingUrl.structuredContent.errors[0].code, "E_NOT_FOUND");
+  assert.equal(missingUrl.structuredContent.error.code, "E_NOT_FOUND");
 
   const missingArchive = await host.call("get_snapshot", {
-    archive_id: `sha256:${"0".repeat(64)}`,
+    archive_id: `arc_${"0".repeat(26)}`,
     url: "https://example.test/",
   });
   assert.equal(missingArchive.isError, true);
-  assert.equal(missingArchive.structuredContent.errors[0].code, "E_NOT_FOUND");
+  assert.equal(missingArchive.structuredContent.error.code, "E_NOT_FOUND");
 
   const both = await host.call("get_snapshot", {
     archive_id: waczId,
@@ -374,11 +392,11 @@ test("get_snapshot reports selector and lookup errors", async () => {
     url: "https://moonbit-archive.org/index.html",
   });
   assert.equal(both.isError, true);
-  assert.equal(both.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(both.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   const neither = await host.call("get_snapshot", { archive_id: waczId });
   assert.equal(neither.isError, true);
-  assert.equal(neither.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(neither.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   const timestampWithId = await host.call("get_snapshot", {
     archive_id: waczId,
@@ -386,7 +404,7 @@ test("get_snapshot reports selector and lookup errors", async () => {
     timestamp: "20260101",
   });
   assert.equal(timestampWithId.isError, true);
-  assert.equal(timestampWithId.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(timestampWithId.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   for (const args of [
     { archive_id: waczId, url: "https://example.test/", max_body_bytes: 0 },
@@ -406,9 +424,8 @@ test("compare_snapshots computes text diff, similarity, and metadata changes", a
   });
   assert.equal(res.isError, false);
   const sc = res.structuredContent;
-  assert.equal(sc.status, "ok");
-  assert.equal(sc.tool, "compare_snapshots");
-  const report = sc.data;
+  assert.equal(sc.ok, true);
+  const report = sc.result;
   assert.equal(report.left.archive_id, synthId);
   assert.equal(report.right.archive_id, synthId);
   assert.equal(report.left.timestamp, "20260101000000000");
@@ -431,9 +448,12 @@ test("compare_snapshots computes text diff, similarity, and metadata changes", a
   assert.ok(report.metadata_diff.unchanged.includes("url"));
   assert.ok(report.metadata_diff.unchanged.includes("http_status"));
   assert.ok(report.metadata_diff.unchanged.includes("mime"));
+  assert.ok(report.metadata_diff.unchanged.includes("content-type"));
+  assert.ok(report.metadata_diff.unchanged.includes("content_encoding"));
   assert.ok(report.summary.length > 0 && report.summary.length <= 512);
   assert.deepEqual(sc.provenance.snapshot_ids, [report.left.snapshot_id, report.right.snapshot_id]);
   assert.equal(sc.provenance.archive_id, synthId);
+  assert.equal(sc.provenance.archive_sha256, synthSha);
   assert.equal(sc.provenance.content_trust, "untrusted");
 });
 
@@ -441,7 +461,7 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
   const selector = { archive_id: synthId, url: "https://example.test/page", timestamp: "20260101" };
   const identical = await host.call("compare_snapshots", { left: selector, right: selector });
   assert.equal(identical.isError, false);
-  const same = identical.structuredContent.data;
+  const same = identical.structuredContent.result;
   assert.equal(same.body.equal, true);
   assert.equal(same.body.mode, "text");
   assert.equal(same.body.similarity, 1);
@@ -457,19 +477,19 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
     mode: "metadata",
   });
   assert.equal(metadata.isError, false);
-  assert.equal(metadata.structuredContent.data.body.mode, "metadata");
-  assert.equal(metadata.structuredContent.data.body.similarity, null);
-  assert.equal(metadata.structuredContent.data.body.diff, null);
-  assert.equal(metadata.structuredContent.data.body.equal, false);
+  assert.equal(metadata.structuredContent.result.body.mode, "metadata");
+  assert.equal(metadata.structuredContent.result.body.similarity, null);
+  assert.equal(metadata.structuredContent.result.body.diff, null);
+  assert.equal(metadata.structuredContent.result.body.equal, false);
 
   const binary = await host.call("compare_snapshots", {
     left: { archive_id: synthId, url: "https://example.test/data.bin" },
     right: { archive_id: synthId, url: "https://example.test/other.bin" },
   });
   assert.equal(binary.isError, false);
-  assert.equal(binary.structuredContent.data.body.mode, "metadata");
-  assert.equal(binary.structuredContent.data.body.similarity, null);
-  assert.equal(binary.structuredContent.data.body.equal, false);
+  assert.equal(binary.structuredContent.result.body.mode, "metadata");
+  assert.equal(binary.structuredContent.result.body.similarity, null);
+  assert.equal(binary.structuredContent.result.body.equal, false);
 
   const binaryText = await host.call("compare_snapshots", {
     left: { archive_id: synthId, url: "https://example.test/data.bin" },
@@ -477,7 +497,7 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
     mode: "text",
   });
   assert.equal(binaryText.isError, true);
-  assert.equal(binaryText.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(binaryText.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   const truncated = await host.call("compare_snapshots", {
     left: { archive_id: synthId, url: "https://example.test/page", timestamp: "20260101" },
@@ -485,8 +505,8 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
     max_diff_bytes: 20,
   });
   assert.equal(truncated.isError, false);
-  assert.equal(truncated.structuredContent.data.body.diff_truncated, true);
-  assert.ok(Buffer.byteLength(truncated.structuredContent.data.body.diff, "utf8") <= 20);
+  assert.equal(truncated.structuredContent.result.body.diff_truncated, true);
+  assert.ok(Buffer.byteLength(truncated.structuredContent.result.body.diff, "utf8") <= 20);
 
   const zeroDiff = await host.call("compare_snapshots", {
     left: { archive_id: synthId, url: "https://example.test/page", timestamp: "20260101" },
@@ -494,8 +514,8 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
     max_diff_bytes: 0,
   });
   assert.equal(zeroDiff.isError, false);
-  assert.equal(zeroDiff.structuredContent.data.body.diff, "");
-  assert.equal(zeroDiff.structuredContent.data.body.diff_truncated, true);
+  assert.equal(zeroDiff.structuredContent.result.body.diff, "");
+  assert.equal(zeroDiff.structuredContent.result.body.diff_truncated, true);
 });
 
 test("compare_snapshots supports cross-archive comparison and whitespace-insensitive mode", async () => {
@@ -505,12 +525,12 @@ test("compare_snapshots supports cross-archive comparison and whitespace-insensi
   });
   assert.equal(cross.isError, false);
   const sc = cross.structuredContent;
-  assert.equal(sc.data.left.archive_id, waczId);
-  assert.equal(sc.data.right.archive_id, warcId);
-  assert.equal(sc.data.body.mode, "text");
+  assert.equal(sc.result.left.archive_id, waczId);
+  assert.equal(sc.result.right.archive_id, warcId);
+  assert.equal(sc.result.body.mode, "text");
   assert.equal(sc.provenance.archive_id, undefined);
-  assert.deepEqual(sc.provenance.snapshot_ids, [sc.data.left.snapshot_id, sc.data.right.snapshot_id]);
-  assert.equal(sc.artifacts.length, 2);
+  assert.equal(sc.provenance.archive_sha256, undefined);
+  assert.deepEqual(sc.provenance.snapshot_ids, [sc.result.left.snapshot_id, sc.result.right.snapshot_id]);
 
   const wsFile = path.join(tmp.dir, "whitespace.warc");
   writeFileSync(
@@ -528,8 +548,8 @@ test("compare_snapshots supports cross-archive comparison and whitespace-insensi
       right: { archive_id: record.archive_id, url: "https://example.test/ws", timestamp: "20260201" },
     });
     assert.equal(strict.isError, false);
-    assert.equal(strict.structuredContent.data.body.equal, false);
-    assert.ok(strict.structuredContent.data.body.lines_added > 0);
+    assert.equal(strict.structuredContent.result.body.equal, false);
+    assert.ok(strict.structuredContent.result.body.lines_added > 0);
 
     const ignored = await wsHost.call("compare_snapshots", {
       left: { archive_id: record.archive_id, url: "https://example.test/ws", timestamp: "20260101" },
@@ -537,10 +557,10 @@ test("compare_snapshots supports cross-archive comparison and whitespace-insensi
       ignore_whitespace: true,
     });
     assert.equal(ignored.isError, false);
-    assert.equal(ignored.structuredContent.data.body.equal, false);
-    assert.equal(ignored.structuredContent.data.body.lines_added, 0);
-    assert.equal(ignored.structuredContent.data.body.lines_removed, 0);
-    assert.equal(ignored.structuredContent.data.body.similarity, 1);
+    assert.equal(ignored.structuredContent.result.body.equal, false);
+    assert.equal(ignored.structuredContent.result.body.lines_added, 0);
+    assert.equal(ignored.structuredContent.result.body.lines_removed, 0);
+    assert.equal(ignored.structuredContent.result.body.similarity, 1);
   } finally {
     await wsHost.close();
   }
@@ -552,14 +572,14 @@ test("compare_snapshots reports selector errors and enforces MAX_COMPARE_BODY_BY
     right: { archive_id: synthId, url: "https://example.test/page" },
   });
   assert.equal(missing.isError, true);
-  assert.equal(missing.structuredContent.errors[0].code, "E_NOT_FOUND");
+  assert.equal(missing.structuredContent.error.code, "E_NOT_FOUND");
 
   const both = await host.call("compare_snapshots", {
     left: { archive_id: synthId, snapshot_id: "snap_00000000000000000000000000", url: "https://example.test/page" },
     right: { archive_id: synthId, url: "https://example.test/page" },
   });
   assert.equal(both.isError, true);
-  assert.equal(both.structuredContent.errors[0].code, "E_INVALID_ARGUMENT");
+  assert.equal(both.structuredContent.error.code, "E_INVALID_ARGUMENT");
 
   for (const args of [
     { left: { archive_id: synthId, url: "https://example.test/page" }, right: { archive_id: synthId, url: "https://example.test/page" }, max_diff_bytes: 131073 },
@@ -587,17 +607,17 @@ test("compare_snapshots reports selector errors and enforces MAX_COMPARE_BODY_BY
       max_body_bytes: 100,
     });
     assert.equal(preview.isError, false);
-    assert.equal(preview.structuredContent.data.body.bytes, 100);
-    assert.equal(preview.structuredContent.data.body.total_bytes, bigBody.length);
-    assert.equal(preview.structuredContent.data.body.truncated, true);
+    assert.equal(preview.structuredContent.result.body.bytes, 100);
+    assert.equal(preview.structuredContent.result.body.total_bytes, bigBody.length);
+    assert.equal(preview.structuredContent.result.body.truncated, true);
 
     const tooBig = await bigHost.call("compare_snapshots", {
       left: { archive_id: record.archive_id, url: "https://example.test/big" },
       right: { archive_id: record.archive_id, url: "https://example.test/big" },
     });
     assert.equal(tooBig.isError, true);
-    assert.equal(tooBig.structuredContent.errors[0].code, "E_LIMIT_EXCEEDED");
-    assert.equal(tooBig.structuredContent.errors[0].details.limit, "MAX_COMPARE_BODY_BYTES");
+    assert.equal(tooBig.structuredContent.error.code, "E_LIMIT_EXCEEDED");
+    assert.equal(tooBig.structuredContent.error.details.limit, "MAX_COMPARE_BODY_BYTES");
   } finally {
     await bigHost.close();
   }
@@ -625,7 +645,7 @@ test("get_snapshot keeps the inline envelope within MAX_INLINE_BYTES", async () 
       assert.equal(res.isError, false);
       const serialized = Buffer.byteLength(JSON.stringify(res.structuredContent), "utf8");
       assert.ok(serialized <= 262144, `serialized ${serialized} exceeds MAX_INLINE_BYTES`);
-      const preview = res.structuredContent.data.body;
+      const preview = res.structuredContent.result.body;
       assert.equal(preview.encoding, bodyEncoding);
       assert.equal(preview.truncated, true);
       assert.ok(preview.bytes < preview.total_bytes);

@@ -18,31 +18,19 @@ export const warningSchema = z
   })
   .strict();
 
-export const errorEntrySchema = z
+export const errorBodySchema = z
   .object({
     code: z.string(),
     message: z.string().max(1024),
-    hint: z.string().optional(),
     retryable: z.boolean(),
     details: z.record(z.unknown()).optional(),
-    source: z.enum(["mcp", "cli"]),
-  })
-  .strict();
-
-export const archiveArtifactSchema = z
-  .object({
-    kind: z.literal("archive"),
-    archive_id: z.string(),
-    path: z.string(),
-    format: z.enum(["warc", "warc.gz", "wacz"]),
-    size_bytes: z.number().int().nonnegative(),
-    sha256: z.string(),
+    request_id: z.string().regex(/^req_[0-9A-HJKMNP-TV-Z]{26}$/),
   })
   .strict();
 
 export const artifactRefSchema = z
   .object({
-    artifact_id: z.string(),
+    artifact_id: z.string().regex(/^art_[0-9A-HJKMNP-TV-Z]{26}$/),
     kind: z.enum([
       "validation_report",
       "inspect_report",
@@ -58,14 +46,12 @@ export const artifactRefSchema = z
     media_type: z.string(),
     encoding: z.enum(["identity", "gzip"]),
     size_bytes: z.number().int().nonnegative(),
-    sha256: z.string(),
+    sha256: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     retention_class: z.enum(["ephemeral", "standard", "pinned"]),
     expires_at: z.string().nullable(),
     partial: z.boolean(),
   })
   .strict();
-
-export const artifactSchema = z.union([archiveArtifactSchema, artifactRefSchema]);
 
 export const progressSchema = z
   .object({
@@ -80,7 +66,7 @@ export const progressSchema = z
 
 export const jobHandleSchema = z
   .object({
-    job_id: z.string(),
+    job_id: z.string().regex(/^job_[0-9A-HJKMNP-TV-Z]{26}$/),
     state: z.enum(["queued", "running", "cancelling", "interrupted"]),
     progress: progressSchema,
     poll_after_ms: z.number().int().min(250).max(5000),
@@ -97,7 +83,7 @@ export const provenanceSchema = z
     engine_version: z.string(),
     moon_warc_version: z.string(),
     adapter: z.enum(["cli", "native"]),
-    request_id: z.string(),
+    request_id: z.string().regex(/^req_[0-9A-HJKMNP-TV-Z]{26}$/),
     tenant_id: z.string(),
     agent_id: z.string(),
     archive_id: z.string().optional(),
@@ -105,7 +91,7 @@ export const provenanceSchema = z
     snapshot_ids: z.array(z.string()).optional(),
     job_id: z.string().optional(),
     artifact_ids: z.array(z.string()).optional(),
-    inputs_hash: z.string(),
+    inputs_hash: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     generated_at: z.string(),
     source_commit: z.string().optional(),
     content_trust: z.enum(["trusted", "mixed", "untrusted"]),
@@ -115,21 +101,19 @@ export const provenanceSchema = z
   .strict();
 
 export type Warning = z.infer<typeof warningSchema>;
-export type ErrorEntry = z.infer<typeof errorEntrySchema>;
+export type ErrorBody = z.infer<typeof errorBodySchema>;
 export type ArtifactRef = z.infer<typeof artifactRefSchema>;
-export type ArchiveArtifact = z.infer<typeof archiveArtifactSchema>;
-export type EnvelopeArtifact = z.infer<typeof artifactSchema>;
 export type Provenance = z.infer<typeof provenanceSchema>;
 export type JobHandle = z.infer<typeof jobHandleSchema>;
 export type Progress = z.infer<typeof progressSchema>;
 
 export const archiveRecordSchema = z
   .object({
-    archive_id: z.string(),
+    archive_id: z.string().regex(/^arc_[0-9A-HJKMNP-TV-Z]{26}$/),
     tenant_id: z.string(),
     owner_agent_id: z.string(),
     visibility: z.enum(["private", "tenant"]),
-    sha256: z.string(),
+    sha256: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     size_bytes: z.number().int().nonnegative(),
     format: z.enum(["warc", "warc.gz", "wacz"]),
     source: z
@@ -215,7 +199,7 @@ export const validateReportSchema = z
 
 export const snapshotSummarySchema = z
   .object({
-    snapshot_id: z.string(),
+    snapshot_id: z.string().regex(/^snap_[0-9A-HJKMNP-TV-Z]{26}$/),
     url: z.string(),
     surt: z.string(),
     timestamp: z.string(),
@@ -334,32 +318,35 @@ export const dataSchemas = {
   compare_snapshots: comparisonReportSchema,
 } as const;
 
-export function makeResultSchema<T extends z.ZodTypeAny>(tool: ToolName, dataSchema: T) {
+export function makeResultSchema<T extends z.ZodTypeAny>(_tool: ToolName, dataSchema: T) {
   return z
     .object({
-      status: z.enum(["ok", "valid", "invalid", "accepted", "error"]),
-      tool: z.literal(tool),
-      data: dataSchema.nullable(),
-      job: jobHandleSchema.nullable(),
-      artifacts: z.array(artifactSchema),
-      warnings: z.array(warningSchema),
-      errors: z.array(errorEntrySchema),
+      ok: z.boolean(),
+      status: z.enum(["completed", "accepted"]).optional(),
+      result: dataSchema.nullable().optional(),
+      job: jobHandleSchema.nullable().optional(),
+      error: errorBodySchema.optional(),
       provenance: provenanceSchema,
+      warnings: z.array(warningSchema).optional(),
     })
     .strict();
 }
 
 export const resultSchema = makeResultSchema("inspect_archive", inspectReportSchema);
 
-export type ToolStatus = "ok" | "valid" | "invalid" | "accepted" | "error";
-
-export interface ToolEnvelope<T = unknown> {
-  status: ToolStatus;
-  tool: ToolName;
-  data: T | null;
+export interface SuccessEnvelope<T = unknown> {
+  ok: true;
+  status: "completed" | "accepted";
+  result: T | null;
   job: JobHandle | null;
-  artifacts: EnvelopeArtifact[];
+  provenance: Provenance;
   warnings: Warning[];
-  errors: ErrorEntry[];
+}
+
+export interface ErrorEnvelope {
+  ok: false;
+  error: ErrorBody;
   provenance: Provenance;
 }
+
+export type ToolEnvelope<T = unknown> = SuccessEnvelope<T> | ErrorEnvelope;

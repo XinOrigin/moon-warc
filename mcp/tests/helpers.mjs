@@ -92,7 +92,7 @@ export async function registerArchive(host, filePath, extra = {}) {
   if (res.isError) {
     throw new Error(`register_archive failed: ${res.content?.[0]?.text ?? JSON.stringify(res)}`);
   }
-  return res.structuredContent.data;
+  return res.structuredContent.result;
 }
 
 export function sha256File(filePath) {

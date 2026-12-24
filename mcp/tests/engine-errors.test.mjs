@@ -53,10 +53,10 @@ test("CLI timeout kills the process group and reports E_BUDGET_EXCEEDED", async 
   });
   assert.equal(res.isError, true);
   const sc = res.structuredContent;
-  assert.equal(sc.status, "error");
-  assert.equal(sc.errors[0].code, "E_BUDGET_EXCEEDED");
-  assert.equal(sc.errors[0].details.budget, "sync_wall_clock");
-  assert.equal(sc.errors[0].details.limit, 300);
+  assert.equal(sc.ok, false);
+  assert.equal(sc.error.code, "E_BUDGET_EXCEEDED");
+  assert.equal(sc.error.details.budget, "sync_wall_clock");
+  assert.equal(sc.error.details.limit, 300);
   assert.equal(sc.provenance.moon_warc_version, "0.0.0-fake");
 
   assert.ok(existsSync(pidFile), "slow script should have recorded its pid");
@@ -82,10 +82,10 @@ test("stdout limit reports E_LIMIT_EXCEEDED", async () => {
   });
   assert.equal(res.isError, true);
   const sc = res.structuredContent;
-  assert.equal(sc.status, "error");
-  assert.equal(sc.errors[0].code, "E_LIMIT_EXCEEDED");
-  assert.equal(sc.errors[0].details.limit, "CLI_STDOUT_BYTES");
-  assert.equal(sc.errors[0].details.max, 100);
+  assert.equal(sc.ok, false);
+  assert.equal(sc.error.code, "E_LIMIT_EXCEEDED");
+  assert.equal(sc.error.details.limit, "CLI_STDOUT_BYTES");
+  assert.equal(sc.error.details.max, 100);
 });
 
 test("stderr limit reports E_LIMIT_EXCEEDED", async () => {
@@ -95,58 +95,59 @@ test("stderr limit reports E_LIMIT_EXCEEDED", async () => {
   });
   assert.equal(res.isError, true);
   const sc = res.structuredContent;
-  assert.equal(sc.errors[0].code, "E_LIMIT_EXCEEDED");
-  assert.equal(sc.errors[0].details.limit, "CLI_STDERR_BYTES");
-  assert.equal(sc.errors[0].details.max, 50);
+  assert.equal(sc.error.code, "E_LIMIT_EXCEEDED");
+  assert.equal(sc.error.details.limit, "CLI_STDERR_BYTES");
+  assert.equal(sc.error.details.max, 50);
 });
 
 test("non-JSON stdout reports E_ADAPTER_ERROR", async () => {
   const res = await callInspectWithEnv({ MOON_WARC_BIN: scripts.badjson });
   assert.equal(res.isError, true);
   const sc = res.structuredContent;
-  assert.equal(sc.errors[0].code, "E_ADAPTER_ERROR");
-  assert.match(sc.errors[0].message, /no JSON object/);
+  assert.equal(sc.error.code, "E_ADAPTER_ERROR");
+  assert.match(sc.error.message, /no JSON object/);
 });
 
 test("unexpected non-zero exit reports E_ADAPTER_ERROR with sanitized stderr tail", async () => {
   const res = await callInspectWithEnv({ MOON_WARC_BIN: scripts.exit3 });
   assert.equal(res.isError, true);
   const sc = res.structuredContent;
-  assert.equal(sc.errors[0].code, "E_ADAPTER_ERROR");
-  assert.match(sc.errors[0].message, /boom from fake engine/);
-  assert.equal(sc.errors[0].details.exit_code, 3);
-  assert.match(sc.errors[0].details.stderr_tail, /boom from fake engine/);
+  assert.equal(sc.error.code, "E_ADAPTER_ERROR");
+  assert.match(sc.error.message, /boom from fake engine/);
+  assert.equal(sc.error.details.exit_code, 3);
+  assert.match(sc.error.details.stderr_tail, /boom from fake engine/);
 });
 
 test("non-JSON wrapper noise before the JSON payload is tolerated with a warning", async () => {
   const res = await callInspectWithEnv({ MOON_WARC_BIN: scripts.noisyWrapper });
   assert.equal(res.isError, false);
   const sc = res.structuredContent;
-  assert.equal(sc.status, "ok");
-  assert.equal(sc.data.records, 1);
+  assert.equal(sc.ok, true);
+  assert.equal(sc.result.records, 1);
   assert.equal(sc.warnings.length, 1);
   assert.equal(sc.warnings[0].code, "CLI_STDOUT_NOISE");
+  assert.deepEqual(sc.provenance.warnings, sc.warnings);
 });
 
 test("engine resolution failures report E_ADAPTER_ERROR", async () => {
   const missingBin = await callInspectWithEnv({ MOON_WARC_BIN: path.join(tmp.dir, "does-not-exist") });
   assert.equal(missingBin.isError, true);
-  assert.equal(missingBin.structuredContent.errors[0].code, "E_ADAPTER_ERROR");
-  assert.match(missingBin.structuredContent.errors[0].message, /MOON_WARC_BIN is not an executable file/);
+  assert.equal(missingBin.structuredContent.error.code, "E_ADAPTER_ERROR");
+  assert.match(missingBin.structuredContent.error.message, /MOON_WARC_BIN is not an executable file/);
 
   const forcedBinary = await callInspectWithEnv({
     MOON_WARC_ENGINE: "binary",
     MOON_WARC_ROOT: tmp.dir,
   });
   assert.equal(forcedBinary.isError, true);
-  assert.equal(forcedBinary.structuredContent.errors[0].code, "E_ADAPTER_ERROR");
-  assert.match(forcedBinary.structuredContent.errors[0].message, /No prebuilt moon-warc binary found/);
+  assert.equal(forcedBinary.structuredContent.error.code, "E_ADAPTER_ERROR");
+  assert.match(forcedBinary.structuredContent.error.message, /No prebuilt moon-warc binary found/);
 
   const noMoon = await callInspectWithEnv({
     MOON_WARC_ROOT: tmp.dir,
     PATH: path.join(tmp.dir, "empty-path"),
   });
   assert.equal(noMoon.isError, true);
-  assert.equal(noMoon.structuredContent.errors[0].code, "E_ADAPTER_ERROR");
-  assert.match(noMoon.structuredContent.errors[0].message, /moon executable not found/);
+  assert.equal(noMoon.structuredContent.error.code, "E_ADAPTER_ERROR");
+  assert.match(noMoon.structuredContent.error.message, /moon executable not found/);
 });

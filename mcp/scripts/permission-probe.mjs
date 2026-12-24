@@ -104,10 +104,11 @@ export async function runPermissionProbe() {
         case: label,
         tool,
         isError: response.isError === true,
+        ok: sc?.ok ?? null,
         status: sc?.status ?? null,
-        error_code: sc?.errors?.[0]?.code ?? null,
-        error_source: sc?.errors?.[0]?.source ?? null,
-        message: sc?.errors?.[0]?.message ?? null,
+        error_code: sc?.error?.code ?? null,
+        error_source: sc?.error ? (sc?.provenance?.content_trust === "untrusted" ? "cli" : "mcp") : null,
+        message: sc?.error?.message ?? null,
         engine_version: sc?.provenance?.engine_version ?? null,
       });
       return sc;
@@ -118,7 +119,8 @@ export async function runPermissionProbe() {
       { source: { kind: "path", path: readable } },
       "register readable file (mode 644)",
     );
-    const archiveId = readableRecord?.data?.archive_id;
+    const archiveId = readableRecord?.result?.archive_id;
+    const archiveSha = readableRecord?.result?.sha256;
     await call("inspect_archive", { archive_id: archiveId }, "inspect readable archive");
     await call("validate_archive", { archive_id: archiveId }, "validate readable archive");
 
@@ -133,8 +135,8 @@ export async function runPermissionProbe() {
       "register file inside directory without execute permission (mode 000)",
     );
 
-    if (archiveId) {
-      const hex = archiveId.slice("sha256:".length);
+    if (archiveId && archiveSha) {
+      const hex = archiveSha.slice("sha256:".length);
       const blobPath = path.join(homeDir, "tenants", "local", "blobs", "sha256", hex.slice(0, 2), hex.slice(2, 4), hex);
       chmodSync(blobPath, 0o000);
       await call("inspect_archive", { archive_id: archiveId }, "inspect archive with unreadable blob (mode 000)");

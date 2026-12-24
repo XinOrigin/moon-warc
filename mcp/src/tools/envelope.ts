@@ -4,14 +4,15 @@ import { AppError, sanitizeMessage } from "../errors.js";
 import type { Logger } from "../log.js";
 import {
   dataSchemas,
-  makeResultSchema,
-  type EnvelopeArtifact,
-  type ErrorEntry,
+  errorBodySchema,
+  jobHandleSchema,
+  provenanceSchema,
+  warningSchema,
+  type ErrorBody,
   type JobHandle,
   type Provenance,
   type ToolEnvelope,
   type ToolName,
-  type ToolStatus,
   type Warning,
 } from "../result.js";
 import { buildProvenance } from "../services/provenance.js";
@@ -31,17 +32,17 @@ export interface SuccessEnvelopeParams {
   tool: ToolName;
   ctx: ServiceContext;
   inputsHash: string;
-  status: ToolStatus;
-  data: unknown;
-  artifacts?: EnvelopeArtifact[];
-  warnings?: Warning[];
+  status: "completed" | "accepted";
+  result: unknown;
   job?: JobHandle | null;
+  warnings?: Warning[];
   contentTrust: "trusted" | "mixed" | "untrusted";
   extras?: ProvenanceExtras;
   generatedAt: string;
 }
 
 export function makeSuccessEnvelope(params: SuccessEnvelopeParams): ToolEnvelope {
+  const warnings = params.warnings ?? [];
   const provenance: Provenance = buildProvenance({
     config: params.engine.config,
     adapter: params.engine.adapter,
@@ -56,16 +57,25 @@ export function makeSuccessEnvelope(params: SuccessEnvelopeParams): ToolEnvelope
     jobId: params.extras?.jobId,
     artifactIds: params.extras?.artifactIds,
     idempotencyReplayed: params.extras?.idempotencyReplayed,
+    warnings: warnings.length > 0 ? warnings : undefined,
   });
+  if (params.status === "accepted") {
+    return {
+      ok: true,
+      status: "accepted",
+      result: null,
+      job: params.job ?? null,
+      provenance,
+      warnings,
+    };
+  }
   return {
-    status: params.status,
-    tool: params.tool,
-    data: params.data,
-    job: params.job ?? null,
-    artifacts: params.artifacts ?? [],
-    warnings: params.warnings ?? [],
-    errors: [],
+    ok: true,
+    status: "completed",
+    result: params.result,
+    job: null,
     provenance,
+    warnings,
   };
 }
 
@@ -95,25 +105,21 @@ export interface ErrorEnvelopeParams {
   ctx: ServiceContext;
   inputsHash: string;
   error: AppError;
-  warnings?: Warning[];
   contentTrust?: "trusted" | "mixed" | "untrusted";
   extras?: ProvenanceExtras;
   generatedAt: string;
 }
 
 export function makeErrorEnvelope(params: ErrorEnvelopeParams): ToolEnvelope {
-  const entry: ErrorEntry = {
+  const body: ErrorBody = {
     code: params.error.code,
     message: sanitizeMessage(params.error.message, 1024),
     retryable: params.error.retryable,
-    source: params.error.source,
+    request_id: params.ctx.request_id,
   };
-  if (params.error.hint !== undefined) {
-    entry.hint = sanitizeMessage(params.error.hint, 512);
-  }
   const details = boundDetails(params.error.details);
   if (details !== undefined) {
-    entry.details = details;
+    body.details = details;
   }
   const provenance = buildProvenance({
     config: params.engine.config,
@@ -131,13 +137,8 @@ export function makeErrorEnvelope(params: ErrorEnvelopeParams): ToolEnvelope {
     idempotencyReplayed: params.extras?.idempotencyReplayed,
   });
   return {
-    status: "error",
-    tool: params.tool,
-    data: null,
-    job: null,
-    artifacts: [],
-    warnings: params.warnings ?? [],
-    errors: [entry],
+    ok: false,
+    error: body,
     provenance,
   };
 }
@@ -146,8 +147,8 @@ function envelopeBytes(envelope: ToolEnvelope): number {
   return Buffer.byteLength(JSON.stringify(envelope), "utf8");
 }
 
-function trimSnapshotBody(data: Record<string, unknown>): boolean {
-  const body = data.body as Record<string, unknown> | null | undefined;
+function trimSnapshotBody(result: Record<string, unknown>): boolean {
+  const body = result.body as Record<string, unknown> | null | undefined;
   if (!body || typeof body.data !== "string" || body.data.length === 0) {
     return false;
   }
@@ -172,8 +173,8 @@ function trimSnapshotBody(data: Record<string, unknown>): boolean {
   return true;
 }
 
-function trimCompareDiff(data: Record<string, unknown>): boolean {
-  const body = data.body as Record<string, unknown> | null | undefined;
+function trimCompareDiff(result: Record<string, unknown>): boolean {
+  const body = result.body as Record<string, unknown> | null | undefined;
   if (!body || typeof body.diff !== "string" || body.diff.length === 0) {
     return false;
   }
@@ -183,19 +184,19 @@ function trimCompareDiff(data: Record<string, unknown>): boolean {
   return true;
 }
 
-function trimValidateDiagnostics(data: Record<string, unknown>): boolean {
-  const diagnostics = data.diagnostics;
+function trimValidateDiagnostics(result: Record<string, unknown>): boolean {
+  const diagnostics = result.diagnostics;
   if (!Array.isArray(diagnostics) || diagnostics.length === 0) {
     return false;
   }
   const nextLength = Math.max(0, Math.floor(diagnostics.length / 2));
-  data.diagnostics = diagnostics.slice(0, nextLength);
-  data.diagnostics_truncated = true;
+  result.diagnostics = diagnostics.slice(0, nextLength);
+  result.diagnostics_truncated = true;
   return true;
 }
 
-function trimInspectWacz(data: Record<string, unknown>): boolean {
-  const wacz = data.wacz as Record<string, unknown> | null | undefined;
+function trimInspectWacz(result: Record<string, unknown>): boolean {
+  const wacz = result.wacz as Record<string, unknown> | null | undefined;
   if (!wacz) {
     return false;
   }
@@ -213,24 +214,27 @@ function trimInspectWacz(data: Record<string, unknown>): boolean {
   return changed;
 }
 
-export function fitEnvelopeToInlineLimit(engine: Engine, envelope: ToolEnvelope): ToolEnvelope {
+export function fitEnvelopeToInlineLimit(engine: Engine, tool: ToolName, envelope: ToolEnvelope): ToolEnvelope {
+  if (!envelope.ok) {
+    return envelope;
+  }
   const limit = engine.config.maxInlineBytes;
   let guard = 0;
   while (envelopeBytes(envelope) > limit && guard < 64) {
     guard += 1;
-    const data = envelope.data as Record<string, unknown> | null;
-    if (!data) {
+    const result = envelope.result as Record<string, unknown> | null;
+    if (!result || typeof result !== "object") {
       break;
     }
     let changed = false;
-    if (envelope.tool === "get_snapshot") {
-      changed = trimSnapshotBody(data);
-    } else if (envelope.tool === "compare_snapshots") {
-      changed = trimCompareDiff(data);
-    } else if (envelope.tool === "validate_archive") {
-      changed = trimValidateDiagnostics(data);
-    } else if (envelope.tool === "inspect_archive") {
-      changed = trimInspectWacz(data);
+    if (tool === "get_snapshot") {
+      changed = trimSnapshotBody(result);
+    } else if (tool === "compare_snapshots") {
+      changed = trimCompareDiff(result);
+    } else if (tool === "validate_archive") {
+      changed = trimValidateDiagnostics(result);
+    } else if (tool === "inspect_archive") {
+      changed = trimInspectWacz(result);
     }
     if (!changed) {
       break;
@@ -245,21 +249,66 @@ export function fitEnvelopeToInlineLimit(engine: Engine, envelope: ToolEnvelope)
 }
 
 export function validateEnvelope(tool: ToolName, envelope: ToolEnvelope, logger: Logger): void {
-  const schema = makeResultSchema(tool, dataSchemas[tool]);
-  const check = schema.safeParse(envelope);
-  if (!check.success) {
-    logger.error("result failed self-validation", {
-      tool,
-      issues: check.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
-    });
+  const issues: string[] = [];
+  const keys = Object.keys(envelope as unknown as Record<string, unknown>).sort();
+  if (envelope.ok === true) {
+    const expected = ["job", "ok", "provenance", "result", "status", "warnings"];
+    if (JSON.stringify(keys) !== JSON.stringify(expected)) {
+      issues.push(`unexpected success envelope keys: ${keys.join(",")}`);
+    }
+    if (envelope.status === "completed") {
+      if (envelope.job !== null) {
+        issues.push("completed envelope must have job=null");
+      }
+      const parsed = dataSchemas[tool].safeParse(envelope.result);
+      if (!parsed.success) {
+        issues.push(
+          ...parsed.error.issues.map((issue) => `result.${issue.path.join(".")}: ${issue.message}`),
+        );
+      }
+    } else if (envelope.status === "accepted") {
+      if (envelope.result !== null) {
+        issues.push("accepted envelope must have result=null");
+      }
+      const parsed = jobHandleSchema.safeParse(envelope.job);
+      if (!parsed.success) {
+        issues.push(
+          ...parsed.error.issues.map((issue) => `job.${issue.path.join(".")}: ${issue.message}`),
+        );
+      }
+    } else {
+      issues.push("success envelope must have status completed or accepted");
+    }
+    const warnings = warningSchema.array().safeParse(envelope.warnings);
+    if (!warnings.success) {
+      issues.push("warnings must be an array of {code,message}");
+    }
+  } else if (envelope.ok === false) {
+    const expected = ["error", "ok", "provenance"];
+    if (JSON.stringify(keys) !== JSON.stringify(expected)) {
+      issues.push(`unexpected error envelope keys: ${keys.join(",")}`);
+    }
+    const parsed = errorBodySchema.safeParse(envelope.error);
+    if (!parsed.success) {
+      issues.push(...parsed.error.issues.map((issue) => `error.${issue.path.join(".")}: ${issue.message}`));
+    }
+  } else {
+    issues.push("envelope.ok must be boolean");
+  }
+  const provenance = provenanceSchema.safeParse(envelope.provenance);
+  if (!provenance.success) {
+    issues.push(...provenance.error.issues.map((issue) => `provenance.${issue.path.join(".")}: ${issue.message}`));
+  }
+  if (issues.length > 0) {
+    logger.error("result failed self-validation", { tool, issues });
   }
 }
 
-export function toCallToolResult(envelope: ToolEnvelope, logger: Logger): CallToolResult {
-  validateEnvelope(envelope.tool, envelope, logger);
+export function toCallToolResult(tool: ToolName, envelope: ToolEnvelope, logger: Logger): CallToolResult {
+  validateEnvelope(tool, envelope, logger);
   return {
-    content: [{ type: "text", text: JSON.stringify(envelope, null, 2) }],
+    content: [{ type: "text", text: JSON.stringify(envelope) }],
     structuredContent: envelope as unknown as Record<string, unknown>,
-    isError: envelope.status === "error",
+    isError: envelope.ok === false,
   };
 }

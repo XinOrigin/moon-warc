@@ -36,12 +36,12 @@ test("every tool envelope carries complete provenance with matching inputs_hash 
     const registerArgs = { source: { kind: "path", path: SAMPLE_WACZ } };
     const register = await host.call("register_archive", registerArgs);
     assert.equal(register.isError, false);
-    const archiveId = register.structuredContent.data.archive_id;
+    const archiveId = register.structuredContent.result.archive_id;
 
     const inspect = await host.call("inspect_archive", { archive_id: archiveId });
     const validate = await host.call("validate_archive", { archive_id: archiveId });
     const search = await host.call("search_snapshots", { archive_id: archiveId });
-    const item = search.structuredContent.data.items[0];
+    const item = search.structuredContent.result.items[0];
     const get = await host.call("get_snapshot", { archive_id: archiveId, snapshot_id: item.snapshot_id });
     const compare = await host.call("compare_snapshots", {
       left: { archive_id: archiveId, snapshot_id: item.snapshot_id },
@@ -67,9 +67,31 @@ test("every tool envelope carries complete provenance with matching inputs_hash 
     for (const [tool, args, res, expectedTrust] of calls) {
       assert.equal(res.isError, false, tool);
       const sc = res.structuredContent;
+      assert.equal(sc.ok, true, tool);
+      assert.equal(sc.status, "completed", tool);
+      assert.equal(sc.job, null, tool);
+      assert.deepEqual(Object.keys(sc).sort(), ["job", "ok", "provenance", "result", "status", "warnings"], tool);
+      assert.equal(res.content[0].text, JSON.stringify(sc), tool);
       const prov = sc.provenance;
-      assert.equal(prov.schema, "moon-warc.provenance/1", tool);
+      for (const field of [
+        "schema",
+        "tool",
+        "tool_version",
+        "contract_version",
+        "engine_version",
+        "moon_warc_version",
+        "adapter",
+        "request_id",
+        "tenant_id",
+        "agent_id",
+        "inputs_hash",
+        "generated_at",
+        "content_trust",
+      ]) {
+        assert.notEqual(prov[field], undefined, `${tool} provenance.${field}`);
+      }
       assert.equal(prov.tool, tool);
+      assert.equal(prov.schema, "moon-warc.provenance/1", tool);
       assert.equal(prov.tool_version, "0.9.0");
       assert.equal(prov.contract_version, "moon-warc.mcp/1");
       assert.equal(prov.engine_version, "0.9.0");
@@ -83,8 +105,10 @@ test("every tool envelope carries complete provenance with matching inputs_hash 
       assert.equal(prov.content_trust, expectedTrust, tool);
       assert.equal(prov.archive_id, archiveId, tool);
     }
-    assert.equal(register.structuredContent.provenance.archive_sha256, archiveId);
-    assert.equal(inspect.structuredContent.provenance.archive_sha256, archiveId);
+    const archiveSha = register.structuredContent.result.sha256;
+    assert.match(archiveSha, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(register.structuredContent.provenance.archive_sha256, archiveSha);
+    assert.equal(inspect.structuredContent.provenance.archive_sha256, archiveSha);
     assert.equal(validate.structuredContent.provenance.job_id !== undefined, true);
     assert.deepEqual(get.structuredContent.provenance.snapshot_ids, [item.snapshot_id]);
     assert.deepEqual(compare.structuredContent.provenance.snapshot_ids, [item.snapshot_id, item.snapshot_id]);
@@ -96,7 +120,7 @@ test("every tool envelope carries complete provenance with matching inputs_hash 
 test("error envelopes carry provenance and E_* codes for every tool", async () => {
   const host = await connectSdkHost();
   try {
-    const missingId = `sha256:${"0".repeat(64)}`;
+    const missingId = `arc_${"0".repeat(26)}`;
     const calls = [
       ["register_archive", { source: { kind: "path", path: path.join(REPO_ROOT, "does-not-exist.warc") } }],
       ["inspect_archive", { archive_id: missingId }],
@@ -109,18 +133,22 @@ test("error envelopes carry provenance and E_* codes for every tool", async () =
       const res = await host.call(tool, args);
       assert.equal(res.isError, true, tool);
       const sc = res.structuredContent;
-      assert.equal(sc.status, "error");
-      assert.equal(sc.tool, tool);
-      assert.equal(sc.data, null);
-      assert.equal(sc.errors.length, 1);
-      assert.match(sc.errors[0].code, /^E_[A-Z_]+$/);
-      assert.equal(typeof sc.errors[0].retryable, "boolean");
-      assert.equal(sc.errors[0].source, "mcp");
+      assert.equal(sc.ok, false);
+      assert.deepEqual(Object.keys(sc).sort(), ["error", "ok", "provenance"]);
+      assert.equal(res.content[0].text, JSON.stringify(sc));
+      assert.match(sc.error.code, /^E_[A-Z_]+$/);
+      assert.equal(typeof sc.error.retryable, "boolean");
+      assert.equal(typeof sc.error.message, "string");
+      assert.match(sc.error.request_id, /^req_[0-9A-HJKMNP-TV-Z]{26}$/);
+      assert.equal(sc.error.request_id, sc.provenance.request_id);
       assert.equal(sc.provenance.schema, "moon-warc.provenance/1");
-      assert.equal(sc.provenance.tool, tool);
       assert.equal(sc.provenance.inputs_hash, requestHash(stripControlFields(args)));
       assert.equal(sc.provenance.content_trust, "trusted");
       assert.match(sc.provenance.request_id, /^req_[0-9A-HJKMNP-TV-Z]{26}$/);
+      if (tool !== "register_archive") {
+        assert.equal(sc.provenance.archive_id, missingId);
+        assert.equal(sc.provenance.archive_sha256, undefined);
+      }
     }
   } finally {
     await host.close();
@@ -232,13 +260,13 @@ test("ReplayService prefers the CLI snapshot subcommand when available", async (
     try {
       const record = await registerArchive(host, SAMPLE_WACZ);
       const search = await host.call("search_snapshots", { archive_id: record.archive_id });
-      const item = search.structuredContent.data.items[0];
+      const item = search.structuredContent.result.items[0];
       const res = await host.call("get_snapshot", { archive_id: record.archive_id, snapshot_id: item.snapshot_id });
       assert.equal(res.isError, false);
-      assert.equal(res.structuredContent.data.url, "https://cli.example/snap");
-      assert.equal(res.structuredContent.data.http_status, 201);
-      assert.equal(res.structuredContent.data.body.data, body);
-      assert.equal(res.structuredContent.data.body.sha256, bodySha);
+      assert.equal(res.structuredContent.result.url, "https://cli.example/snap");
+      assert.equal(res.structuredContent.result.http_status, 201);
+      assert.equal(res.structuredContent.result.body.data, body);
+      assert.equal(res.structuredContent.result.body.sha256, bodySha);
       assert.equal(res.structuredContent.provenance.moon_warc_version, "0.9.0-snap");
       const { readFileSync } = await import("node:fs");
       const args = readFileSync(argsFile, "utf8").trim().split("\n");
@@ -253,7 +281,7 @@ test("ReplayService prefers the CLI snapshot subcommand when available", async (
         include_body: false,
       });
       assert.equal(noBody.isError, false);
-      assert.equal(noBody.structuredContent.data.body, null);
+      assert.equal(noBody.structuredContent.result.body, null);
       const noBodyArgs = readFileSync(argsFile, "utf8").trim().split("\n");
       assert.ok(noBodyArgs.includes("--no-body"));
     } finally {
@@ -287,20 +315,20 @@ test("search_snapshots reduces page size to stay within MAX_INLINE_BYTES and ret
       const sc = res.structuredContent;
       const serialized = Buffer.byteLength(JSON.stringify(sc), "utf8");
       assert.ok(serialized <= 262144, `serialized ${serialized} exceeds MAX_INLINE_BYTES`);
-      assert.equal(sc.data.total_estimate, 200);
-      assert.ok(sc.data.items.length > 0 && sc.data.items.length < 200);
-      assert.equal(sc.data.has_more, true);
-      assert.ok(sc.data.next_cursor);
+      assert.equal(sc.result.total_estimate, 200);
+      assert.ok(sc.result.items.length > 0 && sc.result.items.length < 200);
+      assert.equal(sc.result.has_more, true);
+      assert.ok(sc.result.next_cursor);
       const next = await host.call("search_snapshots", {
         archive_id: record.archive_id,
         limit: 500,
-        cursor: sc.data.next_cursor,
+        cursor: sc.result.next_cursor,
       });
       assert.equal(next.isError, false);
-      assert.ok(next.structuredContent.data.items.length > 0);
+      assert.ok(next.structuredContent.result.items.length > 0);
       assert.notEqual(
-        next.structuredContent.data.items[0].snapshot_id,
-        sc.data.items[0].snapshot_id,
+        next.structuredContent.result.items[0].snapshot_id,
+        sc.result.items[0].snapshot_id,
       );
     } finally {
       await host.close();
@@ -336,7 +364,7 @@ test("compare_snapshots truncates large diffs at max_diff_bytes", async () => {
         max_diff_bytes: 131072,
       });
       assert.equal(res.isError, false);
-      const body = res.structuredContent.data.body;
+      const body = res.structuredContent.result.body;
       assert.equal(body.diff_truncated, true);
       assert.ok(Buffer.byteLength(body.diff, "utf8") <= 131072);
       assert.equal(body.lines_added, 4000);
@@ -365,7 +393,7 @@ test("register_archive rejects literal .. traversal segments", async () => {
         source: { kind: "path", path: `${root}/../outside/x.warc` },
       });
       assert.equal(res.isError, true);
-      assert.equal(res.structuredContent.errors[0].code, "E_PATH_OUTSIDE_ROOT");
+      assert.equal(res.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
     } finally {
       await host.close();
     }
@@ -379,16 +407,16 @@ test("read-only scopes deny register/validate with E_FORBIDDEN and audit the den
   try {
     const reg = await host.call("register_archive", { source: { kind: "path", path: SAMPLE_WARC } });
     assert.equal(reg.isError, true);
-    assert.equal(reg.structuredContent.errors[0].code, "E_FORBIDDEN");
-    assert.equal(reg.structuredContent.errors[0].details.required_scope, "write");
-    const missingId = `sha256:${"0".repeat(64)}`;
+    assert.equal(reg.structuredContent.error.code, "E_FORBIDDEN");
+    assert.equal(reg.structuredContent.error.details.required_scope, "write");
+    const missingId = `arc_${"0".repeat(26)}`;
     const val = await host.call("validate_archive", { archive_id: missingId });
     assert.equal(val.isError, true);
-    assert.equal(val.structuredContent.errors[0].code, "E_FORBIDDEN");
-    assert.equal(val.structuredContent.errors[0].details.required_scope, "run");
+    assert.equal(val.structuredContent.error.code, "E_FORBIDDEN");
+    assert.equal(val.structuredContent.error.details.required_scope, "run");
     const inspect = await host.call("inspect_archive", { archive_id: missingId });
     assert.equal(inspect.isError, true);
-    assert.equal(inspect.structuredContent.errors[0].code, "E_NOT_FOUND");
+    assert.equal(inspect.structuredContent.error.code, "E_NOT_FOUND");
     const db = new DatabaseSync(path.join(host.home, "metadata.sqlite3"));
     try {
       const rows = db
@@ -434,7 +462,7 @@ test("validate_archive writes success and error audit events", async () => {
     const record = await registerArchive(host, SAMPLE_WARC);
     const ok = await host.call("validate_archive", { archive_id: record.archive_id });
     assert.equal(ok.isError, false);
-    const missing = await host.call("validate_archive", { archive_id: `sha256:${"0".repeat(64)}` });
+    const missing = await host.call("validate_archive", { archive_id: `arc_${"0".repeat(26)}` });
     assert.equal(missing.isError, true);
     const db = new DatabaseSync(path.join(host.home, "metadata.sqlite3"));
     try {
