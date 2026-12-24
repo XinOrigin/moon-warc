@@ -61,23 +61,56 @@ test "compat downgrades raw-chunked payload digest mismatch" {
     .iter()
     .any(d => d.code == "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"),
   )
-  let compat = apply_compat(records, strict, None, 0L)
+  let compat = @warc.validate_archive_with_options(
+    records,
+    @validate.ValidationOptions::compat(),
+  )
   assert_true(compat.is_valid())
   assert_eq(compat.error_count, 0)
+  assert_eq(compat.warning_count, 1)
   assert_true(
     compat.diagnostics
     .iter()
-    .any(d => d.code == "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"),
+    .any(d => {
+      d.code == "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED" &&
+      d.severity == @validate.Warning
+    }),
   )
+  assert_eq(compat, @warc.validate_archive_compat(records))
 }
 
 ///|
 test "compat adds TRUNCATED_ARCHIVE warning" {
   let records = @warc.parse_archive(@warc.sample_archive_bytes()).unwrap()
   let report = @warc.validate_archive(records)
-  let compat = apply_compat(records, report, Some("unexpected eof"), 100L)
+  let compat = append_truncated_warning(report, Some("unexpected eof"), 100L)
   assert_true(compat.is_valid())
+  assert_eq(compat.warning_count, report.warning_count + 1)
   assert_true(compat.diagnostics.iter().any(d => d.code == "TRUNCATED_ARCHIVE"))
+}
+
+///|
+test "classify_parse_error distinguishes truncation from structural errors" {
+  assert_eq(
+    classify_parse_error(@codec.UnexpectedEof("eof")),
+    "TRUNCATED_ARCHIVE",
+  )
+  assert_eq(
+    classify_parse_error(@codec.InvalidTrailingSeparator("bad")),
+    "TRUNCATED_ARCHIVE",
+  )
+  assert_eq(
+    classify_parse_error(@codec.GzipError(@gzip.UnexpectedEof("eof"))),
+    "TRUNCATED_ARCHIVE",
+  )
+  assert_eq(
+    classify_parse_error(@codec.InvalidContentLength("bad")),
+    "PARSE_ERROR",
+  )
+  assert_eq(
+    classify_parse_error(@codec.GzipError(@gzip.ChecksumMismatch("bad"))),
+    "PARSE_ERROR",
+  )
 }
 
 ///|

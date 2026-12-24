@@ -139,6 +139,9 @@ shutil.copy("docs/sample-timemachine.wacz", batch / "sample-timemachine.wacz")
 shutil.copy("docs/sample-cli.warc", batch / "nested" / "copy.warc")
 (batch / "bad.warc").write_bytes(bad)
 (batch / "notes.txt").write_text("ignore me", encoding="utf-8")
+pathlib.Path(tmp, "corrupt-tail.warc").write_bytes(
+    sample + b"WARC/1.1\r\nContent-Length: abc\r\n\r\n"
+)
 PY
 
 RANGE_PORT="$("${PYTHON_BIN}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
@@ -269,6 +272,10 @@ for target in native js; do
   run_capture "$target" validate "$TMPDIR/truncated.warc.gz" --compat --json
   [ "$CODE" -eq 0 ] || { echo "ERROR: compat truncated gz exit $CODE (expected 0)" >&2; exit 1; }
   printf '%s' "$OUT" | json_check 'd["valid"] is True and d["record_count"] == 3 and d["diagnostics"][0]["code"] == "TRUNCATED_ARCHIVE"'
+
+  run_capture "$target" validate "$TMPDIR/corrupt-tail.warc" --compat --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: compat structural corruption exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and d["mode"] == "compat" and "error" in d'
 
   run_capture "$target" index docs/sample-cli.warc --format cdxj
   [ "$CODE" -eq 0 ] || { echo "ERROR: index cdxj exit $CODE" >&2; exit 1; }

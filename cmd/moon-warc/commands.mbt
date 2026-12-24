@@ -607,7 +607,8 @@ async fn validate_one(
         Some(msg) =>
           match mode {
             Compat =>
-              if records.length() > 0 {
+              if outcome.parse_error_code == Some("TRUNCATED_ARCHIVE") &&
+                records.length() > 0 {
                 parse_warning = Some(msg)
               } else {
                 return {
@@ -629,10 +630,14 @@ async fn validate_one(
       }
     }
   }
-  let raw_report = @warc.validate_archive(records)
+  let options = match mode {
+    Strict => @validate.ValidationOptions::strict()
+    Compat => @validate.ValidationOptions::compat()
+  }
+  let report = @warc.validate_archive_with_options(records, options)
   let report = match mode {
-    Strict => raw_report
-    Compat => apply_compat(records, raw_report, parse_warning, bytes_read)
+    Strict => report
+    Compat => append_truncated_warning(report, parse_warning, bytes_read)
   }
   { format, report, wacz, error: None, }
 }
