@@ -118,6 +118,7 @@ async fn http_range_get(
       end_inclusive.to_string()
     let headers : Map[@http.CaseInsensitiveString, String] = {
       "Range": range_header,
+      "Accept-Encoding": "identity",
       "User-Agent": "moon-warc-cli/" + @warc.library_version(),
     }
     let (resp, body) = @http.get(current, headers~) catch {
