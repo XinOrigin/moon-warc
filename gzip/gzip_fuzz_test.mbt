@@ -84,7 +84,10 @@ fn gzip_fuzz_member(
 test "gzip fuzz: random payloads round-trip across levels, members, and 1-byte streaming chunks" {
   let lengths = [0, 1, 2, 3, 5, 17, 63, 64, 65, 127, 128, 129, 257, 1000, 4097]
   for len in lengths {
-    let payload = gzip_fuzz_bytes(len, (len.to_uint64() + 5UL) * 0x9e3779b97f4a7c15UL)
+    let payload = gzip_fuzz_bytes(
+      len,
+      (len.to_uint64() + 5UL) * 0x9e3779b97f4a7c15UL,
+    )
     for level in [0, 1, 6, 9] {
       let gz = @gzip.compress(payload, level~)
       assert_eq(@gzip.decompress(gz[:]), Ok(payload))
@@ -180,9 +183,7 @@ test "gzip fuzz: FEXTRA/FNAME/FCOMMENT/FHCRC header combinations and malformed h
       assert_eq(stream_gzip_members_chunked(truncated[:], 1, 2), Ok([]))
     } else {
       assert_true(@gzip.decompress(truncated[:]) is Err(_))
-      assert_true(
-        stream_gzip_members_chunked(truncated[:], 1, 2) is Err(_),
-      )
+      assert_true(stream_gzip_members_chunked(truncated[:], 1, 2) is Err(_))
     }
   }
 }
@@ -203,7 +204,10 @@ test "gzip fuzz: multi-member offsets, empty members, early stop, and compressed
   assert_eq(members[0].compressed_length, m1.length().to_int64())
   assert_eq(members[1].compressed_offset, m1.length().to_int64())
   assert_eq(members[1].compressed_length, m2.length().to_int64())
-  assert_eq(members[2].compressed_offset, (m1.length() + m2.length()).to_int64())
+  assert_eq(
+    members[2].compressed_offset,
+    (m1.length() + m2.length()).to_int64(),
+  )
   assert_eq(members[2].compressed_length, m3.length().to_int64())
   assert_eq(members[0].uncompressed, p1)
   assert_eq(members[1].uncompressed, p2)
@@ -227,12 +231,18 @@ test "gzip fuzz: multi-member offsets, empty members, early stop, and compressed
   assert_eq(count, 1L)
   assert_eq(seen, 1)
   // Per-member compressed limit: exact length succeeds, one byte less fails.
-  let max_len = if m1.length() > m2.length() { m1.length() } else { m2.length() }
+  let max_len = if m1.length() > m2.length() {
+    m1.length()
+  } else {
+    m2.length()
+  }
   let max_len = if max_len > m3.length() { max_len } else { m3.length() }
   assert_eq(
-    @gzip.scan_members_while(multi[:], max_compressed_bytes=max_len.to_int64(), fn(_m) {
-      true
-    }),
+    @gzip.scan_members_while(
+      multi[:],
+      max_compressed_bytes=max_len.to_int64(),
+      fn(_m) { true },
+    ),
     Ok(3L),
   )
   assert_true(
@@ -254,10 +264,7 @@ test "gzip fuzz: multi-member offsets, empty members, early stop, and compressed
   )
   // Aggregate output limit across members: exact succeeds, one less fails.
   let total_out = p1.length() + p3.length()
-  assert_eq(
-    @gzip.decompress(multi[:], max_output_bytes=total_out),
-    Ok(p1 + p3),
-  )
+  assert_eq(@gzip.decompress(multi[:], max_output_bytes=total_out), Ok(p1 + p3))
   assert_true(
     @gzip.decompress(multi[:], max_output_bytes=total_out - 1)
     is Err(@gzip.LimitExceeded(_)),
@@ -295,7 +302,10 @@ test "gzip fuzz: CRC-32/ISIZE mismatch, trailing garbage, and inflate_raw traili
   // inflate_raw consumed excludes trailing bytes for every trailing length
   let deflated = @gzip.deflate_raw(payload, level=6)
   for extra_len in [0, 1, 2, 3, 7, 16, 64] {
-    let extra = gzip_fuzz_bytes(extra_len, (extra_len.to_uint64() + 1UL) * 0x94d049bb133111ebUL)
+    let extra = gzip_fuzz_bytes(
+      extra_len,
+      (extra_len.to_uint64() + 1UL) * 0x94d049bb133111ebUL,
+    )
     let combined = deflated + extra
     match @gzip.inflate_raw(combined[:]) {
       Ok((decoded, consumed)) => {
@@ -335,7 +345,7 @@ test "gzip fuzz: CRC-32/ISIZE mismatch, trailing garbage, and inflate_raw traili
   let mut state = 0x5555555555555555UL
   while pos < payload.length() {
     state = gzip_fuzz_next(state)
-    let step = ((state >> 33).to_int() % 17) + 1
+    let step = (state >> 33).to_int() % 17 + 1
     let end = if pos + step > payload.length() {
       payload.length()
     } else {

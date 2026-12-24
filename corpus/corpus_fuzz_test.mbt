@@ -28,8 +28,16 @@ fn corpus_fuzz_gzip_member(
   level~ : Int32 = 6,
 ) -> Bytes {
   let hdr : Array[Byte] = [
-    b'\x1f', b'\x8b', b'\x08', flg.to_byte(), b'\x00', b'\x00', b'\x00',
-    b'\x00', b'\x00', b'\x03',
+    b'\x1f',
+    b'\x8b',
+    b'\x08',
+    flg.to_byte(),
+    b'\x00',
+    b'\x00',
+    b'\x00',
+    b'\x00',
+    b'\x00',
+    b'\x03',
   ]
   if (flg & 0x04) != 0 {
     corpus_fuzz_push_u16(hdr, extra.length())
@@ -96,15 +104,13 @@ fn corpus_fuzz_response(
   content_encoding : String,
   body : Bytes,
 ) -> @codec.WarcRecord {
-  let mut hdr = "HTTP/1.1 200 OK\r\nContent-Type: " +
-    content_type +
-    "\r\n"
+  let mut hdr = "HTTP/1.1 200 OK\r\nContent-Type: " + content_type + "\r\n"
   if !content_encoding.is_empty() {
     hdr = hdr + "Content-Encoding: " + content_encoding + "\r\n"
   }
   hdr = hdr + "\r\n"
   @codec.build_response(
-    record_id=record_id,
+    record_id~,
     date="2026-12-10T00:00:00Z",
     target_uri=uri,
     @utf8.encode(hdr) + body,
@@ -152,24 +158,22 @@ fn corpus_fuzz_count_lines(s : String) -> Int32 {
 ///|
 fn corpus_fuzz_random_html(seed : UInt64) -> String {
   let fragments = [
-    "<!DOCTYPE html>", "<html>", "<head>", "</head>", "<body>", "</body>",
-    "<title>", "</title>", "<p>", "</p>", "<div>", "</div>", "<a href=\"/x\">",
-    "</a>", "<script>", "</script>", "<style>", "</style>", "<nav>", "</nav>",
-    "<footer>", "</footer>", "<svg>", "</svg>", "<template>", "</template>",
-    "<textarea>", "</textarea>", "<iframe>", "</iframe>", "<noscript>",
-    "</noscript>", "<!--", "-->", "<!-->", "<!--->", "--!>", "<![CDATA[",
-    "]]>", "<!DOCTYPE html PUBLIC \"a > b\">", "<?xml version=\"1.0\"?>",
-    "<br/>", "<img src='x.png'/>", "<div data-x=\"a > b\">", "<a title='q'>",
-    "&amp;", "&lt;", "&gt;", "&quot;", "&apos;", "&nbsp;", "&mdash;",
-    "&#65;", "&#x1F680;", "&#146;", "&#0;", "&#xD800;", "&nope;", "&",
-    "Hello", "World", "MoonBit", "archive", "网页归档", "中文", "日本語",
-    "한국어", "Привет", "مرحبا", " ", "\n", "\t", "<", ">", "\"", "'",
-    "SECRET", "Visible", "Body", "Title",
+    "<!DOCTYPE html>", "<html>", "<head>", "</head>", "<body>", "</body>", "<title>",
+    "</title>", "<p>", "</p>", "<div>", "</div>", "<a href=\"/x\">", "</a>", "<script>",
+    "</script>", "<style>", "</style>", "<nav>", "</nav>", "<footer>", "</footer>",
+    "<svg>", "</svg>", "<template>", "</template>", "<textarea>", "</textarea>",
+    "<iframe>", "</iframe>", "<noscript>", "</noscript>", "<!--", "-->", "<!-->",
+    "<!--->", "--!>", "<![CDATA[", "]]>", "<!DOCTYPE html PUBLIC \"a > b\">", "<?xml version=\"1.0\"?>",
+    "<br/>", "<img src='x.png'/>", "<div data-x=\"a > b\">", "<a title='q'>", "&amp;",
+    "&lt;", "&gt;", "&quot;", "&apos;", "&nbsp;", "&mdash;", "&#65;", "&#x1F680;",
+    "&#146;", "&#0;", "&#xD800;", "&nope;", "&", "Hello", "World", "MoonBit", "archive",
+    "网页归档", "中文", "日本語", "한국어", "Привет", "مرحبا",
+    " ", "\n", "\t", "<", ">", "\"", "'", "SECRET", "Visible", "Body", "Title",
   ]
   let mut state = seed
   let sb = StringBuilder()
   state = corpus_fuzz_next(state)
-  let count = ((state >> 33).to_int() % 24) + 1
+  let count = (state >> 33).to_int() % 24 + 1
   for _ in 0..<count {
     state = corpus_fuzz_next(state)
     let idx = (state >> 33).to_int() % fragments.length()
@@ -181,7 +185,9 @@ fn corpus_fuzz_random_html(seed : UInt64) -> String {
 ///|
 test "corpus fuzz: HTML extraction invariants across random tag soup, truncation, BOM, and entities" {
   for seed in 0..<30 {
-    let html = corpus_fuzz_random_html((seed.to_uint64() + 1UL) * 0x9e3779b97f4a7c15UL)
+    let html = corpus_fuzz_random_html(
+      (seed.to_uint64() + 1UL) * 0x9e3779b97f4a7c15UL,
+    )
     let bytes = @utf8.encode(html)
     let res = @corpus.extract_html_text(bytes)
     assert_eq(res.text_length, corpus_fuzz_count_chars(res.text))
@@ -206,7 +212,21 @@ test "corpus fuzz: HTML extraction invariants across random tag soup, truncation
     assert_eq(res_bom.link_count, res.link_count)
     assert_eq(res_bom.paragraph_count, res.paragraph_count)
     // max_scan_bytes truncation never panics, emits no U+FFFD, and preserves invariants.
-    for k in [0, 1, 2, 3, 5, 7, 11, 16, 32, 64, bytes.length() / 2, bytes.length()] {
+    for
+      k in [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7,
+        11,
+        16,
+        32,
+        64,
+        bytes.length() / 2,
+        bytes.length(),
+      ] {
       let rk = @corpus.extract_html_text(bytes, max_scan_bytes=k)
       assert_false(rk.text.contains("\u{FFFD}"))
       assert_eq(rk.text_length, corpus_fuzz_count_chars(rk.text))
@@ -219,22 +239,26 @@ test "corpus fuzz: HTML extraction invariants across random tag soup, truncation
   }
   // Random entity strings: decoding never panics and never grows character count.
   let entity_chars = [
-    "&", "#", ";", "x", "X", "0", "1", "9", "a", "A", "f", "F", "amp", "lt",
-    "gt", "quot", "apos", "nbsp", "mdash", "copy", "nope", " ", "<", ">", "中",
-    "\u{1F680}", "&#", "&#x", "&#x1F680;", "&#65;", "&#0;", "&#xD800;",
+    "&", "#", ";", "x", "X", "0", "1", "9", "a", "A", "f", "F", "amp", "lt", "gt",
+    "quot", "apos", "nbsp", "mdash", "copy", "nope", " ", "<", ">", "中", "\u{1F680}",
+    "&#", "&#x", "&#x1F680;", "&#65;", "&#0;", "&#xD800;",
   ]
   for seed in 0..<40 {
     let mut state = (seed.to_uint64() + 11UL) * 0xbf58476d1ce4e5b9UL
     let sb = StringBuilder()
     state = corpus_fuzz_next(state)
-    let n = ((state >> 33).to_int() % 40) + 1
+    let n = (state >> 33).to_int() % 40 + 1
     for _ in 0..<n {
       state = corpus_fuzz_next(state)
-      sb.write_string(entity_chars[(state >> 33).to_int() % entity_chars.length()])
+      sb.write_string(
+        entity_chars[(state >> 33).to_int() % entity_chars.length()],
+      )
     }
     let raw = sb.to_string()
     let decoded = @corpus.decode_html_entities(raw)
-    assert_true(corpus_fuzz_count_chars(decoded) <= corpus_fuzz_count_chars(raw))
+    assert_true(
+      corpus_fuzz_count_chars(decoded) <= corpus_fuzz_count_chars(raw),
+    )
   }
   assert_eq(@corpus.decode_html_entities("&#xD800;"), "&#xD800;")
   assert_eq(@corpus.decode_html_entities("&#0;"), "&#0;")
@@ -243,8 +267,8 @@ test "corpus fuzz: HTML extraction invariants across random tag soup, truncation
   assert_eq(@corpus.decode_html_entities("&#x1F680;"), "\u{1F680}")
   // Targeted HTML5 boilerplate, void, self-closing, and RCDATA rules.
   let skip_tags = [
-    "script", "style", "iframe", "noscript", "template", "svg", "nav",
-    "footer", "aside", "header",
+    "script", "style", "iframe", "noscript", "template", "svg", "nav", "footer",
+    "aside", "header",
   ]
   for tag in skip_tags {
     let html = "<p>Before</p><" +
@@ -261,8 +285,8 @@ test "corpus fuzz: HTML extraction invariants across random tag soup, truncation
     assert_false(r.text.contains("Inner"))
   }
   let void_tags = [
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
-    "meta", "param", "source", "track", "wbr",
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+    "source", "track", "wbr",
   ]
   for tag in void_tags {
     let html = "<p>Before</p><" + tag + "><p>After</p>"
@@ -277,12 +301,16 @@ test "corpus fuzz: HTML extraction invariants across random tag soup, truncation
     assert_true(r.text.contains("Visible"))
   }
   let svg_sc = @corpus.extract_html_text(
-    @utf8.encode("<p>Before</p><svg/>VisibleAfter</svg><math/>MathVisible</math><p>After</p>"),
+    @utf8.encode(
+      "<p>Before</p><svg/>VisibleAfter</svg><math/>MathVisible</math><p>After</p>",
+    ),
   )
   assert_true(svg_sc.text.contains("VisibleAfter"))
   assert_true(svg_sc.text.contains("MathVisible"))
   let svg_pair = @corpus.extract_html_text(
-    @utf8.encode("<p>Before</p><svg>Hidden</svg><math>MathVisible</math><p>After</p>"),
+    @utf8.encode(
+      "<p>Before</p><svg>Hidden</svg><math>MathVisible</math><p>After</p>",
+    ),
   )
   assert_eq(svg_pair.text, "Before\nMathVisible\nAfter")
   let rcdata_title = @corpus.extract_html_text(
@@ -344,21 +372,16 @@ test "corpus fuzz: HTTP content-encoding gzip/deflate round-trip, prefix truncat
   }
   // Multi-member gzip concatenates member outputs.
   let chunks = [
-    "<!DOCTYPE html><html><head><title>Multi Member</title></head><body>",
-    "<p>MEMBER_ONE</p>",
-    "<p>MEMBER_TWO</p>",
-    "<p>MEMBER_THREE</p></body></html>",
+    "<!DOCTYPE html><html><head><title>Multi Member</title></head><body>", "<p>MEMBER_ONE</p>",
+    "<p>MEMBER_TWO</p>", "<p>MEMBER_THREE</p></body></html>",
   ]
   let mut multi = b""
   for chunk in chunks {
     multi = multi + @gzip.compress(@utf8.encode(chunk), level=6)
   }
   let multi_rec = corpus_fuzz_response(
-    "<urn:uuid:multi-member>",
-    "https://enc.example.org/multi",
-    "text/html; charset=utf-8",
-    "gzip",
-    multi,
+    "<urn:uuid:multi-member>", "https://enc.example.org/multi", "text/html; charset=utf-8",
+    "gzip", multi,
   )
   let multi_pipe = @corpus.CorpusPipeline::new(config=relaxed)
   match multi_pipe.feed_record(multi_rec) {
@@ -383,13 +406,7 @@ test "corpus fuzz: HTTP content-encoding gzip/deflate round-trip, prefix truncat
   ]
   for v in hdr_variants {
     let (flg, extra, name, comment) = v
-    let gz = corpus_fuzz_gzip_member(
-      plain,
-      flg~,
-      extra~,
-      name~,
-      comment~,
-    )
+    let gz = corpus_fuzz_gzip_member(plain, flg~, extra~, name~, comment~)
     let rec = corpus_fuzz_response(
       "<urn:uuid:hdr-" + flg.to_string() + ">",
       "https://enc.example.org/hdr/" + flg.to_string(),
@@ -487,11 +504,8 @@ test "corpus fuzz: HTTP content-encoding gzip/deflate round-trip, prefix truncat
     }
   }
   let too_deep = corpus_fuzz_response(
-    "<urn:uuid:too-deep>",
-    "https://enc.example.org/deep",
-    "text/html; charset=utf-8",
-    "gzip, gzip, gzip, gzip",
-    plain,
+    "<urn:uuid:too-deep>", "https://enc.example.org/deep", "text/html; charset=utf-8",
+    "gzip, gzip, gzip, gzip", plain,
   )
   let deep_pipe = @corpus.CorpusPipeline::new(config=relaxed)
   assert_true(
@@ -499,11 +513,8 @@ test "corpus fuzz: HTTP content-encoding gzip/deflate round-trip, prefix truncat
     is @corpus.DroppedLowQuality("content-encoding chain exceeds maximum depth"),
   )
   let unsupported = corpus_fuzz_response(
-    "<urn:uuid:unsupported>",
-    "https://enc.example.org/br",
-    "text/html; charset=utf-8",
-    "gzip, br",
-    plain,
+    "<urn:uuid:unsupported>", "https://enc.example.org/br", "text/html; charset=utf-8",
+    "gzip, br", plain,
   )
   let unsup_pipe = @corpus.CorpusPipeline::new(config=relaxed)
   assert_true(
@@ -584,9 +595,24 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
   assert_eq(@corpus.detect_script_language("ــــ"), "unknown")
   assert_eq(@corpus.detect_script_language("مرحباــــ"), "ar")
   assert_eq(@corpus.detect_script_language("hello привет"), "mixed")
-  assert_eq(@corpus.detect_script_language("中文中文中文中文中文中文中文中文中文中文あい"), "zh")
-  assert_eq(@corpus.detect_script_language("中文中文中文中文中文中文中文中文中文中文あいう"), "ja")
-  assert_eq(@corpus.detect_script_language("中文中文中文中文中文中文中文中文中文中文あいうえおかきくけこ"), "ja")
+  assert_eq(
+    @corpus.detect_script_language(
+      "中文中文中文中文中文中文中文中文中文中文あい",
+    ),
+    "zh",
+  )
+  assert_eq(
+    @corpus.detect_script_language(
+      "中文中文中文中文中文中文中文中文中文中文あいう",
+    ),
+    "ja",
+  )
+  assert_eq(
+    @corpus.detect_script_language(
+      "中文中文中文中文中文中文中文中文中文中文あいうえおかきくけこ",
+    ),
+    "ja",
+  )
   let many_cjk = "中文".repeat(50)
   assert_eq(@corpus.detect_script_language(many_cjk + "あいう"), "zh")
   // Pipeline quality gates and stats.
@@ -598,14 +624,22 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://lang.example.org/en",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<html><head><title>English Doc</title></head><body><p>" + long_en + "</p></body></html>"),
+    @utf8.encode(
+      "<html><head><title>English Doc</title></head><body><p>" +
+      long_en +
+      "</p></body></html>",
+    ),
   )
   let zh_rec = corpus_fuzz_response(
     "<urn:uuid:lang-zh>",
     "https://lang.example.org/zh",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<html><head><title>中文文档</title></head><body><p>" + long_zh + "</p></body></html>"),
+    @utf8.encode(
+      "<html><head><title>中文文档</title></head><body><p>" +
+      long_zh +
+      "</p></body></html>",
+    ),
   )
   let pipe = @corpus.CorpusPipeline::new(config=relaxed)
   match pipe.feed_record(en_rec) {
@@ -615,8 +649,12 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
       assert_eq(doc.char_count, corpus_fuzz_count_chars(doc.text))
       assert_true(doc.word_count > 0)
       assert_true(doc.alpha_ratio >= 0.0 && doc.alpha_ratio <= 1.0)
-      assert_true(doc.duplicate_line_ratio >= 0.0 && doc.duplicate_line_ratio <= 1.0)
-      assert_true(doc.unique_token_ratio >= 0.0 && doc.unique_token_ratio <= 1.0)
+      assert_true(
+        doc.duplicate_line_ratio >= 0.0 && doc.duplicate_line_ratio <= 1.0,
+      )
+      assert_true(
+        doc.unique_token_ratio >= 0.0 && doc.unique_token_ratio <= 1.0,
+      )
       assert_true(doc.quality_score >= 0.0 && doc.quality_score <= 1.0)
       assert_eq(doc.content_sha256.length(), 64)
       assert_eq(doc.simhash.length(), 16)
@@ -648,7 +686,11 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://mirror.example.org/en",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<html><head><title>Mirror</title></head><body><p>" + long_en.to_upper() + "</p></body></html>"),
+    @utf8.encode(
+      "<html><head><title>Mirror</title></head><body><p>" +
+      long_en.to_upper() +
+      "</p></body></html>",
+    ),
   )
   assert_true(
     pipe.feed_record(dup_rec) is @corpus.DroppedExactDup("<urn:uuid:lang-en>"),
@@ -689,7 +731,9 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://quality.example.org/symbols",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<p>$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000</p>"),
+    @utf8.encode(
+      "<p>$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000</p>",
+    ),
   )
   let alpha_pipe = @corpus.CorpusPipeline::new(config={
     ..relaxed,
@@ -704,7 +748,9 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://quality.example.org/dup-lines",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<p>Repeated boilerplate line for corpus quality filtering.</p><p>Repeated boilerplate line for corpus quality filtering.</p><p>Repeated boilerplate line for corpus quality filtering.</p><p>Unique final line.</p>"),
+    @utf8.encode(
+      "<p>Repeated boilerplate line for corpus quality filtering.</p><p>Repeated boilerplate line for corpus quality filtering.</p><p>Repeated boilerplate line for corpus quality filtering.</p><p>Unique final line.</p>",
+    ),
   )
   let dup_line_pipe = @corpus.CorpusPipeline::new(config={
     ..relaxed,
@@ -719,7 +765,9 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://quality.example.org/low-unique",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<p>word word word word word word word word word word word word word word word word word word word word</p>"),
+    @utf8.encode(
+      "<p>word word word word word word word word word word word word word word word word word word word word</p>",
+    ),
   )
   let unique_pipe = @corpus.CorpusPipeline::new(config={
     ..relaxed,
@@ -734,10 +782,14 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     record_id="<urn:uuid:status-404>",
     date="2026-12-10T00:00:02Z",
     target_uri="https://quality.example.org/404",
-    @utf8.encode("HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\n\r\n<p>Not found page with enough text.</p>"),
+    @utf8.encode(
+      "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\n\r\n<p>Not found page with enough text.</p>",
+    ),
   )
   let status_pipe = @corpus.CorpusPipeline::new(config=relaxed)
-  assert_true(status_pipe.feed_record(status_rec) is @corpus.DroppedHttpStatus(404))
+  assert_true(
+    status_pipe.feed_record(status_rec) is @corpus.DroppedHttpStatus(404),
+  )
   let json_rec = corpus_fuzz_response(
     "<urn:uuid:json>",
     "https://quality.example.org/json",
@@ -766,7 +818,9 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     "https://near.example.org/other",
     "text/html; charset=utf-8",
     "",
-    @utf8.encode("<html><head><title>Other</title></head><body><p>Alpine botanical gardens cultivate hardy perennial flowers across rocky high altitude limestone slopes where winter snowpack protects dormant roots until late spring sunshine melts frozen mountain streams.</p></body></html>"),
+    @utf8.encode(
+      "<html><head><title>Other</title></head><body><p>Alpine botanical gardens cultivate hardy perennial flowers across rocky high altitude limestone slopes where winter snowpack protects dormant roots until late spring sunshine melts frozen mountain streams.</p></body></html>",
+    ),
   )
   let sim_pipe = @corpus.CorpusPipeline::new(config={
     ..relaxed,
@@ -815,7 +869,10 @@ test "corpus fuzz: language detection, quality filters, exact/near dedup, and JS
     }
     assert_true(parsed is Object(_))
   }
-  assert_eq(@corpus.export_corpus_jsonl({ documents: [], stats: result.stats }), "")
+  assert_eq(
+    @corpus.export_corpus_jsonl({ documents: [], stats: result.stats, }),
+    "",
+  )
 }
 
 ///|
@@ -826,7 +883,9 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
     let shingles = @corpus.tokenize_shingles(sample, shingle_size=k)
     let tokens = @corpus.tokenize_shingles(sample, shingle_size=1)
     let eff_k = if k <= 0 { 1 } else { k }
-    let expected = if tokens.length() == 0 || eff_k == 1 || tokens.length() < eff_k {
+    let expected = if tokens.length() == 0 ||
+      eff_k == 1 ||
+      tokens.length() < eff_k {
       tokens.length()
     } else {
       tokens.length() - eff_k + 1
@@ -846,8 +905,12 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
   // SimHash properties.
   assert_true(@corpus.simhash64_opt("") is None)
   assert_eq(@corpus.simhash64(""), 0UL)
-  let fp_a = @corpus.simhash64("MoonBit archival pipeline deterministic fingerprint")
-  let fp_b = @corpus.simhash64("MoonBit archival pipeline deterministic fingerprint")
+  let fp_a = @corpus.simhash64(
+    "MoonBit archival pipeline deterministic fingerprint",
+  )
+  let fp_b = @corpus.simhash64(
+    "MoonBit archival pipeline deterministic fingerprint",
+  )
   let fp_c = @corpus.simhash64("Alpine botanical gardens perennial flowers")
   assert_eq(fp_a, fp_b)
   assert_eq(@corpus.hamming_distance64(fp_a, fp_b), 0)
@@ -864,16 +927,12 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
   }
   // SimHashIndex parity with brute-force linear scan.
   for max_hamming in [0, 1, 2, 3, 4, 10, 64] {
-    let index = @corpus.SimHashIndex::new(max_hamming=max_hamming)
+    let index = @corpus.SimHashIndex::new(max_hamming~)
     let inserted : Array[UInt64?] = []
     let mut state = (max_hamming.to_uint64() + 17UL) * 0x94d049bb133111ebUL
     for i in 0..<30 {
       state = corpus_fuzz_next(state)
-      let fp_opt : UInt64? = if i % 7 == 3 {
-        None
-      } else {
-        Some(state)
-      }
+      let fp_opt : UInt64? = if i % 7 == 3 { None } else { Some(state) }
       let assigned = index.insert_opt(fp_opt)
       assert_eq(assigned, i)
       inserted.push(fp_opt)
@@ -899,7 +958,7 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
         assert_eq(got, brute)
       } else {
         match brute {
-          Some(_) => {
+          Some(_) =>
             match got {
               Some(idx) => {
                 assert_true(idx >= 0 && idx < inserted.length())
@@ -911,9 +970,9 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
                   None => fail("SimHashIndex returned a None slot")
                 }
               }
-              None => fail("SimHashIndex LSH missed a brute-force near duplicate")
+              None =>
+                fail("SimHashIndex LSH missed a brute-force near duplicate")
             }
-          }
           None => assert_true(got is None)
         }
       }
@@ -930,9 +989,18 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
     assert_eq(sig.hashes.length(), if n <= 0 { 0 } else { n })
   }
   assert_eq(@corpus.minhash_signature("", num_perm=8).hashes.length(), 0)
-  let sig_a = @corpus.minhash_signature("MoonBit archival pipeline deterministic", num_perm=64)
-  let sig_b = @corpus.minhash_signature("MoonBit archival pipeline deterministic", num_perm=64)
-  let sig_c = @corpus.minhash_signature("Alpine botanical gardens perennial flowers", num_perm=64)
+  let sig_a = @corpus.minhash_signature(
+    "MoonBit archival pipeline deterministic",
+    num_perm=64,
+  )
+  let sig_b = @corpus.minhash_signature(
+    "MoonBit archival pipeline deterministic",
+    num_perm=64,
+  )
+  let sig_c = @corpus.minhash_signature(
+    "Alpine botanical gardens perennial flowers",
+    num_perm=64,
+  )
   assert_eq(sig_a, sig_b)
   assert_eq(@corpus.minhash_jaccard(sig_a, sig_b), 1.0)
   assert_eq(
@@ -941,10 +1009,7 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
   )
   let jac = @corpus.minhash_jaccard(sig_a, sig_c)
   assert_true(jac >= 0.0 && jac <= 1.0)
-  assert_eq(
-    @corpus.minhash_jaccard({ hashes: [] }, { hashes: [] }),
-    0.0,
-  )
+  assert_eq(@corpus.minhash_jaccard({ hashes: [], }, { hashes: [], }), 0.0)
   // MinHashLshIndex properties across thresholds, bands, and num_perm.
   let thresholds = [0.0, 0.1, 0.25, 0.3, 0.5, 0.8, 0.99, 1.0, -1.0, 2.0]
   let bands_list = [0, 1, 2, 3, 5, 32, 64, 100, -1]
@@ -952,11 +1017,7 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
   for threshold in thresholds {
     for bands in bands_list {
       for num_perm in perms {
-        let index = @corpus.MinHashLshIndex::new(
-          threshold~,
-          num_perm~,
-          bands~,
-        )
+        let index = @corpus.MinHashLshIndex::new(threshold~, num_perm~, bands~)
         let clean_threshold = if threshold.is_nan() {
           0.8
         } else if threshold < 0.0 {
@@ -972,17 +1033,17 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
             (bands > 0 && p / 2 > 0) ||
             (bands <= 0 && p >= 2 && clean_threshold > 0.25)
           )
-        let mut state = (threshold.to_int().to_uint64() + bands.to_uint64() + num_perm.to_uint64() + 31UL) * 0xbf58476d1ce4e5b9UL
+        let mut state = (
+            threshold.to_int().to_uint64() +
+            bands.to_uint64() +
+            num_perm.to_uint64() +
+            31UL
+          ) *
+          0xbf58476d1ce4e5b9UL
         let sigs : Array[@corpus.MinHashSignature] = []
         for i in 0..<16 {
           state = corpus_fuzz_next(state)
-          let len = if i == 0 {
-            0
-          } else if i % 5 == 0 {
-            p / 2
-          } else {
-            p
-          }
+          let len = if i == 0 { 0 } else if i % 5 == 0 { p / 2 } else { p }
           let hashes : Array[UInt64] = []
           for j in 0..<len {
             state = corpus_fuzz_next(state)
@@ -995,13 +1056,7 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
         assert_eq(index.length(), 16)
         for qi in 0..<16 {
           state = corpus_fuzz_next(state)
-          let q_len = if qi == 0 {
-            0
-          } else if qi % 4 == 0 {
-            p / 2
-          } else {
-            p
-          }
+          let q_len = if qi == 0 { 0 } else if qi % 4 == 0 { p / 2 } else { p }
           let q_hashes : Array[UInt64] = []
           for j in 0..<q_len {
             state = corpus_fuzz_next(state)
@@ -1026,9 +1081,7 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
             let identical_idx = 1
             let identical = sigs[identical_idx]
             if !identical.hashes.is_empty() {
-              assert_true(
-                index.find_near_duplicate(identical) is Some(_),
-              )
+              assert_true(index.find_near_duplicate(identical) is Some(_))
             }
             // Linear-scan configurations must match brute force exactly.
             let linear = !use_lsh ||
@@ -1051,11 +1104,11 @@ test "corpus fuzz: tokenize/simhash/MinHash LSH properties and brute-force parit
     }
   }
   // NaN threshold sanitizes to 0.8 and identical signatures still match.
-  let nan_index = @corpus.MinHashLshIndex::new(
-    threshold=0.0 / 0.0,
+  let nan_index = @corpus.MinHashLshIndex::new(threshold=0.0 / 0.0, num_perm=64)
+  let nan_sig = @corpus.minhash_signature(
+    "NaN threshold signature",
     num_perm=64,
   )
-  let nan_sig = @corpus.minhash_signature("NaN threshold signature", num_perm=64)
   assert_eq(nan_index.insert(nan_sig), 0)
   assert_eq(nan_index.find_near_duplicate(nan_sig), Some(0))
 }

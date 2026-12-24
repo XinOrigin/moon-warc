@@ -89,8 +89,8 @@ fn remote_fuzz_http_response_record(
   }
   hdr = hdr + "\r\n"
   @codec.build_response(
-    record_id=record_id,
-    date=date,
+    record_id~,
+    date~,
     target_uri=uri,
     @utf8.encode(hdr) + body,
   )
@@ -154,9 +154,8 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
   )
   // Archive path is .warc (no .gz) but content is a gzip member.
   let wacz = remote_fuzz_make_wacz("archive/data.warc", gz_wire, cdx_line)
-  for query_ts in [
-    "20220916191507333", "20220916191507", "2022-09-16T19:15:07Z",
-  ] {
+  for
+    query_ts in ["20220916191507333", "20220916191507", "2022-09-16T19:15:07Z"] {
     let (idx, replay, reqs) = match
       @pipeline.simulate_remote_wacz_replay(wacz[:], url, query_ts) {
       Ok(v) => v
@@ -186,12 +185,13 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
   // lookup_prefix URL fallback and SURT prefix lookup.
   let session = @pipeline.WaczRemoteSession::new(wacz.length().to_int64()).unwrap()
   ignore(remote_test_drive_to_index(session, wacz).unwrap())
-  assert_eq(session.lookup_prefix("https://fonts.googleapis.com/css2?").length(), 1)
+  assert_eq(
+    session.lookup_prefix("https://fonts.googleapis.com/css2?").length(),
+    1,
+  )
   assert_eq(session.lookup_prefix("com,googleapis,fonts)").length(), 1)
   assert_eq(session.lookup_prefix("").length(), 1)
-  assert_true(
-    session.lookup_closest(url, "20220916191507333") is Some(_),
-  )
+  assert_true(session.lookup_closest(url, "20220916191507333") is Some(_))
   assert_true(
     session.lookup_closest(lower_url, "2022-09-16T19:15:07Z") is Some(_),
   )
@@ -231,10 +231,7 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
   let q_warc_url = "https://example.org/a/b?y=2&x=~"
   let q_body = b"<html><body>QUERY_EQUIV_MARKER</body></html>"
   let q_rec = remote_fuzz_http_response_record(
-    "<urn:uuid:real-pattern-query>",
-    "2023-05-11T15:35:13Z",
-    q_warc_url,
-    q_body,
+    "<urn:uuid:real-pattern-query>", "2023-05-11T15:35:13Z", q_warc_url, q_body,
   )
   let q_gz = @codec.encode_record_gz(q_rec, level=6)
   let q_digest = "sha-256:" + @digest.hex_encode(@digest.sha256(q_body))
@@ -271,7 +268,9 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
     "data.warc",
     "response",
   )
-  let plain_wacz = remote_fuzz_make_wacz("archive/data.warc", plain_wire, plain_cdx)
+  let plain_wacz = remote_fuzz_make_wacz(
+    "archive/data.warc", plain_wire, plain_cdx,
+  )
   let (_, plain_replay, _) = @pipeline.simulate_remote_wacz_replay(
     plain_wacz[:],
     url,
@@ -291,9 +290,7 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
     "response",
   )
   let gz_path_wacz = remote_fuzz_make_wacz(
-    "archive/data.warc.gz",
-    gz_wire,
-    gz_path_cdx,
+    "archive/data.warc.gz", gz_wire, gz_path_cdx,
   )
   let (_, gz_path_replay, _) = @pipeline.simulate_remote_wacz_replay(
     gz_path_wacz[:],
@@ -314,9 +311,7 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
     "response",
   )
   let plain_in_gz_path_wacz = remote_fuzz_make_wacz(
-    "archive/data.warc.gz",
-    plain_wire,
-    plain_in_gz_path_cdx,
+    "archive/data.warc.gz", plain_wire, plain_in_gz_path_cdx,
   )
   match
     @pipeline.simulate_remote_wacz_replay(
@@ -367,10 +362,7 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   let body = b"<html><body>LIMITS_MATRIX_MARKER</body></html>"
   let url = "https://limits.example.org/page"
   let rec = remote_fuzz_http_response_record(
-    "<urn:uuid:limits-1>",
-    "2026-12-10T01:00:00Z",
-    url,
-    body,
+    "<urn:uuid:limits-1>", "2026-12-10T01:00:00Z", url, body,
   )
   let gz_wire = @codec.encode_record_gz(rec, level=6)
   let digest = "sha-256:" + @digest.hex_encode(@digest.sha256(body))
@@ -392,25 +384,31 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   let cd_size = plan.cd_size
   let base_limits = @pipeline.RemoteSessionLimits::default()
   // Invalid constructor inputs fail closed.
-  assert_true(@pipeline.WaczRemoteSession::new(21L) is Err(@pipeline.WaczError(_)))
-  assert_true(@pipeline.WaczRemoteSession::new(0L) is Err(@pipeline.WaczError(_)))
+  assert_true(
+    @pipeline.WaczRemoteSession::new(21L) is Err(@pipeline.WaczError(_)),
+  )
+  assert_true(
+    @pipeline.WaczRemoteSession::new(0L) is Err(@pipeline.WaczError(_)),
+  )
   assert_true(
     @pipeline.WaczRemoteSession::new(total, tail_bytes=21L)
     is Err(@pipeline.WaczError(_)),
   )
   let neg_cases : Array[@pipeline.RemoteSessionLimits] = [
-    { ..base_limits, max_cd_bytes: -1L },
-    { ..base_limits, max_manifest_bytes: -1L },
-    { ..base_limits, max_manifest_requests: -1 },
-    { ..base_limits, max_total_index_bytes: -1 },
-    { ..base_limits, max_replay_compressed_bytes: -1L },
-    { ..base_limits, max_replay_uncompressed_bytes: -1 },
-    { ..base_limits, max_http_gzip_bytes: -1 },
+    { ..base_limits, max_cd_bytes: -1L, },
+    { ..base_limits, max_manifest_bytes: -1L, },
+    { ..base_limits, max_manifest_requests: -1, },
+    { ..base_limits, max_total_index_bytes: -1, },
+    { ..base_limits, max_replay_compressed_bytes: -1L, },
+    { ..base_limits, max_replay_uncompressed_bytes: -1, },
+    { ..base_limits, max_http_gzip_bytes: -1, },
   ]
   for lim in neg_cases {
     assert_true(
       @pipeline.WaczRemoteSession::new(total, limits=lim)
-      is Err(@pipeline.WaczError("RemoteSessionLimits fields must be non-negative")),
+      is Err(
+        @pipeline.WaczError("RemoteSessionLimits fields must be non-negative"),
+      ),
     )
   }
   // State-machine wrong tag/start/length errors.
@@ -440,32 +438,32 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
     is Err(@pipeline.WaczError(_)),
   )
   // max_cd_bytes boundary.
-  let small_cd = { ..base_limits, max_cd_bytes: cd_size - 1L }
+  let small_cd = { ..base_limits, max_cd_bytes: cd_size - 1L, }
   match remote_fuzz_drive_with_limits(wacz, small_cd) {
     Err(@pipeline.WaczError(msg)) => assert_true(msg.contains("max_cd_bytes"))
     _ => fail("expected max_cd_bytes rejection")
   }
-  let exact_cd = { ..base_limits, max_cd_bytes: cd_size }
+  let exact_cd = { ..base_limits, max_cd_bytes: cd_size, }
   assert_true(remote_fuzz_drive_with_limits(wacz, exact_cd) is Ok(_))
   // max_manifest_bytes / max_manifest_requests / max_total_index_bytes boundaries.
-  let zero_manifest = { ..base_limits, max_manifest_bytes: 0L }
+  let zero_manifest = { ..base_limits, max_manifest_bytes: 0L, }
   match remote_fuzz_drive_with_limits(wacz, zero_manifest) {
     Err(@pipeline.WaczError(msg)) =>
       assert_true(msg.contains("max_manifest_bytes"))
     _ => fail("expected max_manifest_bytes rejection")
   }
   for req_limit in [0, 1, 2, 3, 4] {
-    let lim = { ..base_limits, max_manifest_requests: req_limit }
+    let lim = { ..base_limits, max_manifest_requests: req_limit, }
     match remote_fuzz_drive_with_limits(wacz, lim) {
       Err(@pipeline.WaczError(msg)) =>
         assert_true(msg.contains("max_manifest_requests"))
       _ => fail("expected max_manifest_requests rejection for \{req_limit}")
     }
   }
-  let exact_req = { ..base_limits, max_manifest_requests: 5 }
+  let exact_req = { ..base_limits, max_manifest_requests: 5, }
   assert_true(remote_fuzz_drive_with_limits(wacz, exact_req) is Ok(_))
   for idx_limit in [0, 1] {
-    let lim = { ..base_limits, max_total_index_bytes: idx_limit }
+    let lim = { ..base_limits, max_total_index_bytes: idx_limit, }
     match remote_fuzz_drive_with_limits(wacz, lim) {
       Err(@pipeline.WaczError(msg)) =>
         assert_true(
@@ -508,10 +506,7 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
       assert_true(msg.contains("max_replay_compressed_bytes"))
     _ => fail("expected max_replay_compressed_bytes rejection")
   }
-  let small_uncomp = {
-    ..base_limits,
-    max_replay_uncompressed_bytes: 0,
-  }
+  let small_uncomp = { ..base_limits, max_replay_uncompressed_bytes: 0, }
   let s_uncomp = @pipeline.WaczRemoteSession::new(total, limits=small_uncomp).unwrap()
   ignore(remote_test_drive_to_index(s_uncomp, wacz).unwrap())
   ignore(s_uncomp.request_replay(url, "20261210010000").unwrap())
@@ -542,14 +537,9 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
     "response",
   )
   let gz_rec_wacz = remote_fuzz_make_wacz(
-    "archive/data.warc",
-    gz_rec_wire,
-    gz_rec_cdx,
+    "archive/data.warc", gz_rec_wire, gz_rec_cdx,
   )
-  let tiny_http_gz = {
-    ..base_limits,
-    max_http_gzip_bytes: 0,
-  }
+  let tiny_http_gz = { ..base_limits, max_http_gzip_bytes: 0, }
   match
     @pipeline.simulate_remote_wacz_replay(
       gz_rec_wacz[:],
@@ -568,7 +558,7 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   while steps < 8 {
     steps = steps + 1
     match s_order.next_step() {
-      @pipeline.NeedRanges(reqs) => {
+      @pipeline.NeedRanges(reqs) =>
         if reqs.length() == 1 && reqs[0].tag == "tail" {
           let sl = remote_test_slice(wacz, reqs[0].range)
           ignore(s_order.supply_range("tail", reqs[0].range.start, sl).unwrap())
@@ -576,7 +566,6 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
           manifest_reqs = reqs
           break
         }
-      }
       _ => fail("expected manifest NeedRanges")
     }
   }
@@ -584,7 +573,9 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   // Supply in reverse order; duplicate first tag before completion must error.
   let first = manifest_reqs[0]
   let first_slice = remote_test_slice(wacz, first.range)
-  ignore(s_order.supply_range(first.tag, first.range.start, first_slice).unwrap())
+  ignore(
+    s_order.supply_range(first.tag, first.range.start, first_slice).unwrap(),
+  )
   match s_order.supply_range(first.tag, first.range.start, first_slice) {
     Err(@pipeline.WaczError(msg)) =>
       assert_true(msg.contains("duplicate range supplied for tag"))
@@ -620,10 +611,7 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   let body = b"<html><body>ZIP64_RETRY_MARKER</body></html>"
   let url = "https://z64.example.org/page"
   let rec = remote_fuzz_http_response_record(
-    "<urn:uuid:z64-fuzz-1>",
-    "2026-12-10T02:00:00Z",
-    url,
-    body,
+    "<urn:uuid:z64-fuzz-1>", "2026-12-10T02:00:00Z", url, body,
   )
   let gz_wire = @codec.encode_record_gz(rec, level=6)
   let digest = "sha-256:" + @digest.hex_encode(@digest.sha256(body))
@@ -662,12 +650,7 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
       extra_len,
     )
     let wacz = remote_test_build_z64_lfh_wacz(
-      gz_wire,
-      cdx_bytes,
-      pages_bytes,
-      dp_bytes,
-      dd_bytes,
-      extra,
+      gz_wire, cdx_bytes, pages_bytes, dp_bytes, dd_bytes, extra,
     )
     let (_, replay, log) = @pipeline.simulate_remote_wacz_replay(
       wacz[:],
@@ -689,10 +672,13 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   // Invalid ZIP64 LFH extras fail closed.
   let bad_extras : Array[(String, Bytes)] = [
     ("missing-0x0001", Bytes::make(20, b'\x00')),
-    ("short-0x0001", Bytes::from_array([
-      b'\x01', b'\x00', b'\x0c', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
-      b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
-    ])),
+    (
+      "short-0x0001",
+      Bytes::from_array([
+        b'\x01', b'\x00', b'\x0c', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
+        b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
+      ]),
+    ),
     (
       "mismatched-uncomp",
       remote_fuzz_z64_extra(
@@ -713,19 +699,10 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   for c in bad_extras {
     let (label, extra) = c
     let wacz = remote_test_build_z64_lfh_wacz(
-      gz_wire,
-      cdx_bytes,
-      pages_bytes,
-      dp_bytes,
-      dd_bytes,
-      extra,
+      gz_wire, cdx_bytes, pages_bytes, dp_bytes, dd_bytes, extra,
     )
     match
-      @pipeline.simulate_remote_wacz_replay(
-        wacz[:],
-        url,
-        "20261210020000",
-      ) {
+      @pipeline.simulate_remote_wacz_replay(wacz[:], url, "20261210020000") {
       Err(@pipeline.WaczError(_)) => ()
       _ => fail("expected ZIP64 LFH rejection for \{label}")
     }
@@ -733,9 +710,7 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   // Single-member enforcement: two records in one gzip member, two gzip members,
   // plain .warc with two records, and trailing garbage after a gzip member.
   let rec2 = remote_fuzz_http_response_record(
-    "<urn:uuid:z64-fuzz-2>",
-    "2026-12-10T02:00:01Z",
-    "https://z64.example.org/second",
+    "<urn:uuid:z64-fuzz-2>", "2026-12-10T02:00:01Z", "https://z64.example.org/second",
     b"<html><body>SECOND</body></html>",
   )
   let two_plain = @codec.encode_record(rec, auto_digest=true) +
@@ -745,19 +720,17 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
     @codec.encode_record_gz(rec2, level=6)
   let trailing_gz = gz_wire + b"TRAILING"
   let single_cases : Array[(String, String, Bytes, String)] = [
-    ("two-in-one-gz", "archive/data.warc", two_in_one_gz, "exactly 1 WARC record"),
     (
-      "two-gz-members",
-      "archive/data.warc",
-      two_members_gz,
-      "trailing bytes or multiple gzip members",
+      "two-in-one-gz", "archive/data.warc", two_in_one_gz, "exactly 1 WARC record",
     ),
-    ("plain-two-records", "archive/data.warc", two_plain, "exactly 1 WARC record"),
     (
-      "trailing-garbage-gz",
-      "archive/data.warc",
-      trailing_gz,
-      "trailing bytes or multiple gzip members",
+      "two-gz-members", "archive/data.warc", two_members_gz, "trailing bytes or multiple gzip members",
+    ),
+    (
+      "plain-two-records", "archive/data.warc", two_plain, "exactly 1 WARC record",
+    ),
+    (
+      "trailing-garbage-gz", "archive/data.warc", trailing_gz, "trailing bytes or multiple gzip members",
     ),
   ]
   for c in single_cases {
@@ -781,13 +754,8 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
     )
     let wacz = remote_fuzz_make_wacz(archive_path, archive_bytes, cdx)
     match
-      @pipeline.simulate_remote_wacz_replay(
-        wacz[:],
-        url,
-        "20261210020000",
-      ) {
-      Err(@pipeline.WaczError(msg)) =>
-        assert_true(msg.contains(expected_msg))
+      @pipeline.simulate_remote_wacz_replay(wacz[:], url, "20261210020000") {
+      Err(@pipeline.WaczError(msg)) => assert_true(msg.contains(expected_msg))
       _ => fail("expected single-member rejection for \{label}")
     }
   }
@@ -810,11 +778,7 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
     )
     let wacz = remote_fuzz_make_wacz("archive/data.warc.gz", gz_wire, cdx)
     match
-      @pipeline.simulate_remote_wacz_replay(
-        wacz[:],
-        url,
-        "20261210020000",
-      ) {
+      @pipeline.simulate_remote_wacz_replay(wacz[:], url, "20261210020000") {
       Err(@pipeline.WaczError(_)) => ()
       _ => fail("expected digest rejection for CDXJ digest \{bad_digest}")
     }
@@ -870,11 +834,7 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
     )
     let wacz = remote_fuzz_make_wacz("archive/data.warc.gz", bad_gz, cdx)
     match
-      @pipeline.simulate_remote_wacz_replay(
-        wacz[:],
-        url,
-        "20261210020000",
-      ) {
+      @pipeline.simulate_remote_wacz_replay(wacz[:], url, "20261210020000") {
       Err(@pipeline.WaczError(_)) => ()
       _ => fail("expected digest rejection for \{label}")
     }
@@ -886,10 +846,7 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
   let body = b"<html><body>CUMULATIVE_MARKER</body></html>"
   let url = "https://cum.example.org/page"
   let rec = remote_fuzz_http_response_record(
-    "<urn:uuid:cum-1>",
-    "2026-12-10T03:00:00Z",
-    url,
-    body,
+    "<urn:uuid:cum-1>", "2026-12-10T03:00:00Z", url, body,
   )
   let gz_wire = @codec.encode_record_gz(rec, level=6)
   let digest = "sha-256:" + @digest.hex_encode(@digest.sha256(body))
@@ -912,7 +869,9 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     let name = "extra/f" + i.to_string() + ".txt"
     let data = Bytes::make(1000, b'x')
     extra_entries.push((name, data))
-    extra_resources.push(remote_test_resource_json("f" + i.to_string(), name, data))
+    extra_resources.push(
+      remote_test_resource_json("f" + i.to_string(), name, data),
+    )
   }
   let wacz = remote_fuzz_make_wacz(
     "archive/data.warc",
@@ -924,14 +883,14 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
   let base = @pipeline.RemoteSessionLimits::default()
   // Each extra file is 1000 bytes; max_manifest_bytes=2500 -> max_total_manifest=10000,
   // but 12 extra files exceed 10000 wire bytes cumulatively.
-  let cum_lim = { ..base, max_manifest_bytes: 2500L }
+  let cum_lim = { ..base, max_manifest_bytes: 2500L, }
   match remote_fuzz_drive_with_limits(wacz, cum_lim) {
     Err(@pipeline.WaczError(msg)) =>
       assert_true(msg.contains("total_manifest_bytes"))
     _ => fail("expected cumulative total_manifest_bytes rejection")
   }
   // Request count cap with many files.
-  let req_lim = { ..base, max_manifest_requests: 8 }
+  let req_lim = { ..base, max_manifest_requests: 8, }
   match remote_fuzz_drive_with_limits(wacz, req_lim) {
     Err(@pipeline.WaczError(msg)) =>
       assert_true(msg.contains("max_manifest_requests"))
@@ -987,10 +946,7 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     extra_entries=idx_entries,
     extra_resources=idx_resources,
   )
-  let idx_lim = {
-    ..base,
-    max_total_index_bytes: 1000,
-  }
+  let idx_lim = { ..base, max_total_index_bytes: 1000, }
   match remote_fuzz_drive_with_limits(idx_wacz, idx_lim) {
     Err(@pipeline.WaczError(msg)) =>
       assert_true(

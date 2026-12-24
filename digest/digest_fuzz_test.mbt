@@ -56,10 +56,16 @@ fn digest_fuzz_base64_encode(data : BytesView) -> String {
 
 ///|
 test "digest fuzz: incremental hashers match one-shot across random lengths and chunk splits" {
-  let lengths = [0, 1, 2, 3, 7, 15, 16, 31, 32, 55, 56, 57, 63, 64, 65, 111, 112, 113, 127, 128, 129, 255, 256, 257, 511, 512]
+  let lengths = [
+    0, 1, 2, 3, 7, 15, 16, 31, 32, 55, 56, 57, 63, 64, 65, 111, 112, 113, 127, 128,
+    129, 255, 256, 257, 511, 512,
+  ]
   let chunk_sizes = [1, 2, 3, 5, 7, 13, 16, 31, 32, 63, 64, 65, 127, 128, 129]
   for len in lengths {
-    let data = digest_fuzz_bytes(len, (len.to_uint64() + 17UL) * 0x9e3779b97f4a7c15UL)
+    let data = digest_fuzz_bytes(
+      len,
+      (len.to_uint64() + 17UL) * 0x9e3779b97f4a7c15UL,
+    )
     let md5_ref = @digest.md5(data)
     let sha1_ref = @digest.sha1(data)
     let sha256_ref = @digest.sha256(data)
@@ -126,8 +132,11 @@ test "digest fuzz: update after finalize continues the stream correctly" {
 
 ///|
 test "digest fuzz: base32/base64/hex round-trips and malformed inputs fail closed" {
-  for len in 0..=80 {
-    let data = digest_fuzz_bytes(len, (len.to_uint64() + 3UL) * 0xbf58476d1ce4e5b9UL)
+  for len in 0..<=80 {
+    let data = digest_fuzz_bytes(
+      len,
+      (len.to_uint64() + 3UL) * 0xbf58476d1ce4e5b9UL,
+    )
     let b32 = @digest.base32_encode(data)
     assert_eq(@digest.base32_decode(b32), Ok(data))
     assert_eq(@digest.base32_decode(b32.to_lower()), Ok(data))
@@ -151,8 +160,13 @@ test "digest fuzz: base32/base64/hex round-trips and malformed inputs fail close
   for i in 0..<b32.length() {
     let mut state = (i.to_uint64() + 1UL) * 0x94d049bb133111ebUL
     state = digest_fuzz_next(state)
-    let ch = alphabet[(state >> 33).to_int() % alphabet.length()].to_int().to_char().unwrap()
-    let mutated = b32[0:i].to_owned() + ch.to_string() + b32[i + 1:b32.length()].to_owned()
+    let ch = alphabet[(state >> 33).to_int() % alphabet.length()]
+      .to_int()
+      .to_char()
+      .unwrap()
+    let mutated = b32[0:i].to_owned() +
+      ch.to_string() +
+      b32[i + 1:b32.length()].to_owned()
     match @digest.base32_decode(mutated) {
       Ok(decoded) => assert_true(decoded != sample || mutated == b32)
       Err(_) => ()
@@ -161,8 +175,13 @@ test "digest fuzz: base32/base64/hex round-trips and malformed inputs fail close
   for i in 0..<b64.length() {
     let mut state = (i.to_uint64() + 9UL) * 0x94d049bb133111ebUL
     state = digest_fuzz_next(state)
-    let ch = alphabet[(state >> 33).to_int() % alphabet.length()].to_int().to_char().unwrap()
-    let mutated = b64[0:i].to_owned() + ch.to_string() + b64[i + 1:b64.length()].to_owned()
+    let ch = alphabet[(state >> 33).to_int() % alphabet.length()]
+      .to_int()
+      .to_char()
+      .unwrap()
+    let mutated = b64[0:i].to_owned() +
+      ch.to_string() +
+      b64[i + 1:b64.length()].to_owned()
     match @digest.base64_decode(mutated) {
       Ok(decoded) => assert_true(decoded != sample || mutated == b64)
       Err(_) => ()
@@ -171,8 +190,13 @@ test "digest fuzz: base32/base64/hex round-trips and malformed inputs fail close
   for i in 0..<hex.length() {
     let mut state = (i.to_uint64() + 21UL) * 0x94d049bb133111ebUL
     state = digest_fuzz_next(state)
-    let ch = alphabet[(state >> 33).to_int() % alphabet.length()].to_int().to_char().unwrap()
-    let mutated = hex[0:i].to_owned() + ch.to_string() + hex[i + 1:hex.length()].to_owned()
+    let ch = alphabet[(state >> 33).to_int() % alphabet.length()]
+      .to_int()
+      .to_char()
+      .unwrap()
+    let mutated = hex[0:i].to_owned() +
+      ch.to_string() +
+      hex[i + 1:hex.length()].to_owned()
     match @digest.hex_decode(mutated) {
       Ok(decoded) => assert_true(decoded != sample || mutated == hex)
       Err(_) => ()
@@ -193,7 +217,10 @@ test "digest fuzz: base32/base64/hex round-trips and malformed inputs fail close
 ///|
 test "digest fuzz: WARC digest parse/verify across algorithms, encodings, and unknown fail-closed" {
   for len in [0, 1, 5, 31, 64, 127, 200] {
-    let data = digest_fuzz_bytes(len, (len.to_uint64() + 41UL) * 0x9e3779b97f4a7c15UL)
+    let data = digest_fuzz_bytes(
+      len,
+      (len.to_uint64() + 41UL) * 0x9e3779b97f4a7c15UL,
+    )
     let encoded : Array[String] = [
       "md5:" + @digest.hex_encode(@digest.md5(data)),
       "md5:" + @digest.base32_encode(@digest.md5(data)),
@@ -213,7 +240,10 @@ test "digest fuzz: WARC digest parse/verify across algorithms, encodings, and un
     ]
     for d in encoded {
       assert_eq(@digest.verify_warc_digest(d, data), Ok(true))
-      let tampered = digest_fuzz_bytes(len + 1, (len.to_uint64() + 43UL) * 0x9e3779b97f4a7c15UL)
+      let tampered = digest_fuzz_bytes(
+        len + 1,
+        (len.to_uint64() + 43UL) * 0x9e3779b97f4a7c15UL,
+      )
       assert_eq(@digest.verify_warc_digest(d, tampered), Ok(false))
     }
     // Unpadded Base32/Base64 variants for each algorithm
@@ -222,13 +252,14 @@ test "digest fuzz: WARC digest parse/verify across algorithms, encodings, and un
     let sha256_b32 = @digest.format_warc_digest_sha256(data)
     let sha384_b32 = @digest.format_warc_digest_sha384(data)
     let sha512_b32 = @digest.format_warc_digest_sha512(data)
-    for d in [
-      digest_fuzz_strip_padding(md5_b32),
-      digest_fuzz_strip_padding(sha1_b32),
-      digest_fuzz_strip_padding(sha256_b32),
-      digest_fuzz_strip_padding(sha384_b32),
-      digest_fuzz_strip_padding(sha512_b32),
-    ] {
+    for
+      d in [
+        digest_fuzz_strip_padding(md5_b32),
+        digest_fuzz_strip_padding(sha1_b32),
+        digest_fuzz_strip_padding(sha256_b32),
+        digest_fuzz_strip_padding(sha384_b32),
+        digest_fuzz_strip_padding(sha512_b32),
+      ] {
       assert_eq(@digest.verify_warc_digest(d, data), Ok(true))
     }
   }
@@ -245,18 +276,19 @@ test "digest fuzz: WARC digest parse/verify across algorithms, encodings, and un
     )
   }
   // Malformed headers fail closed with typed errors.
-  for bad in [
-    "", "no-colon", ":value", "sha256:", "sha256: ", "bad algo:1234",
-    "sha256:zzzz", "sha1:TOOSHORT", "md5:1234", "sha384:abcd",
-    "sha512:abcd", "sha256:!!!!", "sha-256:!!!!",
-  ] {
+  for
+    bad in [
+      "", "no-colon", ":value", "sha256:", "sha256: ", "bad algo:1234", "sha256:zzzz",
+      "sha1:TOOSHORT", "md5:1234", "sha384:abcd", "sha512:abcd", "sha256:!!!!", "sha-256:!!!!",
+    ] {
     assert_true(@digest.parse_warc_digest(bad) is Err(_))
     assert_true(@digest.verify_warc_digest(bad, b"x") is Err(_))
   }
   // Algorithm names are case-insensitive and whitespace-tolerant.
   let body = b"case-insensitive digest"
   let upper = "  SHA-256 :  " +
-    @digest.hex_encode(@digest.sha256(body)).to_upper() + "  "
+    @digest.hex_encode(@digest.sha256(body)).to_upper() +
+    "  "
   assert_eq(@digest.verify_warc_digest(upper, body), Ok(true))
   // Random malformed digest strings never panic and never accept unknown algorithms.
   let chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:+-_= /!"
@@ -267,13 +299,19 @@ test "digest fuzz: WARC digest parse/verify across algorithms, encodings, and un
     let sb = StringBuilder()
     for _ in 0..<len {
       state = digest_fuzz_next(state)
-      sb.write_char(chars[(state >> 33).to_int() % chars.length()].to_int().to_char().unwrap())
+      sb.write_char(
+        chars[(state >> 33).to_int() % chars.length()]
+        .to_int()
+        .to_char()
+        .unwrap(),
+      )
     }
     let s = sb.to_string()
     match @digest.parse_warc_digest(s) {
       Ok(@digest.Other(_, _)) =>
         assert_true(
-          @digest.verify_warc_digest(s, b"x") is Err(@digest.InvalidAlgorithm(_)),
+          @digest.verify_warc_digest(s, b"x")
+          is Err(@digest.InvalidAlgorithm(_)),
         )
       Ok(_) | Err(_) => ()
     }
