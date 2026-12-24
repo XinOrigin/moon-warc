@@ -1,22 +1,14 @@
 ///|
 extern "js" fn node_read_file_sync(path : String) -> Bytes =
-  #| (path) => {
-  #|   try { return new Uint8Array(require("node:fs").readFileSync(path)); }
-  #|   catch (e) { return new Uint8Array(0); }
-  #| }
+  #| (path) => { try { return new Uint8Array(require("node:fs").readFileSync(path)); } catch (e) { return new Uint8Array(0); } }
 
 ///|
 extern "js" fn node_read_text_sync(path : String) -> String =
-  #| (path) => {
-  #|   try { return require("node:fs").readFileSync(path, "utf8"); }
-  #|   catch (e) { return ""; }
-  #| }
+  #| (path) => { try { return require("node:fs").readFileSync(path, "utf8"); } catch (e) { return ""; } }
 
 ///|
 extern "js" fn node_write_file_sync(path : String, data : String) -> Unit =
-  #| (path, data) => {
-  #|   try { require("node:fs").writeFileSync(path, data, "utf8"); } catch (e) {}
-  #| }
+  #| (path, data) => { try { require("node:fs").writeFileSync(path, data, "utf8"); } catch (e) {} }
 
 ///|
 async fn read_manifest_text(path : String) -> String {
