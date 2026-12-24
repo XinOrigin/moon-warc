@@ -11,7 +11,7 @@
 ## 项目简介
 `moon-warc` 是纯 MoonBit 实现的 ISO 28500（WARC 1.0/1.1）、多成员 Dynamic-Huffman `.warc.gz`、WebRecorder WACZ 1.1.1（含零拷贝验真与 Sans-IO HTTP `206 Range` 远程时光机）及 FineWeb-inspired AI 语料清洗与去重库。对照 `mooncakes.io` 既有 `xiaojing012/moon-warc@0.1.0`（已提供 WARC/1.1 流式读写、索引与分片，但在其 `docs/limitations.md` 中明确不做内嵌 HTTP 解析、不做哈希计算且未实现 `.warc.gz`/CDXJ/WACZ），本项目补齐端到端能力：
 - **流式编解码与 RFC 1951/1952**：支持 `WARC/1.0+1.1` 与多成员 `.warc.gz` 增量流式解码（恒定 32 KiB 滑窗、2 GiB 溢出安全防护与缓冲区复用）及零分配 Dynamic Huffman 压缩。
-- **密码学验真与协议索引**：纯 MoonBit `MD5` / `SHA-1` / `SHA-256` / `SHA-384` / `SHA-512` 摘要（严格入口 fail-closed，巡检对未知扩展算法报 Warning）、HTTP/1.x 分块/长度拆解、RFC 3986/5952 URI 与 IPv6 归一化、SURT/CDXJ/CDX-11 索引、38 个合规诊断码、§9 分片重组与环路安全 `revisit` 溯源。
+- **密码学验真与协议索引**：纯 MoonBit `MD5` / `SHA-1` / `SHA-256` / `SHA-384` / `SHA-512` 摘要（严格入口 fail-closed，巡检对未知扩展算法报 Warning）、HTTP/1.x 分块/长度拆解、RFC 3986/5952 URI 与 IPv6 归一化、SURT/CDXJ/CDX-11 索引、40 个合规诊断码、§9 分片重组与环路安全 `revisit` 溯源。
 - **WACZ 1.1.1、远程 206 与 AI 语料管线**：零拷贝 `zip/` PKWARE `STORE`/ZIP64 与 WACZ 1.1.1 打包验真、Sans-IO HTTP `206 Range` 远程 `.wacz` 时光机、FineWeb-inspired `corpus/` 清洗与 SimHash/MinHash LSH 多语种去重（示例见 `examples/crawler_to_rag/`），以及浏览器三后端竞技场（`WasmGC` vs `Wasm 1.0` vs `JS`）。
 - **真实文件 CLI 与互操作**：`cmd/moon-warc` 提供 `inspect` / `validate` / `index` / `pack` / `verify` / `clean` / `replay`（`--json`、退出码 0/1/2、`--strict`/`--compat`、目录批处理、远程 HTTP 206 回放）；`fixtures/interop/` 提供 24 个真实夹具与 `scripts/verify_interop.py`，与 `warcio 1.8.2`、`wacz 0.6.0`、`cdxj-indexer 1.5.0` 对照；支持 WARC/0.17、WACZ MD5 清单、CDX-11 去摘要前缀、SURT 非 ASCII 与 CC WET `conversion`，差异公开记录在 `docs/INTEROP.md`。
 
