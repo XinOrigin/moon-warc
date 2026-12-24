@@ -1,5 +1,4 @@
 ///|
-/// Filter criteria applied by `matches_filter`, `filter_records`, and `extract_subset`.
 #derive(Eq, Debug)
 pub(all) struct ArchiveFilter {
   warc_types : Array[@header.WarcType]?
@@ -12,21 +11,11 @@ pub(all) struct ArchiveFilter {
 }
 
 ///|
-/// Returns an unconstrained filter matching all WARC records.
 pub fn ArchiveFilter::all() -> ArchiveFilter {
-  {
-    warc_types: None,
-    surt_prefix: None,
-    mime_prefix: None,
-    status_min: None,
-    status_max: None,
-    date_from: None,
-    date_to: None,
-  }
+  ArchiveFilter::new()
 }
 
 ///|
-/// Constructs an `ArchiveFilter` using optional keyword criteria.
 pub fn ArchiveFilter::new(
   warc_types? : Array[@header.WarcType],
   surt_prefix? : String,
@@ -49,10 +38,11 @@ pub fn ArchiveFilter::new(
 
 ///|
 fn strip_mime_params(ct : String) -> String? {
-  let mime = match ct.split_once(";") {
-    Some((m, _)) => m.trim().to_owned()
-    None => ct.trim().to_owned()
-  }
+  let mime = ct
+    .split_once(";")
+    .map_or(ct, fn(p) { p.0.to_owned() })
+    .trim()
+    .to_owned()
   if mime.is_empty() {
     None
   } else {
@@ -62,31 +52,15 @@ fn strip_mime_params(ct : String) -> String? {
 
 ///|
 fn extract_mime_and_status(record : @codec.WarcRecord) -> (String?, Int32?) {
-  let warc_mime = match record.header.content_type() {
-    Some(ct) => strip_mime_params(ct)
-    None => None
-  }
+  let warc_mime = record.header.content_type().bind(strip_mime_params)
   match record.header.warc_type() {
-    Some(@header.Response) =>
+    Some(@header.Response) | Some(@header.Revisit) =>
       match @http_payload.parse_http_response(record.payload) {
-        Ok(resp) => {
-          let mime = match resp.content_type_mime() {
-            Some(m) => Some(m)
-            None => warc_mime
-          }
-          (mime, Some(resp.status_code))
-        }
-        Err(_) => (warc_mime, None)
-      }
-    Some(@header.Revisit) =>
-      match @http_payload.parse_http_response(record.payload) {
-        Ok(resp) => {
-          let mime = match resp.content_type_mime() {
-            Some(m) => Some(m)
-            None => warc_mime
-          }
-          (mime, Some(resp.status_code))
-        }
+        Ok(resp) =>
+          (
+            resp.content_type_mime().map_or(warc_mime, fn(m) { Some(m) }),
+            Some(resp.status_code),
+          )
         Err(_) => (warc_mime, None)
       }
     _ => (warc_mime, None)
@@ -96,106 +70,70 @@ fn extract_mime_and_status(record : @codec.WarcRecord) -> (String?, Int32?) {
 ///|
 fn normalize_timestamp(raw : String) -> String? {
   let s = raw.trim().to_owned()
-  match @header.WarcDate::parse(s) {
-    Ok(d) => Some(d.to_cdxj_timestamp())
-    Err(_) =>
-      match @header.WarcDate::parse_cdxj_timestamp(s) {
-        Ok(d) => Some(d.to_cdxj_timestamp())
-        Err(_) => None
-      }
+  match @header.WarcDate::parse(s).to_option() {
+    Some(d) => Some(d.to_cdxj_timestamp())
+    None =>
+      @header.WarcDate::parse_cdxj_timestamp(s)
+      .to_option()
+      .map(fn(d) { d.to_cdxj_timestamp() })
   }
 }
 
 ///|
-/// Evaluates whether a single `WarcRecord` satisfies all active predicates in `filter`.
+fn db_ok(raw : String, rec_ts : String, is_from : Bool) -> Bool {
+  match normalize_timestamp(raw) {
+    Some(b) => {
+      let c = rec_ts.lexical_compare(b)
+      if is_from {
+        c >= 0
+      } else {
+        c <= 0
+      }
+    }
+    None => false
+  }
+}
+
+///|
 pub fn matches_filter(
   record : @codec.WarcRecord,
   filter : ArchiveFilter,
 ) -> Bool {
-  match filter.warc_types {
-    Some(allowed) => {
-      let wt = match record.header.warc_type() {
-        Some(t) => t
-        None => return false
-      }
-      if !allowed.contains(wt) {
-        return false
-      }
-    }
-    None => ()
+  if filter.warc_types is Some(allowed) {
+    guard record.header.warc_type() is Some(wt) else { return false }
+    guard allowed.contains(wt) else { return false }
   }
-  match filter.surt_prefix {
-    Some(prefix) => {
-      let uri = match record.header.target_uri() {
-        Some(u) => u
-        None => return false
-      }
-      let surt_key = match @surt.to_surt(uri) {
-        Ok(k) => k
-        Err(_) => return false
-      }
-      if !surt_key.has_prefix(prefix) {
-        return false
-      }
-    }
-    None => ()
+  if filter.surt_prefix is Some(prefix) {
+    guard record.header.target_uri() is Some(uri) else { return false }
+    guard @surt.to_surt(uri) is Ok(k) else { return false }
+    guard k.has_prefix(prefix) else { return false }
   }
   let (mime_opt, status_opt) = extract_mime_and_status(record)
-  match filter.mime_prefix {
-    Some(mp) => {
-      let target = mp.trim().to_owned().to_lower()
-      match mime_opt {
-        Some(m) => if !m.has_prefix(target) { return false }
-        None => return false
-      }
-    }
-    None => ()
+  if filter.mime_prefix is Some(mp) {
+    guard mime_opt is Some(m) else { return false }
+    guard m.has_prefix(mp.trim().to_owned().to_lower()) else { return false }
   }
   if filter.status_min is Some(_) || filter.status_max is Some(_) {
-    let st = match status_opt {
-      Some(v) => v
-      None => return false
-    }
-    match filter.status_min {
-      Some(lo) => if st < lo { return false }
-      None => ()
-    }
-    match filter.status_max {
-      Some(hi) => if st > hi { return false }
-      None => ()
-    }
+    guard status_opt is Some(st) else { return false }
+    let (lo, hi) = (filter.status_min, filter.status_max)
+    guard lo.map_or(true, fn(v) { st >= v }) else { return false }
+    guard hi.map_or(true, fn(v) { st <= v }) else { return false }
   }
   if filter.date_from is Some(_) || filter.date_to is Some(_) {
-    let rec_ts = match record.header.warc_date() {
-      Some(d) =>
-        match normalize_timestamp(d) {
-          Some(ts) => ts
-          None => return false
-        }
-      None => return false
+    guard record.header.warc_date() is Some(d) else { return false }
+    guard normalize_timestamp(d) is Some(rec_ts) else { return false }
+    let (df, dt) = (filter.date_from, filter.date_to)
+    guard df.map_or(true, fn(v) { db_ok(v, rec_ts, true) }) else {
+      return false
     }
-    match filter.date_from {
-      Some(df) =>
-        match normalize_timestamp(df) {
-          Some(lo) => if rec_ts.lexical_compare(lo) < 0 { return false }
-          None => return false
-        }
-      None => ()
-    }
-    match filter.date_to {
-      Some(dt) =>
-        match normalize_timestamp(dt) {
-          Some(hi) => if rec_ts.lexical_compare(hi) > 0 { return false }
-          None => return false
-        }
-      None => ()
+    guard dt.map_or(true, fn(v) { db_ok(v, rec_ts, false) }) else {
+      return false
     }
   }
   true
 }
 
 ///|
-/// Filters parsed `WarcRecord`s according to `filter`, optionally retaining `warcinfo` header records.
 pub fn filter_records(
   records : Array[@codec.WarcRecord],
   filter : ArchiveFilter,
@@ -203,8 +141,8 @@ pub fn filter_records(
 ) -> Array[@codec.WarcRecord] {
   let out : Array[@codec.WarcRecord] = []
   for rec in records {
-    let is_warcinfo = rec.header.warc_type() == Some(@header.WarcInfo)
-    if (include_warcinfo && is_warcinfo) || matches_filter(rec, filter) {
+    if (include_warcinfo && rec.header.warc_type() == Some(@header.WarcInfo)) ||
+      matches_filter(rec, filter) {
       out.push(rec)
     }
   }
@@ -212,13 +150,13 @@ pub fn filter_records(
 }
 
 ///|
-/// Extracts matching WARC records (with `warcinfo` preserved by default) and re-encodes them into
-/// a valid self-contained ISO 28500 WARC byte stream with updated `Content-Length` and digests.
 pub fn extract_subset(
   records : Array[@codec.WarcRecord],
   filter : ArchiveFilter,
   include_warcinfo~ : Bool = true,
 ) -> Bytes {
-  let subset = filter_records(records, filter, include_warcinfo~)
-  @codec.encode_all(subset, auto_digest=true)
+  @codec.encode_all(
+    filter_records(records, filter, include_warcinfo~),
+    auto_digest=true,
+  )
 }

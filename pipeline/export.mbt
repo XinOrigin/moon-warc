@@ -1,5 +1,4 @@
 ///|
-/// Options controlling JSONL export and textual body extraction.
 #derive(Eq, Debug)
 pub(all) struct JsonlOptions {
   include_body_text : Bool
@@ -7,44 +6,36 @@ pub(all) struct JsonlOptions {
 }
 
 ///|
-/// Default JSONL export options (`include_body_text: true`, `max_body_chars: 4096`).
 pub fn JsonlOptions::default() -> JsonlOptions {
   { include_body_text: true, max_body_chars: 4096, }
 }
 
 ///|
-fn hex_upper_nibble(n : Int32) -> Char {
-  let v = n & 0x0f
-  if v < 10 {
-    (48 + v).to_char().unwrap()
-  } else {
-    (55 + v).to_char().unwrap()
-  }
+fn hex_digit(n : Int32, upper : Bool) -> Char {
+  let v = n & 15
+  let base = if v < 10 { 48 } else if upper { 55 } else { 87 }
+  (base + v).to_char().unwrap()
 }
 
 ///|
-fn sanitize_cdx_field(s : String) -> String {
-  if s.is_empty() {
-    return "-"
-  }
-  let mut needs_escape = false
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
-    if c <= 32 || c == 127 {
-      needs_escape = true
-      break
-    }
-  }
-  if !needs_escape {
-    return s
-  }
+fn is_cdx_ctrl(c : Int32) -> Bool {
+  c <= 32 || c == 127
+}
+
+///|
+fn pct_hex(c : Int32) -> String {
+  "%" + hex_digit(c >> 4, true).to_string() + hex_digit(c, true).to_string()
+}
+
+///|
+fn cdx_field(s : String) -> String {
+  guard !s.is_empty() else { return "-" }
+  guard s.any(fn(ch) { is_cdx_ctrl(ch.to_int()) }) else { return s }
   let sb = StringBuilder()
   for ch in s {
     let c = ch.to_int()
-    if c <= 32 || c == 127 {
-      sb.write_char('%')
-      sb.write_char(hex_upper_nibble((c >> 4) & 0x0f))
-      sb.write_char(hex_upper_nibble(c & 0x0f))
+    let _ = if is_cdx_ctrl(c) {
+      sb.write_string(pct_hex(c))
     } else {
       sb.write_char(ch)
     }
@@ -53,60 +44,44 @@ fn sanitize_cdx_field(s : String) -> String {
 }
 
 ///|
-fn cdx11_digest_value(d : String) -> String {
-  match d.rev_split_once(":") {
-    Some((_, hex)) => hex.to_owned()
-    None => d
-  }
+fn digest_hex(d : String) -> String {
+  d.rev_split_once(":").map_or(d, fn(p) { p.1.to_owned() })
 }
 
 ///|
-fn find_http_header_split(raw : BytesView) -> (Int32, Int32)? {
-  match (raw.find(b"\r\n\r\n"), raw.find(b"\n\n")) {
-    (Some(a), Some(b)) =>
-      if a <= b {
-        Some((a, a + 4))
-      } else {
-        Some((b, b + 2))
-      }
-    (Some(a), None) => Some((a, a + 4))
-    (None, Some(b)) => Some((b, b + 2))
+fn find_hdr_split(raw : BytesView) -> (Int32, Int32)? {
+  let (a, b) = (raw.find(b"\r\n\r\n"), raw.find(b"\n\n"))
+  match (a, b) {
+    (Some(x), Some(y)) => Some(if x <= y { (x, x + 4) } else { (y, y + 2) })
+    (Some(x), None) => Some((x, x + 4))
+    (None, Some(y)) => Some((y, y + 2))
     (None, None) => None
   }
 }
 
 ///|
-fn starts_with_http_prefix_view(raw : BytesView) -> Bool {
-  raw.length() >= 5 &&
-  raw[0] == b'H' &&
-  raw[1] == b'T' &&
-  raw[2] == b'T' &&
-  raw[3] == b'P' &&
-  raw[4] == b'/'
+fn has_http_prefix(raw : BytesView) -> Bool {
+  raw.length() >= 5 && raw[0:5] == b"HTTP/"
 }
 
 ///|
-fn parse_http_response_headers(
+fn parse_http_hdrs(
   payload : BytesView,
 ) -> (@http_payload.HttpResponse, Int32, Int32)? {
   let mut offset = 0
   let mut skips = 0
   while offset < payload.length() {
     let slice = payload[offset:payload.length()]
-    let (_, body_start) = match find_http_header_split(slice) {
-      Some(pair) => pair
-      None => return None
-    }
-    let resp = match @http_payload.parse_http_response(slice[0:body_start]) {
-      Ok(r) => r
-      Err(_) => return None
+    guard find_hdr_split(slice) is Some((_, body_start)) else { return None }
+    guard @http_payload.parse_http_response(slice[0:body_start]) is Ok(resp) else {
+      return None
     }
     let next_offset = offset + body_start
     if resp.status_code >= 100 &&
       resp.status_code <= 199 &&
       resp.status_code != 101 &&
       skips < 8 &&
-      starts_with_http_prefix_view(payload[next_offset:payload.length()]) {
+      has_http_prefix(payload[next_offset:payload.length()]) {
       offset = next_offset
       skips = skips + 1
       continue
@@ -117,48 +92,37 @@ fn parse_http_response_headers(
 }
 
 ///|
-fn extract_response_location(payload : BytesView) -> String? {
-  match parse_http_response_headers(payload) {
-    Some((resp, _, _)) => resp.location()
-    None => None
-  }
+fn resp_loc(payload : BytesView) -> String? {
+  parse_http_hdrs(payload).bind(fn(p) { p.0.location() })
 }
 
 ///|
-fn cdx_redirect_key(e : @cdxj.CdxjEntry) -> String {
-  let sb = StringBuilder()
-  sb.write_string(e.surt)
-  sb.write_string("\u0000")
-  sb.write_string(e.timestamp)
-  sb.write_string("\u0000")
-  sb.write_string(e.offset.to_string())
-  sb.write_string("\u0000")
-  sb.write_string(e.length.to_string())
-  sb.write_string("\u0000")
-  sb.write_string(e.url)
-  sb.write_string("\u0000")
-  match e.status {
-    Some(st) => sb.write_string(st.to_string())
-    None => ()
-  }
-  sb.write_string("\u0000")
-  match e.mime {
-    Some(m) => sb.write_string(m)
-    None => ()
-  }
-  sb.write_string("\u0000")
-  match e.digest {
-    Some(d) => sb.write_string(d)
-    None => ()
-  }
-  sb.to_string()
+fn rkey(e : @cdxj.CdxjEntry) -> String {
+  [
+    e.surt,
+    e.timestamp,
+    e.offset.to_string(),
+    e.length.to_string(),
+    e.url,
+    e.status.map(fn(st) { st.to_string() }).unwrap_or(""),
+    e.mime.unwrap_or(""),
+    e.digest.unwrap_or(""),
+  ].join("\u0000")
 }
 
 ///|
-/// Exports records in classic 11-column space-delimited CDX format
-/// (`N b a m s k r M S V g`: SURT, timestamp, URL, MIME, status, base32 digest without
-/// algorithm prefix, redirect, -, length, offset, filename), sorted lexicographically
-/// identically to `CdxjIndex`.
+fn redirect_col(
+  e : @cdxj.CdxjEntry,
+  redirects : Map[String, String],
+  no_redirects : Bool,
+) -> String {
+  guard !no_redirects && e.warc_type == "response" && e.status is Some(_) else {
+    return "-"
+  }
+  redirects.get(rkey(e)).map_or("-", fn(l) { cdx_field(l) })
+}
+
+///|
 pub fn export_cdx11(
   records : Array[@codec.WarcRecord],
   filename~ : String = "archive.warc",
@@ -167,167 +131,100 @@ pub fn export_cdx11(
   let entries : Array[@cdxj.CdxjEntry] = []
   let redirects : Map[String, String] = Map([])
   for rec in records {
-    match @cdxj.from_record(rec, filename~) {
-      Some(entry) => {
-        entries.push(entry)
-        if entry.warc_type == "response" && entry.status is Some(_) {
-          match extract_response_location(rec.payload) {
-            Some(loc) => redirects[cdx_redirect_key(entry)] = loc
-            None => ()
-          }
-        }
-      }
-      None => ()
+    guard @cdxj.from_record(rec, filename~) is Some(entry) else { continue }
+    entries.push(entry)
+    guard entry.warc_type == "response" && entry.status is Some(_) else {
+      continue
+    }
+    let _ = if resp_loc(rec.payload) is Some(loc) {
+      redirects[rkey(entry)] = loc
     }
   }
-  let index = @cdxj.CdxjIndex::from_entries(entries)
-  let out = StringBuilder()
-  let mut has_line = false
-  if include_header {
-    out.write_string(" CDX N b a m s k r M S V g")
-    has_line = true
-  }
-  let file_s = sanitize_cdx_field(filename)
-  let no_redirects = redirects.is_empty()
+  let (index, out) = (@cdxj.CdxjIndex::from_entries(entries), StringBuilder())
+  let mut has_line = include_header
+  let _ = if include_header { out.write_string(" CDX N b a m s k r M S V g") }
+  let (file_s, no_redirects) = (cdx_field(filename), redirects.is_empty())
   for i in 0..<index.length() {
     let e = match index.get(i) {
       Some(v) => v
       None => continue
     }
-    if has_line {
-      out.write_char('\n')
-    } else {
-      has_line = true
-    }
-    out.write_string(sanitize_cdx_field(e.surt))
-    out.write_char(' ')
-    out.write_string(e.timestamp)
-    out.write_char(' ')
-    out.write_string(sanitize_cdx_field(e.url))
-    out.write_char(' ')
-    match e.mime {
-      Some(m) => out.write_string(sanitize_cdx_field(m))
-      None => out.write_char('-')
-    }
-    out.write_char(' ')
-    match e.status {
-      Some(st) => out.write_string(st.to_string())
-      None => out.write_char('-')
-    }
-    out.write_char(' ')
-    match e.digest {
-      Some(d) => out.write_string(sanitize_cdx_field(cdx11_digest_value(d)))
-      None => out.write_char('-')
-    }
-    out.write_char(' ')
-    if no_redirects || e.warc_type != "response" || e.status is None {
-      out.write_char('-')
-    } else {
-      match redirects.get(cdx_redirect_key(e)) {
-        Some(loc) => out.write_string(sanitize_cdx_field(loc))
-        None => out.write_char('-')
-      }
-    }
-    out.write_string(" - ")
-    out.write_string(e.length.to_string())
-    out.write_char(' ')
-    out.write_string(e.offset.to_string())
-    out.write_char(' ')
-    out.write_string(file_s)
+    let _ = if has_line { out.write_char('\n') } else { has_line = true }
+    let redirect = redirect_col(e, redirects, no_redirects)
+    out.write_string(
+      [
+        cdx_field(e.surt),
+        e.timestamp,
+        cdx_field(e.url),
+        e.mime.map_or("-", fn(m) { cdx_field(m) }),
+        e.status.map_or("-", fn(st) { st.to_string() }),
+        e.digest.map_or("-", fn(d) { cdx_field(digest_hex(d)) }),
+        redirect,
+        "-",
+        e.length.to_string(),
+        e.offset.to_string(),
+        file_s,
+      ].join(" "),
+    )
   }
   out.to_string()
 }
 
 ///|
-fn hex_nibble(n : Int32) -> Char {
-  let v = n & 0x0f
-  if v < 10 {
-    (48 + v).to_char().unwrap()
-  } else {
-    (97 + v - 10).to_char().unwrap()
-  }
-}
-
-///|
-fn write_json_escaped(sb : StringBuilder, s : String) -> Unit {
+fn wj_esc(sb : StringBuilder, s : String) -> Unit {
   sb.write_char('"')
   for ch in s {
     let code = ch.to_int()
-    if ch == '"' {
-      sb.write_string("\\\"")
-    } else if ch == '\\' {
-      sb.write_string("\\\\")
-    } else if code == 8 {
-      sb.write_string("\\b")
-    } else if code == 12 {
-      sb.write_string("\\f")
-    } else if code == 10 {
-      sb.write_string("\\n")
-    } else if code == 13 {
-      sb.write_string("\\r")
-    } else if code == 9 {
-      sb.write_string("\\t")
-    } else if code >= 0 && code < 32 {
-      sb.write_string("\\u00")
-      sb.write_char(hex_nibble((code >> 4) & 0x0f))
-      sb.write_char(hex_nibble(code & 0x0f))
-    } else {
-      sb.write_char(ch)
+    match ch {
+      '"' => sb.write_string("\\\"")
+      '\\' => sb.write_string("\\\\")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      '\t' => sb.write_string("\\t")
+      _ if code == 8 => sb.write_string("\\b")
+      _ if code == 12 => sb.write_string("\\f")
+      _ if code >= 0 && code < 32 => {
+        sb.write_string("\\u00")
+        sb.write_char(hex_digit(code >> 4, false))
+        sb.write_char(hex_digit(code, false))
+      }
+      _ => sb.write_char(ch)
     }
   }
   sb.write_char('"')
 }
 
 ///|
-fn write_json_str_field(
-  sb : StringBuilder,
-  first : Bool,
-  key : String,
-  val : String,
-) -> Bool {
-  if !first {
-    sb.write_char(',')
-  }
-  write_json_escaped(sb, key)
+fn wj_key(sb : StringBuilder, f : Bool, k : String) -> Unit {
+  let _ = if !f { sb.write_char(',') }
+  wj_esc(sb, k)
   sb.write_char(':')
-  write_json_escaped(sb, val)
+}
+
+///|
+fn wj_str(sb : StringBuilder, f : Bool, k : String, v : String) -> Bool {
+  wj_key(sb, f, k)
+  wj_esc(sb, v)
   false
 }
 
 ///|
-fn write_json_int_field(
-  sb : StringBuilder,
-  first : Bool,
-  key : String,
-  val : Int32,
-) -> Bool {
-  if !first {
-    sb.write_char(',')
-  }
-  write_json_escaped(sb, key)
-  sb.write_char(':')
-  sb.write_string(val.to_string())
+fn wj_num(sb : StringBuilder, f : Bool, k : String, v : String) -> Bool {
+  wj_key(sb, f, k)
+  sb.write_string(v)
   false
 }
 
 ///|
-fn write_json_int64_field(
-  sb : StringBuilder,
-  first : Bool,
-  key : String,
-  val : Int64,
-) -> Bool {
-  if !first {
-    sb.write_char(',')
+fn wj_opt(sb : StringBuilder, f : Bool, k : String, v : String?) -> Bool {
+  match v {
+    Some(x) => wj_str(sb, f, k, x)
+    None => f
   }
-  write_json_escaped(sb, key)
-  sb.write_char(':')
-  sb.write_string(val.to_string())
-  false
 }
 
 ///|
-fn is_textual_mime(mime : String) -> Bool {
+fn is_text_mime(mime : String) -> Bool {
   mime.has_prefix("text/") ||
   mime == "application/json" ||
   mime == "application/xml" ||
@@ -338,29 +235,16 @@ fn is_textual_mime(mime : String) -> Bool {
 }
 
 ///|
-fn try_decode_utf8(raw : BytesView) -> String? {
+fn decode_utf8_opt(raw : BytesView) -> String? {
   let decoded = @utf8.decode(raw) catch { _ => return None }
   Some(decoded)
 }
 
 ///|
 fn truncate_chars(s : String, max_chars : Int32) -> String {
-  if max_chars <= 0 {
-    return ""
-  }
-  if s.length() <= max_chars {
-    return s
-  }
-  let sb = StringBuilder()
-  let mut count = 0
-  for ch in s {
-    if count >= max_chars {
-      break
-    }
-    sb.write_char(ch)
-    count = count + 1
-  }
-  sb.to_string()
+  guard max_chars > 0 else { return "" }
+  guard s.char_length() > max_chars else { return s }
+  s[:s.offset_of_nth_char(max_chars).unwrap()].to_owned()
 }
 
 ///|
@@ -374,80 +258,66 @@ priv enum JsonlContentEncoding {
 }
 
 ///|
-fn classify_jsonl_content_encoding(
+fn hdr_name_is(p : (String, String), name : String) -> Bool {
+  p.0.trim().to_owned().to_lower() == name
+}
+
+///|
+fn content_encoding_kind(
   headers : Array[(String, String)],
 ) -> JsonlContentEncoding {
   let encodings : Array[String] = []
   for pair in headers {
-    if pair.0.trim().to_owned().to_lower() == "content-encoding" {
-      for part in pair.1.split(",") {
-        let tok = part.trim().to_owned().to_lower()
-        if !tok.is_empty() && tok != "identity" {
-          encodings.push(tok)
-        }
-      }
+    guard hdr_name_is(pair, "content-encoding") else { continue }
+    for part in pair.1.split(",") {
+      let tok = part.trim().to_owned().to_lower()
+      let _ = if !tok.is_empty() && tok != "identity" { encodings.push(tok) }
     }
   }
-  if encodings.is_empty() {
-    NoEncoding
-  } else if encodings.length() == 1 &&
-    (encodings[0] == "gzip" || encodings[0] == "x-gzip") {
-    SingleGzip
-  } else {
-    UnsupportedEncoding
+  match encodings {
+    [] => NoEncoding
+    ["gzip"] | ["x-gzip"] => SingleGzip
+    _ => UnsupportedEncoding
   }
 }
 
 ///|
-fn has_transfer_encoding_header(headers : Array[(String, String)]) -> Bool {
-  for pair in headers {
-    if pair.0.trim().to_owned().to_lower() == "transfer-encoding" {
-      return true
-    }
-  }
-  false
+fn has_transfer_encoding(headers : Array[(String, String)]) -> Bool {
+  headers.any(fn(p) { hdr_name_is(p, "transfer-encoding") })
 }
 
 ///|
-fn is_bodiless_http_status(status : Int32) -> Bool {
+fn is_bodiless_status(status : Int32) -> Bool {
   status == 204 || status == 304 || (status >= 100 && status < 200)
 }
 
 ///|
-fn jsonl_prefix_byte_budget(max_chars : Int32) -> Int32 {
-  if max_chars <= 0 {
-    return 0
-  }
-  let limit64 = MAX_JSONL_BODY_DECODE_BYTES.to_int64()
-  let needed64 = max_chars.to_int64() * 4L + 4L
-  if needed64 > limit64 {
-    MAX_JSONL_BODY_DECODE_BYTES
-  } else {
-    needed64.to_int()
+fn prefix_budget(max_chars : Int32) -> Int32 {
+  guard max_chars > 0 else { return 0 }
+  let limit = MAX_JSONL_BODY_DECODE_BYTES.to_int64()
+  (max_chars.to_int64() * 4L + 4L).min(limit).to_int()
+}
+
+///|
+fn utf8_len(b : Int32) -> Int32 {
+  match b {
+    0xC2..<=0xDF => 2
+    0xE0..<=0xEF => 3
+    0xF0..<=0xF4 => 4
+    _ => 1
   }
 }
 
 ///|
-fn align_utf8_cut(data : BytesView, cut : Int32) -> Int32 {
-  let bound = if cut > data.length() { data.length() } else { cut }
-  if bound <= 0 {
-    return 0
-  }
+fn utf8_cut(data : BytesView, cut : Int32) -> Int32 {
+  let bound = cut.min(data.length())
+  guard bound > 0 else { return 0 }
   let mut lead = bound - 1
   while lead >= 0 && bound - lead <= 4 && (data[lead].to_int() & 0xC0) == 0x80 {
     lead = lead - 1
   }
   if lead >= 0 {
-    let b = data[lead].to_int()
-    let expected = if b >= 0xC2 && b <= 0xDF {
-      2
-    } else if b >= 0xE0 && b <= 0xEF {
-      3
-    } else if b >= 0xF0 && b <= 0xF4 {
-      4
-    } else {
-      1
-    }
+    let expected = utf8_len(data[lead].to_int())
     if expected > 1 && lead + expected > bound {
       return lead
     }
@@ -461,26 +331,20 @@ fn decode_utf8_prefix(
   max_bytes : Int32,
   already_truncated~ : Bool = false,
 ) -> String? {
-  if max_bytes <= 0 {
-    return Some("")
-  }
+  guard max_bytes > 0 else { return Some("") }
   let view = if raw.length() > max_bytes {
-    let cut = align_utf8_cut(raw, max_bytes)
-    raw[0:cut]
+    raw[0:utf8_cut(raw, max_bytes)]
   } else if already_truncated {
-    let cut = align_utf8_cut(raw, raw.length())
-    raw[0:cut]
+    raw[0:utf8_cut(raw, raw.length())]
   } else {
     raw
   }
-  try_decode_utf8(view)
+  decode_utf8_opt(view)
 }
 
 ///|
-fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
-  if max_scan <= 0 {
-    return Some((b"", src.length() > 0))
-  }
+fn gunzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
+  guard max_scan > 0 else { return Some((b"", src.length() > 0)) }
   let total_in = src.length()
   if total_in == 0 {
     return Some((b"", false))
@@ -490,13 +354,12 @@ fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
   } else {
     max_scan + 1
   }
-  let scaled_comp = limit.to_int64() * 4L
-  let max_comp64 = if scaled_comp < 65536L { 65536L } else { scaled_comp }
+  let max_comp64 = (limit.to_int64() * 4L).max(65536L)
   let stream = @gzip.GzipMemberStream::new(
     max_member_output_bytes=-1L,
     max_compressed_bytes=max_comp64,
   )
-  let chunk_size = if limit < 16384 { limit } else { 16384 }
+  let chunk_size = limit.min(16384)
   let dst = FixedArray::make(chunk_size, b'\x00')
   let out : Array[Byte] = []
   let mut in_pos = 0
@@ -507,33 +370,22 @@ fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
   let mut truncated_prefix = false
   while in_pos < total_in || !stream.is_idle() {
     let rem = limit - out.length()
-    if rem <= 0 {
+    guard rem > 0 else {
       truncated_prefix = true
       break
     }
-    let want = if rem < chunk_size { rem } else { chunk_size }
-    let in_end = if total_in - in_pos > 16384 {
-      in_pos + 16384
-    } else {
-      total_in
-    }
+    let want = rem.min(chunk_size)
+    let in_end = (in_pos + 16384).min(total_in)
     let step = stream.step(src[in_pos:in_end], dst, 0, want)
     in_pos = in_pos + step.consumed
-    if in_pos.to_int64() > max_comp64 {
-      return None
-    }
+    guard in_pos.to_int64() <= max_comp64 else { return None }
     if step.produced > 0 {
-      let take = if step.produced < rem { step.produced } else { rem }
-      if take > 0 {
-        out.append(dst[0:take])
-      }
+      out.append(dst[0:step.produced.min(rem)])
       member_produced = member_produced + step.produced
       zero_prod_bytes = 0L
     } else {
       zero_prod_bytes = zero_prod_bytes + step.consumed.to_int64()
-      if zero_prod_bytes > 32768L {
-        return None
-      }
+      guard zero_prod_bytes <= 32768L else { return None }
     }
     match step.status {
       Failed(_) => return None
@@ -541,14 +393,14 @@ fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
         if member_produced == 0 {
           consecutive_empty_members = consecutive_empty_members + 1
           total_empty_members = total_empty_members + 1
-          if consecutive_empty_members > 64 || total_empty_members > 256 {
+          guard consecutive_empty_members <= 64 && total_empty_members <= 256 else {
             return None
           }
         } else {
           consecutive_empty_members = 0
         }
         member_produced = 0
-        if out.length() >= limit {
+        guard out.length() < limit else {
           truncated_prefix = true
           break
         }
@@ -560,16 +412,14 @@ fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
         }
       NeedMoreInput =>
         if in_pos >= total_in {
-          if out.length() >= limit {
+          guard out.length() < limit else {
             truncated_prefix = true
             break
           }
-          if stream.is_idle() {
-            break
-          }
+          guard !stream.is_idle() else { break }
           return None
-        } else if step.consumed == 0 && step.produced == 0 {
-          return None
+        } else {
+          guard !(step.consumed == 0 && step.produced == 0) else { return None }
         }
     }
   }
@@ -577,223 +427,162 @@ fn decompress_gzip_prefix(src : BytesView, max_scan : Int32) -> (Bytes, Bool)? {
 }
 
 ///|
-fn extract_jsonl_payload_info(
+fn jsonl_text(ent : BytesView, max_bytes : Int32, max_chars : Int32) -> String? {
+  decode_utf8_prefix(ent, max_bytes).map(fn(t) { truncate_chars(t, max_chars) })
+}
+
+///|
+fn parse_full_resp(
+  payload : BytesView,
+  start : Int32,
+  end : Int32,
+) -> @http_payload.HttpResponse? {
+  @http_payload.parse_http_response(payload[start:end]).to_option()
+}
+
+///|
+fn jsonl_resp_text(
+  rec : @codec.WarcRecord,
+  final_hdr_start : Int32,
+  body_offset : Int32,
+  resp : @http_payload.HttpResponse,
+  max_bytes : Int32,
+  max_chars : Int32,
+) -> String? {
+  match content_encoding_kind(resp.headers) {
+    UnsupportedEncoding => None
+    NoEncoding =>
+      if is_bodiless_status(resp.status_code) {
+        Some("")
+      } else {
+        let slice_end = if has_transfer_encoding(resp.headers) {
+          rec.payload.length()
+        } else if rec.payload.length() - body_offset > max_bytes {
+          body_offset + max_bytes + 1
+        } else {
+          rec.payload.length()
+        }
+        parse_full_resp(rec.payload, final_hdr_start, slice_end).bind(fn(full) {
+          @http_payload.extract_entity_body(full)
+          .to_option()
+          .bind(fn(ent) { jsonl_text(ent[:], max_bytes, max_chars) })
+        })
+      }
+    SingleGzip =>
+      if is_bodiless_status(resp.status_code) {
+        Some("")
+      } else {
+        parse_full_resp(rec.payload, final_hdr_start, rec.payload.length()).bind(fn(
+            full,
+          ) {
+            @http_payload.extract_entity_body(full)
+            .to_option()
+            .bind(fn(ent) {
+              gunzip_prefix(ent[:], max_bytes).bind(fn(p) {
+                decode_utf8_prefix(p.0[:], max_bytes, already_truncated=p.1).map(fn(
+                    t,
+                  ) {
+                    truncate_chars(t, max_chars)
+                  },
+                )
+              })
+            })
+          },
+        )
+      }
+  }
+}
+
+///|
+fn jsonl_text_for_mime(
+  mime_opt : String?,
+  want : Bool,
+  f : () -> String?,
+) -> String? {
+  guard want && mime_opt is Some(m) && is_text_mime(m) else { return None }
+  f()
+}
+
+///|
+fn jsonl_info(
   rec : @codec.WarcRecord,
   include_body_text : Bool,
   max_chars : Int32,
 ) -> (String?, Int32?, String?) {
-  let warc_mime = match rec.header.content_type() {
-    Some(ct) => strip_mime_params(ct)
-    None => None
-  }
+  let warc_mime = rec.header.content_type().bind(strip_mime_params)
   let want_text = include_body_text && max_chars > 0
-  let max_bytes = jsonl_prefix_byte_budget(max_chars)
+  let max_bytes = prefix_budget(max_chars)
   match rec.header.warc_type() {
     Some(@header.Response) =>
-      match parse_http_response_headers(rec.payload) {
+      match parse_http_hdrs(rec.payload) {
         Some((resp, final_hdr_start, body_offset)) => {
-          let mime_opt = match resp.content_type_mime() {
-            Some(m) => Some(m)
-            None => warc_mime
-          }
-          let text_opt = if want_text {
-            match mime_opt {
-              Some(m) if is_textual_mime(m) =>
-                match classify_jsonl_content_encoding(resp.headers) {
-                  UnsupportedEncoding => None
-                  NoEncoding =>
-                    if is_bodiless_http_status(resp.status_code) {
-                      Some("")
-                    } else if !has_transfer_encoding_header(resp.headers) {
-                      let rem_body = rec.payload.length() - body_offset
-                      let slice_end = if rem_body > max_bytes {
-                        body_offset + max_bytes + 1
-                      } else {
-                        rec.payload.length()
-                      }
-                      match
-                        @http_payload.parse_http_response(
-                          rec.payload[final_hdr_start:slice_end],
-                        ) {
-                        Ok(full_resp) =>
-                          match @http_payload.extract_entity_body(full_resp) {
-                            Ok(ent) =>
-                              match decode_utf8_prefix(ent[:], max_bytes) {
-                                Some(text) =>
-                                  Some(truncate_chars(text, max_chars))
-                                None => None
-                              }
-                            Err(_) => None
-                          }
-                        Err(_) => None
-                      }
-                    } else {
-                      match
-                        @http_payload.parse_http_response(
-                          rec.payload[final_hdr_start:rec.payload.length()],
-                        ) {
-                        Ok(full_resp) =>
-                          match @http_payload.extract_entity_body(full_resp) {
-                            Ok(ent) =>
-                              match decode_utf8_prefix(ent[:], max_bytes) {
-                                Some(text) =>
-                                  Some(truncate_chars(text, max_chars))
-                                None => None
-                              }
-                            Err(_) => None
-                          }
-                        Err(_) => None
-                      }
-                    }
-                  SingleGzip =>
-                    if is_bodiless_http_status(resp.status_code) {
-                      Some("")
-                    } else {
-                      match
-                        @http_payload.parse_http_response(
-                          rec.payload[final_hdr_start:rec.payload.length()],
-                        ) {
-                        Ok(full_resp) =>
-                          match @http_payload.extract_entity_body(full_resp) {
-                            Ok(ent) =>
-                              match decompress_gzip_prefix(ent[:], max_bytes) {
-                                Some((plain, trunc)) =>
-                                  match
-                                    decode_utf8_prefix(
-                                      plain[:],
-                                      max_bytes,
-                                      already_truncated=trunc,
-                                    ) {
-                                    Some(text) =>
-                                      Some(truncate_chars(text, max_chars))
-                                    None => None
-                                  }
-                                None => None
-                              }
-                            Err(_) => None
-                          }
-                        Err(_) => None
-                      }
-                    }
-                }
-              _ => None
-            }
-          } else {
-            None
-          }
+          let mime_opt = resp
+            .content_type_mime()
+            .map_or(warc_mime, fn(m) { Some(m) })
+          let text_opt = jsonl_text_for_mime(mime_opt, want_text, fn() {
+            jsonl_resp_text(
+              rec, final_hdr_start, body_offset, resp, max_bytes, max_chars,
+            )
+          })
           (mime_opt, Some(resp.status_code), text_opt)
         }
         None => (warc_mime, None, None)
       }
     Some(@header.Revisit) =>
-      match parse_http_response_headers(rec.payload) {
-        Some((resp, _, _)) => {
-          let mime_opt = match resp.content_type_mime() {
-            Some(m) => Some(m)
-            None => warc_mime
-          }
-          (mime_opt, Some(resp.status_code), None)
-        }
+      match parse_http_hdrs(rec.payload) {
+        Some((resp, _, _)) =>
+          (
+            resp.content_type_mime().map_or(warc_mime, fn(m) { Some(m) }),
+            Some(resp.status_code),
+            None,
+          )
         None => (warc_mime, None, None)
       }
     Some(@header.Continuation) => (warc_mime, None, None)
     _ => {
-      let text_opt = if want_text {
-        match warc_mime {
-          Some(m) if is_textual_mime(m) =>
-            match decode_utf8_prefix(rec.payload, max_bytes) {
-              Some(text) => Some(truncate_chars(text, max_chars))
-              None => None
-            }
-          _ => None
-        }
-      } else {
-        None
-      }
+      let text_opt = jsonl_text_for_mime(warc_mime, want_text, fn() {
+        jsonl_text(rec.payload, max_bytes, max_chars)
+      })
       (warc_mime, None, text_opt)
     }
   }
 }
 
 ///|
-/// Exports WARC records as newline-delimited RFC 8259 JSON Lines (JSONL),
-/// including structured headers, optional SURT/status/MIME/digests, and decoded UTF-8 body text
-/// for archival search and LLM corpus pipelines.
 pub fn export_jsonl(
   records : Array[@codec.WarcRecord],
   options~ : JsonlOptions = JsonlOptions::default(),
 ) -> String {
-  let sb = StringBuilder()
-  for idx in 0..<records.length() {
-    if idx > 0 {
-      sb.write_char('\n')
-    }
-    let rec = records[idx]
+  let lines : Array[String] = []
+  for rec in records {
+    let sb = StringBuilder()
     let hdr = rec.header
     let mut first = true
     sb.write_char('{')
-    first = write_json_str_field(
-      sb,
-      first,
-      "record_id",
-      hdr.record_id().unwrap_or(""),
-    )
-    let wt_str = match hdr.warc_type() {
-      Some(wt) => wt.to_wire_string()
-      None => ""
+    first = wj_str(sb, first, "record_id", hdr.record_id().unwrap_or(""))
+    let wt = hdr.warc_type().map_or("", fn(w) { w.to_wire_string() })
+    first = wj_str(sb, first, "warc_type", wt)
+    first = wj_str(sb, first, "date", hdr.warc_date().unwrap_or(""))
+    first = wj_num(sb, first, "offset", rec.offset.to_string())
+    first = wj_num(sb, first, "length", rec.record_length.to_string())
+    let pl = rec.payload.length().to_string()
+    first = wj_num(sb, first, "payload_length", pl)
+    if hdr.target_uri() is Some(u) {
+      first = wj_str(sb, first, "target_uri", u)
+      first = wj_opt(sb, first, "surt", @surt.to_surt(u).to_option())
     }
-    first = write_json_str_field(sb, first, "warc_type", wt_str)
-    first = write_json_str_field(
-      sb,
-      first,
-      "date",
-      hdr.warc_date().unwrap_or(""),
-    )
-    first = write_json_int64_field(sb, first, "offset", rec.offset)
-    first = write_json_int64_field(sb, first, "length", rec.record_length)
-    first = write_json_int_field(
-      sb,
-      first,
-      "payload_length",
-      rec.payload.length(),
-    )
-    match hdr.target_uri() {
-      Some(u) => {
-        first = write_json_str_field(sb, first, "target_uri", u)
-        match @surt.to_surt(u) {
-          Ok(s) => first = write_json_str_field(sb, first, "surt", s)
-          Err(_) => ()
-        }
-      }
-      None => ()
+    let o = options
+    let (m, st, tx) = jsonl_info(rec, o.include_body_text, o.max_body_chars)
+    first = wj_opt(sb, first, "mime", m)
+    let _ = if st is Some(v) {
+      first = wj_num(sb, first, "status", v.to_string())
     }
-    let (mime_opt, status_opt, text_opt) = extract_jsonl_payload_info(
-      rec,
-      options.include_body_text,
-      options.max_body_chars,
-    )
-    match mime_opt {
-      Some(m) => first = write_json_str_field(sb, first, "mime", m)
-      None => ()
-    }
-    match status_opt {
-      Some(st) => first = write_json_int_field(sb, first, "status", st)
-      None => ()
-    }
-    match hdr.block_digest() {
-      Some(bd) => first = write_json_str_field(sb, first, "block_digest", bd)
-      None => ()
-    }
-    match hdr.payload_digest() {
-      Some(pd) => first = write_json_str_field(sb, first, "payload_digest", pd)
-      None => ()
-    }
-    match text_opt {
-      Some(text) => first = write_json_str_field(sb, first, "text", text)
-      None => ()
-    }
+    first = wj_opt(sb, first, "block_digest", hdr.block_digest())
+    first = wj_opt(sb, first, "payload_digest", hdr.payload_digest())
+    first = wj_opt(sb, first, "text", tx)
     ignore(first)
     sb.write_char('}')
+    lines.push(sb.to_string())
   }
-  sb.to_string()
+  lines.join("\n")
 }
