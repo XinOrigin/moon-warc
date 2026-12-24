@@ -432,7 +432,7 @@ pub fn detect_script_language(text : String) -> String {
 }
 
 ///|
-/// Returns the default FineWeb-style WARC-to-LLM corpus cleaning and deduplication configuration.
+/// Returns the default FineWeb-inspired WARC-to-LLM corpus cleaning and deduplication configuration.
 pub fn default_corpus_config() -> @corpus.CorpusConfig {
   @corpus.CorpusConfig::default()
 }
@@ -446,7 +446,7 @@ pub fn new_corpus_pipeline(
 }
 
 ///|
-/// Runs the FineWeb-style WARC-to-LLM corpus cleaning, heuristic filtering, and exact/near deduplication pipeline.
+/// Runs the FineWeb-inspired WARC-to-LLM corpus cleaning, heuristic filtering, and exact/near deduplication pipeline.
 pub fn build_corpus(
   records : Array[@codec.WarcRecord],
   config~ : @corpus.CorpusConfig = @corpus.CorpusConfig::default(),

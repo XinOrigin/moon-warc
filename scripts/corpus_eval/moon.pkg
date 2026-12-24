@@ -1,0 +1,23 @@
+import {
+  "XinOrigin/moon_warc/corpus",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+#cfg(any(target="native", target="wasm"))
+import {
+  "moonbitlang/core/async/fs",
+}
+
+#cfg(target="js")
+import {
+  "moonbitlang/core/async",
+}
+
+supported_targets = "native+js+wasm"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "io_fs.mbt": [ "native", "wasm" ], "io_js.mbt": [ "js" ] },
+)

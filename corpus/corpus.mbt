@@ -9,7 +9,7 @@ pub(all) enum DedupMode {
 }
 
 ///|
-/// FineWeb-style quality filtering, language gating, and deduplication configuration.
+/// FineWeb-inspired quality filtering, language gating, and deduplication configuration.
 #derive(Eq, Debug)
 pub(all) struct CorpusConfig {
   min_chars : Int32
@@ -22,10 +22,11 @@ pub(all) struct CorpusConfig {
   keep_http_status_min : Int32
   keep_http_status_max : Int32
   max_html_scan_bytes : Int32
+  quality_profile : QualityFilterProfile
 }
 
 ///|
-/// Returns the default FineWeb-style corpus extraction configuration.
+/// Returns the default FineWeb-inspired corpus extraction configuration.
 pub fn CorpusConfig::default() -> CorpusConfig {
   {
     min_chars: 80,
@@ -38,6 +39,7 @@ pub fn CorpusConfig::default() -> CorpusConfig {
     keep_http_status_min: 200,
     keep_http_status_max: 299,
     max_html_scan_bytes: 1048576,
+    quality_profile: Basic,
   }
 }
 
@@ -935,8 +937,8 @@ pub fn CorpusPipeline::feed_record(
     charset,
     max_scan_bytes=self.config.max_html_scan_bytes,
   )
-  let text = extracted.text
-  let char_count = extracted.text_length
+  let mut text = extracted.text
+  let mut char_count = extracted.text_length
 
   if char_count < self.config.min_chars {
     self.dropped_too_short = self.dropped_too_short + 1
@@ -945,6 +947,25 @@ pub fn CorpusPipeline::feed_record(
   if self.config.max_chars > 0 && char_count > self.config.max_chars {
     self.dropped_low_quality = self.dropped_low_quality + 1
     return DroppedLowQuality("exceeds max_chars")
+  }
+
+  match self.config.quality_profile {
+    Basic => ()
+    profile => {
+      let outcome = apply_quality_profile(text, profile)
+      if !outcome.passed {
+        self.dropped_low_quality = self.dropped_low_quality + 1
+        return DroppedLowQuality(outcome.reason)
+      }
+      if outcome.text != text {
+        text = outcome.text
+        char_count = text.char_length()
+        if char_count < self.config.min_chars {
+          self.dropped_too_short = self.dropped_too_short + 1
+          return DroppedTooShort(char_count)
+        }
+      }
+    }
   }
 
   let language = detect_script_language(text)
