@@ -69,7 +69,7 @@ The tools compose into three workflows: **Archive Audit**, **Historical Change A
 
 ### D4 — CLI as the phase-1 execution adapter
 
-**Decision.** Engine talks to MoonBit Core through a single `ExecutionAdapter` port. Phase 1 ships `CliExecutionAdapter`, which spawns the `moon-warc` binary with an argv array (`shell: false`), `--json` output, and maps exit codes `0`/`1`/`2` to structured results and errors. The adapter is the only component that knows CLI argv and JSON shapes. v0.8.8 already provides `inspect`, `validate`, `index`, `clean`, and `replay`; v0.9 adds the CLI subcommands needed by the remaining tools (`snapshot`, `dedup`, `quality`, `export`) as thin MoonBit wrappers over existing core APIs. `compare_snapshots` diffing and `search_snapshots` CDXJ-to-SQLite indexing are Engine orchestration over adapter outputs, not reimplementations of WARC parsing. v1.0 adds `NativeExecutionAdapter` (in-process MoonBit compiled to JS/Wasm or an N-API binding) behind the same port; adapter selection is `MOON_WARC_ADAPTER=cli|native` (default `cli` in v0.9).
+**Decision.** Engine talks to MoonBit Core through a single `ExecutionAdapter` port. Phase 1 ships `CliExecutionAdapter`, which spawns the `moon-warc` binary with an argv array (`shell: false`), `--json` output, and maps exit codes `0`/`1`/`2` to structured results and errors. The adapter is the only component that knows CLI argv and JSON shapes. v0.8.8 already provides `inspect`, `validate`, `index`, `clean`, and `replay`; v0.9 adds the CLI subcommands needed by the remaining tools (`extract`, `snapshot`, `dedup`, `quality`, `export`) as thin MoonBit wrappers over existing core APIs. `extract` is the adapter command for `extract_content` and defaults to `--dedup none`; `clean` remains the human/CI command with its v0.8.8 hybrid default. `compare_snapshots` diffing and `search_snapshots` JSONL-to-SQLite indexing are Engine orchestration over adapter outputs, not reimplementations of WARC parsing. v1.0 adds `NativeExecutionAdapter` (in-process MoonBit compiled to JS/Wasm or an N-API binding) behind the same port; adapter selection is `MOON_WARC_ADAPTER=cli|native` (default `cli` in v0.9).
 
 **Why.** The CLI is already tested on native and js targets and isolates crashes, hangs, and memory spikes in a child process. It lets the MCP layer ship without waiting for MoonBit/Node FFI maturity, while keeping all archive semantics in MoonBit. The port prevents CLI details from leaking into services and makes the native adapter a drop-in later.
 
@@ -135,17 +135,23 @@ Derived outputs are immutable **artifacts** (`art_<ULID>`) with kind, media type
 
 **Why.** Purity, zero dependencies, and four-target portability are the project's identity and its main differentiator in the MoonBit ecosystem. The MCP layer is an adapter/product surface, not a reason to compromise the core.
 
-**Consequences.** New CLI subcommands (`snapshot`, `dedup`, `quality`, `export`) must be implemented and tested in MoonBit before the corresponding tools can leave `E_NOT_IMPLEMENTED` in the CLI adapter. The MCP workspace has its own Node/TypeScript toolchain and CI job, separate from the MoonBit matrix.
+**Consequences.** New CLI subcommands (`extract`, `snapshot`, `dedup`, `quality`, `export`) must be implemented and tested in MoonBit before the corresponding tools can leave `E_NOT_IMPLEMENTED` in the CLI adapter. The MCP workspace has its own Node/TypeScript toolchain and CI job, separate from the MoonBit matrix.
 
 ### D10 — Versioned contracts and compatibility
 
-**Decision.** Three independent version strings are embedded in results and artifacts:
+**Decision.** The following independent version strings are embedded in results and artifacts:
 
 - `moon-warc.mcp/1` — tool names, input/output schemas, envelope, error codes.
 - `moon-warc.api/1` — service method contracts and `ServiceContext`.
-- `moon-warc.provenance/1` — provenance object; `moon-warc.dataset/1` — dataset manifest; `moon-warc.checkpoint/1` — job checkpoint.
+- `moon-warc.jobs/1` — Job/Artifact data model: IDs, state machine, cancellation/resume/idempotency, artifact storage layout, retention, SQLite schema.
+- `moon-warc.provenance/1` — provenance object.
+- `moon-warc.dataset/1` — dataset manifest.
+- `moon-warc.dedup/1` — dedup report (all clusters, counts, thresholds, provenance).
+- `moon-warc.checkpoint/1` — job checkpoint.
 
 Additive optional fields are minor changes. Removing/renaming fields, changing defaults, or changing error semantics requires a major version bump and an ADR amendment. The server reports `moon_warc_version` from the CLI/library and `source_commit` from build metadata in every provenance object.
+
+**Error-envelope `content_trust` note.** On error envelopes (`ok: false`), `provenance.content_trust` is `"untrusted"` when the error originates from the CLI adapter or archive-derived content (e.g. `E_ADAPTER_ERROR`, `E_ARCHIVE_CORRUPT`, or any error message/details carrying CLI/archive-derived text), and `"trusted"` for server-generated errors (validation, auth, limits, not found, idempotency, etc.). Error envelopes never use `"mixed"`.
 
 **Why.** MCP hosts cache tool schemas; artifacts outlive server versions; acceptance evidence must be reproducible. Explicit versions make compatibility checkable.
 
@@ -201,7 +207,7 @@ Additive optional fields are minor changes. Removing/renaming fields, changing d
 | --- | --- | --- |
 | 1 | **Architecture Freeze** (this directory) + P0 MCP Foundation Spike (stdio server, `inspect_archive` + `validate_archive` via CLI, MCP Inspector + 2 hosts, error/permission/exit handling, WACZ audit demo) | W1, W2, W5 |
 | 2 | Engine skeleton, `ExecutionAdapter` + `CliExecutionAdapter`, SQLite schema/migrations, `register_archive` / `inspect_archive` / `validate_archive` / `search_snapshots` / `get_snapshot` / `compare_snapshots` | W1, W2, W3 |
-| 3 | Job Service (queue, leases, cancel, resume, idempotency), Artifact Service (atomic writes, retention, GC), `get_job_status` / `cancel_job`, CLI `snapshot`/`dedup`/`quality`/`export` | W2, W3 |
+| 3 | Job Service (queue, leases, cancel, resume, idempotency), Artifact Service (atomic writes, retention, GC), `get_job_status` / `cancel_job`, CLI `extract`/`snapshot`/`dedup`/`quality`/`export` | W2, W3 |
 | 4 | Corpus workflow: `extract_content`, `analyze_corpus_quality`, `deduplicate_corpus`, `export_dataset`; 3 workflows end-to-end | W2, W5 |
 | 5 | Streamable HTTP transport, bearer auth, tenant/agent isolation, SSRF/path-jail/budget hardening, 3-agent isolation tests | W1, W4 |
 | 6 | 30-task acceptance suite, security test report, provenance audit, docs/CI green, v0.9 release | W4, W5 |
@@ -217,6 +223,6 @@ Workgroups:
 ## 8. Follow-ups
 
 - Implement the `mcp/` workspace and CI job (Node 24, typecheck, unit/contract/security tests, MCP Inspector smoke).
-- Add v0.9 CLI subcommands (`snapshot`, `dedup`, `quality`, `export`) in MoonBit with JSON contract fixtures.
+- Add v0.9 CLI subcommands (`extract`, `snapshot`, `dedup`, `quality`, `export`) in MoonBit with JSON contract fixtures.
 - Publish the 30-task acceptance suite and evidence format described in [acceptance-metrics.md](acceptance-metrics.md).
 - Revisit v1.0 candidates: `NativeExecutionAdapter`, OAuth 2.1 resource-server metadata, remote replay tool, artifact resources, Postgres/S3 ports, multi-node workers.

@@ -3,7 +3,7 @@
 Status: **Architecture Freeze — Week 1 deliverable (2026-12-24)**  
 Scope: `XinOrigin/moon-warc` v0.9–v1.0, AI-native Web Archive & Data Infrastructure, MCP-first.  
 Baseline: v0.8.8 (`309858d`) stable library + CLI; `main` after the MOON-46 compile fix.  
-Contract version: `moon-warc.mcp/1` · API version: `moon-warc.api/1` · Provenance schema: `moon-warc.provenance/1`.
+Contract version: `moon-warc.mcp/1` · API version: `moon-warc.api/1` · Job/Artifact schema: `moon-warc.jobs/1` · Provenance schema: `moon-warc.provenance/1`.
 
 This directory is the normative architecture freeze for the MCP product line. It contains no code changes; implementation workstreams consume these contracts. Every relative link in this directory resolves to an existing file in the repository.
 
@@ -112,7 +112,8 @@ The three end-to-end workflows are:
 ## 7. Versioning and change control
 
 - `moon-warc.mcp/1` covers the 12 tool names, input/output schemas, error codes, and envelope. Additive optional fields are minor changes; removing or renaming fields, changing defaults, or changing error semantics requires `moon-warc.mcp/2`.
-- `moon-warc.provenance/1` and `moon-warc.dataset/1` are versioned independently and embedded in every artifact.
+- `moon-warc.jobs/1` covers the Job/Artifact data model: IDs, job state machine, cancellation/resume/idempotency, artifact storage layout, retention, and SQLite schema.
+- `moon-warc.provenance/1`, `moon-warc.dataset/1`, `moon-warc.dedup/1`, and `moon-warc.checkpoint/1` are versioned independently and embedded in every artifact that uses them.
 - Changes to this freeze require an ADR amendment in `docs/mcp/` and an update to [acceptance-metrics.md](acceptance-metrics.md) when a gate changes.
 - The v0.9 implementation must keep the MoonBit library gates green: four-target tests, strict check, `moon fmt --check`, `.mbti` stability, interop fixtures, and the docs gates in [check_docs.py](../../tools/gates/check_docs.py).
 
