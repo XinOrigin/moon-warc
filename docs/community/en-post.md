@@ -1,7 +1,7 @@
 # English community post draft (ready to publish)
 
 > Verify numbers/links against the latest release before posting; based on
-> `v0.8.6` / `main` on 2026-12-24.
+> `v0.8.7` / `main` on 2026-12-24.
 
 ## Title
 
@@ -31,7 +31,7 @@ zero-third-party-dependency toolkit for that layer. It depends only on
   and a Sans-IO **HTTP 206 Range** remote replay state machine
 - **FineWeb-inspired corpus cleaning**: HTML extraction, quality/language
   filters, SimHash + MinHash LSH near-duplicate removal, RFC 8259 JSONL export
-- **CLI**: `inspect` / `validate` / `index` / `pack` / `verify` / `clean` with
+- **CLI**: `inspect` / `validate` / `index` / `pack` / `verify` / `clean` / `replay` with
   `--json`, `--strict`, and `--compat`
 - **Browser workbench**: <https://xinorigin.github.io/moon-warc/> — local
   `Uint8Array` parsing, no uploads, and a live WasmGC / Wasm 1.0 / JS arena
@@ -91,8 +91,9 @@ consumer example with verified output is in
 
 - It is not a crawler; it handles what happens after you have an archive
   (parsing, validation, indexing, packaging, replay, corpus cleaning).
-- WARC/0.17 is out of scope; lenient parsing reports `PARSE_ERROR` rather than
-  pretending the archive is complete.
+- WARC/0.17 (Internet Archive's pre-ISO draft) is supported; ARC is out of scope.
+  Lenient parsing reports `PARSE_ERROR` rather than pretending a truncated archive
+  is complete.
 - Strict and compat are explicit profiles: strict rejects known producer quirks,
   `--compat` only downgrades documented ones.
 - The browser demo runs locally and uploads nothing. GitHub Pages currently

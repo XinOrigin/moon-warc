@@ -1,20 +1,18 @@
 ///|
-/// Constructs a `WarcRecord` with raw headers and payload (`offset` / `record_length` default to 0 until serialized).
-pub fn make_record(
-  version : @header.WarcVersion,
-  fields : Array[(String, String)],
-  payload : Bytes,
-) -> WarcRecord {
-  {
-    header: @header.WarcHeader::new(version, fields),
-    payload,
-    offset: 0L,
-    record_length: 0L,
-  }
+type F = Array[(String, String)]
+
+///|
+pub fn make_record(v : @header.WarcVersion, f : F, p : Bytes) -> WarcRecord {
+  let header = @header.WarcHeader::new(v, f)
+  { header, payload: p, offset: 0L, record_length: 0L, }
 }
 
 ///|
-/// Builds an ISO 28500 `warcinfo` record.
+fn fields3(t : String, id : String, d : String) -> F {
+  [("WARC-Type", t), ("WARC-Record-ID", id), ("WARC-Date", d)]
+}
+
+///|
 pub fn build_warcinfo(
   record_id~ : String,
   date~ : String,
@@ -22,22 +20,14 @@ pub fn build_warcinfo(
   filename? : String,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "warcinfo"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("Content-Type", "application/warc-fields"),
-  ]
-  match filename {
-    Some(f) => fields.push(("WARC-Filename", f))
-    None => ()
-  }
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("warcinfo", record_id, date)
+  f.push(("Content-Type", "application/warc-fields"))
+  ignore(filename.map(x => f.push(("WARC-Filename", x))))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `request` record (`application/http; msgtype=request`).
 pub fn build_request(
   record_id~ : String,
   date~ : String,
@@ -46,23 +36,15 @@ pub fn build_request(
   concurrent_to? : String,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "request"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("Content-Type", "application/http; msgtype=request"),
-  ]
-  match concurrent_to {
-    Some(c) => fields.push(("WARC-Concurrent-To", c))
-    None => ()
-  }
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("request", record_id, date)
+  f.push(("WARC-Target-URI", target_uri))
+  f.push(("Content-Type", "application/http; msgtype=request"))
+  ignore(concurrent_to.map(c => f.push(("WARC-Concurrent-To", c))))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `response` record (`application/http; msgtype=response`).
 pub fn build_response(
   record_id~ : String,
   date~ : String,
@@ -71,23 +53,15 @@ pub fn build_response(
   concurrent_to? : String,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "response"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("Content-Type", "application/http; msgtype=response"),
-  ]
-  match concurrent_to {
-    Some(c) => fields.push(("WARC-Concurrent-To", c))
-    None => ()
-  }
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("response", record_id, date)
+  f.push(("WARC-Target-URI", target_uri))
+  f.push(("Content-Type", "application/http; msgtype=response"))
+  ignore(concurrent_to.map(c => f.push(("WARC-Concurrent-To", c))))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `resource` record.
 pub fn build_resource(
   record_id~ : String,
   date~ : String,
@@ -96,19 +70,13 @@ pub fn build_resource(
   payload : Bytes,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "resource"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("Content-Type", content_type),
-    ("Content-Length", payload.length().to_string()),
-  ]
-  make_record(version, fields, payload)
+  let f = fields3("resource", record_id, date)
+  f.append([("WARC-Target-URI", target_uri), ("Content-Type", content_type)])
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `metadata` record.
 pub fn build_metadata(
   record_id~ : String,
   date~ : String,
@@ -117,23 +85,15 @@ pub fn build_metadata(
   concurrent_to? : String,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "metadata"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("Content-Type", "application/warc-fields"),
-  ]
-  match concurrent_to {
-    Some(c) => fields.push(("WARC-Concurrent-To", c))
-    None => ()
-  }
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("metadata", record_id, date)
+  f.push(("WARC-Target-URI", target_uri))
+  f.push(("Content-Type", "application/warc-fields"))
+  ignore(concurrent_to.map(c => f.push(("WARC-Concurrent-To", c))))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `revisit` record for deduplicating unchanged captures.
 pub fn build_revisit(
   record_id~ : String,
   date~ : String,
@@ -146,33 +106,21 @@ pub fn build_revisit(
   payload~ : Bytes = b"",
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "revisit"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("WARC-Profile", profile),
-    ("WARC-Payload-Digest", payload_digest),
-  ]
-  match refers_to {
-    Some(r) => fields.push(("WARC-Refers-To", r))
-    None => ()
-  }
-  match refers_to_target_uri {
-    Some(u) => fields.push(("WARC-Refers-To-Target-URI", u))
-    None => ()
-  }
-  match refers_to_date {
-    Some(d) => fields.push(("WARC-Refers-To-Date", d))
-    None => ()
-  }
-  fields.push(("Content-Type", "application/http; msgtype=response"))
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("revisit", record_id, date)
+  f.push(("WARC-Target-URI", target_uri))
+  f.push(("WARC-Profile", profile))
+  f.push(("WARC-Payload-Digest", payload_digest))
+  ignore(refers_to.map(r => f.push(("WARC-Refers-To", r))))
+  ignore(
+    refers_to_target_uri.map(u => f.push(("WARC-Refers-To-Target-URI", u))),
+  )
+  ignore(refers_to_date.map(d => f.push(("WARC-Refers-To-Date", d))))
+  f.push(("Content-Type", "application/http; msgtype=response"))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-/// Builds an ISO 28500 `conversion` record.
 pub fn build_conversion(
   record_id~ : String,
   date~ : String,
@@ -182,145 +130,91 @@ pub fn build_conversion(
   refers_to? : String,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> WarcRecord {
-  let fields : Array[(String, String)] = [
-    ("WARC-Type", "conversion"),
-    ("WARC-Record-ID", record_id),
-    ("WARC-Date", date),
-    ("WARC-Target-URI", target_uri),
-    ("Content-Type", content_type),
-  ]
-  match refers_to {
-    Some(r) => fields.push(("WARC-Refers-To", r))
-    None => ()
-  }
-  fields.push(("Content-Length", payload.length().to_string()))
-  make_record(version, fields, payload)
+  let f = fields3("conversion", record_id, date)
+  f.append([("WARC-Target-URI", target_uri), ("Content-Type", content_type)])
+  ignore(refers_to.map(r => f.push(("WARC-Refers-To", r))))
+  f.push(("Content-Length", payload.length().to_string()))
+  make_record(version, f, payload)
 }
 
 ///|
-fn has_exact_single_content_length(
-  hdr : @header.WarcHeader,
-  expected_len : Int64,
-) -> Bool {
-  if hdr.parse_content_length() != Ok(expected_len) {
-    return false
-  }
-  let stripped = hdr.without_field("Content-Length")
-  hdr.fields.length() - stripped.fields.length() == 1
-}
-
-///|
-fn writer_is_http_media_type(
-  hdr : @header.WarcHeader,
-  default_when_absent~ : Bool,
-) -> Bool {
-  match hdr.content_type() {
-    None => default_when_absent
-    Some(ct) => {
-      let media = match ct.split_once(";") {
-        Some((m, _)) => m.trim().to_owned().to_lower()
-        None => ct.trim().to_owned().to_lower()
-      }
-      media == "application/http"
-    }
+fn set_pd(h : @header.WarcHeader, e : Bytes?) -> @header.WarcHeader {
+  match e {
+    Some(x) =>
+      h.with_field("WARC-Payload-Digest", @digest.format_warc_digest_sha256(x))
+    None => h.without_field("WARC-Payload-Digest")
   }
 }
 
 ///|
-fn writer_is_truncated(hdr : @header.WarcHeader) -> Bool {
-  match hdr.truncated() {
-    Some(reason) => !reason.trim().is_empty()
-    None => false
-  }
-}
-
-///|
-/// Serializes a single `WarcRecord` to ISO 28500 wire bytes.
-/// When `auto_digest` is true (default), updates `Content-Length`, `WARC-Block-Digest`,
-/// and (for unsegmented, non-truncated HTTP `response` records) `WARC-Payload-Digest`
-/// using SHA-256 Base32.
 pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
   let hdr = if auto_digest {
-    let mut h = record.header
+    let digest = @digest.format_warc_digest_sha256(record.payload)
+    let h = record.header
       .with_field("Content-Length", record.payload.length().to_string())
-      .with_field(
-        "WARC-Block-Digest",
-        @digest.format_warc_digest_sha256(record.payload),
-      )
-    let can_recompute_payload_digest = h.get("WARC-Segment-Number") is None &&
-      !writer_is_truncated(h)
+      .with_field("WARC-Block-Digest", digest)
+    let can = h.get("WARC-Segment-Number") is None &&
+      !h.truncated().map(r => !r.trim().is_empty()).unwrap_or(false)
+    let has_pd = h.get("WARC-Payload-Digest") is Some(_)
+    let http = h
+      .content_type()
+      .map(fn(ct) {
+        let media = ct.split_once(";").map(p => p.0).unwrap_or(ct[:])
+        media.trim().to_owned().to_lower() == "application/http"
+      })
+      .unwrap_or(true)
+    let raw = h.with_field("WARC-Payload-Digest", digest)
     match h.warc_type() {
       Some(@header.Response) =>
-        if can_recompute_payload_digest {
-          if writer_is_http_media_type(h, default_when_absent=true) {
-            match @http_payload.parse_http_response(record.payload) {
-              Ok(resp) => {
-                let entity_res = if resp.body.is_empty() && resp.is_chunked() {
-                  Ok(b"")
-                } else {
-                  @http_payload.extract_entity_body(resp)
-                }
-                match entity_res {
-                  Ok(entity) =>
-                    h = h.with_field(
-                      "WARC-Payload-Digest",
-                      @digest.format_warc_digest_sha256(entity),
-                    )
-                  Err(_) => h = h.without_field("WARC-Payload-Digest")
-                }
+        if can && http {
+          set_pd(
+            h,
+            @http_payload.parse_http_response(record.payload)
+            .to_option()
+            .bind(fn(resp) {
+              if resp.body.is_empty() && resp.is_chunked() {
+                Some(b"")
+              } else {
+                @http_payload.extract_entity_body(resp).to_option()
               }
-              Err(_) => h = h.without_field("WARC-Payload-Digest")
-            }
-          } else if h.get("WARC-Payload-Digest") is Some(_) {
-            h = h.with_field(
-              "WARC-Payload-Digest",
-              @digest.format_warc_digest_sha256(record.payload),
-            )
-          }
+            }),
+          )
+        } else if can && has_pd {
+          raw
+        } else {
+          h
         }
       Some(@header.Request) =>
-        if can_recompute_payload_digest &&
-          h.get("WARC-Payload-Digest") is Some(_) {
-          if writer_is_http_media_type(h, default_when_absent=true) {
-            match @http_payload.parse_http_request(record.payload) {
-              Ok(req) =>
-                match @http_payload.extract_request_entity_body(req) {
-                  Ok(entity) =>
-                    h = h.with_field(
-                      "WARC-Payload-Digest",
-                      @digest.format_warc_digest_sha256(entity),
-                    )
-                  Err(_) => h = h.without_field("WARC-Payload-Digest")
-                }
-              Err(_) => h = h.without_field("WARC-Payload-Digest")
-            }
-          } else {
-            h = h.with_field(
-              "WARC-Payload-Digest",
-              @digest.format_warc_digest_sha256(record.payload),
-            )
-          }
+        if can && has_pd && http {
+          set_pd(
+            h,
+            @http_payload.parse_http_request(record.payload)
+            .to_option()
+            .bind(fn(req) {
+              @http_payload.extract_request_entity_body(req).to_option()
+            }),
+          )
+        } else if can && has_pd {
+          raw
+        } else {
+          h
         }
       Some(@header.Resource) | Some(@header.Conversion) =>
-        if can_recompute_payload_digest &&
-          h.get("WARC-Payload-Digest") is Some(_) {
-          h = h.with_field(
-            "WARC-Payload-Digest",
-            @digest.format_warc_digest_sha256(record.payload),
-          )
+        if can && has_pd {
+          raw
+        } else {
+          h
         }
-      _ => ()
+      _ => h
     }
-    h
   } else {
-    let expected_len = record.payload.length().to_int64()
-    if has_exact_single_content_length(record.header, expected_len) {
-      record.header
+    let len = record.payload.length()
+    let h = record.header
+    if h.parse_content_length() == Ok(len.to_int64()) &&
+      h.fields.length() - h.without_field("Content-Length").fields.length() == 1 {
+      h
     } else {
-      record.header.with_field(
-        "Content-Length",
-        record.payload.length().to_string(),
-      )
+      h.with_field("Content-Length", len.to_string())
     }
   }
   let hdr_bytes = hdr.serialize()
@@ -336,32 +230,24 @@ pub fn encode_record(record : WarcRecord, auto_digest~ : Bool = true) -> Bytes {
 }
 
 ///|
-/// Serializes an array of `WarcRecord`s into a contiguous WARC archive byte stream.
-pub fn encode_all(
-  records : Array[WarcRecord],
-  auto_digest~ : Bool = true,
-) -> Bytes {
+pub fn encode_all(rs : Array[WarcRecord], auto_digest~ : Bool = true) -> Bytes {
   let out = @buffer.Buffer(capacity=1024)
-  for rec in records {
+  for rec in rs {
     out.write_bytesview(encode_record(rec, auto_digest~)[:])
   }
   out.to_bytes()
 }
 
 ///|
-/// Serializes a single `WarcRecord` and wraps it in one RFC 1952 Gzip member.
 pub fn encode_record_gz(
   record : WarcRecord,
   auto_digest~ : Bool = true,
   level~ : Int32 = 6,
 ) -> Bytes {
-  let wire = encode_record(record, auto_digest~)
-  @gzip.compress(wire, level~)
+  @gzip.compress(encode_record(record, auto_digest~), level~)
 }
 
 ///|
-/// Serializes `records` as an RFC 1952 multi-member `.warc.gz` stream where each
-/// WARC record occupies an independent concatenated Gzip member (Common Crawl layout).
 pub fn encode_all_gz(
   records : Array[WarcRecord],
   auto_digest~ : Bool = true,
@@ -375,8 +261,6 @@ pub fn encode_all_gz(
 }
 
 ///|
-/// Builds linked ISO 28500 `request`, `response`, and optional `metadata` records for a single
-/// crawled HTTP exchange, automatically wiring `WARC-Concurrent-To` links across records.
 pub fn build_http_exchange(
   request_id~ : String,
   response_id~ : String,
@@ -388,43 +272,32 @@ pub fn build_http_exchange(
   metadata_bytes? : Bytes,
   version~ : @header.WarcVersion = @header.Warc1_1,
 ) -> Array[WarcRecord] {
-  let req = build_request(
-    record_id=request_id,
-    date~,
-    target_uri~,
-    concurrent_to=response_id,
-    version~,
-    request_bytes,
-  )
-  let resp = build_response(
-    record_id=response_id,
-    date~,
-    target_uri~,
-    concurrent_to=request_id,
-    version~,
-    response_bytes,
-  )
-  let recs : Array[WarcRecord] = [req, resp]
-  match (metadata_id, metadata_bytes) {
-    (Some(mid), Some(mbytes)) =>
-      recs.push(
-        build_metadata(
-          record_id=mid,
-          date~,
-          target_uri~,
-          concurrent_to=response_id,
-          version~,
-          mbytes,
-        ),
-      )
-    _ => ()
+  let req_fields = fields3("request", request_id, date)
+  req_fields.push(("WARC-Target-URI", target_uri))
+  req_fields.push(("Content-Type", "application/http; msgtype=request"))
+  req_fields.push(("WARC-Concurrent-To", response_id))
+  req_fields.push(("Content-Length", request_bytes.length().to_string()))
+  let resp_fields = fields3("response", response_id, date)
+  resp_fields.push(("WARC-Target-URI", target_uri))
+  resp_fields.push(("Content-Type", "application/http; msgtype=response"))
+  resp_fields.push(("WARC-Concurrent-To", request_id))
+  resp_fields.push(("Content-Length", response_bytes.length().to_string()))
+  let recs = [
+    make_record(version, req_fields, request_bytes),
+    make_record(version, resp_fields, response_bytes),
+  ]
+  if metadata_id is Some(mid) && metadata_bytes is Some(mbytes) {
+    let fields = fields3("metadata", mid, date)
+    fields.push(("WARC-Target-URI", target_uri))
+    fields.push(("Content-Type", "application/warc-fields"))
+    fields.push(("WARC-Concurrent-To", response_id))
+    fields.push(("Content-Length", mbytes.length().to_string()))
+    recs.push(make_record(version, fields, mbytes))
   }
   recs
 }
 
 ///|
-/// Captures a crawled HTTP exchange (`request` + `response` + optional `metadata`) directly as
-/// a validated multi-member `.warc.gz` byte stream with automatic SHA-256 block & payload digests.
 pub fn encode_http_exchange_gz(
   request_id~ : String,
   response_id~ : String,
