@@ -81,7 +81,7 @@ The three end-to-end workflows are:
 ## 4. Non-negotiable constraints
 
 - **MoonBit Core stays pure MoonBit.** No Node.js, TypeScript, or FFI dependency is added to the library packages. The MCP server and Engine live in a new `mcp/` workspace; the CLI remains the phase-1 execution adapter.
-- **One contract, two transports.** stdio (local) and Streamable HTTP (remote, MCP specification revision `2026-07-28`) expose the same 12 tools and the same Application API. State is addressed by explicit `archive_id`, `job_id`, `artifact_id`, and `snapshot_id` values, never by transport session state.
+- **One contract, two transports.** stdio (local) and Streamable HTTP (remote) expose the same 12 tools and the same Application API. The server negotiates the MCP protocol revision supported by the official SDK (currently `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3); `2026-07-28` is the target revision once the SDK supports it. State is addressed by explicit `archive_id`, `job_id`, `artifact_id`, and `snapshot_id` values, never by transport session state.
 - **Jobs and artifacts are first-class.** Long operations return a `job_id`; results and derived files are immutable artifacts with SHA-256, provenance, retention class, and tenant/agent ownership.
 - **SQLite is the only metadata store in v0.9.** WAL mode, versioned migrations, no external database or queue service.
 - **Security is a release gate, not a follow-up.** Path jail, SSRF guard, resource budgets, tenant/agent isolation, idempotency, prompt-injection labeling, bearer auth, and DNS-rebinding defenses are specified in [threat-model.md](threat-model.md) and measured in [acceptance-metrics.md](acceptance-metrics.md).

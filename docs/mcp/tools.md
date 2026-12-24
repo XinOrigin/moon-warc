@@ -1,7 +1,7 @@
 # MCP Tool Schemas (`moon-warc.mcp/1`)
 
 Status: **Architecture Freeze — Week 1**  
-Transport: MCP specification revision `2026-07-28`, stdio (local) and Streamable HTTP (remote).  
+Transport: stdio (local) and Streamable HTTP (remote); the server negotiates the protocol revision supported by the official SDK (currently `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3; `2026-07-28` is the target revision once the SDK supports it).  
 Related: [README](README.md) · [ADR-001](adr-001-mcp-first.md) · [Application API](application-api.md) · [Job/Artifact model](job-artifact-model.md) · [Threat model](threat-model.md) · [Acceptance metrics](acceptance-metrics.md)
 
 This document is the normative wire contract for the 12 MCP tools. Input schemas are JSON Schema 2020-12; the TypeScript implementation derives Zod schemas that accept exactly these shapes. All objects have `additionalProperties: false` unless stated otherwise. Field names are `snake_case`.

@@ -10,7 +10,7 @@ All gates are **blocking** for the v0.9 release unless marked "target". Evidence
 
 | # | Metric | v0.9 target | Measurement method | Evidence | Gate |
 | --- | --- | --- | --- | --- | --- |
-| G1 | Transports | **stdio + Streamable HTTP** both pass | MCP Inspector schema/transport validation + automated client runs over stdio and HTTP | `mcp/acceptance/transports.json` | Blocking |
+| G1 | Transports | **stdio + Streamable HTTP** both pass | MCP Inspector schema/transport validation + automated client runs over stdio and HTTP; negotiated protocol revision must equal the SDK's latest supported revision (currently `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3; `2026-07-28` is the target once the SDK supports it) | `mcp/acceptance/transports.json` | Blocking |
 | G2 | MCP hosts | **≥ 2 independent hosts** complete a workflow | Host matrix (§5): at least 2 of Claude Desktop, Claude Code, Cursor, VS Code Copilot, Codex CLI, Cline, Continue; MCP Inspector is a validator, not a host | `mcp/acceptance/hosts.json` + transcripts/screenshots | Blocking |
 | G3 | Tools | **12/12 tools** registered, schema-valid, callable | `tools/list` returns 12 tools with input/output schemas and annotations; each tool has at least one passing call | `mcp/acceptance/tools.json` | Blocking |
 | G4 | Workflows | **3/3 workflows** end-to-end | Archive Audit, Historical Change Analysis, Archive-to-Corpus each complete on fixtures with expected outputs | `mcp/acceptance/workflows.json` | Blocking |
@@ -117,7 +117,7 @@ Tasks are grouped by workflow: 10 Archive Audit (A01–A10), 10 Historical Chang
 | --- | --- | --- |
 | MCP Inspector connects and lists 12 tools | Required | Required |
 | `tools/list` schemas validate against [tools.md](tools.md) | Required | Required |
-| `initialize` / protocol version `2026-07-28` | Required | Required |
+| `initialize` / negotiated protocol version = SDK latest supported (currently `2025-11-25` with SDK 1.32.3; target `2026-07-28` once supported) | Required | Required |
 | Tool call round-trip (one per tool) | Required | Required |
 | Error envelope (`isError: true`) | Required | Required |
 | Auth: missing/invalid token → 401 | n/a | Required |
