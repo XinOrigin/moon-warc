@@ -373,11 +373,11 @@ test "B20 fuzz: inspect_json and validate_json handle adversarial fields" {
 test "B20 fuzz: verify_json, pack_json, and clean_json serialize fields" {
   let evil = "a\"b\\c\n\t\r\u{0000}中文😀</script>"
   let (pkg, info) = wb20_sample_pkg()
-  let v = "{\"file\":\"a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"valid\":true,\"wacz_version\":\"1.1.1\",\"title\":\"T\",\"entry_count\":5,\"resource_count\":3,\"page_count\":1,\"cdxj_entry_count\":3,\"range_verified_records\":3,\"archive_paths\":[\"archive/sample.warc.gz\"],\"index_paths\":[\"indexes/index.cdx\"],\"datapackage_digest\":\"{\\\"path\\\":\\\"datapackage.json\\\",\\\"hash\\\":\\\"sha256:49798bfa9e4aea048d9af9ecf2f6ee23a7096c83e35646d5de9a46072d9f14e5\\\"}\"}"
+  let v = "{\"file\":\"a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"valid\":true,\"wacz_version\":\"1.1.1\",\"title\":\"T\",\"entry_count\":5,\"resource_count\":3,\"page_count\":1,\"cdxj_entry_count\":3,\"range_verified_records\":3,\"archive_paths\":[\"archive/sample.warc.gz\"],\"index_paths\":[\"indexes/index.cdx\"],\"datapackage_digest\":\"{\\\"path\\\":\\\"datapackage.json\\\",\\\"hash\\\":\\\"sha256:3d952aa7c4235f10a3678b00c8cfefcbdb66e5b171b6d5acc71e39a840b47edd\\\"}\"}"
   assert_eq(verify_json(evil, info), v)
   let out = "out " + evil
   let url = Some("https://example.org/")
-  let p = "{\"file\":\"a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"output\":\"out a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"format\":\"warc.gz\",\"records\":6,\"warc_bytes\":2088,\"wacz_bytes\":4265,\"warc_entry\":\"archive/sample.warc.gz\",\"index_entry\":\"indexes/index.cdx\",\"pages_entry\":\"pages/pages.jsonl\",\"datapackage_digest\":\"{\\\"path\\\":\\\"datapackage.json\\\",\\\"hash\\\":\\\"sha256:49798bfa9e4aea048d9af9ecf2f6ee23a7096c83e35646d5de9a46072d9f14e5\\\"}\",\"main_page_url\":\"https://example.org/\",\"main_page_date\":null}"
+  let p = "{\"file\":\"a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"output\":\"out a\\\"b\\\\c\\n\\t\\r\\u0000中文😀</script>\",\"format\":\"warc.gz\",\"records\":6,\"warc_bytes\":2088,\"wacz_bytes\":4266,\"warc_entry\":\"archive/sample.warc.gz\",\"index_entry\":\"indexes/index.cdx\",\"pages_entry\":\"pages/pages.jsonl\",\"datapackage_digest\":\"{\\\"path\\\":\\\"datapackage.json\\\",\\\"hash\\\":\\\"sha256:3d952aa7c4235f10a3678b00c8cfefcbdb66e5b171b6d5acc71e39a840b47edd\\\"}\",\"main_page_url\":\"https://example.org/\",\"main_page_date\":null}"
   assert_eq(pjson(evil, out, WarcGz, 6, 2088, pkg, url, None), p)
   let st : @corpus.CorpusStats = {
     total_records: 10,

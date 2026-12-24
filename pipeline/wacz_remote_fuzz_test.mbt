@@ -56,8 +56,8 @@ test "remote fuzz: 17-digit timestamp, SURT/URL fallback, and gzip-in-.warc real
   let lower = "https://fonts.googleapis.com/css2?family=source+sans+pro:wght@700;900&display=swap"
   let (_, lx, _) = sm(wacz[:], lower, ts)
   assert_true(lx.body_text.contains("REAL_PATTERN_MARKER"))
-  let s = S::new(wacz.length().to_int64()).unwrap()
-  ignore(dr(s, wacz).unwrap())
+  let s = WS::new(wacz.length().to_int64()).unwrap()
+  ignore(wdr(s, wacz).unwrap())
   assert_eq(s.lookup_prefix("https://fonts.googleapis.com/css2?").length(), 1)
   assert_eq(s.lookup_prefix("com,googleapis,fonts)").length(), 1)
   assert_eq(s.lookup_prefix("").length(), 1)
@@ -119,11 +119,11 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   let wacz = pk("archive/data.warc", gz, cdx)
   let total = wacz.length().to_int64()
   let plan = @zip.parse_remote_eocd(total, 0L, wacz[:]).unwrap()
-  let (cd_size, base) = (plan.cd_size, R::default())
-  qerr(S::new(21L))
-  qerr(S::new(0L))
-  qerr(S::new(total, tail_bytes=21L))
-  let neg : Array[R] = [
+  let (cd_size, base) = (plan.cd_size, WR::default())
+  qerr(WS::new(21L))
+  qerr(WS::new(0L))
+  qerr(WS::new(total, tail_bytes=21L))
+  let neg : Array[WR] = [
     { ..base, max_cd_bytes: -1L, },
     { ..base, max_manifest_bytes: -1L, },
     { ..base, max_manifest_requests: -1, },
@@ -134,13 +134,13 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   ]
   for lim in neg {
     assert_true(
-      S::new(total, limits=lim)
+      WS::new(total, limits=lim)
       is Err(
         @pipeline.WaczError("RemoteSessionLimits fields must be non-negative"),
       ),
     )
   }
-  let s = S::new(total).unwrap()
+  let s = WS::new(total).unwrap()
   let tr = match s.next_step() {
     @pipeline.NeedRanges(rs) => {
       assert_eq((rs.length(), rs[0].tag), (1, "tail"))
@@ -153,19 +153,19 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   qerr(s.supply_range("tail", tr.range.start + 1L, tsl))
   assert_true(s.next_step() is @pipeline.Failed(@pipeline.WaczError(_)))
   qerr(s.supply_range("tail", tr.range.start, tsl))
-  let l1 : R = { ..base, max_cd_bytes: cd_size - 1L, }
-  le(wacz, l1, ["max_cd_bytes"])
+  let l1 : WR = { ..base, max_cd_bytes: cd_size - 1L, }
+  wle(wacz, l1, ["max_cd_bytes"])
   assert_true(ld(wacz, { ..base, max_cd_bytes: cd_size, }) is Ok(_))
-  le(wacz, { ..base, max_manifest_bytes: 0L, }, ["max_manifest_bytes"])
+  wle(wacz, { ..base, max_manifest_bytes: 0L, }, ["max_manifest_bytes"])
   for rl0 in [0, 1, 2, 3, 4] {
-    le(wacz, { ..base, max_manifest_requests: rl0, }, ["max_manifest_requests"])
+    wle(wacz, { ..base, max_manifest_requests: rl0, }, ["max_manifest_requests"])
   }
   assert_true(ld(wacz, { ..base, max_manifest_requests: 5, }) is Ok(_))
   for il in [0, 1] {
-    let li : R = { ..base, max_total_index_bytes: il, }
-    le(wacz, li, ["max_total_index_bytes", "total_manifest_bytes"])
+    let li : WR = { ..base, max_total_index_bytes: il, }
+    wle(wacz, li, ["max_total_index_bytes", "total_manifest_bytes"])
   }
-  let huge : R = {
+  let huge : WR = {
     max_cd_bytes: 9223372036854775807L,
     max_manifest_bytes: 9223372036854775807L,
     max_manifest_requests: 2147483647,
@@ -176,19 +176,19 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   }
   let (_, hx, _) = sm(wacz[:], url, ts, limits=huge)
   assert_true(hx.body_text.contains("LIMITS_MATRIX_MARKER"))
-  let session = S::new(total).unwrap()
-  ignore(dr(session, wacz).unwrap())
+  let session = WS::new(total).unwrap()
+  ignore(wdr(session, wacz).unwrap())
   let rreq = session.request_replay(url, ts).unwrap()
-  let sc : R = {
+  let sc : WR = {
     ..base,
     max_replay_compressed_bytes: rreq.range.length() - 1L,
   }
-  let s_comp = S::new(total, limits=sc).unwrap()
-  ignore(dr(s_comp, wacz).unwrap())
+  let s_comp = WS::new(total, limits=sc).unwrap()
+  ignore(wdr(s_comp, wacz).unwrap())
   er(s_comp.request_replay(url, ts), "max_replay_compressed_bytes")
-  let su : R = { ..base, max_replay_uncompressed_bytes: 0, }
-  let s_uncomp = S::new(total, limits=su).unwrap()
-  ignore(dr(s_uncomp, wacz).unwrap())
+  let su : WR = { ..base, max_replay_uncompressed_bytes: 0, }
+  let s_uncomp = WS::new(total, limits=su).unwrap()
+  ignore(wdr(s_uncomp, wacz).unwrap())
   ignore(s_uncomp.request_replay(url, ts).unwrap())
   qerr(s_uncomp.supply_replay_range(sl(wacz, rreq.range)))
   let gzb = @gzip.compress(body, level=6)
@@ -199,9 +199,9 @@ test "remote fuzz: session limits matrix, state-machine errors, and random manif
   let gzdg = "sha-256:" + @digest.hex_encode(@digest.sha256(gzb))
   let gzcdx = cx(gsurt, gts, gu, Some(gzdg), gzw.length(), fl="data.warc")
   let gzwacz = pk("archive/data.warc", gzw, gzcdx)
-  let tiny : R = { ..base, max_http_gzip_bytes: 0, }
+  let tiny : WR = { ..base, max_http_gzip_bytes: 0, }
   sme(gzwacz[:], gu, gts, "Content-Encoding: gzip", limits=tiny)
-  let so = S::new(total).unwrap()
+  let so = WS::new(total).unwrap()
   let mut mreqs : Array[@pipeline.RemoteRangeRequest] = []
   while mreqs.is_empty() {
     match so.next_step() {
@@ -254,9 +254,9 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   )
   let dp = @utf8.encode(
     dj([
-      rj("data.warc.gz", "archive/data.warc.gz", gz),
-      rj("index.cdx", "indexes/index.cdx", cdx),
-      rj("pages.jsonl", "pages/pages.jsonl", pages),
+      wrj("data.warc.gz", "archive/data.warc.gz", gz),
+      wrj("index.cdx", "indexes/index.cdx", cdx),
+      wrj("pages.jsonl", "pages/pages.jsonl", pages),
     ]),
   )
   let dd0 = @utf8.encode(
@@ -323,8 +323,8 @@ test "remote fuzz: ZIP64 LFH retry sizes, single-member enforcement, and sha999 
   }
   let bb = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>ZIP64_RETRY_MARKER</body></html>"
   let bad_recs : Array[@codec.WarcRecord] = [
-    rc(d, url, bb, pd=Some("sha999:AAAA")),
-    rc(d, url, bb, bd=Some("sha999:AAAA")),
+    wrc(d, url, bb, pd=Some("sha999:AAAA")),
+    wrc(d, url, bb, bd=Some("sha999:AAAA")),
   ]
   for br in bad_recs {
     let bgz = @codec.encode_record_gz(br, auto_digest=false)
@@ -348,7 +348,7 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     let nm = "extra/f" + i.to_string() + ".txt"
     let data = Bytes::make(1000, b'x')
     ees.push((nm, data))
-    ers.push(rj("f" + i.to_string(), nm, data))
+    ers.push(wrj("f" + i.to_string(), nm, data))
   }
   let wacz = pk(
     "archive/data.warc",
@@ -357,11 +357,11 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     extra_entries=ees,
     extra_resources=ers,
   )
-  let base = R::default()
-  let l1 : R = { ..base, max_manifest_bytes: 2500L, }
-  le(wacz, l1, ["total_manifest_bytes"])
-  let l2 : R = { ..base, max_manifest_requests: 8, }
-  le(wacz, l2, ["max_manifest_requests"])
+  let base = WR::default()
+  let l1 : WR = { ..base, max_manifest_bytes: 2500L, }
+  wle(wacz, l1, ["total_manifest_bytes"])
+  let l2 : WR = { ..base, max_manifest_requests: 8, }
+  wle(wacz, l2, ["max_manifest_requests"])
   let (i1, i2) = (StringBuilder(), StringBuilder())
   for i in 0..<4 {
     let n = i.to_string()
@@ -379,8 +379,8 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     ("indexes/extra2.cdx", b2),
   ]
   let irs : Array[String] = [
-    rj("extra1.cdx", "indexes/extra1.cdx", b1),
-    rj("extra2.cdx", "indexes/extra2.cdx", b2),
+    wrj("extra1.cdx", "indexes/extra1.cdx", b1),
+    wrj("extra2.cdx", "indexes/extra2.cdx", b2),
   ]
   let iw = pk(
     "archive/data.warc",
@@ -389,11 +389,11 @@ test "remote fuzz: cumulative manifest/index limits with auxiliary files and ind
     extra_entries=ies,
     extra_resources=irs,
   )
-  let l3 : R = { ..base, max_total_index_bytes: 1000, }
-  le(iw, l3, [
+  let l3 : WR = { ..base, max_total_index_bytes: 1000, }
+  wle(iw, l3, [
     "max_total_index_bytes", "cumulative uncompressed WACZ index bytes",
   ])
-  let l4 : R = {
+  let l4 : WR = {
     ..base,
     max_total_index_bytes: b1.length() + b2.length() + cdx.length(),
   }
