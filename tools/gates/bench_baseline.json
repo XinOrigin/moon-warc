@@ -10,7 +10,7 @@
     "bench: build_cdxj_index + lookup_closest": 11.59,
     "bench: WarcGzReader incremental 64B chunked streaming": 74.55,
     "bench: package_wacz + verify_wacz (PKWARE STORE + Range)": 215.63,
-    "bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)": 334.34,
+    "bench: build_corpus + SimHash/MinHash dedup (FineWeb-inspired pipeline)": 334.34,
     "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)": 65.05,
     "bench: export_cdx11 + export_jsonl (single-pass)": 57.59
   }
