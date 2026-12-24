@@ -199,6 +199,8 @@ fixture validates cleanly).
 ### 6. CDXJ field and SURT differences
 
 - moon-warc adds a `"warc-type"` field to each CDXJ JSON object.
+- CDX-11 output strips the digest algorithm prefix (`sha1:` / `sha256:`),
+  matching `cdxj-indexer -11`; CDXJ keeps the prefixed digest.
 - For plain WARC files, moon-warc's `length` includes the trailing
   `\r\n\r\n` (4 bytes more than `cdxj-indexer`); for `.warc.gz` the compressed
   member lengths match exactly.

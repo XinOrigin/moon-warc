@@ -1302,14 +1302,16 @@ fn validate_archive_with_mode(
             "WARC-Refers-To must be enclosed in <...>: \{ref_id}",
           )
         } else if !id_counts.contains(ref_id) {
-          push_diag(
-            diags,
-            Warning,
-            "UNRESOLVED_REFERS_TO",
-            idx,
-            off,
-            "WARC-Refers-To target not found in archive: \{ref_id}",
-          )
+          if wt_opt != Some(@header.Conversion) {
+            push_diag(
+              diags,
+              Warning,
+              "UNRESOLVED_REFERS_TO",
+              idx,
+              off,
+              "WARC-Refers-To target not found in archive: \{ref_id}",
+            )
+          }
         } else if wt_opt == Some(@header.Revisit) {
           if hdr.record_id() == Some(ref_id) ||
             origin_index_by_id.get(ref_id) == Some(idx) {

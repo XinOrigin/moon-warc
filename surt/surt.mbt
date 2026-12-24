@@ -307,11 +307,37 @@ fn hex_upper_nibble(n : Int32) -> Char {
 }
 
 ///|
+fn write_percent_byte(sb : StringBuilder, b : Int32) -> Unit {
+  sb.write_char('%')
+  sb.write_char(hex_upper_nibble((b >> 4) & 0x0f))
+  sb.write_char(hex_upper_nibble(b & 0x0f))
+}
+
+///|
+fn write_percent_encoded_utf8(sb : StringBuilder, code : Int32) -> Unit {
+  if code <= 0x7F {
+    write_percent_byte(sb, code)
+  } else if code <= 0x7FF {
+    write_percent_byte(sb, 0xC0 | ((code >> 6) & 0x1F))
+    write_percent_byte(sb, 0x80 | (code & 0x3F))
+  } else if code <= 0xFFFF {
+    write_percent_byte(sb, 0xE0 | ((code >> 12) & 0x0F))
+    write_percent_byte(sb, 0x80 | ((code >> 6) & 0x3F))
+    write_percent_byte(sb, 0x80 | (code & 0x3F))
+  } else {
+    write_percent_byte(sb, 0xF0 | ((code >> 18) & 0x07))
+    write_percent_byte(sb, 0x80 | ((code >> 12) & 0x3F))
+    write_percent_byte(sb, 0x80 | ((code >> 6) & 0x3F))
+    write_percent_byte(sb, 0x80 | (code & 0x3F))
+  }
+}
+
+///|
 fn percent_encode_surt_component(s : String) -> String {
   let mut needs_escape = false
   for ch in s {
     let code = ch.to_int()
-    if code <= 32 || code == 127 {
+    if code <= 32 || code == 127 || code > 127 {
       needs_escape = true
       break
     }
@@ -322,10 +348,8 @@ fn percent_encode_surt_component(s : String) -> String {
   let sb = StringBuilder()
   for ch in s {
     let code = ch.to_int()
-    if code <= 32 || code == 127 {
-      sb.write_char('%')
-      sb.write_char(hex_upper_nibble((code >> 4) & 0x0f))
-      sb.write_char(hex_upper_nibble(code & 0x0f))
+    if code <= 32 || code == 127 || code > 127 {
+      write_percent_encoded_utf8(sb, code)
     } else {
       sb.write_char(ch)
     }
@@ -615,7 +639,9 @@ fn normalize_percent_encoding(
         _ => ()
       }
     }
-    if lowercase_decoded && code >= 65 && code <= 90 {
+    if code > 127 {
+      write_percent_encoded_utf8(sb, code)
+    } else if lowercase_decoded && code >= 65 && code <= 90 {
       sb.write_char((code + 32).to_char().unwrap())
     } else {
       sb.write_char(ch)

@@ -311,3 +311,28 @@ test "to_surt falls back for non-hierarchical and empty-authority URIs" {
   assert_eq(@surt.to_surt("http:foo"), Err(@surt.MissingScheme))
   assert_eq(@surt.to_surt("example.com/no-scheme"), Err(@surt.MissingScheme))
 }
+
+///|
+test "non-ASCII URIs normalize and canonicalize to UTF-8 percent-encoding" {
+  assert_eq(
+    @surt.normalize_uri("http://example.org/路径?q=值"),
+    Ok("http://example.org/%E8%B7%AF%E5%BE%84?q=%E5%80%BC"),
+  )
+  assert_true(
+    @surt.uris_equivalent(
+      "http://example.org/路径", "http://example.org/%E8%B7%AF%E5%BE%84",
+    ),
+  )
+  assert_eq(
+    @surt.to_surt("http://example.org/路径?q=值"),
+    Ok("org,example)/%E8%B7%AF%E5%BE%84?q=%E5%80%BC"),
+  )
+  assert_eq(
+    @surt.to_surt("http://example.org/%e8%b7%af%e5%be%84?q=%e5%80%bc"),
+    Ok("org,example)/%E8%B7%AF%E5%BE%84?q=%E5%80%BC"),
+  )
+  assert_eq(
+    @surt.canonical_uri("dns:例子.测试"),
+    "dns:%E4%BE%8B%E5%AD%90.%E6%B5%8B%E8%AF%95",
+  )
+}
