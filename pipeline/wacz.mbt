@@ -611,6 +611,14 @@ fn is_safe_wacz_resource_path(path : String) -> Bool {
   if path.is_empty() || path.has_prefix("/") || path.has_suffix("/") {
     return false
   }
+  if path.length() >= 2 &&
+    (
+      (path[0].to_int() >= 65 && path[0].to_int() <= 90) ||
+      (path[0].to_int() >= 97 && path[0].to_int() <= 122)
+    ) &&
+    path[1].to_int() == 58 {
+    return false
+  }
   for ch in path {
     let c = ch.to_int()
     if c < 32 || c == 92 {
@@ -1079,15 +1087,18 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
       if verified_slices.contains(slice_key) {
         range_verified_records = range_verified_records + 1
       } else {
-        let is_gz_archive = ascii_lower_str(target_entry).has_suffix(".gz")
-        if is_gz_archive {
-          if slice.length() < 2 || slice[0] != b'\x1f' || slice[1] != b'\x8b' {
-            return Err(
-              WaczError(
-                "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{target_entry}",
-              ),
-            )
-          }
+        let is_gz_path = ascii_lower_str(target_entry).has_suffix(".gz")
+        let slice_has_gz_magic = slice.length() >= 2 &&
+          slice[0] == b'\x1f' &&
+          slice[1] == b'\x8b'
+        if is_gz_path && !slice_has_gz_magic {
+          return Err(
+            WaczError(
+              "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{target_entry}",
+            ),
+          )
+        }
+        if slice_has_gz_magic {
           match
             @gzip.try_decompress_member(slice, max_member_output_bytes=67108864) {
             @gzip.Parsed(gz_m, next_pos) => {

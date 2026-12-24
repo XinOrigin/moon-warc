@@ -164,6 +164,18 @@ fn validate_entry_path(
       InvalidPath("ZIP entry path must be a relative file path: \{name}"),
     )
   }
+  if name.length() >= 2 &&
+    (
+      (name[0].to_int() >= 65 && name[0].to_int() <= 90) ||
+      (name[0].to_int() >= 97 && name[0].to_int() <= 122)
+    ) &&
+    name[1].to_int() == 58 {
+    return Err(
+      InvalidPath(
+        "ZIP entry path must not contain a drive-letter prefix: \{name}",
+      ),
+    )
+  }
   let check_name = if name.has_suffix("/") {
     if !allow_dir || name.length() == 1 {
       return Err(
