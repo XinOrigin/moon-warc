@@ -2080,3 +2080,36 @@ test "export_cdx11 escapes all C0 control characters and DEL in URL and filename
   assert_eq(cols[6], "https://example.org/loc%09x%20y")
   assert_eq(cols[10], "f%01%7F.warc")
 }
+
+///|
+test "export_cdx11 strips digest algorithm prefix for CDX-11 compatibility" {
+  let recs = make_pipeline_fixture()
+  let expected = @cdxj.CdxjIndex::build(recs, filename="pipe.warc").entries()
+  let cdx = @pipeline.export_cdx11(recs, filename="pipe.warc")
+  let lines : Array[String] = []
+  for lv in cdx.split("\n") {
+    lines.push(lv.to_owned())
+  }
+  assert_eq(lines.length(), expected.length() + 1)
+  let mut saw_digest = false
+  for i in 0..<expected.length() {
+    let cols : Array[String] = []
+    for c in lines[i + 1].split(" ") {
+      cols.push(c.to_owned())
+    }
+    assert_eq(cols.length(), 11)
+    match expected[i].digest {
+      Some(d) => {
+        saw_digest = true
+        let stripped = match d.rev_split_once(":") {
+          Some((_, hex)) => hex.to_owned()
+          None => d
+        }
+        assert_eq(cols[5], stripped)
+        assert_false(cols[5].contains(":"))
+      }
+      None => assert_eq(cols[5], "-")
+    }
+  }
+  assert_true(saw_digest)
+}
