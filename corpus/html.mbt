@@ -52,13 +52,23 @@ fn ascii_lower_code(c : Int32) -> Int32 {
 fn is_ws_char(ch : Char) -> Bool {
   let c = ch.to_int()
   c == 32 ||
-  c == 9 ||
-  c == 10 ||
-  c == 13 ||
-  c == 11 ||
-  c == 12 ||
+  (c >= 9 && c <= 13) ||
+  c == 0x0085 ||
   c == 0x00A0 ||
-  c == 0x3000
+  c == 0x1680 ||
+  (c >= 0x2000 && c <= 0x200A) ||
+  c == 0x2028 ||
+  c == 0x2029 ||
+  c == 0x202F ||
+  c == 0x205F ||
+  c == 0x3000 ||
+  c == 0xFEFF
+}
+
+///|
+fn is_control_char(ch : Char) -> Bool {
+  let c = ch.to_int()
+  c < 0x20 || (c >= 0x7F && c <= 0x9F)
 }
 
 ///|
@@ -71,7 +81,7 @@ fn collapse_line_whitespace(raw : String) -> String {
         sb.write_char(' ')
         in_ws = true
       }
-    } else {
+    } else if !is_control_char(ch) {
       sb.write_char(ch)
       in_ws = false
     }
@@ -408,6 +418,19 @@ fn is_foreign_self_closing_tag(tag : String) -> Bool {
 }
 
 ///|
+fn in_foreign_content(skip_stack : Array[String], math_depth : Int32) -> Bool {
+  if math_depth > 0 {
+    return true
+  }
+  for tag in skip_stack {
+    if tag == "svg" {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn has_non_ascii_ws(src : String, start : Int32, end : Int32) -> Bool {
   for k in start..<end {
     if !is_ascii_ws_code(src[k].to_int()) {
@@ -506,12 +529,10 @@ fn decode_win1252_bytes(data : BytesView) -> String {
     if b >= 0x80 && b <= 0x9F {
       match map_win1252_entity(b) {
         Emit(ch) => sb.write_char(ch)
-        Omit | Invalid =>
-          match b.to_char() {
-            Some(ch) => sb.write_char(ch)
-            None => ()
-          }
+        Omit | Invalid => ()
       }
+    } else if (b < 0x20 && !is_ascii_ws_code(b)) || b == 0x7F {
+      ()
     } else {
       match b.to_char() {
         Some(ch) => sb.write_char(ch)
@@ -591,6 +612,7 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   let mut in_head = false
   let mut raw_tag = ""
   let skip_stack : Array[String] = []
+  let mut math_depth = 0
   let mut link_count = 0
   let mut no_more_title_close = false
   let mut no_more_textarea_close = false
@@ -754,7 +776,7 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       continue
     }
 
-    // Processing instruction: <? ... ?>
+    // Processing instruction: <? ... ?> (fall back to first '>' when unclosed)
     if next_code == 63 {
       let mut j = i + 2
       let mut found = false
@@ -767,7 +789,16 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         j = j + 1
       }
       if !found {
-        i = len
+        let mut k = i + 2
+        let mut gt = -1
+        while k < len {
+          if src[k].to_int() == 62 {
+            gt = k
+            break
+          }
+          k = k + 1
+        }
+        i = if gt >= 0 { gt + 1 } else { len }
       }
       text_start = i
       continue
@@ -871,11 +902,15 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         saw_trailing_slash = false
       }
     }
+    if j >= len {
+      i = len
+      text_start = len
+      break
+    }
     let self_closing = !is_close &&
-      j < len &&
       saw_trailing_slash &&
       (is_html_void_tag(tag_name) || is_foreign_self_closing_tag(tag_name))
-    i = if j < len { j + 1 } else { len }
+    i = j + 1
     text_start = i
 
     // Track <head> metadata region only outside skip subtrees, with HTML5
@@ -895,9 +930,21 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     }
 
     // Raw-text containers: <script>, <style>, <iframe>, <noscript>
-    if !is_close && !self_closing && is_raw_text_tag(tag_name) {
+    // (foreign-content SVG/MathML elements keep data-state tokenization)
+    if !is_close &&
+      !self_closing &&
+      is_raw_text_tag(tag_name) &&
+      !in_foreign_content(skip_stack, math_depth) {
       raw_tag = tag_name
       continue
+    }
+
+    if tag_name == "math" && skip_stack.is_empty() {
+      if !is_close && !self_closing {
+        math_depth = math_depth + 1
+      } else if is_close && math_depth > 0 {
+        math_depth = math_depth - 1
+      }
     }
 
     // HTML5 RCDATA <title> handling (ignored inside skip subtrees)
