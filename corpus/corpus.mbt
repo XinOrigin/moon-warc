@@ -1240,7 +1240,7 @@ pub fn sample_corpus_warc_bytes() -> Bytes {
     record_id="<urn:uuid:corpus-sample-0001>",
     date="2026-12-01T08:00:00Z",
     filename="sample-corpus.warc",
-    b"software: moon-warc/0.7.0\r\nformat: WARC File Format 1.1\r\n",
+    b"software: moon-warc/0.8.7\r\nformat: WARC File Format 1.1\r\n",
   )
 
   let en_body_core = "<p><a href=\"https://moonbitlang.com\" title=\"speed > bloat\">MoonBit</a> compiles clean functional and imperative modules directly to compact WebAssembly, native binaries, and JavaScript &mdash; making deterministic archival data pipelines portable across browsers and servers &#x1F680;.</p>" +

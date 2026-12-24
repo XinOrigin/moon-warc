@@ -1,10 +1,10 @@
 # 中文社区帖草稿（可发布）
 
-> 发布前请按最新版本核对数字与链接；当前基于 `v0.8.6` / `main` 2026-12-24。
+> 发布前请按最新版本核对数字与链接；当前基于 `v0.8.7` / `main` 2026-12-24。
 
 ## 标题
 
-用纯 MoonBit 写一个能跑在浏览器里的 WARC / WACZ 工具链：moon-warc v0.8.6
+用纯 MoonBit 写一个能跑在浏览器里的 WARC / WACZ 工具链：moon-warc v0.8.7
 
 ## 正文
 
@@ -20,7 +20,7 @@
 - **RFC 3986/5952 URI 归一化、SURT、CDXJ、CDX-11** 索引
 - **WACZ 1.1.1** 打包与验真（PKWARE STORE，零拷贝 `BytesView`），以及 Sans-IO 的 **HTTP 206 Range 远程回放**状态机
 - **FineWeb-inspired 语料清洗**：HTML 正文抽取、质量/语种过滤、SimHash + MinHash LSH 近似去重，导出 RFC 8259 JSONL
-- **CLI**：`inspect` / `validate` / `index` / `pack` / `verify` / `clean`，支持 `--json` 与 `--strict` / `--compat`
+- **CLI**：`inspect` / `validate` / `index` / `pack` / `verify` / `clean` / `replay`，支持 `--json`、`--strict` / `--compat`、目录批处理与远程 HTTP 206 回放
 - **浏览器工作台**：<https://xinorigin.github.io/moon-warc/>，零上传、本地 `Uint8Array` 解析，三后端（WasmGC / Wasm 1.0 / JS）同场竞技
 
 ### 30 秒验证一个真实 Common Crawl 段
@@ -62,7 +62,7 @@ moon add XinOrigin/moon_warc
 ### 边界与限制
 
 - 它不是爬虫，也不打算替代 Heritrix / wget；它负责“拿到归档之后”的解析、校验、索引、打包、回放和语料清洗。
-- WARC/0.17 不在支持范围；lenient 解析会明确返回 `PARSE_ERROR`，不会假装完整。
+- 支持 WARC/0.17（Internet Archive 预 ISO 草案）；ARC 不在支持范围。lenient 解析会明确返回 `PARSE_ERROR`，不会假装截断归档完整。
 - 严格模式与兼容模式是两套明确口径：strict 默认拒绝 raw-chunked 摘要等生产者怪癖，`--compat` 只降级已记录的怪癖。
 - 浏览器演示完全在本地运行，不上传文件；GitHub Pages 目前对 Range 请求返回 200，大 WACZ 建议放在支持 Range 的对象存储上。
 - 项目公开了 `AI_USAGE.md` 与可复现验证脚本；所有性能/互操作数字都尽量给出命令和夹具，欢迎复测。
