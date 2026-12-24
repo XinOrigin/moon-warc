@@ -1,23 +1,14 @@
 ///|
 fn wlines(s : String) -> Int32 {
-  let mut n = 0
-  for line in s.split("\n") {
-    if !line.trim().is_empty() {
-      n = n + 1
-    }
-  }
-  n
+  s.split("\n").filter(fn(line) { !line.trim().is_empty() }).count()
 }
 
 ///|
 fn wctrl(s : String) -> Bool {
-  for ch in s {
+  s.any(fn(ch) {
     let c = ch.to_int()
-    if (c < 0x20 && !(c >= 9 && c <= 13)) || (c >= 0x7F && c <= 0x9F) {
-      return true
-    }
-  }
-  false
+    (c < 0x20 && !(c >= 9 && c <= 13)) || (c >= 0x7F && c <= 0x9F)
+  })
 }
 
 ///|
@@ -30,10 +21,7 @@ fn wb14_expected_win1252_byte(b : Int32) -> String {
   } else if (b < 0x20 && !is_ascii_ws_code(b)) || b == 0x7F {
     ""
   } else {
-    match b.to_char() {
-      Some(ch) => String::make(1, ch)
-      None => ""
-    }
+    b.to_char().map(fn(ch) { String::make(1, ch) }).unwrap_or("")
   }
 }
 
@@ -41,8 +29,8 @@ fn wb14_expected_win1252_byte(b : Int32) -> String {
 fn wb14_adler32_ref(data : Bytes) -> UInt32 {
   let mut s1 = 1U
   let mut s2 = 0U
-  for i in 0..<data.length() {
-    s1 = (s1 + data[i].to_uint()) % 65521U
+  for b in data {
+    s1 = (s1 + b.to_uint()) % 65521U
     s2 = (s2 + s1) % 65521U
   }
   (s2 << 16) | s1
@@ -54,12 +42,7 @@ fn wb14_zlib(plain : Bytes, level~ : Int32 = 6) -> Bytes {
   let adler = wb14_adler32_ref(plain)
   Bytes::from_array([b'\x78', b'\x9c']) +
   raw_def +
-  Bytes::from_array([
-    ((adler >> 24) & 0xffU).to_byte(),
-    ((adler >> 16) & 0xffU).to_byte(),
-    ((adler >> 8) & 0xffU).to_byte(),
-    (adler & 0xffU).to_byte(),
-  ])
+  Bytes::makei(4, fn(i) { ((adler >> ((3 - i) * 8)) & 0xffU).to_byte() })
 }
 
 ///|

@@ -3,10 +3,10 @@ fn fdoc(
   cfg : @corpus.CorpusConfig,
   r : @codec.WarcRecord,
 ) -> @corpus.CorpusDocument raise {
-  match pnew(config=cfg).feed_record(r) {
-    @corpus.Kept(doc) => doc
-    _ => fail("expected Kept")
+  guard pnew(config=cfg).feed_record(r) is @corpus.Kept(doc) else {
+    fail("expected Kept")
   }
+  doc
 }
 
 ///|

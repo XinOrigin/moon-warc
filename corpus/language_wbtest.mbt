@@ -1,9 +1,6 @@
 ///|
 fn wchar(cp : Int32) -> Char {
-  match cp.to_char() {
-    Some(c) => c
-    None => '?'
-  }
+  cp.to_char().unwrap_or('?')
 }
 
 ///|

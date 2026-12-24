@@ -5,11 +5,7 @@ fn nx(s : UInt64) -> UInt64 {
 
 ///|
 fn flip(fp : UInt64, bits : Array[Int32]) -> UInt64 {
-  let mut out = fp
-  for bit in bits {
-    out = out ^ (1UL << bit)
-  }
-  out
+  bits.iter().fold(init=fp, (out, bit) => out ^ (1UL << bit))
 }
 
 ///|
@@ -19,24 +15,18 @@ fn sig(h : Array[UInt64]) -> @corpus.MinHashSignature {
 
 ///|
 fn ctrl(s : String, any~ : Bool = false) -> Bool {
-  for ch in s {
+  s
+  .to_array()
+  .iter()
+  .any(fn(ch) {
     let c = ch.to_int()
-    if (any || !(c >= 9 && c <= 13)) && (c < 0x20 || (c >= 0x7F && c <= 0x9F)) {
-      return true
-    }
-  }
-  false
+    (any || !(c >= 9 && c <= 13)) && (c < 0x20 || (c >= 0x7F && c <= 0x9F))
+  })
 }
 
 ///|
 fn lines(s : String) -> Int32 {
-  let mut n = 0
-  for line in s.split("\n") {
-    if !line.trim().is_empty() {
-      n = n + 1
-    }
-  }
-  n
+  s.split("\n").filter(fn(line) { !line.trim().is_empty() }).count()
 }
 
 ///|

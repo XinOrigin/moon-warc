@@ -39,11 +39,12 @@ let exm : (Bytes, Int32) -> @corpus.ExtractedHtml = fn(b, m) {
 ///|
 fn hdr(enc : String) -> String {
   let b = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-  if enc.is_empty() {
-    b + "\r\n"
+  b +
+  (if enc.is_empty() {
+    "\r\n"
   } else {
-    b + "Content-Encoding: " + enc + "\r\n\r\n"
-  }
+    "Content-Encoding: " + enc + "\r\n\r\n"
+  })
 }
 
 ///|
@@ -83,12 +84,7 @@ fn make_zlib_bytes(plain : Bytes, level~ : Int32 = 6) -> Bytes {
   let adler = test_adler32(plain)
   Bytes::from_array([b'\x78', b'\x9c']) +
   raw_def +
-  Bytes::from_array([
-    ((adler >> 24) & 0xffU).to_byte(),
-    ((adler >> 16) & 0xffU).to_byte(),
-    ((adler >> 8) & 0xffU).to_byte(),
-    (adler & 0xffU).to_byte(),
-  ])
+  Bytes::makei(4, fn(i) { ((adler >> ((3 - i) * 8)) & 0xffU).to_byte() })
 }
 
 ///|
@@ -105,11 +101,8 @@ fn long_cjk_html(title : String, pool : String, min_chars : Int32) -> String {
 }
 
 ///|
-fn sample_records() -> Array[@codec.WarcRecord] raise {
-  match @codec.parse_all(@corpus.sample_corpus_warc_bytes()) {
-    Ok(r) => r
-    Err(_) => fail("parse_all failed")
-  }
+fn sample_records() -> Array[@codec.WarcRecord] {
+  @codec.parse_all(@corpus.sample_corpus_warc_bytes()).unwrap()
 }
 
 ///|

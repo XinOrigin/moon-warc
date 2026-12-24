@@ -10,18 +10,12 @@ pub(all) struct ExtractedHtml {
 
 ///|
 fn is_ascii_ws_code(c : Int32) -> Bool {
-  match c {
-    32 | 9 | 10 | 11 | 12 | 13 => true
-    _ => false
-  }
+  c == 32 || (c >= 9 && c <= 13)
 }
 
 ///|
 fn is_ascii_alpha_code(c : Int32) -> Bool {
-  match c {
-    65..<=90 | 97..<=122 => true
-    _ => false
-  }
+  (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 }
 
 ///|
@@ -52,10 +46,8 @@ fn is_ws_char(ch : Char) -> Bool {
 
 ///|
 fn is_control_char(ch : Char) -> Bool {
-  match ch.to_int() {
-    0..<0x20 | 0x7F..<=0x9F => true
-    _ => false
-  }
+  let c = ch.to_int()
+  (c >= 0 && c < 0x20) || (c >= 0x7F && c <= 0x9F)
 }
 
 ///|
@@ -147,12 +139,11 @@ fn decode_numeric_entity(
   let mut cp = 0
   for k in (if hex { start + 1 } else { start })..<end {
     let c = raw[k].to_int()
+    let lc = if c >= 65 && c <= 90 { c + 32 } else { c }
     let d = if c >= 48 && c <= 57 {
       c - 48
-    } else if hex && c >= 97 && c <= 102 {
-      c - 87
-    } else if hex && c >= 65 && c <= 70 {
-      c - 55
+    } else if hex && lc >= 97 && lc <= 102 {
+      lc - 87
     } else {
       return Invalid
     }
@@ -187,8 +178,7 @@ pub fn decode_html_entities(raw : String) -> String {
       let sl = if i + 1 < len && raw[i + 1].to_int() == 35 { 80 } else { 16 }
       let me = if i + sl < len { i + sl } else { len }
       let mut semi = -1
-      let mut j = i + 1
-      while j < me {
+      for j in (i + 1)..<me {
         let c = raw[j].to_int()
         if c == 59 {
           semi = j
@@ -197,7 +187,6 @@ pub fn decode_html_entities(raw : String) -> String {
         if c == 38 || c == 60 || c <= 32 {
           break
         }
-        j = j + 1
       }
       if semi > i + 1 {
         let dec = if i + 2 < semi && raw[i + 1].to_int() == 35 {
@@ -212,9 +201,8 @@ pub fn decode_html_entities(raw : String) -> String {
           if i > ss {
             sb.write_view(raw[ss:i])
           }
-          match dec {
-            Emit(ch) => sb.write_char(ch)
-            _ => ()
+          if dec is Emit(ch) {
+            sb.write_char(ch)
           }
           i = semi + 1
           ss = i
@@ -258,11 +246,8 @@ fn ascii_match_lower_at(src : String, start : Int32, needle : String) -> Bool {
 
 ///|
 fn is_tag_boundary_at(src : String, pos : Int32) -> Bool {
-  if pos >= src.length() {
-    return true
-  }
-  let ac = src[pos].to_int()
-  is_ascii_ws_code(ac) || ac == 62 || ac == 47
+  let ac = if pos >= src.length() { 0 } else { src[pos].to_int() }
+  pos >= src.length() || is_ascii_ws_code(ac) || ac == 62 || ac == 47
 }
 
 ///|
@@ -273,10 +258,9 @@ fn advance_past_gt(src : String, start : Int32) -> Int32 {
     j = j + 1
   }
   if j < len {
-    j + 1
-  } else {
-    len
+    return j + 1
   }
+  len
 }
 
 ///|
@@ -401,16 +385,11 @@ fn align_utf8_cut(data : BytesView, cut : Int32) -> Int32 {
   }
   if lead >= 0 {
     let b = data[lead].to_int()
-    let ex = if b < 0xC0 {
-      1
-    } else if b < 0xE0 {
-      2
-    } else if b < 0xF0 {
-      3
-    } else if b < 0xF8 {
-      4
-    } else {
-      1
+    let ex = match b {
+      0xC0..<=0xDF => 2
+      0xE0..<=0xEF => 3
+      0xF0..<=0xF7 => 4
+      _ => 1
     }
     if ex > 1 && lead + ex > cut {
       return lead
@@ -443,17 +422,13 @@ fn decode_win1252_bytes(data : BytesView) -> String {
   for i in 0..<data.length() {
     let b = data[i].to_int()
     if b >= 0x80 && b <= 0x9F {
-      match map_win1252_entity(b) {
-        Emit(ch) => sb.write_char(ch)
-        Omit | Invalid => ()
+      if map_win1252_entity(b) is Emit(ch) {
+        sb.write_char(ch)
       }
     } else if (b < 0x20 && !is_ascii_ws_code(b)) || b == 0x7F {
       ()
-    } else {
-      match b.to_char() {
-        Some(ch) => sb.write_char(ch)
-        None => ()
-      }
+    } else if b.to_char() is Some(ch) {
+      sb.write_char(ch)
     }
   }
   sb.to_string()
@@ -465,11 +440,8 @@ pub fn extract_html_text(
   max_scan_bytes~ : Int32 = 1048576,
 ) -> ExtractedHtml {
   let em = if max_scan_bytes > 0 { max_scan_bytes } else { 1048576 }
-  let ub = if has_utf8_bom(html_bytes) {
-    html_bytes[3:html_bytes.length()]
-  } else {
-    html_bytes
-  }
+  let off = if has_utf8_bom(html_bytes) { 3 } else { 0 }
+  let ub = html_bytes[off:html_bytes.length()]
   let bd = if ub.length() > em { ub[0:align_utf8_cut(ub, em)] } else { ub }
   extract_html_text_from_str(@utf8.decode_lossy(bd))
 }
@@ -482,11 +454,7 @@ fn extract_html_text_with_charset(
 ) -> ExtractedHtml {
   if !has_utf8_bom(html_bytes) && charset is Some(cs) && is_win1252_charset(cs) {
     let em = if max_scan_bytes > 0 { max_scan_bytes } else { 1048576 }
-    let bd = if html_bytes.length() > em {
-      html_bytes[0:em]
-    } else {
-      html_bytes
-    }
+    let bd = html_bytes[0:html_bytes.length().min(em)]
     return extract_html_text_from_str(decode_win1252_bytes(bd))
   }
   extract_html_text(html_bytes, max_scan_bytes~)
@@ -521,19 +489,18 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   let mut i = 0
   while i < len {
     if !rgt.is_empty() {
+      let af = i + 2 + rgt.length()
       if src[i].to_int() == 60 &&
-        i + 2 + rgt.length() <= len &&
+        af <= len &&
         src[i + 1].to_int() == 47 &&
-        ascii_match_lower_at(src, i + 2, rgt) {
-        let af = i + 2 + rgt.length()
-        if is_tag_boundary_at(src, af) {
-          i = advance_past_gt(src, af)
-          ts = i
-          rgt = ""
-          continue
-        }
+        ascii_match_lower_at(src, i + 2, rgt) &&
+        is_tag_boundary_at(src, af) {
+        i = advance_past_gt(src, af)
+        ts = i
+        rgt = ""
+      } else {
+        i = i + 1
       }
-      i = i + 1
       continue
     }
     if src[i].to_int() != 60 {
@@ -561,50 +528,31 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       i + 4 <= len &&
       src[i + 2].to_int() == 45 &&
       src[i + 3].to_int() == 45 {
-      let mut j = i + 4
-      if j < len && src[j].to_int() == 62 {
-        j = j + 1
-      } else if j + 1 < len &&
-        src[j].to_int() == 45 &&
-        src[j + 1].to_int() == 62 {
-        j = j + 2
+      let start = i + 4
+      let j = if start < len && src[start].to_int() == 62 {
+        start + 1
+      } else if start + 1 < len &&
+        src[start].to_int() == 45 &&
+        src[start + 1].to_int() == 62 {
+        start + 2
       } else {
-        j = i + 4
-        let mut e = len
-        while j + 2 < len {
-          if src[j].to_int() == 45 &&
-            src[j + 1].to_int() == 45 &&
-            (
-              src[j + 2].to_int() == 62 ||
-              (
-                j + 3 < len &&
-                src[j + 2].to_int() == 33 &&
-                src[j + 3].to_int() == 62
-              )
-            ) {
-            e = if src[j + 2].to_int() == 62 { j + 3 } else { j + 4 }
-            break
-          }
-          j = j + 1
-        }
-        j = e
+        let a = src[start:]
+          .find("-->")
+          .map(fn(k) { start + k + 3 })
+          .unwrap_or(len)
+        let b = src[start:]
+          .find("--!>")
+          .map(fn(k) { start + k + 4 })
+          .unwrap_or(len)
+        a.min(b)
       }
       i = j
       ts = i
       continue
     }
     if nc == 33 && i + 9 <= len && ascii_match_lower_at(src, i, "<![cdata[") {
-      let mut j = i + 9
-      let mut ce = len
-      while j + 2 < len {
-        if src[j].to_int() == 93 &&
-          src[j + 1].to_int() == 93 &&
-          src[j + 2].to_int() == 62 {
-          ce = j
-          break
-        }
-        j = j + 1
-      }
+      let start = i + 9
+      let ce = src[start:].find("]]>").map(fn(k) { start + k }).unwrap_or(len)
       if ss.is_empty() && !ih && ce > i + 9 {
         rt.write_view(src[i + 9:ce])
       }
@@ -635,15 +583,10 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         j = j + 1
       }
       if j >= len {
-        if q == 34 {
-          ndq = true
-        } else if q == 39 {
-          nsq = true
-        }
+        ndq = ndq || q == 34
+        nsq = nsq || q == 39
         if fg >= 0 && (q != 0 || !ber) {
-          if q == 0 {
-            ber = true
-          }
+          ber = ber || q == 0
           j = fg
         }
       }
@@ -652,11 +595,11 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       continue
     }
     if nc == 63 {
-      let mut j = i + 2
-      while j + 1 < len && !(src[j].to_int() == 63 && src[j + 1].to_int() == 62) {
-        j = j + 1
+      let start = i + 2
+      i = match src[start:].find("?>") {
+        Some(k) => start + k + 2
+        None => advance_past_gt(src, start)
       }
-      i = if j + 1 < len { j + 2 } else { advance_past_gt(src, i + 2) }
       ts = i
       continue
     }
@@ -716,11 +659,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       j = j + 1
     }
     if j >= len {
-      if ast == 3 {
-        ndq = true
-      } else if ast == 4 {
-        nsq = true
-      }
+      ndq = ndq || ast == 3
+      nsq = nsq || ast == 4
       if (ast == 3 || ast == 4) && fg >= 0 {
         j = fg
       } else if fg >= 0 && !ber {

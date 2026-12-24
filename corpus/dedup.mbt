@@ -46,10 +46,8 @@ fn is_unicode_digit_code(cp : Int32) -> Bool {
 
 ///|
 fn is_indic_or_thai_letter_code(cp : Int32) -> Bool {
-  match cp {
-    0x0900..<=0x0D7F | 0x0E00..<=0x0E7F => !is_unicode_digit_code(cp)
-    _ => false
-  }
+  ((cp >= 0x0900 && cp <= 0x0D7F) || (cp >= 0x0E00 && cp <= 0x0E7F)) &&
+  !is_unicode_digit_code(cp)
 }
 
 ///|
@@ -384,11 +382,11 @@ fn minhash_from_tokens(
     let a = splitmix64_mix(seed) | 1UL
     seed = seed + 0x9e3779b97f4a7c15UL
     let b = splitmix64_mix(seed)
-    let mut mv = 0xffffffffffffffffUL
-    for h in base {
-      let p = splitmix64_mix(a * h + b)
-      mv = if p < mv { p } else { mv }
-    }
+    let mv = base
+      .iter()
+      .fold(init=0xffffffffffffffffUL, (m, h) => {
+        m.min(splitmix64_mix(a * h + b))
+      })
     hashes.push(mv)
   }
   { hashes, }
@@ -405,11 +403,9 @@ pub fn minhash_signature(
 
 ///|
 pub fn minhash_jaccard(a : MinHashSignature, b : MinHashSignature) -> Double {
-  let n = if a.hashes.length() < b.hashes.length() {
-    a.hashes.length()
-  } else {
-    b.hashes.length()
-  }
+  let la = a.hashes.length()
+  let lb = b.hashes.length()
+  let n = if la < lb { la } else { lb }
   if n <= 0 {
     return 0.0
   }
@@ -481,23 +477,18 @@ pub fn MinHashLshIndex::new(
 ) -> MinHashLshIndex {
   let ct = sanitize_ratio(threshold, 0.8)
   let p = if num_perm <= 0 { 64 } else { num_perm }
-  let b = if ct <= 0.0 {
-    0
-  } else if bands > 0 {
-    if bands > p / 2 {
-      p / 2
-    } else {
-      bands
-    }
-  } else {
-    select_lsh_bands(p, ct)
+  let mut b = if bands > 0 { bands } else { select_lsh_bands(p, ct) }
+  if b > p / 2 {
+    b = p / 2
+  }
+  if ct <= 0.0 {
+    b = 0
   }
   let use_lsh = b > 0
-  let tables : Array[Map[UInt64, Array[Int32]]] = []
-  if use_lsh {
-    for _ in 0..<b {
-      tables.push(Map([]))
-    }
+  let tables : Array[Map[UInt64, Array[Int32]]] = if use_lsh {
+    Array::makei(b, fn(_) { Map([]) })
+  } else {
+    []
   }
   {
     threshold: ct,
@@ -549,21 +540,23 @@ pub fn MinHashLshIndex::find_near_duplicate(
     let key = minhash_band_key_range(sig, b, start, rows)
     if self.tables[b].get(key) is Some(bucket) {
       for doc_idx in bucket {
-        if !checked.contains(doc_idx) {
-          checked[doc_idx] = true
-          if check(doc_idx) {
-            return Some(doc_idx)
-          }
+        if checked.contains(doc_idx) {
+          continue
+        }
+        checked[doc_idx] = true
+        if check(doc_idx) {
+          return Some(doc_idx)
         }
       }
     }
   }
   for doc_idx in self.short_indices {
-    if !checked.contains(doc_idx) {
-      checked[doc_idx] = true
-      if check(doc_idx) {
-        return Some(doc_idx)
-      }
+    if checked.contains(doc_idx) {
+      continue
+    }
+    checked[doc_idx] = true
+    if check(doc_idx) {
+      return Some(doc_idx)
     }
   }
   None
