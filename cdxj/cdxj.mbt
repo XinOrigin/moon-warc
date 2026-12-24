@@ -153,18 +153,16 @@ pub fn from_record(
 
 ///|
 pub fn format_line(entry : CdxjEntry) -> String {
-  let obj : Map[String, Json] = Map([
-    ("url", Json::string(entry.url)),
-    ("length", Json::string(entry.length.to_string())),
-    ("offset", Json::string(entry.offset.to_string())),
-    ("filename", Json::string(entry.filename)),
-    ("warc-type", Json::string(entry.warc_type)),
-  ])
+  let obj : Map[String, Json] = Map([("url", Json::string(entry.url))])
   ignore(entry.mime.map(fn(m) { obj["mime"] = Json::string(m) }))
   ignore(
     entry.status.map(fn(s) { obj["status"] = Json::string(s.to_string()) }),
   )
   ignore(entry.digest.map(fn(d) { obj["digest"] = Json::string(d) }))
+  obj["length"] = Json::string(entry.length.to_string())
+  obj["offset"] = Json::string(entry.offset.to_string())
+  obj["filename"] = Json::string(entry.filename)
+  obj["warc-type"] = Json::string(entry.warc_type)
   let json_str = Json::object(obj).stringify(escape_slash=false)
   entry.surt + " " + entry.timestamp + " " + json_str
 }
