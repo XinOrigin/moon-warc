@@ -1,0 +1,921 @@
+///|
+fn v09_resp_record(
+  id : String,
+  url : String,
+  date : String,
+  payload : Bytes,
+  offset : Int64,
+  length : Int64,
+) -> @codec.WarcRecord {
+  let base = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:" + id + ">"),
+      ("WARC-Date", date),
+      ("WARC-Target-URI", url),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", payload.length().to_string()),
+    ],
+    payload,
+  )
+  { header: base.header, payload: base.payload, offset, record_length: length, }
+}
+
+///|
+fn v09_http_payload(
+  status : String,
+  headers : Array[(String, String)],
+  body : Bytes,
+) -> Bytes {
+  let sb = StringBuilder()
+  sb.write_string("HTTP/1.1 " + status + "\r\n")
+  for pair in headers {
+    sb.write_string(pair.0 + ": " + pair.1 + "\r\n")
+  }
+  sb.write_string("\r\n")
+  @utf8.encode(sb.to_string()) + body
+}
+
+///|
+fn v09_query(url : String?) -> SnapshotQuery {
+  {
+    url,
+    timestamp: None,
+    offset: None,
+    length: None,
+    snapshot_id: None,
+    archive_id: None,
+    max_body_bytes: DEFAULT_SNAPSHOT_BODY_BYTES,
+    body_encoding: "auto",
+    include_body: true,
+  }
+}
+
+///|
+fn v09_doc(
+  record_id : String,
+  url : String,
+  text : String,
+  sha : String,
+  char_count : Int32,
+  quality_score : Double,
+) -> CorpusDoc {
+  {
+    line: "{\"record_id\":\"" + record_id + "\"}",
+    record_id,
+    url,
+    title: Some(record_id),
+    language: "en",
+    text,
+    char_count,
+    word_count: 10,
+    alpha_ratio: 0.8,
+    duplicate_line_ratio: 0.0,
+    unique_token_ratio: 0.9,
+    quality_score,
+    content_sha256: sha,
+    simhash: "",
+    link_count: None,
+  }
+}
+
+///|
+fn v09_base_text() -> String {
+  "MoonBit is a modern programming language for cloud and edge computing. It compiles directly to WebAssembly, native binaries, and JavaScript. Web archives store HTTP responses with cryptographic digests and metadata. Corpus cleaning removes scripts, styles, navigation, and boilerplate. Deduplication uses exact SHA-256, SimHash locality-sensitive hashing, and MinHash LSH. "
+}
+
+///|
+fn v09_near_text() -> String {
+  v09_base_text().replace(old="modern", new="contemporary")
+}
+
+///|
+fn v09_other_text() -> String {
+  "Archival engineering preserves historical web pages for research and auditing. WARC files contain request and response records with headers and payloads. WACZ packages archives with indexes and manifests for replay. Quality metrics include length, language, duplicate lines, and token diversity. Datasets should record provenance so downstream users can verify sources. "
+}
+
+///|
+fn v09_dedup_docs() -> Array[CorpusDoc] {
+  [
+    v09_doc("doc1", "https://example.org/a", v09_base_text(), "aaa", 373, 0.8),
+    v09_doc(
+      "doc2",
+      "https://mirror.example.org/a",
+      v09_base_text(),
+      "aaa",
+      373,
+      0.9,
+    ),
+    v09_doc("doc3", "https://example.org/a2", v09_near_text(), "bbb", 379, 0.8),
+    v09_doc(
+      "doc4",
+      "https://other.example.net/b",
+      v09_other_text(),
+      "ccc",
+      370,
+      0.6,
+    ),
+  ]
+}
+
+///|
+fn v09_params(dedup_method : String, keep : String) -> DedupParams {
+  {
+    dedup_method,
+    simhash_max_hamming: 3,
+    minhash_threshold: 0.8,
+    keep,
+    preview_clusters: 20,
+    max_documents: 100000,
+  }
+}
+
+///|
+test "v09 helpers: base64, crockford32, utf8 prefix, iso8601, ids" {
+  assert_eq(base64_encode(b""), "")
+  assert_eq(base64_encode(b"f"), "Zg==")
+  assert_eq(base64_encode(b"fo"), "Zm8=")
+  assert_eq(base64_encode(b"foo"), "Zm9v")
+  assert_eq(base64_encode(b"foobar"), "Zm9vYmFy")
+  assert_eq(base64_encode(b"\x00\xff\x10"), "AP8Q")
+  assert_eq(crockford32_16(bytes16(0)), "00000000000000000000000000")
+  assert_eq(crockford32_16(bytes16(255)), "ZZZZZZZZZZZZZZZZZZZZZZZZZW")
+  assert_eq(
+    snapshot_id_for("arc_TEST", 0L, 454L),
+    "snap_95X1KF613W0F3GYF0G5JPT14P0",
+  )
+  assert_eq(cluster_id_for("doc1"), "clu_RRZBVJZ01G3BFP9H8C2PQRNV6W")
+  assert_eq(cluster_id_for("doc4"), "clu_93QA3TGZFRQ9PB7R5E8B351TNM")
+  assert_eq(iso8601_utc(0UL), "1970-01-01T00:00:00.000Z")
+  assert_eq(iso8601_utc(1700000000123UL), "2023-11-14T22:13:20.123Z")
+  assert_eq(iso8601_utc(1766596361603UL), "2025-12-24T17:12:41.603Z")
+  let zh = "中文测试"
+  let zhb = @utf8.encode(zh)
+  assert_eq(utf8_prefix_len(zhb[:], 0), 0)
+  assert_eq(utf8_prefix_len(zhb[:], 2), 0)
+  assert_eq(utf8_prefix_len(zhb[:], 3), 3)
+  assert_eq(utf8_prefix_len(zhb[:], 4), 3)
+  assert_eq(utf8_prefix_len(zhb[:], 6), 6)
+  assert_eq(utf8_prefix_len(zhb[:], 12), 12)
+  assert_eq(utf8_prefix_len(zhb[:], 20), 12)
+  assert_eq(normalize_sha("sha256:ABC"), "abc")
+  assert_eq(normalize_sha("  ABC  "), "abc")
+  assert_eq(parse_hex_u64("0000000000000000"), Some(0UL))
+  assert_eq(parse_hex_u64("ffffffffffffffff"), Some(0xffffffffffffffffUL))
+  assert_eq(parse_hex_u64("zz"), None)
+}
+
+///|
+fn bytes16(v : Int32) -> Bytes {
+  Bytes::makei(16, fn(_) { v.to_byte() })
+}
+
+///|
+test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
+  let p = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/html")],
+    b"<html>ok</html>",
+  )
+  let rec1 = v09_resp_record(
+    "r1", "https://example.org/a", "2026-12-24T00:00:01Z", p, 0L, 100L,
+  )
+  let rec2 = v09_resp_record(
+    "r2", "https://example.org/a", "2026-12-24T00:00:02Z", p, 100L, 120L,
+  )
+  let rec3 = v09_resp_record(
+    "r3", "https://example.org/b", "2026-12-24T00:00:03Z", p, 220L, 80L,
+  )
+  let records = [rec1, rec2, rec3]
+  let latest = select_snapshot_record(
+    records,
+    v09_query(Some("https://example.org/a")),
+  )
+  assert_eq(latest.header.record_id(), Some("<urn:uuid:r2>"))
+  let mut q = v09_query(Some("https://example.org/a"))
+  q = { ..q, timestamp: Some("20261224000001"), }
+  let first = select_snapshot_record(records, q)
+  assert_eq(first.header.record_id(), Some("<urn:uuid:r1>"))
+  let mut qp = v09_query(Some("https://example.org/a"))
+  qp = { ..qp, timestamp: Some("2026"), }
+  let prefix = select_snapshot_record(records, qp)
+  assert_eq(prefix.header.record_id(), Some("<urn:uuid:r2>"))
+  let mut qo = v09_query(None)
+  qo = { ..qo, offset: Some(220L), }
+  let by_off = select_snapshot_record(records, qo)
+  assert_eq(by_off.header.record_id(), Some("<urn:uuid:r3>"))
+  let mut ql = v09_query(None)
+  ql = { ..ql, offset: Some(220L), length: Some(81L), }
+  let err = try {
+    ignore(select_snapshot_record(records, ql))
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err.contains("not found"))
+  let sid = snapshot_id_for("arc_TEST", 100L, 120L)
+  let mut qs = v09_query(None)
+  qs = { ..qs, snapshot_id: Some(sid), archive_id: Some("arc_TEST"), }
+  let by_id = select_snapshot_record(records, qs)
+  assert_eq(by_id.header.record_id(), Some("<urn:uuid:r2>"))
+  let missing = try {
+    ignore(select_snapshot_record(records, v09_query(Some("https://nope/"))))
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(missing.contains("not found"))
+  let usage = try {
+    ignore(snapshot_query_from_options(new_options()))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(usage.contains("requires"))
+}
+
+///|
+test "v09 snapshot: body decoding, truncation, base64, headers, json" {
+  let body_text = "<html><body><p>Compressed snapshot body with gzip content encoding.</p></body></html>"
+  let gz = @gzip.compress(@utf8.encode(body_text))
+  let gz_payload = v09_http_payload(
+    "200 OK",
+    [
+      ("Content-Type", "text/html; charset=utf-8"),
+      ("Content-Encoding", "gzip"),
+      ("Content-Length", gz.length().to_string()),
+    ],
+    gz,
+  )
+  let gz_rec = v09_resp_record(
+    "gz", "https://example.org/gz", "2026-12-24T00:00:00Z", gz_payload, 0L, 400L,
+  )
+  let info = snapshot_info_from_record(
+    gz_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/gz")),
+  )
+  assert_eq(info.http_status, Some(200))
+  assert_eq(info.mime, Some("text/html"))
+  assert_eq(info.timestamp, "20261224000000")
+  assert_eq(info.headers.length(), 3)
+  let hdrs = build_headers([
+    ("X-Ctrl", "a\u0001b"),
+    ("Content-Type", "text/html"),
+    ("content-type", "text/plain"),
+  ])
+  assert_eq(hdrs, [("x-ctrl", "ab"), ("content-type", "text/plain")])
+  let many : Array[(String, String)] = []
+  for i in 0..<70 {
+    many.push(("X-H" + i.to_string(), "v" + i.to_string()))
+  }
+  assert_eq(build_headers(many).length(), 64)
+  let b = info.body.unwrap()
+  assert_true(b.decoded)
+  assert_eq(b.content_encoding, Some("gzip"))
+  assert_eq(b.total_bytes, body_text.char_length())
+  assert_eq(b.data, body_text)
+  assert_eq(b.sha256, sha256_prefixed(@utf8.encode(body_text)))
+  assert_false(b.truncated)
+  let parsed = @json.parse(snapshot_json(info)) catch {
+    _ => fail("snapshot_json invalid")
+  }
+  match parsed {
+    Json::Object(o) => {
+      assert_eq(o.get("url"), Some(Json::string("https://example.org/gz")))
+      assert_eq(o.get("http_status"), Some(Json::number(200.0)))
+      assert_true(o.contains("body"))
+    }
+    _ => fail("snapshot_json not object")
+  }
+  let defl = @gzip.deflate_raw(@utf8.encode(body_text))
+  let defl_payload = v09_http_payload(
+    "200 OK",
+    [
+      ("Content-Type", "text/html"),
+      ("Content-Encoding", "deflate"),
+      ("Content-Length", defl.length().to_string()),
+    ],
+    defl,
+  )
+  let defl_rec = v09_resp_record(
+    "defl", "https://example.org/defl", "2026-12-24T00:00:00Z", defl_payload, 0L,
+    400L,
+  )
+  let dinfo = snapshot_info_from_record(
+    defl_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/defl")),
+  )
+  let db = dinfo.body.unwrap()
+  assert_true(db.decoded)
+  assert_eq(db.content_encoding, Some("deflate"))
+  assert_eq(db.data, body_text)
+  let br_body = b"\x0b\x02\x80hello"
+  let br_payload = v09_http_payload(
+    "200 OK",
+    [
+      ("Content-Type", "text/html"),
+      ("Content-Encoding", "br"),
+      ("Content-Length", br_body.length().to_string()),
+    ],
+    br_body,
+  )
+  let br_rec = v09_resp_record(
+    "br", "https://example.org/br", "2026-12-24T00:00:00Z", br_payload, 0L, 400L,
+  )
+  let br_info = snapshot_info_from_record(
+    br_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/br")),
+  )
+  let bb = br_info.body.unwrap()
+  assert_false(bb.decoded)
+  assert_eq(bb.content_encoding, Some("br"))
+  assert_eq(bb.encoding, "base64")
+  assert_eq(bb.data, base64_encode(br_body[:]))
+  let chunked_payload = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/plain"), ("Transfer-Encoding", "chunked")],
+    b"5\r\nhello\r\n0\r\n\r\n",
+  )
+  let chunked_rec = v09_resp_record(
+    "chunked", "https://example.org/chunked", "2026-12-24T00:00:00Z", chunked_payload,
+    0L, 400L,
+  )
+  let cinfo = snapshot_info_from_record(
+    chunked_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/chunked")),
+  )
+  assert_eq(cinfo.body.unwrap().data, "hello")
+  assert_eq(cinfo.body.unwrap().total_bytes, 5)
+  let mut qt = v09_query(Some("https://example.org/gz"))
+  qt = { ..qt, max_body_bytes: 5, }
+  let tinfo = snapshot_info_from_record(gz_rec, "test.warc", qt)
+  let tb = tinfo.body.unwrap()
+  assert_eq(tb.bytes, 5)
+  assert_true(tb.truncated)
+  assert_eq(tb.data, "<html")
+  let mut qb = v09_query(Some("https://example.org/gz"))
+  qb = { ..qb, max_body_bytes: 4, body_encoding: "base64", }
+  let binfo = snapshot_info_from_record(gz_rec, "test.warc", qb)
+  let b64 = binfo.body.unwrap()
+  assert_eq(b64.encoding, "base64")
+  assert_eq(b64.bytes, 4)
+  assert_eq(b64.data, base64_encode(b"<htm"))
+  let zh_payload = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/plain; charset=utf-8")],
+    @utf8.encode("中文测试"),
+  )
+  let zh_rec = v09_resp_record(
+    "zh", "https://example.org/zh", "2026-12-24T00:00:00Z", zh_payload, 0L, 400L,
+  )
+  let mut qz = v09_query(Some("https://example.org/zh"))
+  qz = { ..qz, max_body_bytes: 4, }
+  let zinfo = snapshot_info_from_record(zh_rec, "test.warc", qz)
+  let zb = zinfo.body.unwrap()
+  assert_eq(zb.bytes, 3)
+  assert_eq(zb.data, "中")
+  assert_true(zb.truncated)
+  let mut qn = v09_query(Some("https://example.org/gz"))
+  qn = { ..qn, include_body: false, }
+  let ninfo = snapshot_info_from_record(gz_rec, "test.warc", qn)
+  assert_true(ninfo.body is None)
+  assert_true(snapshot_json(ninfo).contains("\"body\":null"))
+}
+
+///|
+test "v09 dedup: exact, simhash, minhash, hybrid, keep policies, json" {
+  let docs = v09_dedup_docs()
+  let exact = dedup_corpus_docs(docs, v09_params("exact", "first"))
+  assert_eq(
+    (exact.documents_in, exact.documents_kept, exact.documents_dropped),
+    (4, 3, 1),
+  )
+  assert_eq(
+    (exact.dropped_exact, exact.dropped_simhash, exact.dropped_minhash),
+    (1, 0, 0),
+  )
+  let sim = dedup_corpus_docs(docs, v09_params("simhash", "first"))
+  assert_eq((sim.documents_kept, sim.documents_dropped), (3, 1))
+  assert_eq(sim.dropped_simhash, 1)
+  assert_eq(sim.dropped_exact, 0)
+  let min = dedup_corpus_docs(docs, v09_params("minhash", "first"))
+  assert_eq((min.documents_kept, min.documents_dropped), (2, 2))
+  assert_eq(min.dropped_minhash, 2)
+  let hyb = dedup_corpus_docs(docs, v09_params("hybrid", "first"))
+  assert_eq((hyb.documents_kept, hyb.documents_dropped), (2, 2))
+  assert_eq(hyb.dropped_exact, 1)
+  assert_eq(hyb.dropped_simhash + hyb.dropped_minhash, 1)
+  assert_eq(hyb.kept_indices, [0, 3])
+  assert_eq(hyb.clusters.length(), 2)
+  assert_eq(hyb.clusters[0].members.length(), 3)
+  assert_eq(hyb.clusters[0].kept_index, 0)
+  assert_eq(hyb.clusters[0].cluster_id, "clu_RRZBVJZ01G3BFP9H8C2PQRNV6W")
+  assert_eq(hyb.mapping.length(), 4)
+  assert_true(hyb.mapping[0].kept)
+  assert_eq(hyb.mapping[0].reason, "kept")
+  assert_false(hyb.mapping[1].kept)
+  assert_eq(hyb.mapping[1].reason, "exact")
+  assert_eq(hyb.mapping[1].kept_record_id, Some("doc1"))
+  let longest = dedup_corpus_docs(docs, v09_params("hybrid", "longest"))
+  assert_eq(longest.clusters[0].kept_index, 2)
+  assert_eq(longest.kept_indices, [2, 3])
+  assert_eq(longest.mapping[2].reason, "kept")
+  assert_false(longest.mapping[0].kept)
+  let hq = dedup_corpus_docs(docs, v09_params("hybrid", "highest_quality"))
+  assert_eq(hq.clusters[0].kept_index, 1)
+  assert_eq(hq.kept_indices, [1, 3])
+  assert_true(hq.mapping[1].kept)
+  assert_false(hq.mapping[0].kept)
+  let mut p = v09_params("hybrid", "first")
+  p = { ..p, preview_clusters: 1, }
+  let preview = dedup_report_json(
+    hyb,
+    docs,
+    "in.jsonl",
+    "out.jsonl",
+    "report.json",
+    p.preview_clusters,
+    false,
+  )
+  let full = dedup_report_json(
+    hyb,
+    docs,
+    "in.jsonl",
+    "out.jsonl",
+    "report.json",
+    p.preview_clusters,
+    true,
+  )
+  let pj = @json.parse(preview) catch { _ => fail("preview json invalid") }
+  let fj = @json.parse(full) catch { _ => fail("full json invalid") }
+  match (pj, fj) {
+    (Json::Object(po), Json::Object(fo)) => {
+      assert_eq(po.get("clusters_truncated"), Some(Json::boolean(true)))
+      assert_eq(fo.get("clusters_truncated"), Some(Json::boolean(false)))
+      assert_eq(po.get("documents_in"), Some(Json::number(4.0)))
+      assert_eq(po.get("documents_kept"), Some(Json::number(2.0)))
+      assert_eq(po.get("documents_dropped"), Some(Json::number(2.0)))
+      match (po.get("clusters"), fo.get("clusters")) {
+        (Some(Json::Array(pa)), Some(Json::Array(fa))) => {
+          assert_eq(pa.length(), 1)
+          assert_eq(fa.length(), 2)
+        }
+        _ => fail("clusters not arrays")
+      }
+      match po.get("mapping") {
+        Some(Json::Array(ma)) => assert_eq(ma.length(), 4)
+        _ => fail("mapping not array")
+      }
+    }
+    _ => fail("dedup json not objects")
+  }
+}
+
+///|
+test "v09 quality: metrics, histogram, languages, domains, duplicates, examples, json" {
+  let base = v09_base_text()
+  let other = v09_other_text()
+  let docs : Array[CorpusDoc] = [
+    {
+      line: "{}",
+      record_id: "q1",
+      url: "https://example.org/a",
+      title: Some("A"),
+      language: "en",
+      text: base,
+      char_count: 100,
+      word_count: 20,
+      alpha_ratio: 0.8,
+      duplicate_line_ratio: 0.1,
+      unique_token_ratio: 0.9,
+      quality_score: 0.2,
+      content_sha256: "a",
+      simhash: "",
+      link_count: Some(2),
+    },
+    {
+      line: "{}",
+      record_id: "q2",
+      url: "https://example.org/b",
+      title: None,
+      language: "en",
+      text: base,
+      char_count: 300,
+      word_count: 60,
+      alpha_ratio: 0.6,
+      duplicate_line_ratio: 0.2,
+      unique_token_ratio: 0.7,
+      quality_score: 0.8,
+      content_sha256: "a",
+      simhash: "",
+      link_count: Some(4),
+    },
+    {
+      line: "{}",
+      record_id: "q3",
+      url: "https://other.example.net/c",
+      title: Some("C"),
+      language: "zh",
+      text: other,
+      char_count: 200,
+      word_count: 40,
+      alpha_ratio: 0.9,
+      duplicate_line_ratio: 0.0,
+      unique_token_ratio: 0.8,
+      quality_score: 1.0,
+      content_sha256: "b",
+      simhash: "",
+      link_count: None,
+    },
+  ]
+  let r = analyze_quality_docs(docs, "corpus.jsonl", 2)
+  assert_eq(r.documents, 3)
+  assert_eq((r.total_chars, r.total_words), (600L, 120L))
+  assert_eq((r.avg_chars, r.median_chars), (200.0, 200.0))
+  assert_eq((r.min_chars, r.max_chars), (100, 300))
+  assert_eq(r.avg_words, 40.0)
+  assert_true((r.quality_mean - 0.6666666666666666).abs() < 0.000000001)
+  assert_true((r.quality_p50 - 0.8).abs() < 0.000000001)
+  assert_true((r.quality_p90 - 0.96).abs() < 0.000000001)
+  assert_eq(r.languages, [("en", 2), ("zh", 1)])
+  assert_eq(r.domains, [("example.org", 2), ("other.example.net", 1)])
+  assert_eq(r.histogram, [0, 1, 0, 0, 2])
+  assert_eq(
+    (r.duplicates_exact, r.duplicates_simhash, r.duplicates_minhash),
+    (1, 1, 1),
+  )
+  assert_true((r.avg_alpha_ratio - (0.8 + 0.6 + 0.9) / 3.0).abs() < 0.000000001)
+  assert_true((r.avg_duplicate_line_ratio - 0.1).abs() < 0.000000001)
+  assert_true((r.avg_unique_token_ratio - 0.8).abs() < 0.000000001)
+  assert_eq(r.link_density, Some(0.05))
+  assert_eq(r.examples.length(), 2)
+  assert_eq(r.examples[0].url, "https://example.org/a")
+  assert_eq(r.examples[1].title, None)
+  let parsed = @json.parse(quality_json(r)) catch {
+    _ => fail("quality json invalid")
+  }
+  match parsed {
+    Json::Object(o) => {
+      assert_eq(o.get("documents"), Some(Json::number(3.0)))
+      assert_eq(o.get("encoding"), Some(Json::string("utf-8")))
+      assert_eq(o.get("extraction"), Some(Json::null()))
+      assert_eq(o.get("artifact"), Some(Json::null()))
+      match o.get("languages") {
+        Some(Json::Object(lo)) => {
+          assert_eq(lo.get("en"), Some(Json::number(2.0)))
+          assert_eq(lo.get("zh"), Some(Json::number(1.0)))
+        }
+        _ => fail("languages not object")
+      }
+      match o.get("quality_histogram") {
+        Some(Json::Array(ha)) => assert_eq(ha.length(), 5)
+        _ => fail("histogram not array")
+      }
+    }
+    _ => fail("quality json not object")
+  }
+  let empty = analyze_quality_docs([], "empty.jsonl", 5)
+  assert_eq(empty.documents, 0)
+  assert_eq(empty.warnings, ["corpus contains no documents"])
+  assert_eq(empty.link_density, None)
+  assert_eq(empty.histogram, [0, 0, 0, 0, 0])
+  let ej = @json.parse(quality_json(empty)) catch {
+    _ => fail("empty quality json invalid")
+  }
+  match ej {
+    Json::Object(o) => assert_eq(o.get("documents"), Some(Json::number(0.0)))
+    _ => fail("empty quality json not object")
+  }
+}
+
+///|
+fn v09_export_records() -> Array[CorpusRecord] raise CliError {
+  let line1 = "{\"record_id\":\"e1\",\"url\":\"https://example.org/a\",\"surt\":\"org,example)/a\",\"date\":\"2026-12-24T00:00:00Z\",\"title\":\"A\",\"language\":\"en\",\"text\":\"hello world\",\"char_count\":11,\"word_count\":2,\"alpha_ratio\":0.8,\"duplicate_line_ratio\":0.0,\"unique_token_ratio\":0.9,\"quality_score\":0.75,\"content_sha256\":\"abc\",\"simhash\":\"0000000000000001\",\"warc_offset\":9007199254740993,\"warc_length\":500}"
+  let line2 = "{\"record_id\":\"e2\",\"url\":\"https://example.org/b\",\"surt\":\"org,example)/b\",\"date\":\"2026-12-24T00:00:01Z\",\"title\":null,\"language\":\"en\",\"text\":\"second doc\",\"char_count\":10,\"word_count\":2,\"alpha_ratio\":0.7,\"duplicate_line_ratio\":0.1,\"unique_token_ratio\":0.8,\"quality_score\":0.6,\"content_sha256\":\"def\",\"simhash\":\"0000000000000002\",\"warc_offset\":600,\"warc_length\":400}"
+  parse_corpus_records_from_text(line1 + "\n" + line2 + "\n", "test.jsonl")
+}
+
+///|
+fn v09_export_params() -> ExportParams {
+  {
+    format: "jsonl",
+    fields: export_fields.copy(),
+    include_provenance: true,
+    split_bytes: None,
+    name: "test-dataset",
+    max_documents: 100,
+    max_bytes: 1073741824L,
+    archive_id: Some("arc_TEST"),
+    archive_sha256: Some("sha256:abc"),
+    corpus_artifact_id: Some("art_TEST"),
+  }
+}
+
+///|
+test "v09 export: fields, provenance, jsonl.gz, split, manifest, limits" {
+  let records = v09_export_records() catch { _ => fail("bad test corpus") }
+  let params = v09_export_params()
+  let out = build_export_dataset(
+    records, params, "in.jsonl", "out.jsonl", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(out.documents, 2)
+  assert_eq(out.parts.length(), 1)
+  assert_eq(out.parts[0].filename, "out.jsonl")
+  assert_eq(out.parts[0].size_bytes, out.parts[0].bytes.length())
+  assert_eq(out.parts[0].sha256, sha256_prefixed(out.parts[0].bytes[:]))
+  let text = @utf8.decode(out.parts[0].bytes)
+  let lines = text.split("\n").to_array()
+  assert_eq(lines.length(), 3)
+  assert_true(lines[0].contains("\"warc_offset\":9007199254740993"))
+  let first = @json.parse(lines[0]) catch { _ => fail("export line invalid") }
+  match first {
+    Json::Object(o) => {
+      assert_eq(o.length(), 18)
+      assert_true(o.contains("_provenance"))
+      match o.get("_provenance") {
+        Some(Json::Object(po)) => {
+          assert_eq(po.get("archive_id"), Some(Json::string("arc_TEST")))
+          assert_eq(po.get("archive_sha256"), Some(Json::string("sha256:abc")))
+          assert_eq(
+            po.get("corpus_artifact_id"),
+            Some(Json::string("art_TEST")),
+          )
+          assert_eq(po.get("record_id"), Some(Json::string("e1")))
+          assert_eq(po.get("url"), Some(Json::string("https://example.org/a")))
+          assert_eq(
+            po.get("exported_at"),
+            Some(Json::string("2023-11-14T22:13:20.123Z")),
+          )
+          assert_eq(
+            po.get("tool_version"),
+            Some(Json::string(@warc.library_version())),
+          )
+        }
+        _ => fail("_provenance not object")
+      }
+    }
+    _ => fail("export line not object")
+  }
+  let mj = @json.parse(out.manifest_json) catch {
+    _ => fail("manifest invalid")
+  }
+  match mj {
+    Json::Object(m) => {
+      assert_eq(m.get("schema"), Some(Json::string("moon-warc.dataset/1")))
+      assert_eq(
+        m.get("created_at"),
+        Some(Json::string("2023-11-14T22:13:20.123Z")),
+      )
+      assert_eq(m.get("name"), Some(Json::string("test-dataset")))
+      assert_eq(m.get("format"), Some(Json::string("jsonl")))
+      assert_eq(m.get("documents"), Some(Json::number(2.0)))
+      assert_eq(m.get("include_provenance"), Some(Json::boolean(true)))
+      match m.get("source") {
+        Some(Json::Object(so)) => {
+          assert_eq(so.get("archive_id"), Some(Json::string("arc_TEST")))
+          assert_eq(
+            so.get("corpus_artifact_id"),
+            Some(Json::string("art_TEST")),
+          )
+        }
+        _ => fail("source not object")
+      }
+      match m.get("fields") {
+        Some(Json::Array(fa)) => assert_eq(fa.length(), 17)
+        _ => fail("fields not array")
+      }
+      match m.get("provenance") {
+        Some(Json::Object(po)) => {
+          assert_eq(
+            po.get("schema"),
+            Some(Json::string("moon-warc.provenance/1")),
+          )
+          assert_eq(po.get("tool"), Some(Json::string("export_dataset")))
+          assert_eq(po.get("adapter"), Some(Json::string("cli")))
+          assert_eq(po.get("content_trust"), Some(Json::string("untrusted")))
+          assert_eq(po.get("archive_id"), Some(Json::string("arc_TEST")))
+          match po.get("request_id") {
+            Some(Json::String(rid)) =>
+              assert_true(rid.has_prefix("req_") && rid.length() == 30)
+            _ => fail("request_id missing")
+          }
+          match po.get("inputs_hash") {
+            Some(Json::String(ih)) =>
+              assert_true(ih.has_prefix("sha256:") && ih.length() == 71)
+            _ => fail("inputs_hash missing")
+          }
+        }
+        _ => fail("provenance not object")
+      }
+    }
+    _ => fail("manifest not object")
+  }
+  let sj = @json.parse(out.summary_json) catch { _ => fail("summary invalid") }
+  match sj {
+    Json::Object(s) => {
+      assert_eq(s.get("ok"), Some(Json::boolean(true)))
+      assert_true(s.contains("dataset"))
+    }
+    _ => fail("summary not object")
+  }
+  let subset = {
+    ..params,
+    fields: ["record_id", "url", "text"],
+    include_provenance: false,
+  }
+  let sub = build_export_dataset(
+    records, subset, "in.jsonl", "sub.jsonl", "sub-manifest.json", "inputhash", 1700000000123UL,
+  )
+  let sub_line = @utf8.decode(sub.parts[0].bytes).split("\n").to_array()[0]
+  let sub_json = @json.parse(sub_line) catch {
+    _ => fail("subset line invalid")
+  }
+  match sub_json {
+    Json::Object(o) => {
+      assert_eq(o.length(), 3)
+      assert_false(o.contains("_provenance"))
+    }
+    _ => fail("subset line not object")
+  }
+  let gz_params = { ..params, format: "jsonl.gz", }
+  let gz = build_export_dataset(
+    records, gz_params, "in.jsonl", "out.jsonl.gz", "manifest.json", "inputhash",
+    1700000000123UL,
+  )
+  let gzb = gz.parts[0].bytes
+  assert_eq(gzb[0], b'\x1f')
+  assert_eq(gzb[1], b'\x8b')
+  let decompressed = @gzip.decompress(gzb[:]).unwrap()
+  assert_eq(@utf8.decode(decompressed), text)
+  let line_len = @utf8.encode(
+      export_record_line(
+        records[0],
+        params,
+        "2023-11-14T22:13:20.123Z",
+        @warc.library_version(),
+      ),
+    )
+    .length()
+    .to_int64()
+  let split_params = { ..params, split_bytes: Some(line_len + 1L), }
+  let split = build_export_dataset(
+    records, split_params, "in.jsonl", "parts", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(split.parts.length(), 2)
+  assert_eq(split.parts[0].filename, "part-00001.jsonl")
+  assert_eq(split.parts[1].filename, "part-00002.jsonl")
+  assert_eq(split.parts[0].path, "parts/part-00001.jsonl")
+  assert_eq(split.parts[0].documents + split.parts[1].documents, 2)
+  assert_true(split.parts[0].size_bytes.to_int64() <= line_len + 1L)
+  assert_true(split.parts[1].size_bytes.to_int64() <= line_len + 1L)
+  let too_many = { ..params, max_documents: 1, }
+  let err1 = try {
+    ignore(
+      build_export_dataset(
+        records, too_many, "in.jsonl", "out.jsonl", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err1.contains("max-documents"))
+  let too_big = { ..params, max_bytes: 10L, }
+  let err2 = try {
+    ignore(
+      build_export_dataset(
+        records, too_big, "in.jsonl", "out.jsonl", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err2.contains("max-bytes"))
+  let bad_split = { ..params, split_bytes: Some(10L), }
+  let err3 = try {
+    ignore(
+      build_export_dataset(
+        records, bad_split, "in.jsonl", "out.jsonl", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err3.contains("split-bytes"))
+}
+
+///|
+test "v09 options: parse_options accepts new flags and reject enforces scope" {
+  let s = parse_options([
+    "a.warc", "--url", "https://example.org/", "--timestamp", "20261224000000", "--max-body-bytes",
+    "4096", "--body-encoding", "base64", "--no-body", "--archive-id", "arc_TEST",
+    "--json",
+  ])
+  assert_eq(s.url, Some("https://example.org/"))
+  assert_eq(s.timestamp, Some("20261224000000"))
+  assert_eq(s.max_body_bytes, Some(4096L))
+  assert_eq(s.body_encoding, Some("base64"))
+  assert_true(s.no_body)
+  assert_eq(s.archive_id, Some("arc_TEST"))
+  let d = parse_options([
+    "c.jsonl", "--method", "simhash", "--simhash-max-hamming", "4", "--minhash-threshold",
+    "0.9", "--keep", "longest", "--preview-clusters", "5", "--max-documents", "10",
+    "-o", "out.jsonl", "--report", "r.json",
+  ])
+  assert_eq(d.dedup_method, Some("simhash"))
+  assert_eq(d.simhash_max_hamming, Some(4))
+  assert_eq(d.minhash_threshold, Some(0.9))
+  assert_eq(d.keep, Some("longest"))
+  assert_eq(d.preview_clusters, Some(5))
+  assert_eq(d.max_documents, Some(10))
+  assert_eq(d.report, Some("r.json"))
+  let q = parse_options([
+    "c.jsonl", "--preview-examples", "3", "--max-documents", "20", "-o", "q.json",
+    "--json",
+  ])
+  assert_eq(q.preview_examples, Some(3))
+  assert_eq(q.max_documents, Some(20))
+  let e = parse_options([
+    "c.jsonl", "--format", "jsonl.gz", "--fields", "record_id,url,text", "--include-provenance",
+    "--split-bytes", "1048576", "--name", "ds", "--max-bytes", "2048", "--archive-id",
+    "arc_TEST", "--archive-sha256", "sha256:abc", "--corpus-artifact-id", "art_TEST",
+    "-o", "out", "--manifest", "m.json", "--json",
+  ])
+  assert_eq(e.format, Some("jsonl.gz"))
+  assert_eq(e.fields, Some("record_id,url,text"))
+  assert_true(e.include_provenance)
+  assert_true(e.provenance_flag)
+  assert_false(e.no_provenance)
+  assert_eq(e.split_bytes, Some(1048576L))
+  assert_eq(e.name, Some("ds"))
+  assert_eq(e.max_bytes, Some(2048L))
+  assert_eq(e.archive_sha256, Some("sha256:abc"))
+  assert_eq(e.corpus_artifact_id, Some("art_TEST"))
+  let np = parse_options(["c.jsonl", "--no-provenance"])
+  assert_false(np.include_provenance)
+  assert_true(np.no_provenance)
+  let bad = try {
+    ignore(parse_options(["--offset", "-1"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad.contains("non-negative"))
+  let bad2 = try {
+    ignore(parse_options(["--minhash-threshold", "0.1"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad2.contains("0.5"))
+  let bad3 = try {
+    ignore(parse_options(["--simhash-max-hamming", "17"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad3.contains("16"))
+  let bad4 = try {
+    ignore(parse_options(["--preview-clusters", "101"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad4.contains("100"))
+  let bad5 = try {
+    ignore(parse_options(["--max-documents", "0"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad5.contains("1"))
+  let scoped = try {
+    reject(parse_options(["--method", "exact"]), "quality", ["json"])
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_eq(scoped, "unsupported option for quality")
+}

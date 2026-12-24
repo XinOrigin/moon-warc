@@ -20,8 +20,16 @@ fn print_help(cmd : String) -> Unit {
       "Usage: moon-warc clean <file-or-dir>... -o <out.jsonl> [--json]\n\nClean and deduplicate HTML captures into LLM corpus JSONL.\nMultiple files and/or directories are accepted; directories are\nscanned recursively for .warc, .warc.gz, and .wacz files. All\ninputs are cleaned into one combined JSONL with cross-file\ndeduplication."
     "replay" =>
       "Usage: moon-warc replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n\nReplay a capture from a remote .wacz over HTTP 206 Range requests.\nWithout --url, replays the first page in pages.jsonl; without\n--timestamp, replays the latest capture of that URL. -o writes the\nraw response body to a file. --tail-bytes sets the ZIP tail probe\nsize (default 65664)."
+    "snapshot" =>
+      "Usage: moon-warc snapshot <file> --url <url> [--timestamp <ts>] [--max-body-bytes <n>] [--body-encoding auto|utf8|base64] [--no-body] [--archive-id <id>] [--json]\n       moon-warc snapshot <file> --offset <n> [--length <n>] [--max-body-bytes <n>] [--body-encoding auto|utf8|base64] [--no-body] [--archive-id <id>] [--json]\n       moon-warc snapshot <file> --snapshot-id <id> --archive-id <id> [--json]\n\nFetch one snapshot's metadata and bounded body preview from a\n.warc, .warc.gz, or .wacz archive. --url selects the latest capture\nof the URL, or the capture at --timestamp (4-17 digits). --offset\nselects the record at that archive offset (optionally verified by\n--length). --snapshot-id resolves the deterministic snap_<26-char>\nID when --archive-id is supplied. HTTP chunked transfer encoding and\ngzip/deflate content encodings are decoded; unsupported encodings\nare returned raw with decoded=false. --max-body-bytes defaults to\n131072 (max 67108864). Exit codes: 0 found, 1 not found/data error,\n2 usage or I/O error."
+    "dedup" =>
+      "Usage: moon-warc dedup <corpus.jsonl> --method exact|simhash|minhash|hybrid [--simhash-max-hamming <n>] [--minhash-threshold <t>] [--keep first|longest|highest_quality] [--preview-clusters <n>] [--max-documents <n>] -o <out.jsonl> --report <report.json> [--json]\n\nDeduplicate an extracted corpus JSONL with exact SHA-256, SimHash\nLSH, MinHash LSH, or hybrid matching. Writes the kept corpus JSONL\nto -o and the full report (clusters + mapping) to --report. The\n--json output includes counts, dropped breakdown, a cluster preview\ncapped by --preview-clusters (default 20), and the keep/drop mapping.\nExit codes: 0 success, 1 data error, 2 usage or I/O error."
+    "quality" =>
+      "Usage: moon-warc quality <corpus.jsonl> [--preview-examples <n>] [--max-documents <n>] [-o <report.json>] [--json]\n\nAnalyze corpus quality metrics from an extracted corpus JSONL:\nlength, word counts, quality-score distribution, language and domain\ndistributions, quality histogram, duplicate diagnostics (exact,\nSimHash, MinHash), and average alpha/duplicate-line/unique-token\nratios. Optional -o writes the JSON report to a file. Exit codes:\n0 success, 1 data error, 2 usage or I/O error."
+    "export" =>
+      "Usage: moon-warc export <corpus.jsonl> --format jsonl|jsonl.gz [--fields <csv>] [--include-provenance|--no-provenance] [--split-bytes <n>] [--name <name>] [--max-documents <n>] [--max-bytes <n>] [--archive-id <id>] [--archive-sha256 <sha>] [--corpus-artifact-id <id>] -o <out> --manifest <manifest.json> [--json]\n\nExport a corpus JSONL as a dataset with a moon-warc.dataset/1\nmanifest. --fields selects a comma-separated subset of the 17\nstandard corpus fields (default all). Per-record _provenance is\nincluded by default (disable with --no-provenance). With\n--split-bytes, -o is an output directory and parts are written as\npart-00001.<ext> (max 64 parts). Exit codes: 0 success, 1 data\nerror, 2 usage or I/O error."
     _ =>
-      "moon-warc \{@warc.library_version()}\n\nUsage:\n  moon-warc <command> [options]\n\nCommands:\n  inspect <file-or-dir>... [--json]\n      Detect .warc / .warc.gz / .wacz and print record count, type\n      distribution, and offset summary. Multiple files or a directory\n      (recursive .warc/.warc.gz/.wacz scan) produce a batch summary.\n  validate <file-or-dir>... [--strict|--compat] [--json]\n      Validate ISO 28500 conformance. Exit 0 valid, 1 invalid,\n      2 usage or I/O error. Batch mode exits 2 on any I/O error,\n      else 1 if any file is invalid or failed.\n  index <file> [--format cdxj|cdx11] [-o <out>]\n      Build a CDXJ (default) or CDX-11 index.\n  pack <file> -o <out.wacz> [--title <title>] [--url <url>] [--date <date>] [--json]\n      Package a .warc or .warc.gz archive as WACZ 1.1.1.\n  verify <file.wacz> [--json]\n      Verify a WACZ 1.1.1 container, manifests, CDXJ, and WARC ranges.\n  clean <file-or-dir>... -o <out.jsonl> [--json]\n      Clean and deduplicate HTML captures into LLM corpus JSONL.\n      Multiple files or a directory are cleaned into one combined\n      JSONL with cross-file deduplication.\n  replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n      Replay a capture from a remote .wacz over HTTP 206 Range requests.\n  --help, -h\n      Show this help.\n  --version, -V\n      Show the moon-warc version.\n\nExit codes:\n  0  success / valid\n  1  validation, verification, or archive data error\n  2  usage or I/O error"
+      "moon-warc \{@warc.library_version()}\n\nUsage:\n  moon-warc <command> [options]\n\nCommands:\n  inspect <file-or-dir>... [--json]\n      Detect .warc / .warc.gz / .wacz and print record count, type\n      distribution, and offset summary. Multiple files or a directory\n      (recursive .warc/.warc.gz/.wacz scan) produce a batch summary.\n  validate <file-or-dir>... [--strict|--compat] [--json]\n      Validate ISO 28500 conformance. Exit 0 valid, 1 invalid,\n      2 usage or I/O error. Batch mode exits 2 on any I/O error,\n      else 1 if any file is invalid or failed.\n  index <file> [--format cdxj|cdx11] [-o <out>]\n      Build a CDXJ (default) or CDX-11 index.\n  pack <file> -o <out.wacz> [--title <title>] [--url <url>] [--date <date>] [--json]\n      Package a .warc or .warc.gz archive as WACZ 1.1.1.\n  verify <file.wacz> [--json]\n      Verify a WACZ 1.1.1 container, manifests, CDXJ, and WARC ranges.\n  clean <file-or-dir>... -o <out.jsonl> [--json]\n      Clean and deduplicate HTML captures into LLM corpus JSONL.\n      Multiple files or a directory are cleaned into one combined\n      JSONL with cross-file deduplication.\n  replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n      Replay a capture from a remote .wacz over HTTP 206 Range requests.\n  snapshot <file> --url <url> [--timestamp <ts>] | --offset <n> [--json]\n      Fetch snapshot metadata and a bounded body preview.\n  dedup <corpus.jsonl> --method <m> -o <out.jsonl> --report <report.json> [--json]\n      Deduplicate a corpus with exact/SimHash/MinHash LSH matching.\n  quality <corpus.jsonl> [--json]\n      Analyze corpus quality metrics.\n  export <corpus.jsonl> --format jsonl|jsonl.gz -o <out> --manifest <manifest.json> [--json]\n      Export a dataset with a provenance manifest.\n  --help, -h\n      Show this help.\n  --version, -V\n      Show the moon-warc version.\n\nExit codes:\n  0  success / valid\n  1  validation, verification, or archive data error\n  2  usage or I/O error"
   }
   println(text)
 }
@@ -37,17 +45,119 @@ fn early(opts : Options, cmd : String) -> Bool {
 }
 
 ///|
-fn reject(o : Options, c : String, a : String) -> Unit raise CliError {
-  let bad = (o.strict && !a.contains("s")) ||
-    (o.compat && !a.contains("c")) ||
-    (o.json && !a.contains("j")) ||
-    (o.format is Some(_) && !a.contains("f")) ||
-    (o.output is Some(_) && !a.contains("o")) ||
-    (o.title is Some(_) && !a.contains("t")) ||
-    (o.url is Some(_) && !a.contains("u")) ||
-    (o.date is Some(_) && !a.contains("d"))
-  if bad {
-    raise Usage("unsupported option for " + c)
+fn reject(
+  o : Options,
+  c : String,
+  allowed : Array[String],
+) -> Unit raise CliError {
+  let used : Array[String] = []
+  if o.strict {
+    used.push("strict")
+  }
+  if o.compat {
+    used.push("compat")
+  }
+  if o.json {
+    used.push("json")
+  }
+  if o.format is Some(_) {
+    used.push("format")
+  }
+  if o.output is Some(_) {
+    used.push("output")
+  }
+  if o.title is Some(_) {
+    used.push("title")
+  }
+  if o.url is Some(_) {
+    used.push("url")
+  }
+  if o.date is Some(_) {
+    used.push("date")
+  }
+  if o.timestamp is Some(_) {
+    used.push("timestamp")
+  }
+  if o.tail_bytes is Some(_) {
+    used.push("tail-bytes")
+  }
+  if o.snapshot_id is Some(_) {
+    used.push("snapshot-id")
+  }
+  if o.offset is Some(_) {
+    used.push("offset")
+  }
+  if o.length is Some(_) {
+    used.push("length")
+  }
+  if o.max_body_bytes is Some(_) {
+    used.push("max-body-bytes")
+  }
+  if o.body_encoding is Some(_) {
+    used.push("body-encoding")
+  }
+  if o.no_body {
+    used.push("no-body")
+  }
+  if o.archive_id is Some(_) {
+    used.push("archive-id")
+  }
+  if o.archive_sha256 is Some(_) {
+    used.push("archive-sha256")
+  }
+  if o.corpus_artifact_id is Some(_) {
+    used.push("corpus-artifact-id")
+  }
+  if o.dedup_method is Some(_) {
+    used.push("method")
+  }
+  if o.simhash_max_hamming is Some(_) {
+    used.push("simhash-max-hamming")
+  }
+  if o.minhash_threshold is Some(_) {
+    used.push("minhash-threshold")
+  }
+  if o.keep is Some(_) {
+    used.push("keep")
+  }
+  if o.preview_clusters is Some(_) {
+    used.push("preview-clusters")
+  }
+  if o.max_documents is Some(_) {
+    used.push("max-documents")
+  }
+  if o.report is Some(_) {
+    used.push("report")
+  }
+  if o.preview_examples is Some(_) {
+    used.push("preview-examples")
+  }
+  if o.manifest is Some(_) {
+    used.push("manifest")
+  }
+  if o.fields is Some(_) {
+    used.push("fields")
+  }
+  if o.provenance_flag {
+    if o.no_provenance {
+      used.push("no-provenance")
+    } else {
+      used.push("include-provenance")
+    }
+  }
+  if o.split_bytes is Some(_) {
+    used.push("split-bytes")
+  }
+  if o.name is Some(_) {
+    used.push("name")
+  }
+  if o.max_bytes is Some(_) {
+    used.push("max-bytes")
+  }
+  for k in used {
+    if !allowed.contains(k) {
+      raise Usage("unsupported option for " + c)
+    }
   }
 }
 
@@ -66,14 +176,68 @@ async fn dispatch(cmd : String, args : Array[String]) -> Int32 raise CliError {
     return 0
   }
   let (allowed, max_pos, err_msg) = match cmd {
-    "inspect" => ("j", -1, "inspect requires at least one <file-or-directory>")
+    "inspect" =>
+      (["json"], -1, "inspect requires at least one <file-or-directory>")
     "validate" =>
-      ("jsc", -1, "validate requires at least one <file-or-directory>")
-    "index" => ("fo", 1, "index requires exactly one <file>")
-    "pack" => ("jotud", 1, "pack requires exactly one <file>")
-    "verify" => ("j", 1, "verify requires exactly one <file.wacz>")
-    "clean" => ("jo", -1, "clean requires at least one <file-or-directory>")
-    _ => ("joud", 1, "replay requires exactly one <wacz-url>")
+      (
+        ["json", "strict", "compat"],
+        -1,
+        "validate requires at least one <file-or-directory>",
+      )
+    "index" => (["format", "output"], 1, "index requires exactly one <file>")
+    "pack" =>
+      (
+        ["json", "output", "title", "url", "date"],
+        1,
+        "pack requires exactly one <file>",
+      )
+    "verify" => (["json"], 1, "verify requires exactly one <file.wacz>")
+    "clean" =>
+      (
+        ["json", "output"],
+        -1,
+        "clean requires at least one <file-or-directory>",
+      )
+    "replay" =>
+      (
+        ["json", "output", "url", "date", "timestamp", "tail-bytes"],
+        1,
+        "replay requires exactly one <wacz-url>",
+      )
+    "snapshot" =>
+      (
+        [
+          "json", "url", "timestamp", "snapshot-id", "offset", "length", "max-body-bytes",
+          "body-encoding", "no-body", "archive-id",
+        ],
+        1,
+        "snapshot requires exactly one <file>",
+      )
+    "dedup" =>
+      (
+        [
+          "json", "output", "report", "method", "simhash-max-hamming", "minhash-threshold",
+          "keep", "preview-clusters", "max-documents",
+        ],
+        1,
+        "dedup requires exactly one <corpus.jsonl>",
+      )
+    "quality" =>
+      (
+        ["json", "output", "preview-examples", "max-documents"],
+        1,
+        "quality requires exactly one <corpus.jsonl>",
+      )
+    _ =>
+      (
+        [
+          "json", "output", "manifest", "format", "fields", "include-provenance",
+          "no-provenance", "split-bytes", "name", "max-documents", "max-bytes", "archive-id",
+          "archive-sha256", "corpus-artifact-id",
+        ],
+        1,
+        "export requires exactly one <corpus.jsonl>",
+      )
   }
   reject(opts, cmd, allowed)
   if cmd == "validate" && opts.strict && opts.compat {
@@ -104,7 +268,11 @@ async fn dispatch(cmd : String, args : Array[String]) -> Int32 raise CliError {
         require_output(opts, "clean requires -o <out.jsonl>"),
         opts,
       )
-    _ => cmd_replay(opts.positionals[0], opts)
+    "replay" => cmd_replay(opts.positionals[0], opts)
+    "snapshot" => cmd_snapshot(opts.positionals[0], opts)
+    "dedup" => cmd_dedup(opts.positionals[0], opts)
+    "quality" => cmd_quality(opts.positionals[0], opts)
+    _ => cmd_export(opts.positionals[0], opts)
   }
 }
 
@@ -125,8 +293,17 @@ async fn run_cli(args : Array[String]) -> Int32 raise CliError {
   }
   let rest = args[1:].to_owned()
   match first {
-    "inspect" | "validate" | "index" | "pack" | "verify" | "clean" | "replay" =>
-      dispatch(first, rest)
+    "inspect"
+    | "validate"
+    | "index"
+    | "pack"
+    | "verify"
+    | "clean"
+    | "replay"
+    | "snapshot"
+    | "dedup"
+    | "quality"
+    | "export" => dispatch(first, rest)
     _ => raise Usage("unknown command '\{first}'")
   }
 }

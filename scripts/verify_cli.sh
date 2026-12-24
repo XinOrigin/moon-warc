@@ -38,7 +38,7 @@ check() {
   [ -z "$expr" ] || printf '%s' "$OUT" | json_check "$expr"
 }
 "${PYTHON_BIN}" - <<'PY'
-import base64, hashlib, os, pathlib, shutil
+import base64, hashlib, json, os, pathlib, shutil
 def b32_sha1(data: bytes) -> str:
     return "sha1:" + base64.b32encode(hashlib.sha1(data).digest()).decode("ascii")
 def record(headers, payload: bytes) -> bytes:
@@ -81,6 +81,42 @@ w("trailing-garbage.warc", sample + b"garbage after valid records\r\n")
 w("plain-as.warc.gz", sample)
 w("upper.WARC", sample)
 w("many-invalid.warc", b"".join(record([("WARC-Type", "resource"), ("WARC-Date", "2026-12-24T00:00:00Z"), ("WARC-Target-URI", f"https://example.org/invalid/{i}"), ("Content-Length", "0")], b"") for i in range(1500)))
+base_text = ("MoonBit is a modern programming language for cloud and edge computing. "
+    "It compiles directly to WebAssembly, native binaries, and JavaScript. "
+    "Web archives store HTTP responses with cryptographic digests and metadata. "
+    "Corpus cleaning removes scripts, styles, navigation, and boilerplate. "
+    "Deduplication uses exact SHA-256, SimHash locality-sensitive hashing, and MinHash LSH. ")
+near_text = base_text.replace("modern", "contemporary")
+other_text = ("Archival engineering preserves historical web pages for research and auditing. "
+    "WARC files contain request and response records with headers and payloads. "
+    "WACZ packages archives with indexes and manifests for replay. "
+    "Quality metrics include length, language, duplicate lines, and token diversity. "
+    "Datasets should record provenance so downstream users can verify sources. ")
+def corpus_doc(rid, url, text, sha, char_count, quality, offset, length):
+    return {"record_id": rid, "url": url, "surt": "", "date": "2026-12-24T00:00:00Z",
+        "title": rid, "language": "en", "text": text, "char_count": char_count,
+        "word_count": len(text.split()), "alpha_ratio": 0.8, "duplicate_line_ratio": 0.0,
+        "unique_token_ratio": 0.9, "quality_score": quality, "content_sha256": sha,
+        "simhash": "", "warc_offset": offset, "warc_length": length}
+corpus_docs = [
+    corpus_doc("doc1", "https://example.org/a", base_text, hashlib.sha256(base_text.encode()).hexdigest(), len(base_text), 0.8, 100, 500),
+    corpus_doc("doc2", "https://mirror.example.org/a", base_text, hashlib.sha256(base_text.encode()).hexdigest(), len(base_text), 0.9, 600, 500),
+    corpus_doc("doc3", "https://example.org/a2", near_text, hashlib.sha256(near_text.encode()).hexdigest(), len(near_text), 0.8, 1100, 520),
+    corpus_doc("doc4", "https://other.example.net/b", other_text, hashlib.sha256(other_text.encode()).hexdigest(), len(other_text), 0.6, 1700, 480),
+]
+(tmp / "dedup-corpus.jsonl").write_text("\n".join(json.dumps(d) for d in corpus_docs) + "\n", encoding="utf-8")
+(tmp / "bad-corpus.jsonl").write_text("not json\n", encoding="utf-8")
+big_text = "a" * 600000
+big_docs = [
+    {"record_id": "big1", "url": "https://example.org/1", "text": big_text, "char_count": len(big_text), "word_count": 1, "content_sha256": hashlib.sha256(big_text.encode()).hexdigest()},
+    {"record_id": "big2", "url": "https://example.org/2", "text": big_text, "char_count": len(big_text), "word_count": 1, "content_sha256": hashlib.sha256(big_text.encode()).hexdigest()},
+]
+(tmp / "big-corpus.jsonl").write_text("\n".join(json.dumps(d) for d in big_docs) + "\n", encoding="utf-8")
+alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+def crockford(b):
+    v = int.from_bytes(b, "big") << 2
+    return "".join(alphabet[(v >> (130 - 5 * (i + 1))) & 31] for i in range(26))
+(tmp / "snap-id.txt").write_text("snap_" + crockford(hashlib.sha256(b"arc_SMOKE\x00765\x001046").digest()[:16]), encoding="utf-8")
 PY
 RANGE_PORT="$("${PYTHON_BIN}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 "${PYTHON_BIN}" - "$RANGE_PORT" "$ROOT/docs" >"$TMPDIR/range-server.log" 2>&1 <<'PY' &
@@ -131,7 +167,12 @@ for target in native js; do
   grep -q '^moon-warc ' <<< "$OUT" || { echo "ERROR: unexpected --version output: $OUT" >&2; exit 1; }
   run_capture "$target" --help
   [ "$CODE" -eq 0 ] || { echo "ERROR: --help exit $CODE" >&2; exit 1; }
-  for cmd in inspect validate index pack verify clean replay; do grep -q "$cmd" <<< "$OUT" || { echo "ERROR: --help missing command $cmd" >&2; exit 1; }; done
+  for cmd in inspect validate index pack verify clean replay snapshot dedup quality export; do grep -q "$cmd" <<< "$OUT" || { echo "ERROR: --help missing command $cmd" >&2; exit 1; }; done
+  for cmd in snapshot dedup quality export; do
+    run_capture "$target" "$cmd" --help
+    [ "$CODE" -eq 0 ] || { echo "ERROR: $cmd --help exit $CODE" >&2; exit 1; }
+    grep -q "Usage: moon-warc $cmd" <<< "$OUT" || { echo "ERROR: $cmd --help missing usage" >&2; exit 1; }
+  done
   check 0 'd["format"] == "warc" and d["records"] == 4 and d["types"]["response"] == 2 and d["offsets"]["first"] == 0 and d["offsets"]["last"] == 1811' inspect docs/sample-cli.warc --json
   check 0 'd["format"] == "warc.gz" and d["records"] == 4 and d["offsets"]["first"] == 0 and d["offsets"]["last"] == 1199 and d["offsets"]["total_record_bytes"] == 1615' inspect docs/sample-cli.warc.gz --json
   check 0 'd["format"] == "wacz" and d["records"] == 5 and d["wacz"]["wacz_version"] == "1.1.1" and d["wacz"]["range_verified_records"] == 4' inspect docs/sample-timemachine.wacz --json
@@ -185,6 +226,100 @@ PY
   check 0 'd["summary"]["files"] == 2 and d["summary"]["valid"] == 2 and d["summary"]["invalid"] == 0' validate docs/sample-cli.warc docs/sample-timemachine.wacz --json
   check 0 'd["file_count"] == 5 and d["records"] == 18 and d["kept_documents"] == 4 and d["dropped"]["exact_dup"] == 2' clean "$TMPDIR/batch" -o "$TMPDIR/$target-batch.jsonl" --json
   [ -s "$TMPDIR/$target-batch.jsonl" ] || { echo "ERROR: batch clean output missing" >&2; exit 1; }
+  SNAP_ID="$(cat "$TMPDIR/snap-id.txt")"
+  check 0 'd["url"] == "https://example.org/moonbit/warc.html" and d["timestamp"] == "20261224000002" and d["record_type"] == "response" and d["http_status"] == 200 and d["mime"] == "text/html" and d["offset"] == 765 and d["length"] == 1046 and d["body"]["encoding"] == "utf8" and d["body"]["bytes"] == 559 and d["body"]["total_bytes"] == 559 and d["body"]["truncated"] is False and d["body"]["decoded"] is True and d["body"]["content_encoding"] is None and "MoonBit WARC CLI Sample" in d["body"]["data"] and d["body"]["sha256"].startswith("sha256:")' snapshot docs/sample-cli.warc --url https://example.org/moonbit/warc.html --json
+  check 0 'd["timestamp"] == "20261224000002" and d["offset"] == 765' snapshot docs/sample-cli.warc --url https://example.org/moonbit/warc.html --timestamp 20261224000002 --json
+  check 0 'd["offset"] == 765 and d["length"] == 1046 and d["body"]["total_bytes"] == 559' snapshot docs/sample-cli.warc --offset 765 --json
+  check 0 'd["body"]["bytes"] == 50 and d["body"]["total_bytes"] == 559 and d["body"]["truncated"] is True and d["body"]["data"] == "<!doctype html>\n<html><head><title>MoonBit WARC CL"' snapshot docs/sample-cli.warc --offset 765 --max-body-bytes 50 --json
+  check 0 'd["body"]["encoding"] == "base64" and d["body"]["bytes"] == 16 and d["body"]["truncated"] is True and d["body"]["data"] == "PCFkb2N0eXBlIGh0bWw+Cg=="' snapshot docs/sample-cli.warc --offset 765 --body-encoding base64 --max-body-bytes 16 --json
+  check 0 'd["url"] == "https://example.org/missing.html" and d["http_status"] == 404 and d["body"]["total_bytes"] == 167' snapshot docs/sample-cli.warc --url https://example.org/missing.html --json
+  check 0 'd["url"] == "https://example.org/moonbit/warc.html" and d["body"]["total_bytes"] == 559' snapshot docs/sample-cli.warc.gz --url https://example.org/moonbit/warc.html --json
+  check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000" and d["http_status"] == 200 and d["body"]["total_bytes"] == 1103 and "MoonBit WARC Time Machine" in d["body"]["data"]' snapshot docs/sample-timemachine.wacz --url https://moonbit-archive.org/index.html --timestamp 20261204080000 --json
+  check 0 'd["body"] is None' snapshot docs/sample-cli.warc --offset 765 --no-body --json
+  check 0 'd["archive_id"] == "arc_SMOKE" and d["snapshot_id"].startswith("snap_") and d["offset"] == 765' snapshot docs/sample-cli.warc --archive-id arc_SMOKE --snapshot-id "$SNAP_ID" --json
+  check 1 'd["ok"] is False and "error" in d' snapshot docs/sample-cli.warc --url https://example.org/nope --json
+  check 1 'd["ok"] is False and "error" in d' snapshot docs/sample-cli.warc --offset 999999 --json
+  check 2 '' snapshot docs/sample-cli.warc --json
+  check 2 '' snapshot docs/sample-cli.warc --url https://example.org/moonbit/warc.html --offset 765 --json
+  check 2 '' snapshot docs/sample-cli.warc --url https://example.org/moonbit/warc.html --max-body-bytes 0 --json
+  check 2 '' snapshot docs/sample-cli.warc --url https://example.org/moonbit/warc.html --body-encoding bogus --json
+  check 2 '' snapshot "$TMPDIR/missing.warc" --url https://example.org/ --json
+  check 0 'd["documents_in"] == 4 and d["documents_kept"] == 2 and d["documents_dropped"] == 2 and d["dropped"]["exact"] == 1 and d["dropped"]["simhash"] + d["dropped"]["minhash"] == 1 and len(d["clusters"]) == 2 and len(d["mapping"]) == 4 and d["mapping"][0]["kept"] is True and d["mapping"][1]["kept"] is False and d["mapping"][1]["reason"] == "exact" and d["clusters"][0]["size"] == 3 and d["clusters"][0]["kept_document"]["record_id"] == "doc1"' dedup "$TMPDIR/dedup-corpus.jsonl" --method hybrid -o "$TMPDIR/$target-dedup.jsonl" --report "$TMPDIR/$target-dedup-report.json" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-dedup.jsonl" "$TMPDIR/$target-dedup-report.json" <<'PY'
+import json, pathlib, sys
+kept = [json.loads(l) for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
+assert [d["record_id"] for d in kept] == ["doc1", "doc4"], kept
+report = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+assert report["schema"] == "moon-warc.dedup/1" and len(report["clusters"]) == 2 and len(report["mapping"]) == 4
+PY
+  check 0 'd["documents_kept"] == 3 and d["dropped"]["exact"] == 1 and d["dropped"]["simhash"] == 0 and d["dropped"]["minhash"] == 0' dedup "$TMPDIR/dedup-corpus.jsonl" --method exact -o "$TMPDIR/$target-dedup-exact.jsonl" --report "$TMPDIR/$target-dedup-exact-report.json" --json
+  check 0 'd["documents_kept"] == 2 and d["dropped"]["minhash"] == 2' dedup "$TMPDIR/dedup-corpus.jsonl" --method minhash -o "$TMPDIR/$target-dedup-minhash.jsonl" --report "$TMPDIR/$target-dedup-minhash-report.json" --json
+  check 0 'd["clusters"][0]["kept_document"]["record_id"] == "doc3" and d["mapping"][2]["kept"] is True and d["mapping"][0]["kept"] is False' dedup "$TMPDIR/dedup-corpus.jsonl" --method hybrid --keep longest -o "$TMPDIR/$target-dedup-longest.jsonl" --report "$TMPDIR/$target-dedup-longest-report.json" --json
+  check 0 'len(d["clusters"]) == 1 and d["clusters_truncated"] is True' dedup "$TMPDIR/dedup-corpus.jsonl" --method hybrid --preview-clusters 1 -o "$TMPDIR/$target-dedup-preview.jsonl" --report "$TMPDIR/$target-dedup-preview-report.json" --json
+  check 0 'd["documents_in"] == 1 and d["documents_kept"] == 1 and d["documents_dropped"] == 0 and len(d["clusters"]) == 1 and d["clusters"][0]["size"] == 1 and d["clusters"][0]["duplicates"] == [] and len(d["mapping"]) == 1' dedup "$TMPDIR/$target.jsonl" --method hybrid -o "$TMPDIR/$target-dedup-clean.jsonl" --report "$TMPDIR/$target-dedup-clean-report.json" --json
+  check 1 'd["ok"] is False and "error" in d' dedup "$TMPDIR/bad-corpus.jsonl" -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --method hybrid --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --method hybrid -o "$TMPDIR/x.jsonl" --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --method bogus -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --keep bogus -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --minhash-threshold 0.1 -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --simhash-max-hamming 17 -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' dedup "$TMPDIR/missing.jsonl" -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 0 'd["documents"] == 4 and d["total_chars"] == 1495 and d["languages"]["en"] == 4 and d["domains"][0]["domain"] == "example.org" and d["domains"][0]["documents"] == 2 and d["duplicates"]["exact_sha256"] == 1 and d["duplicates"]["simhash_near"] == 1 and d["duplicates"]["minhash_near"] == 2 and len(d["quality_histogram"]) == 5 and sum(b["count"] for b in d["quality_histogram"]) == 4 and d["link_density"] is None and d["encoding"] == "utf-8" and d["source"]["kind"] == "corpus" and d["extraction"] is None and d["artifact"] is None and len(d["examples"]) == 4' quality "$TMPDIR/dedup-corpus.jsonl" --json
+  check 0 'd["documents"] == 4 and len(d["examples"]) == 2 and d["examples"][0]["url"] == "https://example.org/a"' quality "$TMPDIR/dedup-corpus.jsonl" --preview-examples 2 --json
+  check 0 'd["documents"] == 1 and d["total_chars"] == 418 and d["languages"]["en"] == 1 and d["domains"][0]["domain"] == "example.org" and d["duplicates"]["exact_sha256"] == 0 and d["examples"][0]["url"] == "https://example.org/moonbit/warc.html"' quality "$TMPDIR/$target.jsonl" --json
+  check 0 'd["documents"] == 4' quality "$TMPDIR/dedup-corpus.jsonl" -o "$TMPDIR/$target-quality.json" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-quality.json" <<'PY'
+import json, pathlib, sys
+d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+assert d["documents"] == 4 and d["quality_score"]["mean"] > 0
+PY
+  check 1 'd["ok"] is False and "error" in d' quality "$TMPDIR/bad-corpus.jsonl" --json
+  check 2 '' quality --json
+  check 2 '' quality "$TMPDIR/dedup-corpus.jsonl" --preview-examples 21 --json
+  check 2 '' quality "$TMPDIR/dedup-corpus.jsonl" --max-documents 0 --json
+  check 2 '' quality "$TMPDIR/missing.jsonl" --json
+  check 0 'd["ok"] is True and d["dataset"]["format"] == "jsonl" and d["dataset"]["documents"] == 1 and d["dataset"]["parts"][0]["filename"] == "'"$target"'-dataset.jsonl" and d["dataset"]["manifest"]["schema"] == "moon-warc.dataset/1" and d["dataset"]["manifest"]["include_provenance"] is True and len(d["dataset"]["manifest"]["fields"]) == 17 and d["dataset"]["manifest"]["provenance"]["schema"] == "moon-warc.provenance/1" and d["dataset"]["manifest"]["provenance"]["content_trust"] == "untrusted" and d["dataset"]["manifest"]["provenance"]["inputs_hash"].startswith("sha256:")' export "$TMPDIR/$target.jsonl" --format jsonl -o "$TMPDIR/$target-dataset.jsonl" --manifest "$TMPDIR/$target-manifest.json" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-dataset.jsonl" "$TMPDIR/$target-manifest.json" <<'PY'
+import json, pathlib, sys
+lines = [l for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
+assert len(lines) == 1, len(lines)
+doc = json.loads(lines[0])
+assert len(doc) == 18 and "_provenance" in doc, sorted(doc)
+prov = doc["_provenance"]
+assert prov["record_id"] == "<urn:uuid:cli-sample-0003>" and prov["url"] == "https://example.org/moonbit/warc.html"
+assert prov["exported_at"].endswith("Z") and prov["tool_version"] and prov["archive_id"] is None
+manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+assert manifest["schema"] == "moon-warc.dataset/1" and manifest["documents"] == 1
+assert manifest["parts"][0]["sha256"].startswith("sha256:")
+PY
+  check 0 'd["dataset"]["format"] == "jsonl.gz" and d["dataset"]["manifest"]["fields"] == ["record_id", "url", "text"] and d["dataset"]["manifest"]["include_provenance"] is True' export "$TMPDIR/$target.jsonl" --format jsonl.gz --fields record_id,url,text --include-provenance -o "$TMPDIR/$target-dataset.jsonl.gz" --manifest "$TMPDIR/$target-manifest-gz.json" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-dataset.jsonl.gz" "$TMPDIR/$target-manifest-gz.json" <<'PY'
+import gzip, hashlib, json, pathlib, sys
+raw = pathlib.Path(sys.argv[1]).read_bytes()
+lines = [l for l in gzip.decompress(raw).decode("utf-8").splitlines() if l.strip()]
+assert len(lines) == 1, len(lines)
+doc = json.loads(lines[0])
+assert sorted(doc.keys()) == ["_provenance", "record_id", "text", "url"], sorted(doc.keys())
+manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+assert manifest["parts"][0]["sha256"] == "sha256:" + hashlib.sha256(raw).hexdigest()
+PY
+  check 0 'd["dataset"]["name"] == "smoke-dataset" and d["dataset"]["manifest"]["include_provenance"] is False and d["dataset"]["manifest"]["source"]["archive_id"] == "arc_SMOKE" and d["dataset"]["manifest"]["source"]["corpus_artifact_id"] == "art_SMOKE"' export "$TMPDIR/$target.jsonl" --format jsonl --no-provenance --name smoke-dataset --archive-id arc_SMOKE --archive-sha256 sha256:abc --corpus-artifact-id art_SMOKE -o "$TMPDIR/$target-noprov.jsonl" --manifest "$TMPDIR/$target-noprov-manifest.json" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-noprov.jsonl" <<'PY'
+import json, pathlib, sys
+doc = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()[0])
+assert "_provenance" not in doc and len(doc) == 17, sorted(doc)
+PY
+  check 0 'd["dataset"]["documents"] == 2 and len(d["dataset"]["parts"]) == 2 and d["dataset"]["parts"][0]["filename"] == "part-00001.jsonl" and d["dataset"]["parts"][1]["filename"] == "part-00002.jsonl" and all(p["size_bytes"] <= 1048576 for p in d["dataset"]["parts"]) and sum(p["documents"] for p in d["dataset"]["parts"]) == 2' export "$TMPDIR/big-corpus.jsonl" --format jsonl --split-bytes 1048576 -o "$TMPDIR/$target-split" --manifest "$TMPDIR/$target-split-manifest.json" --json
+  [ -s "$TMPDIR/$target-split/part-00001.jsonl" ] && [ -s "$TMPDIR/$target-split/part-00002.jsonl" ] || { echo "ERROR: split export parts missing" >&2; exit 1; }
+  check 1 'd["ok"] is False and "error" in d' export "$TMPDIR/bad-corpus.jsonl" --format jsonl -o "$TMPDIR/$target-bad.jsonl" --manifest "$TMPDIR/$target-bad-manifest.json" --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl -o "$TMPDIR/x" --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format bogus -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --fields bogus -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --split-bytes 100 -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
+  check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --name "bad name" -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
+  check 2 '' export "$TMPDIR/missing.jsonl" --format jsonl -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
   check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000" and d["http_status"] == 200 and d["mime"] == "text/html" and d["body_bytes"] == 1103 and d["stats"]["request_count"] >= 4 and d["stats"]["bandwidth_saved_pct"] > 70 and d["requests"][0]["tag"] == "tail" and "MoonBit WARC Time Machine" in d["body_text"]' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/index.html --timestamp 20261204080000 --tail-bytes 2048 --json
   check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000"' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --tail-bytes 2048 --json
   check 0 'd["mime"] == "application/octet-stream" and d["body_bytes"] == 49152 and d["output"] is not None' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/assets/dataset.bin --tail-bytes 2048 -o "$TMPDIR/$target-body.bin" --json

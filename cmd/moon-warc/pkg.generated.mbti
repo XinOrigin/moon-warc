@@ -9,6 +9,26 @@ type CliError
 // Types and methods
 type ArchiveFormat
 
+type CorpusDoc
+
+type CorpusRecord
+
+type DedupCluster
+
+type DedupDuplicate
+
+type DedupMappingEntry
+
+type DedupOutcome
+
+type DedupParams
+
+type ExportOutcome
+
+type ExportParams
+
+type ExportPart
+
 type HttpRangeResult
 
 type InspectBatchEntry
@@ -23,9 +43,21 @@ type ParseOutcome
 
 type PathKind
 
+type QualityExample
+
+type QualityReport
+
 type RecordStats
 
 type ReplayOutcome
+
+type SnapshotBody
+
+type SnapshotInfo
+
+type SnapshotPayload
+
+type SnapshotQuery
 
 type ValidateBatchEntry
 

@@ -23,6 +23,10 @@ extern "js" fn nlast() -> String =
   #| () => { const e = globalThis.__moon_warc_cli_err || ""; globalThis.__moon_warc_cli_err = ""; return e; }
 
 ///|
+extern "js" fn nmkdir(path : String) -> Unit =
+  #| (path) => { try { require("node:fs").mkdirSync(path, { recursive: true }); } catch (e) { globalThis.__moon_warc_cli_err = String((e && e.message) || e); } }
+
+///|
 fn cli_args() -> Array[String] {
   @env.args()[2:].to_owned()
 }
@@ -69,6 +73,16 @@ async fn write_file_bytes(path : String, data : Bytes) -> Unit raise CliError {
   let err = nlast()
   if !err.is_empty() {
     raise Io("failed to write '\{path}': \{err}")
+  }
+}
+
+///|
+async fn ensure_dir(path : String) -> Unit raise CliError {
+  @async.pause()
+  nmkdir(path)
+  let err = nlast()
+  if !err.is_empty() {
+    raise Io("failed to create directory '\{path}': \{err}")
   }
 }
 
