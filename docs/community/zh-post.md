@@ -1,10 +1,10 @@
 # 中文社区帖草稿（可发布）
 
-> 发布前请按最新版本核对数字与链接；当前基于 `v0.8.6` / `main` 2026-12-24。
+> 发布前请按最新版本核对数字与链接；当前基于 `v0.8.7` / `main` 2026-12-24。
 
 ## 标题
 
-用纯 MoonBit 写一个能跑在浏览器里的 WARC / WACZ 工具链：moon-warc v0.8.6
+用纯 MoonBit 写一个能跑在浏览器里的 WARC / WACZ 工具链：moon-warc v0.8.7
 
 ## 正文
 
@@ -62,7 +62,7 @@ moon add XinOrigin/moon_warc
 ### 边界与限制
 
 - 它不是爬虫，也不打算替代 Heritrix / wget；它负责“拿到归档之后”的解析、校验、索引、打包、回放和语料清洗。
-- WARC/0.17 不在支持范围；lenient 解析会明确返回 `PARSE_ERROR`，不会假装完整。
+- 支持 WARC/0.17（Internet Archive 预 ISO 草案）；ARC 不在支持范围。lenient 解析会明确返回 `PARSE_ERROR`，不会假装截断归档完整。
 - 严格模式与兼容模式是两套明确口径：strict 默认拒绝 raw-chunked 摘要等生产者怪癖，`--compat` 只降级已记录的怪癖。
 - 浏览器演示完全在本地运行，不上传文件；GitHub Pages 目前对 Range 请求返回 200，大 WACZ 建议放在支持 Range 的对象存储上。
 - 项目公开了 `AI_USAGE.md` 与可复现验证脚本；所有性能/互操作数字都尽量给出命令和夹具，欢迎复测。

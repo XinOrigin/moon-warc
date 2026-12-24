@@ -36,7 +36,7 @@ archives and LLM corpora:
 - CLI (`inspect`/`validate`/`index`/`pack`/`verify`/`clean`) and browser demo
 
 It builds on `wasm`, `wasm-gc`, `js`, and `native`, and is published on
-mooncakes.io as `XinOrigin/moon_warc@0.8.6`.
+mooncakes.io as `XinOrigin/moon_warc@0.8.7`.
 
 ## Why it fits
 

@@ -3,56 +3,56 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)
 [![CI](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-XinOrigin%2Fmoon__warc-blue)](https://mooncakes.io/docs/XinOrigin/moon_warc)
-[![Version: v0.8.6](https://img.shields.io/badge/Version-v0.8.6-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
+[![Version: v0.8.7](https://img.shields.io/badge/Version-v0.8.7-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
 
-**纯 MoonBit、零第三方依赖的网页归档与语料工具库**：ISO 28500 WARC 1.0/1.1、多成员 `.warc.gz`（RFC 1951/1952）、MD5/SHA-1/256/384/512 验真、HTTP/1.x 与 Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1 打包/验真、Sans-IO HTTP `206` 远程 `.wacz` 回放、FineWeb-inspired HTML 清洗与 SimHash/MinHash 去重，以及真实文件 CLI。一套源码编译到 `wasm`、`wasm-gc`、`js`、`native`。
+**纯 MoonBit、零第三方依赖的网页归档与语料工具库**：ISO 28500 WARC 1.0/1.1 与 WARC/0.17、多成员 `.warc.gz`、5 算法摘要、HTTP/1.x Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1（SHA-256/MD5）、Sans-IO HTTP `206` 远程 `.wacz`、FineWeb-inspired 清洗去重与真实文件 CLI。一套源码编译到 `wasm`/`wasm-gc`/`js`/`native`。
 
-> English: zero-dependency pure-MoonBit WARC/WACZ/HTTP-206/corpus library with a real-file CLI. See [README.en.md].
+> English: see [README.en.md].
 
-> 当前发布 `v0.8.6`；`v0.8.7`（见 [CHANGELOG]）新增真实文件 CLI、24 个互操作夹具与 strict/compat 双轨校验。工具链：`moonc v1.0.0-rc3+59b6157b9`。
+> 当前发布 `v0.8.7`：真实文件 CLI、24 个互操作夹具、strict/compat、WARC/0.17、WACZ MD5 与 CDX-11。工具链：`moonc v1.0.0-rc3+59b6157b9`。
 
 ## 为什么 MoonBit 需要它
 
-- **生态空白**：`mooncakes.io` 既有 `xiaojing012/moon-warc@0.1.0` 只做基础 WARC/1.1 流式读写/索引/校验/分片；其 `docs/limitations.md` 明确不做 HTTP 解析、摘要计算、`.warc.gz`、CDXJ 与 WACZ。本项目补齐压缩、验真、索引、打包、按需回放到语料清洗的端到端链路。
-- **真实标准与真实文件**：ISO 28500 WARC 1.0/1.1、RFC 1951/1952、RFC 9112、RFC 3986/5952、PKWARE ZIP、WACZ 1.1.1；24 个真实互操作夹具（warcio / py-wacz / ReplayWeb.page / Common Crawl / Internet Archive）与 `warcio 1.8.2`、`wacz 0.6.0`、`cdxj-indexer 1.5.0` 对照，差异见 [docs/INTEROP.md]。
-- **四端一致**：同一套 Sans-IO 源码在 `wasm` / `wasm-gc` / `js` / `native` 上运行，零外部 `[deps]`；浏览器端有离线工作台与三后端竞技场。
+- **生态空白**：`mooncakes.io` 既有 `xiaojing012/moon-warc@0.1.0` 只做基础 WARC/1.1 流式读写/索引/校验/分片，其 `docs/limitations.md` 明确不做 HTTP 解析、摘要、`.warc.gz`、CDXJ 与 WACZ；本项目补齐端到端链路。
+- **真实标准与真实文件**：ISO 28500 WARC 1.0/1.1、WARC/0.17、RFC 1951/1952、RFC 9112、RFC 3986/5952、PKWARE ZIP、WACZ 1.1.1；24 个真实互操作夹具与 `warcio 1.8.2`、`wacz 0.6.0`、`cdxj-indexer 1.5.0` 对照，差异见 [docs/INTEROP.md]。
+- **四端一致**：同一套 Sans-IO 源码运行于 `wasm`/`wasm-gc`/`js`/`native`，零外部 `[deps]`；浏览器端有工作台与竞技场。
 
-## 30 秒 Quickstart（真实文件 CLI）
+## 30 秒 Quickstart
 
 ```bash
-# 0) 在消费工程中安装（仓库内可直接 moon run cmd/moon-warc）
+# 0) 安装（仓库内直接 moon run）
 moon add XinOrigin/moon_warc
 
-# 1) 识别格式、记录数、类型分布与偏移
+# 1) 识别 / 校验 / 打包验真（默认 --strict；退出码 0/1/2）
 moon run cmd/moon-warc --target native -- inspect docs/sample-cli.warc.gz
-
-# 2) 校验 ISO 28500（默认 --strict；--compat 兼容已知怪癖；退出码 0/1/2）
 moon run cmd/moon-warc --target native -- validate docs/sample-cli.warc.gz --json
-
-# 3) 打包 WACZ 1.1.1 并验真
 moon run cmd/moon-warc --target native -- pack docs/sample-cli.warc.gz -o /tmp/sample-cli.wacz
 moon run cmd/moon-warc --target native -- verify /tmp/sample-cli.wacz
+
+# 2) 远程 HTTP 206 回放（7 Range / 3 RTT / 6,424 of 56,115 B，省 88.6%）
+moon run cmd/moon-warc --target native -- replay https://xinorigin.github.io/moon-warc/sample-timemachine.wacz --tail-bytes 2048
+
+# 3) 目录批处理（递归 .warc/.warc.gz/.wacz；JSON 带 summary）
+moon run cmd/moon-warc --target native -- validate docs/ --compat --json
 ```
 
-其他子命令：`index`、`clean`、`--help`、`--version`；见 [docs/QUICKSTART.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md)。
+其他子命令：`index`、`clean`、`--help`、`--version`。`inspect`/`validate`/`clean` 支持多文件或目录；`validate --compat` 对齐库级 strict/compat（raw-chunked/raw-body/无版本请求行降级为 warning，结构性损坏仍 error，截断归档 `TRUNCATED_ARCHIVE`）。见 [docs/QUICKSTART.md]。
 
-## 证据表（主张 → 命令 / CI / 夹具）
+## 证据表（主张 → 命令 / 夹具）
 
 | 主张 | 复现命令 | 证据 / 夹具 |
 | --- | --- | --- |
-| 四端测试通过（397 项，main `8c1a6f3`） | `moon test --warn-list '@a' --target all` | CI `Check and Test`（3 OS）；[docs/EVIDENCE.md] |
+| 四端测试（397 项，main `8c1a6f3`） | `moon test --warn-list '@a' --target all` | CI 3 OS；[docs/EVIDENCE.md] |
 | 真实互操作 24 夹具 + 3 反向 | `python3 scripts/verify_interop.py` | `fixtures/interop/`、[docs/INTEROP.md] |
-| 真实文件 CLI | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
-| 10 项原生微基准 | `moon bench --release --target native` | `moon_warc_bench_test.mbt`；机器/日期见 [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) |
-| 92.37 MiB 四端吞吐（rc3；CNB 历史基线） | `python3 scripts/run_benchmarks.py` | rc3: native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（CPython 180.18）；CNB 基线 76.26/68.42/43.76/31.74；详见 BENCHMARKS |
-| 差分预言机 | `python3 scripts/verify_oracle.py` | Python 标准库对照；native & js |
-| 浏览器三后端竞技场 | [在线演示](https://xinorigin.github.io/moon-warc/) Tab 8 | WasmGC 326,162 B / Wasm 415,522 B / JS 2,232,689 B；7/7 `BIT_EXACT` |
-| 远程 206 省流（fresh-session） | `moon run cmd/moon-warc --target native -- inspect docs/sample-timemachine.wacz --json` | 56,112 B 合成样本：HTML 单快照 88.3%–88.6%（不含 HTTP 头/TLS/静态资源；同会话 86.42%/84.62%；二进制约 2.1%） |
-| 合规与打包门禁 | `bash scripts/verify_all.sh` | `NOTICE`/`LICENSE` 逐字节、0 导入 Wasm、包零泄漏 |
+| 真实文件 CLI（replay/批处理/compat） | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
+| 10 项原生微基准 | `moon bench --release --target native` | `moon_warc_bench_test.mbt`；见 [BENCHMARKS] |
+| 92.37 MiB 四端吞吐（rc3） | `python3 scripts/run_benchmarks.py` | native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（CPython 180.18） |
+| 浏览器三后端竞技场 | [在线演示](https://xinorigin.github.io/moon-warc/) Tab 8 | WasmGC 349,333 B / Wasm 368,837 B / JS 2,401,246 B；7/7 `BIT_EXACT` |
+| 远程 206 省流（fresh-session） | `moon run cmd/moon-warc --target native -- replay <wacz-url> --tail-bytes 2048` | 56,115 B 样本：CLI 7 Range / 3 RTT / 6,424 B（88.6%）；HTML 单快照 88.3%–88.6%（同会话 86.42%/84.62%；二进制约 2.1%） |
+| 语料抽取评估 | `python3 scripts/corpus_eval.py` | 300 页 WebMainBench：F1 0.685 / 1.87 ms vs trafilatura 2.4.0 F1 0.810 / 26.16 ms（14× 更快）；[docs/CORPUS_EVAL.md] |
+| 预言机与门禁 | `python3 scripts/verify_oracle.py && bash scripts/verify_all.sh` | Python 对照；`NOTICE`/`LICENSE` 逐字节、0 导入 Wasm、包零泄漏 |
 
 ## 可执行文档测试
-
-以下 3 个示例由 `moon test` 编译执行：
 
 ```moonbit check
 ///|
@@ -130,23 +130,23 @@ test "readme: streaming .warc.gz, HTTP capture, WACZ 1.1.1" {
 
 ## Limitations（不做什么）
 
-- 仅 ISO 28500 WARC 1.0/1.1；不支持 WARC/0.17、ARC。
-- 仅 gzip/DEFLATE；不支持 Zstd/LZ4/Brotli；WACZ 打包为 PKWARE STORE，远程 206 仅单成员、非分段、STORE。
-- 不验证 WACZ 发布者数字签名（仅数据完整性：SHA-256 清单 + CDXJ/WARC 摘要绑定）；不做加密。
+- 支持 ISO 28500 WARC 1.0/1.1 与 WARC/0.17（IA 预 ISO 草案）；不支持 ARC。
+- 仅 gzip/DEFLATE（无 Zstd/LZ4/Brotli）；WACZ 为 PKWARE STORE，远程 206 仅单成员、非分段、STORE；不验证发布者签名（仅 SHA-256/MD5 清单 + CDXJ/WARC 摘要绑定），不做加密。
 - 不做分布式/集群、网络 I/O（Sans-IO，调用方驱动 HTTP 206）、磁盘持久化（CLI 除外）。
-- `corpus/` 是 FineWeb-inspired 启发式（HTML 清洗、语种、MATTR、SimHash/MinHash），非 FineWeb 管线复刻或质量等价声明；不支持 GBK/Big5/Shift_JIS/EUC-KR 与 `br`/`zstd` Content-Encoding。
-- 性能数字依赖机器与工具链；v0.5.0 CNB 基线不是当前硬件保证。详见 [docs/LIMITATIONS.md]。
+- `corpus/` 是 FineWeb-inspired 启发式，非 FineWeb 管线复刻或质量等价声明；不支持 GBK/Big5/Shift_JIS/EUC-KR 与 `br`/`zstd`。
+- 性能数字依赖机器与工具链；真实 WARC 上慢于 warcio/FastWARC，卖点是纯 MoonBit 零 FFI 四端可移植。详见 [docs/LIMITATIONS.md]。
 
 ## 生态与文档
 
-- 对比 `xiaojing012/moon-warc@0.1.0`：补齐 `.warc.gz` 多成员流式编解码、5 算法摘要、HTTP/1.x Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1、远程 206、`corpus/` 清洗去重与真实 CLI；边界见 [docs/FAQ.md]。
-- 文档：[ARCHITECTURE](https://github.com/XinOrigin/moon-warc/blob/main/docs/ARCHITECTURE.md) · [FAQ](https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md) · [EVIDENCE](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) · [LIMITATIONS](https://github.com/XinOrigin/moon-warc/blob/main/docs/LIMITATIONS.md) · [QUICKSTART](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md) · [INTEROP](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) · [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) · [Q2_JUDGING_DOSSIER](https://github.com/XinOrigin/moon-warc/blob/main/docs/Q2_JUDGING_DOSSIER.md) · [CHANGELOG] · [AI_USAGE](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) · [PROJECT_PROPOSAL](https://github.com/XinOrigin/moon-warc/blob/main/PROJECT_PROPOSAL.md) · [README.en.md]
-- 在线演示：<https://xinorigin.github.io/moon-warc/> · 协议：[Apache-2.0](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE) · 归属：[NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) / [docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE)
+- 对比 `xiaojing012/moon-warc@0.1.0`：补齐 `.warc.gz` 流式、5 算法摘要、HTTP Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1、远程 206、`corpus/` 清洗去重与 CLI；边界见 [docs/FAQ.md]。
+- 文档：[ARCHITECTURE](https://github.com/XinOrigin/moon-warc/blob/main/docs/ARCHITECTURE.md) · [FAQ](https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md) · [EVIDENCE](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) · [LIMITATIONS](https://github.com/XinOrigin/moon-warc/blob/main/docs/LIMITATIONS.md) · [QUICKSTART](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md) · [INTEROP](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) · [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) · [CORPUS_EVAL](https://github.com/XinOrigin/moon-warc/blob/main/docs/CORPUS_EVAL.md) · [Q2_JUDGING_DOSSIER](https://github.com/XinOrigin/moon-warc/blob/main/docs/Q2_JUDGING_DOSSIER.md) · [CHANGELOG] · [AI_USAGE](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) · [README.en.md]
+- 在线演示：<https://xinorigin.github.io/moon-warc/> · [Apache-2.0](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE) · [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) / [docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE)
 
 [docs/EVIDENCE.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md
 [docs/INTEROP.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md
 [docs/BENCHMARKS.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md
 [docs/LIMITATIONS.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/LIMITATIONS.md
 [docs/FAQ.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md
+[docs/CORPUS_EVAL.md]: https://github.com/XinOrigin/moon-warc/blob/main/docs/CORPUS_EVAL.md
 [CHANGELOG]: https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md
 [README.en.md]: https://github.com/XinOrigin/moon-warc/blob/main/README.en.md

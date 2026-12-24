@@ -12,7 +12,7 @@ HTTP 206 remote replay, and FineWeb-inspired web-corpus cleaning. It builds on
 
 Use this skill when a task involves reading, validating, indexing, packaging,
 replaying, or cleaning web archives in MoonBit. Do not use it for writing a
-crawler or for WARC/0.17-specific parsing (out of scope; lenient parsing reports
+crawler or for ARC parsing (out of scope; WARC/0.17 is supported; lenient parsing reports
 `PARSE_ERROR`).
 
 ## Quick start (CLI)

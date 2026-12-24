@@ -1,7 +1,7 @@
 # English community post draft (ready to publish)
 
 > Verify numbers/links against the latest release before posting; based on
-> `v0.8.6` / `main` on 2026-12-24.
+> `v0.8.7` / `main` on 2026-12-24.
 
 ## Title
 
@@ -91,8 +91,9 @@ consumer example with verified output is in
 
 - It is not a crawler; it handles what happens after you have an archive
   (parsing, validation, indexing, packaging, replay, corpus cleaning).
-- WARC/0.17 is out of scope; lenient parsing reports `PARSE_ERROR` rather than
-  pretending the archive is complete.
+- WARC/0.17 (Internet Archive's pre-ISO draft) is supported; ARC is out of scope.
+  Lenient parsing reports `PARSE_ERROR` rather than pretending a truncated archive
+  is complete.
 - Strict and compat are explicit profiles: strict rejects known producer quirks,
   `--compat` only downgrades documented ones.
 - The browser demo runs locally and uploads nothing. GitHub Pages currently

@@ -83,7 +83,7 @@ test "bench: package_wacz + verify_wacz (PKWARE STORE + Range)" (b : @bench.T) {
 }
 
 ///|
-test "bench: build_corpus + SimHash/MinHash dedup (FineWeb pipeline)" (
+test "bench: build_corpus + SimHash/MinHash dedup (FineWeb-inspired pipeline)" (
   b : @bench.T,
 ) {
   let recs = @moon_warc.parse_archive(@moon_warc.sample_corpus_warc_bytes()).unwrap()
