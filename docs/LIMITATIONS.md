@@ -17,6 +17,7 @@ This document lists explicit non-goals and known boundaries. If a use case is no
 - **Charsets**: UTF-8 (with BOM stripping) plus explicit `ISO-8859-1` / `Windows-1252` `Content-Type` charsets. No GBK, Big5, Shift_JIS, EUC-KR, or arbitrary legacy transcoding.
 - **Content-Encoding**: bounded streaming `gzip`/`x-gzip` and `deflate` (RFC 1950 zlib + raw RFC 1951 fallback). `br` (Brotli) and `zstd` are not decoded; `CorpusPipeline::unsupported_encoding_counts()` counts and drops them. Unknown or stacked encodings fail closed in `export_jsonl`.
 - **Deduplication**: SimHash (4-band LSH) and MinHash LSH are heuristic near-duplicate detectors, not semantic deduplication. Thresholds and band selection affect recall/precision.
+- **Extraction quality**: on 300 WebMainBench pages, `moon-warc` extraction is 14× faster than `trafilatura 2.4.0` (1.87 vs 26.16 ms/page) with recall 0.993 but lower precision (0.582 vs 0.837) and F1 0.685 vs 0.810; it is not a quality-parity claim. See `docs/CORPUS_EVAL.md`.
 
 ## Scope and architecture
 
@@ -29,7 +30,7 @@ This document lists explicit non-goals and known boundaries. If a use case is no
 ## Verification and claims
 
 - **Tests and fuzzing are best-effort**, not a formal third-party security audit or certification. Adversarial audits and fuzz suites are documented in `CHANGELOG.md` and `AI_USAGE.md`.
-- **Performance numbers are machine- and toolchain-specific**. The 92.37 MiB four-target throughput figures are a historical v0.5.0 baseline on Tencent Cloud CNB 16C32G (`moonc v1.0.0-rc1`); local rc3 measurements differ. See `docs/BENCHMARKS.md` for the current numbers and methodology.
+- **Performance numbers are machine- and toolchain-specific**. rc3 host (AMD EPYC 9K65 8 vCPU / 16 GiB, `moonc v1.0.0-rc3`): 92.37 MiB four-target throughput native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s (CPython raw 180.18). Historical v0.5.0 CNB baseline: 76.26 / 68.42 / 43.76 / 31.74 (CPython 184.19, which is C `zlib`+`hashlib`, not `warcio`). On real WARC (CC-MAIN-2025-38 31.57 MB prefix), `moon-warc` is slower than C-backed `warcio` / `FastWARC`; the selling point is pure MoonBit, zero FFI, four-target portability. See `docs/BENCHMARKS.md`.
 - **Remote 206 savings** (`88.3%–88.6%`) are fresh-session archive bytes fetched on the synthetic 56,112 B `sample-timemachine.wacz` fixture, excluding HTTP headers, TLS, and page static assets. Same-session cumulative replay shows 86.42% / 84.62%; a binary-heavy target saves ~2.1%.
 - **Browser artifacts** in `docs/` were built at v0.8.6 with `moonc v0.10.22+124d61d05`; source builds since PR #23 require `moonc v1.0.0-rc3+`. The WasmGC 0-import check requires Node 22+.
 - **AI-assisted development**: most code and documentation were drafted with AI coding agents; the author reviews and owns the result. See `AI_USAGE.md` for tools, models, and verification.

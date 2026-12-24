@@ -38,11 +38,11 @@ Other subcommands: `index <file> [--format cdxj|cdx11] [-o out]`, `clean <file> 
 
 | Claim | Reproduce | Evidence / fixture |
 | --- | --- | --- |
-| Tests pass on 4 targets (391 on main `d43b4f3`) | `moon test --warn-list '@a' --target all` | CI `Check and Test` (ubuntu / macos / windows); [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
+| Tests pass on 4 targets (397 on main `8c1a6f3`) | `moon test --warn-list '@a' --target all` | CI `Check and Test` (ubuntu / macos / windows); [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
 | Real-world interop: 24 fixtures + 3 reverse checks | `python3 scripts/verify_interop.py` | `fixtures/interop/`, [docs/INTEROP.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md); warcio 1.8.2 / wacz 0.6.0 / cdxj-indexer 1.5.0 |
 | Real-file CLI (native & js) | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`, `docs/sample-timemachine.wacz` |
 | 10 native microbenchmarks | `moon bench --release --target native` | `moon_warc_bench_test.mbt`; machine/date in [docs/BENCHMARKS.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) |
-| 92.37 MiB four-target throughput (v0.5.0 CNB baseline) | `python3 scripts/run_benchmarks.py` | native 76.26 / wasm-gc 68.42 / js 43.76 / wasm 31.74 MiB/s; rc3 refresh in BENCHMARKS |
+| 92.37 MiB four-target throughput (rc3; CNB historical baseline) | `python3 scripts/run_benchmarks.py` | rc3: native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s (CPython 180.18); CNB baseline 76.26/68.42/43.76/31.74; see BENCHMARKS |
 | Differential oracle | `python3 scripts/verify_oracle.py` | Python `hashlib`/`zlib`/`zipfile`/`json` cross-checks; native & js |
 | Browser three-backend arena | [Live demo](https://xinorigin.github.io/moon-warc/) Tab 8 | zero-import WasmGC 326,162 B / Wasm 415,522 B / JS 2,232,689 B; 7/7 `BIT_EXACT` |
 | Remote 206 savings (fresh session) | `moon run cmd/moon-warc --target native -- inspect docs/sample-timemachine.wacz --json` | synthetic 56,112 B fixture: 88.3%–88.6% for a single HTML snapshot (excludes HTTP headers/TLS/static assets; same-session cumulative 86.42%/84.62%; ~2.1% on a binary-heavy target) |
