@@ -1,0 +1,17 @@
+{
+  "toolchain": "moonc v1.0.0-rc3+59b6157b9",
+  "source": "max(docs/BENCHMARKS.md clean rc3 run, local rc3 run on ede0b852942c) 2026-12-24",
+  "max_regression_factor": 4.0,
+  "benchmarks": {
+    "bench: parse_archive plain WARC/1.1": 18.61,
+    "bench: encode_archive_gz + parse_archive_gz (Dynamic Huffman)": 237.43,
+    "bench: scan_archive_gz streaming": 90.18,
+    "bench: sha256 FIPS 180-4 digest": 14.03,
+    "bench: build_cdxj_index + lookup_closest": 11.59,
+    "bench: WarcGzReader incremental 64B chunked streaming": 74.55,
+    "bench: package_wacz + verify_wacz (PKWARE STORE + Range)": 215.63,
+    "bench: build_corpus + SimHash/MinHash dedup (FineWeb-inspired pipeline)": 334.34,
+    "bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)": 65.05,
+    "bench: export_cdx11 + export_jsonl (single-pass)": 57.59
+  }
+}
