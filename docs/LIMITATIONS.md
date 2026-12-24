@@ -1,0 +1,37 @@
+# Limitations — what moon-warc does not do
+
+This document lists explicit non-goals and known boundaries. If a use case is not listed as supported, assume it is out of scope until verified.
+
+## Formats and protocols
+
+- **WARC versions**: ISO 28500 WARC 1.0 and 1.1 only. WARC/0.17 (the 2008 pre-ISO draft, e.g. Internet Archive's `ExampleArcAndWarcFiles`) and ARC files are rejected. The IA WARC/0.17 fixture is kept in `fixtures/interop/` to document this boundary.
+- **Compression**: gzip/DEFLATE (RFC 1951/1952) only. No Zstd, LZ4, Brotli, or other codecs. ZIP support is PKWARE STORE for WACZ packaging plus DEFLATE extraction for reading; `package_wacz` writes STORE entries only.
+- **HTTP**: HTTP/1.x payload parsing (request/response, `Content-Length`, `Transfer-Encoding: chunked`) only. No HTTP/2, HTTP/3, TLS, or browser rendering/DOM/JS execution. No URL rewriting for replay.
+- **WACZ**: WACZ 1.1.1 packaging and verification of data integrity (`datapackage.json`, `datapackage-digest.json`, `pages/pages.jsonl`, CDXJ, WARC byte ranges). **No publisher signature verification** (`wacz validate --verify-auth` / `authsign` is not exercised); no encryption. `pages/pages.jsonl` is required (stricter than some `py-wacz` outputs).
+- **Remote 206 replay**: Sans-IO byte-range planning and replay for single-member, non-segmented records in `PKWARE STORE` `.wacz` archives. No cross-range §9 segment reassembly, and no partial-range decompression of `DEFLATE`-compressed `archive/*.warc.gz` ZIP entries. The caller must perform the HTTP requests; the library does not open sockets.
+- **CDXJ / CDX-11**: `metadata` records and `dns:` URIs are skipped in CDXJ output; plain-WARC `length` includes the trailing `\r\n\r\n` (+4 bytes vs `cdxj-indexer`); SURT trailing-slash / `www.` normalization and digest encoding differ from `cdxj-indexer` in documented cases (see `docs/INTEROP.md`).
+
+## Corpus (`corpus/`)
+
+- **FineWeb-inspired, not FineWeb**: the pipeline implements HTML boilerplate stripping, entity decoding, bounded gzip/deflate prefix decoding, Unicode script language detection, windowed MATTR quality scoring, exact SHA-256 dedup, and SimHash/MinHash LSH near-duplicate removal. "FineWeb-inspired" means heuristics inspired by Gopher/C4/FineWeb; it is **not** a FineWeb pipeline reproduction or a quality-equivalence claim: no model-based classifiers, no exact FineWeb filter thresholds, no Spark/Ray/distributed processing, no tokenizer or training loop.
+- **Charsets**: UTF-8 (with BOM stripping) plus explicit `ISO-8859-1` / `Windows-1252` `Content-Type` charsets. No GBK, Big5, Shift_JIS, EUC-KR, or arbitrary legacy transcoding.
+- **Content-Encoding**: bounded streaming `gzip`/`x-gzip` and `deflate` (RFC 1950 zlib + raw RFC 1951 fallback). `br` (Brotli) and `zstd` are not decoded; `CorpusPipeline::unsupported_encoding_counts()` counts and drops them. Unknown or stacked encodings fail closed in `export_jsonl`.
+- **Deduplication**: SimHash (4-band LSH) and MinHash LSH are heuristic near-duplicate detectors, not semantic deduplication. Thresholds and band selection affect recall/precision.
+
+## Scope and architecture
+
+- **Sans-IO**: the library does not perform network I/O or filesystem persistence. `cmd/moon-warc` is the only package that reads/writes files; it streams WARC input in 64 KiB chunks.
+- **No distributed / cluster / streaming framework**: single-process library; no built-in parallelism, job queue, or petabyte-scale orchestration.
+- **No crawler**: no HTTP client, scheduler, robots.txt handling, or capture engine. `record_http_exchange` records bytes supplied by the caller.
+- **CLI targets**: `cmd/moon-warc` builds for `native`, `js`, and `wasm`; `wasm-gc` is excluded from the CLI package so it does not affect the four-target library test matrix.
+- **No HTML/CSS/JS URL rewriting**: replay returns archived bytes; rendering is left to the caller (the demo uses a sandboxed iframe).
+
+## Verification and claims
+
+- **Tests and fuzzing are best-effort**, not a formal third-party security audit or certification. Adversarial audits and fuzz suites are documented in `CHANGELOG.md` and `AI_USAGE.md`.
+- **Performance numbers are machine- and toolchain-specific**. The 92.37 MiB four-target throughput figures are a historical v0.5.0 baseline on Tencent Cloud CNB 16C32G (`moonc v1.0.0-rc1`); local rc3 measurements differ. See `docs/BENCHMARKS.md` for the current numbers and methodology.
+- **Remote 206 savings** (`88.3%–88.6%`) are fresh-session archive bytes fetched on the synthetic 56,112 B `sample-timemachine.wacz` fixture, excluding HTTP headers, TLS, and page static assets. Same-session cumulative replay shows 86.42% / 84.62%; a binary-heavy target saves ~2.1%.
+- **Browser artifacts** in `docs/` were built at v0.8.6 with `moonc v0.10.22+124d61d05`; source builds since PR #23 require `moonc v1.0.0-rc3+`. The WasmGC 0-import check requires Node 22+.
+- **AI-assisted development**: most code and documentation were drafted with AI coding agents; the author reviews and owns the result. See `AI_USAGE.md` for tools, models, and verification.
+- **Community adoption**: at the time of writing the repository has 0 stars / 0 forks and no external contributors; ecosystem growth is a work in progress, not a claim.
+- **No formal compatibility guarantee** with older MoonBit toolchains (`v0.10.22`, `v1.0.0-rc1`, `rc2`) after the rc3 opaque-struct migration.
