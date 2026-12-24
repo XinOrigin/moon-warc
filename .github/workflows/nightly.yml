@@ -1,0 +1,69 @@
+name: Nightly Compatibility & Deep Gates
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nightly-latest:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MoonBit (nightly)
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- nightly
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Toolchain version
+        run: moon version --all
+      - name: Strict check (nightly)
+        run: moon check --warn-list '@a' --target all
+      - name: Strict tests (nightly)
+        run: moon test --warn-list '@a' --target all
+      - name: Format check (nightly, informational)
+        continue-on-error: true
+        run: moon fmt --check
+      - name: Interface drift (nightly, informational)
+        continue-on-error: true
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
+          test -z "$(git ls-files --others --exclude-standard -- '*.mbti')"
+
+  docs-actual:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Docs numbers vs actual test blocks
+        run: python3 tools/gates/check_docs.py --check-actual-tests
+
+  mutation-spot-check:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MoonBit (pinned rc3)
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc3+59b6157b9'
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Toolchain version
+        run: |
+          moon version --all
+          moon version --all | grep -F 'v1.0.0-rc3+59b6157b9'
+      - name: Mutation spot-check
+        run: python3 tools/gates/mutation_spot_check.py --strict
