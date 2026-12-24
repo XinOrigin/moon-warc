@@ -9,15 +9,29 @@ type CliError
 // Types and methods
 type ArchiveFormat
 
+type HttpRangeResult
+
+type InspectBatchEntry
+
+type InspectResult
+
 type LoadedWacz
 
 type Options
 
 type ParseOutcome
 
+type PathKind
+
 type RecordStats
 
+type ReplayOutcome
+
+type ValidateBatchEntry
+
 type ValidateMode
+
+type ValidateOutcome
 
 // Type aliases
 

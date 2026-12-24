@@ -121,7 +121,18 @@ fn record_stats_add(stats : RecordStats, rec : @codec.WarcRecord) -> Unit {
 ///|
 struct ParseOutcome {
   parse_error : String?
+  parse_error_code : String?
   bytes_read : Int64
+}
+
+///|
+fn classify_parse_error(err : @codec.CodecError) -> String {
+  match err {
+    @codec.UnexpectedEof(_) | @codec.InvalidTrailingSeparator(_) =>
+      "TRUNCATED_ARCHIVE"
+    @codec.GzipError(@gzip.UnexpectedEof(_)) => "TRUNCATED_ARCHIVE"
+    _ => "PARSE_ERROR"
+  }
 }
 
 ///|
@@ -131,6 +142,7 @@ async fn scan_warc_stream(
   on_record : (@codec.WarcRecord) -> Unit,
 ) -> ParseOutcome raise CliError {
   let mut parse_error : String? = None
+  let mut parse_error_code : String? = None
   let mut bytes_read = 0L
   let chunk_size = 65536
   match format {
@@ -147,6 +159,7 @@ async fn scan_warc_stream(
               parse_error = Some(
                 "WARC gzip parse error: " + Debug::to_repr(e).to_string(),
               )
+              parse_error_code = Some(classify_parse_error(e))
               return false
             }
           }
@@ -156,10 +169,12 @@ async fn scan_warc_stream(
       if parse_error is None {
         match reader.finish() {
           Ok(_) => ()
-          Err(e) =>
+          Err(e) => {
             parse_error = Some(
               "WARC gzip finish error: " + Debug::to_repr(e).to_string(),
             )
+            parse_error_code = Some(classify_parse_error(e))
+          }
         }
       }
     }
@@ -176,6 +191,7 @@ async fn scan_warc_stream(
               parse_error = Some(
                 "WARC parse error: " + Debug::to_repr(e).to_string(),
               )
+              parse_error_code = Some(classify_parse_error(e))
               return false
             }
           }
@@ -185,17 +201,19 @@ async fn scan_warc_stream(
       if parse_error is None {
         match reader.finish() {
           Ok(_) => ()
-          Err(e) =>
+          Err(e) => {
             parse_error = Some(
               "WARC finish error: " + Debug::to_repr(e).to_string(),
             )
+            parse_error_code = Some(classify_parse_error(e))
+          }
         }
       }
     }
     Wacz =>
       raise Data("internal error: WACZ input must be loaded as a container")
   }
-  { parse_error, bytes_read, }
+  { parse_error, parse_error_code, bytes_read, }
 }
 
 ///|

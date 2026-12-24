@@ -49,6 +49,8 @@ struct Options {
   mut title : String?
   mut url : String?
   mut date : String?
+  mut timestamp : String?
+  mut tail_bytes : Int64?
   positionals : Array[String]
 }
 
@@ -65,6 +67,8 @@ fn new_options() -> Options {
     title: None,
     url: None,
     date: None,
+    timestamp: None,
+    tail_bytes: None,
     positionals: [],
   }
 }
@@ -176,6 +180,34 @@ fn parse_options(args : Array[String]) -> Options raise CliError {
       i = i + 1
       continue
     }
+    if arg == "--timestamp" {
+      if i + 1 >= args.length() {
+        raise Usage("--timestamp requires a value")
+      }
+      opts.timestamp = Some(args[i + 1])
+      i = i + 2
+      continue
+    }
+    if arg.has_prefix("--timestamp=") {
+      opts.timestamp = Some(arg[12:].to_owned())
+      i = i + 1
+      continue
+    }
+    if arg == "--tail-bytes" {
+      if i + 1 >= args.length() {
+        raise Usage("--tail-bytes requires a value")
+      }
+      opts.tail_bytes = Some(parse_positive_int64("--tail-bytes", args[i + 1]))
+      i = i + 2
+      continue
+    }
+    if arg.has_prefix("--tail-bytes=") {
+      opts.tail_bytes = Some(
+        parse_positive_int64("--tail-bytes", arg[13:].to_owned()),
+      )
+      i = i + 1
+      continue
+    }
     if arg.has_prefix("-") && arg != "-" {
       raise Usage("unknown option '" + arg + "'")
     }
@@ -183,6 +215,17 @@ fn parse_options(args : Array[String]) -> Options raise CliError {
     i = i + 1
   }
   opts
+}
+
+///|
+fn parse_positive_int64(flag : String, value : String) -> Int64 raise CliError {
+  let parsed = @string.parse_int64(value.trim()) catch {
+    _ => raise Usage(flag + " requires a positive integer, got '" + value + "'")
+  }
+  if parsed <= 0L {
+    raise Usage(flag + " requires a positive integer, got '" + value + "'")
+  }
+  parsed
 }
 
 ///|

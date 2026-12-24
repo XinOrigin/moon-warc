@@ -34,7 +34,8 @@ fi
 
 TMPDIR="$(mktemp -d)"
 export TMPDIR
-trap 'rm -rf "$TMPDIR"' EXIT
+RANGE_PID=""
+trap 'if [ -n "$RANGE_PID" ]; then kill "$RANGE_PID" 2>/dev/null || true; fi; rm -rf "$TMPDIR"' EXIT
 
 run_cli() {
   local target="$1"
@@ -128,6 +129,75 @@ sample_gz = pathlib.Path("docs/sample-cli.warc.gz").read_bytes()
 pathlib.Path(tmp, "truncated.warc.gz").write_bytes(sample_gz[:-20])
 pathlib.Path(tmp, "big.warc.gz").write_bytes(sample_gz * 100)
 pathlib.Path(tmp, "unknown.bin").write_bytes(b"not a warc archive\n")
+
+import shutil
+batch = pathlib.Path(tmp, "batch")
+(batch / "nested").mkdir(parents=True)
+shutil.copy("docs/sample-cli.warc", batch / "sample-cli.warc")
+shutil.copy("docs/sample-cli.warc.gz", batch / "sample-cli.warc.gz")
+shutil.copy("docs/sample-timemachine.wacz", batch / "sample-timemachine.wacz")
+shutil.copy("docs/sample-cli.warc", batch / "nested" / "copy.warc")
+(batch / "bad.warc").write_bytes(bad)
+(batch / "notes.txt").write_text("ignore me", encoding="utf-8")
+pathlib.Path(tmp, "corrupt-tail.warc").write_bytes(
+    sample + b"WARC/1.1\r\nContent-Length: abc\r\n\r\n"
+)
+PY
+
+RANGE_PORT="$("${PYTHON_BIN}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+"${PYTHON_BIN}" - "$RANGE_PORT" "$ROOT/docs" >"$TMPDIR/range-server.log" 2>&1 <<'PY' &
+import http.server, os, re, sys, socketserver
+port = int(sys.argv[1])
+root = sys.argv[2]
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        no_range = path.startswith("/norange/")
+        if no_range:
+            path = path[len("/norange"):]
+        fp = os.path.join(root, path.lstrip("/"))
+        if not os.path.isfile(fp):
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        data = open(fp, "rb").read()
+        rng = self.headers.get("Range")
+        if rng and not no_range:
+            m = re.match(r"bytes=(\d+)-(\d+)", rng)
+            s, e = int(m.group(1)), int(m.group(2))
+            e = min(e, len(data) - 1)
+            chunk = data[s:e+1]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {s}-{e}/{len(data)}")
+            self.send_header("Content-Length", str(len(chunk)))
+            self.end_headers()
+            self.wfile.write(chunk)
+        else:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+    def log_message(self, *args):
+        pass
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+Server(("127.0.0.1", port), Handler).serve_forever()
+PY
+RANGE_PID=$!
+"${PYTHON_BIN}" - "$RANGE_PORT" <<'PY'
+import socket, sys, time
+port = int(sys.argv[1])
+deadline = time.time() + 10
+while time.time() < deadline:
+    try:
+        s = socket.create_connection(("127.0.0.1", port), timeout=0.5)
+        s.close()
+        sys.exit(0)
+    except OSError:
+        time.sleep(0.1)
+sys.exit(1)
 PY
 
 for target in native js; do
@@ -135,15 +205,15 @@ for target in native js; do
 
   run_capture "$target" --version
   [ "$CODE" -eq 0 ] || { echo "ERROR: --version exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q '^moon-warc ' || {
+  grep -q '^moon-warc ' <<< "$OUT" || {
     echo "ERROR: unexpected --version output: $OUT" >&2
     exit 1
   }
 
   run_capture "$target" --help
   [ "$CODE" -eq 0 ] || { echo "ERROR: --help exit $CODE" >&2; exit 1; }
-  for cmd in inspect validate index pack verify clean; do
-    printf '%s\n' "$OUT" | grep -q "$cmd" || {
+  for cmd in inspect validate index pack verify clean replay; do
+    grep -q "$cmd" <<< "$OUT" || {
       echo "ERROR: --help missing command $cmd" >&2
       exit 1
     }
@@ -203,16 +273,20 @@ for target in native js; do
   [ "$CODE" -eq 0 ] || { echo "ERROR: compat truncated gz exit $CODE (expected 0)" >&2; exit 1; }
   printf '%s' "$OUT" | json_check 'd["valid"] is True and d["record_count"] == 3 and d["diagnostics"][0]["code"] == "TRUNCATED_ARCHIVE"'
 
+  run_capture "$target" validate "$TMPDIR/corrupt-tail.warc" --compat --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: compat structural corruption exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and d["mode"] == "compat" and "error" in d'
+
   run_capture "$target" index docs/sample-cli.warc --format cdxj
   [ "$CODE" -eq 0 ] || { echo "ERROR: index cdxj exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q 'org,example)/moonbit/warc.html' || {
+  grep -q 'org,example)/moonbit/warc.html' <<< "$OUT" || {
     echo "ERROR: cdxj output missing SURT line" >&2
     exit 1
   }
 
   run_capture "$target" index docs/sample-cli.warc --format cdx11
   [ "$CODE" -eq 0 ] || { echo "ERROR: index cdx11 exit $CODE" >&2; exit 1; }
-  printf '%s\n' "$OUT" | grep -q '^ CDX N b a m s k r M S V g$' || {
+  grep -q '^ CDX N b a m s k r M S V g$' <<< "$OUT" || {
     echo "ERROR: cdx11 output missing header" >&2
     exit 1
   }
@@ -250,6 +324,56 @@ assert doc["url"] == "https://example.org/moonbit/warc.html"
 assert doc["title"] == "MoonBit WARC CLI Sample"
 assert "MoonBit WARC tools" in doc["text"]
 PY
+
+  run_capture "$target" inspect "$TMPDIR/batch" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: batch inspect exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["summary"]["files"] == 5 and d["summary"]["ok"] == 5 and d["summary"]["failed"] == 0 and d["summary"]["records"] == 18'
+
+  run_capture "$target" inspect docs/sample-cli.warc "$TMPDIR/batch/bad.warc" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: multi-file inspect exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["summary"]["files"] == 2 and d["summary"]["records"] == 5'
+
+  run_capture "$target" inspect docs/sample-cli.warc "$TMPDIR/missing.warc" --json
+  [ "$CODE" -eq 2 ] || { echo "ERROR: batch inspect missing exit $CODE (expected 2)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["summary"]["files"] == 2 and d["summary"]["ok"] == 1 and d["summary"]["failed"] == 1 and "error" in d["files"][1]'
+
+  run_capture "$target" validate "$TMPDIR/batch" --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: batch validate exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["summary"]["files"] == 5 and d["summary"]["valid"] == 4 and d["summary"]["invalid"] == 1 and d["summary"]["failed"] == 0 and d["summary"]["error_count"] == 1'
+
+  run_capture "$target" validate docs/sample-cli.warc docs/sample-timemachine.wacz --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: multi-file validate exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["summary"]["files"] == 2 and d["summary"]["valid"] == 2 and d["summary"]["invalid"] == 0'
+
+  run_capture "$target" clean "$TMPDIR/batch" -o "$TMPDIR/$target-batch.jsonl" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: batch clean exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["file_count"] == 5 and d["records"] == 18 and d["kept_documents"] == 4 and d["dropped"]["exact_dup"] == 2'
+  [ -s "$TMPDIR/$target-batch.jsonl" ] || { echo "ERROR: batch clean output missing" >&2; exit 1; }
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/index.html --timestamp 20261204080000 --tail-bytes 2048 --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: replay exit $CODE" >&2; echo "$ERR" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000" and d["http_status"] == 200 and d["mime"] == "text/html" and d["body_bytes"] == 1103 and d["stats"]["request_count"] >= 4 and d["stats"]["bandwidth_saved_pct"] > 70 and d["requests"][0]["tag"] == "tail" and "MoonBit WARC Time Machine" in d["body_text"]'
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --tail-bytes 2048 --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: replay default target exit $CODE" >&2; echo "$ERR" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000"'
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/assets/dataset.bin --tail-bytes 2048 -o "$TMPDIR/$target-body.bin" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: replay -o exit $CODE" >&2; echo "$ERR" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["mime"] == "application/octet-stream" and d["body_bytes"] == 49152 and d["output"] is not None'
+  [ "$(wc -c < "$TMPDIR/$target-body.bin")" -eq 49152 ] || { echo "ERROR: replay -o body size mismatch" >&2; exit 1; }
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/missing --tail-bytes 2048 --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: replay unknown URL exit $CODE (expected 1)" >&2; exit 1; }
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/missing.wacz" --json
+  [ "$CODE" -eq 2 ] || { echo "ERROR: replay 404 exit $CODE (expected 2)" >&2; exit 1; }
+
+  run_capture "$target" replay "http://127.0.0.1:$RANGE_PORT/norange/sample-timemachine.wacz" --json
+  [ "$CODE" -eq 2 ] || { echo "ERROR: replay non-range exit $CODE (expected 2)" >&2; exit 1; }
+
+  expect_code 2 "$target" replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --tail-bytes 0
+  expect_code 2 "$target" replay
 
   "${PYTHON_BIN}" - "$TMPDIR/$target-gz.wacz" "$TMPDIR/$target-corrupt.wacz" <<'PY'
 import pathlib, sys

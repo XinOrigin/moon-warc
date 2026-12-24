@@ -62,3 +62,31 @@ async fn read_prefix(path : String, max_len : Int32) -> Bytes raise CliError {
     err => raise Io("failed to read '" + path + "': " + err.to_string())
   }
 }
+
+///|
+async fn path_kind(
+  path : String,
+  follow_symlink~ : Bool = true,
+) -> PathKind raise CliError {
+  let kind = @fs.kind(path, follow_symlink~) catch {
+    err => raise Io("failed to stat '" + path + "': " + err.to_string())
+  }
+  match kind {
+    @fs.Directory => PathDir
+    @fs.Regular => PathFile
+    _ => PathOther
+  }
+}
+
+///|
+async fn list_dir(path : String) -> Array[String] raise CliError {
+  @fs.readdir(path, sort=true) catch {
+    err =>
+      raise Io("failed to list directory '" + path + "': " + err.to_string())
+  }
+}
+
+///|
+fn cli_exit(code : Int32) -> Unit {
+  @env.exit(code)
+}
