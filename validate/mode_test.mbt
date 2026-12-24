@@ -190,10 +190,151 @@ test "lenient parse returns complete prefix plus TRUNCATED_ARCHIVE diagnostic" {
   assert_eq(gz_res.diagnostics.length(), 1)
   assert_eq(gz_res.diagnostics[0].code, "TRUNCATED_ARCHIVE")
   // Unsupported version is a PARSE_ERROR, not silently complete.
-  let old = b"WARC/0.17\r\nWARC-Type: warcinfo\r\nWARC-Record-ID: <urn:uuid:old>\r\nWARC-Date: 2008-04-30T20:48:25Z\r\nContent-Length: 0\r\n\r\n\r\n\r\n"
+  let old = b"WARC/0.18\r\nWARC-Type: warcinfo\r\nWARC-Record-ID: <urn:uuid:old>\r\nWARC-Date: 2008-04-30T20:48:25Z\r\nContent-Length: 0\r\n\r\n\r\n\r\n"
   let old_res = @validate.parse_archive_lenient(old)
   assert_false(old_res.complete)
   assert_eq(old_res.records.length(), 0)
   assert_eq(old_res.diagnostics.length(), 1)
   assert_eq(old_res.diagnostics[0].code, "PARSE_ERROR")
+}
+
+///|
+test "WARC/0.17 pre-ISO draft parses, validates, and lenient-parses cleanly" {
+  let payload = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello"
+  let rec = @codec.make_record(
+    @header.Warc0_17,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Target-URI", "http://example.org/"),
+      ("WARC-Date", "2008-04-30T20:48:25Z"),
+      ("WARC-Record-ID", "<urn:uuid:warc017-1>"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("Content-Length", payload.length().to_string()),
+    ],
+    payload,
+  )
+  let wire = @codec.encode_all([rec])
+  assert_true(wire.has_prefix(b"WARC/0.17\r\n"))
+  let parsed = @codec.parse_all(wire).unwrap()
+  assert_eq(parsed.length(), 1)
+  assert_eq(parsed[0].header.version, @header.Warc0_17)
+  let strict = @validate.validate_archive(parsed)
+  assert_true(strict.is_valid())
+  assert_eq(strict.error_count, 0)
+  let lenient = @validate.parse_archive_lenient(wire)
+  assert_true(lenient.complete)
+  assert_eq(lenient.records.length(), 1)
+  assert_eq(lenient.diagnostics.length(), 0)
+}
+
+///|
+test "compat downgrades wget metadata duplicate WARC-Record-ID quirk only" {
+  let r1 = @codec.build_resource(
+    record_id="<urn:uuid:wget-dup>",
+    date="2013-10-21T21:53:18Z",
+    target_uri="metadata://gnu.org/software/wget/warc/MANIFEST.txt",
+    content_type="text/plain",
+    b"manifest",
+  )
+  let r2 = @codec.build_resource(
+    record_id="<urn:uuid:wget-dup>",
+    date="2013-10-21T21:53:18Z",
+    target_uri="metadata://gnu.org/software/wget/warc/wget_arguments.txt",
+    content_type="text/plain",
+    b"args",
+  )
+  let strict = @validate.validate_archive([r1, r2])
+  assert_false(strict.is_valid())
+  assert_eq(mode_count_code(strict, "DUPLICATE_RECORD_ID"), 1)
+  let compat = @validate.validate_archive_compat([r1, r2])
+  assert_true(compat.is_valid())
+  assert_eq(compat.error_count, 0)
+  assert_eq(mode_count_code(compat, "DUPLICATE_RECORD_ID"), 1)
+  assert_eq(compat.warning_count, 1)
+}
+
+///|
+test "compat downgrades stale HTTP Content-Length raw-body payload digest quirk" {
+  let full_body = b"<html>full body</html>"
+  let payload = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\n" +
+    full_body
+  let rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:stale-cl>"),
+      ("WARC-Date", "2026-12-24T00:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/stale-cl"),
+      ("Content-Type", "application/http; msgtype=response"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha1(payload)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha1(full_body)),
+      ("Content-Length", payload.length().to_string()),
+    ],
+    payload,
+  )
+  let strict = @validate.validate_archive([rec])
+  assert_false(strict.is_valid())
+  assert_eq(strict.error_count, 1)
+  assert_eq(strict.warning_count, 0)
+  assert_eq(mode_count_code(strict, "PAYLOAD_DIGEST_MATCHES_RAW_BODY"), 1)
+  assert_eq(mode_count_code(strict, "PAYLOAD_DIGEST_MISMATCH"), 0)
+  let compat = @validate.validate_archive_compat([rec])
+  assert_true(compat.is_valid())
+  assert_eq(compat.error_count, 0)
+  assert_eq(compat.warning_count, 1)
+  assert_eq(mode_count_code(compat, "PAYLOAD_DIGEST_MATCHES_RAW_BODY"), 1)
+}
+
+///|
+test "compat accepts ArchiveWeb.page request line without HTTP version" {
+  let payload = b"GET /\r\nHost: example.org\r\n\r\n"
+  let rec = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:req-no-version>"),
+      ("WARC-Date", "2026-12-24T00:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("WARC-Block-Digest", @digest.format_warc_digest_sha1(payload)),
+      ("WARC-Payload-Digest", @digest.format_warc_digest_sha1(b"")),
+      ("Content-Length", payload.length().to_string()),
+    ],
+    payload,
+  )
+  let strict = @validate.validate_archive([rec])
+  assert_false(strict.is_valid())
+  assert_eq(mode_count_code(strict, "INVALID_HTTP_PAYLOAD"), 1)
+  let compat = @validate.validate_archive_compat([rec])
+  assert_true(compat.is_valid())
+  assert_eq(compat.error_count, 0)
+  assert_eq(compat.warning_count, 1)
+  assert_eq(mode_count_code(compat, "HTTP_REQUEST_LINE_WITHOUT_VERSION"), 1)
+}
+
+///|
+test "compat downgrades identical repeated warcinfo duplicate record ID quirk" {
+  let r1 = @codec.build_warcinfo(
+    record_id="<urn:uuid:dup-warcinfo>",
+    date="2026-12-24T00:00:00Z",
+    b"software: test\r\n",
+  )
+  let r2 = @codec.build_warcinfo(
+    record_id="<urn:uuid:dup-warcinfo>",
+    date="2026-12-24T00:00:00Z",
+    b"software: test\r\n",
+  )
+  let strict = @validate.validate_archive([r1, r2])
+  assert_false(strict.is_valid())
+  assert_eq(mode_count_code(strict, "DUPLICATE_RECORD_ID"), 1)
+  let compat = @validate.validate_archive_compat([r1, r2])
+  assert_true(compat.is_valid())
+  assert_eq(compat.error_count, 0)
+  assert_eq(compat.warning_count, 1)
+  assert_eq(mode_count_code(compat, "DUPLICATE_RECORD_ID"), 1)
+  assert_true(
+    mode_first_message(compat, "DUPLICATE_RECORD_ID").contains(
+      "identical repeated warcinfo",
+    ),
+  )
 }

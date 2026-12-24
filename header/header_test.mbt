@@ -78,6 +78,25 @@ test "WarcVersion parses WARC/1.0 and WARC/1.1" {
 }
 
 ///|
+test "WarcVersion parses and serializes pre-ISO WARC/0.17" {
+  assert_eq(@header.WarcVersion::parse("WARC/0.17"), Ok(@header.Warc0_17))
+  assert_eq(@header.Warc0_17.to_wire_string(), "WARC/0.17")
+  let h = @header.WarcHeader::new(@header.Warc0_17, [
+    ("WARC-Type", "warcinfo"),
+    ("WARC-Record-ID", "<urn:uuid:warc017-1>"),
+    ("WARC-Date", "2008-04-30T20:48:25Z"),
+    ("Content-Length", "0"),
+  ])
+  let wire = h.serialize()
+  assert_true(wire.has_prefix(b"WARC/0.17\r\n"))
+  let body = wire[0:wire.length() - 4]
+  match @header.WarcHeader::parse(body) {
+    Ok(parsed) => assert_eq(parsed.version, @header.Warc0_17)
+    Err(_) => fail("WARC/0.17 header roundtrip failed")
+  }
+}
+
+///|
 test "WarcHeader typed accessors cover optional ISO 28500 fields" {
   let h = @header.WarcHeader::new(@header.Warc1_1, [
     ("WARC-Type", "revisit"),

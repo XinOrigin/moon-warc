@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
   "XinOrigin/moon_warc/codec",
   "XinOrigin/moon_warc/header",
   "XinOrigin/moon_warc/digest",

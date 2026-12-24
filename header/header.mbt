@@ -1,27 +1,32 @@
 ///|
-/// Supported ISO 28500 WARC format versions.
+/// Supported WARC format versions: ISO 28500 WARC/1.0 and WARC/1.1 plus the
+/// pre-ISO WARC/0.17 draft used by Internet Archive's canonical sample files.
 #derive(Eq, Debug)
 pub(all) enum WarcVersion {
+  Warc0_17
   Warc1_0
   Warc1_1
 }
 
 ///|
-/// Converts a `WarcVersion` into its wire-format line (`WARC/1.0` or `WARC/1.1`).
+/// Converts a `WarcVersion` into its wire-format line (`WARC/0.17`, `WARC/1.0`, or `WARC/1.1`).
 pub fn WarcVersion::to_wire_string(self : WarcVersion) -> String {
   match self {
+    Warc0_17 => "WARC/0.17"
     Warc1_0 => "WARC/1.0"
     Warc1_1 => "WARC/1.1"
   }
 }
 
 ///|
-/// Parses a WARC version line (`WARC/1.0` or `WARC/1.1`).
+/// Parses a WARC version line (`WARC/0.17`, `WARC/1.0`, or `WARC/1.1`).
 pub fn WarcVersion::parse(
   line : StringView,
 ) -> Result[WarcVersion, HeaderError] {
   let s = line.to_owned()
-  if s == "WARC/1.0" {
+  if s == "WARC/0.17" {
+    Ok(Warc0_17)
+  } else if s == "WARC/1.0" {
     Ok(Warc1_0)
   } else if s == "WARC/1.1" {
     Ok(Warc1_1)

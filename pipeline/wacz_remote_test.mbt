@@ -3178,3 +3178,167 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
   }
   assert_true(manifest_wire_sum <= tight_limit * 4L)
 }
+
+///|
+test "remote replay accepts plain WARC CDXJ length excluding trailing CRLFCRLF" {
+  let resp = @codec.build_response(
+    record_id="<urn:uuid:remote-plain-1>",
+    date="2026-12-04T01:00:00Z",
+    target_uri="http://example.org/plain",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>Plain WARC replay</body></html>",
+  )
+  let wire = @codec.encode_all([resp])
+  let recs = @codec.parse_all(wire).unwrap()
+  let r0 = recs[0]
+  let pd = r0.header.payload_digest().unwrap()
+  let cdxj = "org,example)/plain 20261204010000 {\"url\":\"http://example.org/plain\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"" +
+    pd +
+    "\",\"length\":\"" +
+    (r0.record_length - 4L).to_string() +
+    "\",\"offset\":\"" +
+    r0.offset.to_string() +
+    "\",\"filename\":\"plain.warc\"}\n"
+  let cdx_bytes = @utf8.encode(cdxj)
+  let pages = "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n{\"url\":\"http://example.org/plain\",\"ts\":\"2026-12-04T01:00:00Z\"}\n"
+  let pages_bytes = @utf8.encode(pages)
+  let dp = remote_test_datapackage_json([
+    remote_test_resource_json("plain.warc", "archive/plain.warc", wire),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp)
+  let dd = "{\"path\":\"datapackage.json\",\"hash\":\"" +
+    remote_test_sha256_uri(dp_bytes) +
+    "\"}"
+  let wacz = remote_test_build_zip(
+    [
+      ("archive/plain.warc", wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", @utf8.encode(dd)),
+    ],
+    [],
+  )
+  let (index, replay, _log) = @pipeline.simulate_remote_wacz_replay(
+    wacz, "http://example.org/plain", "20261204010000",
+  ).unwrap()
+  assert_eq(index.cdxj_entries.length(), 1)
+  assert_eq(replay.http_status, Some(200))
+  assert_true(replay.body_text.contains("Plain WARC replay"))
+}
+
+///|
+test "remote replay accepts known raw-chunked WARC-Payload-Digest producer quirk" {
+  let raw_body = b"5\r\nhello\r\n0\r\n\r\n"
+  let payload = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n" +
+    raw_body
+  let fields : Array[(String, String)] = [
+    ("WARC-Type", "response"),
+    ("WARC-Record-ID", "<urn:uuid:remote-raw-chunked-1>"),
+    ("WARC-Date", "2026-12-04T02:00:00Z"),
+    ("WARC-Target-URI", "http://example.org/chunked"),
+    ("Content-Type", "application/http; msgtype=response"),
+    ("Content-Length", payload.length().to_string()),
+    ("WARC-Block-Digest", @digest.format_warc_digest_sha1(payload)),
+    ("WARC-Payload-Digest", @digest.format_warc_digest_sha1(raw_body)),
+  ]
+  let rec = @codec.make_record(@header.Warc1_1, fields, payload)
+  let wire = @codec.encode_all([rec], auto_digest=false)
+  let recs = @codec.parse_all(wire).unwrap()
+  let r0 = recs[0]
+  let cdxj = "org,example)/chunked 20261204020000 {\"url\":\"http://example.org/chunked\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"" +
+    @digest.format_warc_digest_sha1(raw_body) +
+    "\",\"length\":\"" +
+    (r0.record_length - 4L).to_string() +
+    "\",\"offset\":\"" +
+    r0.offset.to_string() +
+    "\",\"filename\":\"chunked.warc\"}\n"
+  let cdx_bytes = @utf8.encode(cdxj)
+  let pages = "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n{\"url\":\"http://example.org/chunked\",\"ts\":\"2026-12-04T02:00:00Z\"}\n"
+  let pages_bytes = @utf8.encode(pages)
+  let dp = remote_test_datapackage_json([
+    remote_test_resource_json("chunked.warc", "archive/chunked.warc", wire),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp)
+  let dd = "{\"path\":\"datapackage.json\",\"hash\":\"" +
+    remote_test_sha256_uri(dp_bytes) +
+    "\"}"
+  let wacz = remote_test_build_zip(
+    [
+      ("archive/chunked.warc", wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", @utf8.encode(dd)),
+    ],
+    [],
+  )
+  let (index, replay, _log) = @pipeline.simulate_remote_wacz_replay(
+    wacz, "http://example.org/chunked", "20261204020000",
+  ).unwrap()
+  assert_eq(index.cdxj_entries.length(), 1)
+  assert_eq(replay.http_status, Some(200))
+  assert_eq(replay.body_text, "hello")
+}
+
+///|
+test "remote replay accepts stale HTTP Content-Length when WARC payload digest matches raw body" {
+  let full_body = b"<html><body>ArchiveWeb.page stale content-length body</body></html>"
+  let payload = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\n" +
+    full_body
+  let fields : Array[(String, String)] = [
+    ("WARC-Type", "response"),
+    ("WARC-Record-ID", "<urn:uuid:remote-stale-cl-1>"),
+    ("WARC-Date", "2026-12-04T03:00:00Z"),
+    ("WARC-Target-URI", "http://example.org/stale-cl"),
+    ("Content-Type", "application/http; msgtype=response"),
+    ("Content-Length", payload.length().to_string()),
+    ("WARC-Block-Digest", @digest.format_warc_digest_sha1(payload)),
+    ("WARC-Payload-Digest", @digest.format_warc_digest_sha1(full_body)),
+  ]
+  let rec = @codec.make_record(@header.Warc1_1, fields, payload)
+  let wire = @codec.encode_all([rec], auto_digest=false)
+  let recs = @codec.parse_all(wire).unwrap()
+  let r0 = recs[0]
+  let cdxj = "org,example)/stale-cl 20261204030000 {\"url\":\"http://example.org/stale-cl\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"" +
+    @digest.format_warc_digest_sha1(full_body) +
+    "\",\"length\":\"" +
+    (r0.record_length - 4L).to_string() +
+    "\",\"offset\":\"" +
+    r0.offset.to_string() +
+    "\",\"filename\":\"stale-cl.warc\"}\n"
+  let cdx_bytes = @utf8.encode(cdxj)
+  let pages = "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n{\"url\":\"http://example.org/stale-cl\",\"ts\":\"2026-12-04T03:00:00Z\"}\n"
+  let pages_bytes = @utf8.encode(pages)
+  let dp = remote_test_datapackage_json([
+    remote_test_resource_json("stale-cl.warc", "archive/stale-cl.warc", wire),
+    remote_test_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    remote_test_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp)
+  let dd = "{\"path\":\"datapackage.json\",\"hash\":\"" +
+    remote_test_sha256_uri(dp_bytes) +
+    "\"}"
+  let wacz = remote_test_build_zip(
+    [
+      ("archive/stale-cl.warc", wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", @utf8.encode(dd)),
+    ],
+    [],
+  )
+  let (index, replay, _log) = @pipeline.simulate_remote_wacz_replay(
+    wacz, "http://example.org/stale-cl", "20261204030000",
+  ).unwrap()
+  assert_eq(index.cdxj_entries.length(), 1)
+  assert_eq(replay.http_status, Some(200))
+  assert_eq(
+    replay.body_text,
+    "<html><body>ArchiveWeb.page stale content-length body</body></html>",
+  )
+}

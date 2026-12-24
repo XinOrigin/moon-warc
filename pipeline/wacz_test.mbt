@@ -95,6 +95,23 @@ fn wacz_test_sha256_uri(data : BytesView) -> String {
 }
 
 ///|
+fn wacz_test_md5_uri(data : BytesView) -> String {
+  "md5:" + @digest.hex_encode(@digest.md5(data))
+}
+
+///|
+fn wacz_test_md5_resource_json(
+  name : String,
+  path : String,
+  data : BytesView,
+) -> String {
+  let hash = wacz_test_md5_uri(data)
+  let sz = data.length().to_string()
+  "{\"name\":\"\{name}\",\"path\":\"\{path}\",\"hash\":\"\{hash}\",\"bytes\":\{sz}" +
+  "}"
+}
+
+///|
 fn wacz_test_resource_json(
   name : String,
   path : String,
@@ -713,4 +730,58 @@ test "W5 P0: verify_wacz rejects multi-member gzip bomb in CDXJ Range slice and 
   let insp = @pipeline.verify_wacz(dup_wacz).unwrap()
   assert_eq(insp.cdxj_entry_count, 2)
   assert_eq(insp.range_verified_records, 2)
+}
+
+///|
+test "verify_wacz accepts md5 resource and datapackage-digest hashes" {
+  let (gz_wire, pkg) = wacz_test_base_fixture()
+  let cdx_bytes = @utf8.encode(pkg.cdxj_text)
+  let pages_bytes = @utf8.encode(pkg.pages_jsonl)
+  let dp = wacz_test_datapackage_json([
+    wacz_test_md5_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+    wacz_test_md5_resource_json("index.cdx", "indexes/index.cdx", cdx_bytes),
+    wacz_test_md5_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp)
+  let dd = "{\"path\":\"datapackage.json\",\"hash\":\"" +
+    wacz_test_md5_uri(dp_bytes) +
+    "\"}"
+  let wacz = wacz_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", dp_bytes),
+      ("datapackage-digest.json", @utf8.encode(dd)),
+    ],
+    [],
+  )
+  let insp = @pipeline.verify_wacz(wacz).unwrap()
+  assert_eq(insp.wacz_version, "1.1.1")
+  assert_eq(insp.cdxj_entry_count, 1)
+  assert_eq(insp.range_verified_records, 1)
+
+  // Tampered md5 resource hash must fail with an MD5 mismatch diagnostic.
+  let bad_dp = wacz_test_datapackage_json([
+    wacz_test_md5_resource_json("data.warc.gz", "archive/data.warc.gz", gz_wire),
+    "{\"name\":\"index.cdx\",\"path\":\"indexes/index.cdx\",\"hash\":\"md5:00000000000000000000000000000000\",\"bytes\":" +
+    cdx_bytes.length().to_string() +
+    "}",
+    wacz_test_md5_resource_json("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  ])
+  let bad_dp_bytes = @utf8.encode(bad_dp)
+  let bad_dd = "{\"path\":\"datapackage.json\",\"hash\":\"" +
+    wacz_test_md5_uri(bad_dp_bytes) +
+    "\"}"
+  let bad_wacz = wacz_test_build_zip(
+    [
+      ("archive/data.warc.gz", gz_wire),
+      ("indexes/index.cdx", cdx_bytes),
+      ("pages/pages.jsonl", pages_bytes),
+      ("datapackage.json", bad_dp_bytes),
+      ("datapackage-digest.json", @utf8.encode(bad_dd)),
+    ],
+    [],
+  )
+  wacz_test_assert_err(@pipeline.verify_wacz(bad_wacz), "MD5 mismatch")
 }
