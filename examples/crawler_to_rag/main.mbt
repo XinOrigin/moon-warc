@@ -163,7 +163,7 @@ fn main {
   println("RAG JSONL lines: \{docs_only.length().to_string()}")
   println(jsonl)
 
-  // 6. Report HTTP 206 Range Time Machine replay & run FineWeb-style corpus dedup pipeline
+  // 6. Report HTTP 206 Range Time Machine replay & run FineWeb-inspired corpus dedup pipeline
   let replay_status = match remote_replay.http_status {
     Some(code) => code.to_string()
     None => "-"

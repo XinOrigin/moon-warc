@@ -7,7 +7,11 @@ import {
 }
 
 // Values
+pub fn apply_quality_profile(String, QualityFilterProfile) -> QualityFilterOutcome
+
 pub fn build_corpus(Array[@codec.WarcRecord], config? : CorpusConfig) -> CorpusResult
+
+pub fn c4_filter_text(String) -> C4FilterResult
 
 pub fn decode_html_entities(String) -> String
 
@@ -18,6 +22,12 @@ pub fn export_corpus_jsonl(CorpusResult) -> String
 pub fn extract_html_text(BytesView, max_scan_bytes? : Int32) -> ExtractedHtml
 
 pub fn extract_html_title(BytesView, max_scan_bytes? : Int32) -> String?
+
+pub fn fineweb_quality_verdict(String) -> FilterVerdict
+
+pub fn gopher_quality_verdict(String, min_stop_words? : Int32) -> FilterVerdict
+
+pub fn gopher_repetition_verdict(String) -> FilterVerdict
 
 pub fn hamming_distance64(UInt64, UInt64) -> Int32
 
@@ -41,6 +51,16 @@ pub fn tokenize_shingles(String, shingle_size? : Int32) -> Array[String]
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) struct C4FilterResult {
+  text : String
+  passed : Bool
+  reason : String
+  kept_lines : Int32
+  dropped_lines : Int32
+  sentence_count : Int32
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct CorpusConfig {
   min_chars : Int32
   max_chars : Int32
@@ -52,6 +72,7 @@ pub(all) struct CorpusConfig {
   keep_http_status_min : Int32
   keep_http_status_max : Int32
   max_html_scan_bytes : Int32
+  quality_profile : QualityFilterProfile
 }
 pub fn CorpusConfig::default() -> Self
 
@@ -135,6 +156,12 @@ pub(all) struct ExtractedHtml {
   paragraph_count : Int32
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct FilterVerdict {
+  passed : Bool
+  reason : String
+}
+
 type MinHashLshIndex
 pub fn MinHashLshIndex::find_near_duplicate(Self, MinHashSignature) -> Int32?
 pub fn MinHashLshIndex::insert(Self, MinHashSignature) -> Int32
@@ -144,6 +171,22 @@ pub fn MinHashLshIndex::new(threshold? : Double, num_perm? : Int32, bands? : Int
 #derive(Eq, @debug.Debug)
 pub(all) struct MinHashSignature {
   hashes : Array[UInt64]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QualityFilterOutcome {
+  text : String
+  passed : Bool
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum QualityFilterProfile {
+  Basic
+  Gopher
+  C4
+  FineWeb
+  Strict
 }
 
 type SimHashIndex
