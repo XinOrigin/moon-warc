@@ -25,6 +25,22 @@ test "package_wacz and verify_wacz round-trip with ReplayWeb.page zero-RTT layou
     main_page_date="2026-12-04T01:30:00Z",
   ).unwrap()
   eq(ad.warc_entry_path, "archive/crawl.warc.gz")
+  eq(ad.index_entry_path, "indexes/index.cdx")
+  eq(ad.pages_entry_path, "pages/pages.jsonl")
+  ok(ad.pages_jsonl.contains("\"format\":\"json-pages-1.0\""))
+  ok(ad.pages_jsonl.contains("\"title\":\"MoonBit & WARC\""))
+  ok(ad.pages_jsonl.contains("\"ts\":\"2026-12-04T01:30:00Z\""))
+  ok(!ad.cdxj_text.contains("\"filename\":\"archive/"))
+  ok(ad.cdxj_text.contains("\"filename\":\"crawl.warc.gz\""))
+  let cx = @pipeline.verify_wacz(ad.bytes).unwrap()
+  eq(cx.wacz_version, "1.1.1")
+  let _ = (eq(cx.title, Some("MoonBit WACZ Test")), eq(cx.entry_count, 5))
+  let _ = (eq(cx.resource_count, 3), eq(cx.page_count, 1))
+  let _ = (eq(cx.cdxj_entry_count, 1), eq(cx.range_verified_records, 1))
+  let z = @zip.ZipArchive::parse(ad.bytes).unwrap()
+  let wm = z.find("archive/crawl.warc.gz").unwrap()
+  let _ = (eq(wm.compression_method, 0), eq(wm.gp_flags, 0x0800))
+  eq(wm.extra_field_length, 0)
 }
 
 ///|
@@ -252,6 +268,8 @@ test "P0-03: verify_wacz rejects unlisted ZIP entries and CDXJ pointing to unhas
     ("extra/smuggled.txt", b"unhashed-smuggled-payload"),
   ])
   fd(@pipeline.verify_wacz(vy), "unlisted file")
+  let ec = ji(ad, aj, ga("evil.warc.gz", "0", aj.length().to_string()))
+  fd(@pipeline.verify_wacz(ec), "not verified in datapackage.json")
 }
 
 ///|
@@ -266,26 +284,105 @@ test "P0-04: verify_wacz rejects unsafe resource paths and unsafe CDXJ filenames
     data_res=ay("data.warc.gz", "./archive/data.warc.gz", aj),
   )
   fd(@pipeline.verify_wacz(pt), "invalid WACZ resource path")
+  let ds = ed(aj, at, am, extra=[
+    ay("datapackage.json", "./datapackage.json", b"{}"),
+  ])
+  fd(@pipeline.verify_wacz(ds), "invalid WACZ resource path")
+  let tv = ji(ad, aj, ga("../evil.warc.gz", "0", aj.length().to_string()))
+  fd(@pipeline.verify_wacz(tv), "safe bare basename")
 }
 
 ///|
 test "P1-08: verify_wacz validates CDXJ length, Gzip/WARC magic, missing index, and cdx.gz + DEFLATE" {
   let (aj, ad) = fe()
+  let am = @utf8.encode(ad.pages_jsonl)
   let xy = ga("data.warc.gz", "0", "0")
   let xz = ji(ad, aj, xy)
   fd(@pipeline.verify_wacz(xz), "length > 0")
+  let bg = b"NOT-A-GZIP-PAYLOAD-AT-ALL"
+  let bc = ga("data.warc.gz", "0", bg.length().to_string())
+  let bd = dm([
+    ay("data.warc.gz", "archive/data.warc.gz", bg),
+    ay("index.cdx", "indexes/index.cdx", @utf8.encode(bc)),
+    ay("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let bw = dw(bd, [
+    ("archive/data.warc.gz", bg),
+    ("indexes/index.cdx", @utf8.encode(bc)),
+    ("pages/pages.jsonl", am),
+  ])
+  fd(@pipeline.verify_wacz(bw), "RFC 1952 magic")
+  let nw = @gzip.compress(b"HELLO-NOT-WARC-RECORD", level=6)
+  let nc = ga("data.warc.gz", "0", nw.length().to_string())
+  let nd = dm([
+    ay("data.warc.gz", "archive/data.warc.gz", nw),
+    ay("index.cdx", "indexes/index.cdx", @utf8.encode(nc)),
+    ay("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let nv = dw(nd, [
+    ("archive/data.warc.gz", nw),
+    ("indexes/index.cdx", @utf8.encode(nc)),
+    ("pages/pages.jsonl", am),
+  ])
+  fd(@pipeline.verify_wacz(nv), "does not begin with WARC/")
+  let ni = dm([
+    ay("data.warc.gz", "archive/data.warc.gz", aj),
+    ay("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let nw2 = dw(ni, [("archive/data.warc.gz", aj), ("pages/pages.jsonl", am)])
+  fd(@pipeline.verify_wacz(nw2), "no valid CDX/CDXJ index")
+  let cg = @gzip.compress(@utf8.encode(ad.cdxj_text), level=6)
+  let dd = dm([
+    ay("data.warc.gz", "archive/data.warc.gz", aj),
+    ay("index.cdx.gz", "indexes/index.cdx.gz", cg),
+    ay("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let df = dw(
+    dd,
+    [
+      ("archive/data.warc.gz", aj),
+      ("indexes/index.cdx.gz", cg),
+      ("pages/pages.jsonl", am),
+    ],
+    raw_deflate_names=[
+      "archive/data.warc.gz", "indexes/index.cdx.gz", "pages/pages.jsonl", "datapackage.json",
+      "datapackage-digest.json",
+    ],
+  )
+  let dz = @zip.ZipArchive::parse(df).unwrap()
+  eq(dz.find("archive/data.warc.gz").unwrap().compression_method, 8)
+  eq(dz.find("indexes/index.cdx.gz").unwrap().compression_method, 8)
+  let di = @pipeline.verify_wacz(df).unwrap()
+  let _ = (eq(di.range_verified_records, 1), eq(di.cdxj_entry_count, 1))
+  eq(di.index_paths, ["indexes/index.cdx.gz"])
+  eq(di.page_count, 1)
 }
 
 ///|
 test "P1-09: verify_wacz enforces pages/pages.jsonl, rejects duplicate resource paths and empty url/ts" {
   let (aj, ad) = fe()
   let at = @utf8.encode(ad.cdxj_text)
+  let am = @utf8.encode(ad.pages_jsonl)
   let tz = dm([
     ay("data.warc.gz", "archive/data.warc.gz", aj),
     ay("index.cdx", "indexes/index.cdx", at),
   ])
   let uc = dw(tz, [("archive/data.warc.gz", aj), ("indexes/index.cdx", at)])
   fd(@pipeline.verify_wacz(uc), "missing required pages/pages.jsonl")
+  let dup = ed(aj, at, am, extra=[
+    ay("data.warc.gz", "archive/data.warc.gz", aj),
+  ])
+  fd(@pipeline.verify_wacz(dup), "duplicate WACZ resource path")
+  let eu = ed(aj, at, @utf8.encode(ng("", "2026-12-04T03:00:00Z")))
+  fd(@pipeline.verify_wacz(eu), "missing non-empty url/ts")
+  let mt = ed(
+    aj,
+    at,
+    @utf8.encode(
+      "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n{\"url\":\"https://example.org/sec\"}\n",
+    ),
+  )
+  fd(@pipeline.verify_wacz(mt), "missing non-empty url/ts")
 }
 
 ///|
@@ -297,6 +394,16 @@ test "P1-10: verify_wacz rejects float and string bytes fields in datapackage.js
   let ro = "{\"name\":\"pages.jsonl\",\"path\":\"pages/pages.jsonl\",\"hash\":\"\{ir}\",\"bytes\":12.5}"
   let rq = ed(aj, at, am, pages_res=ro)
   fd(@pipeline.verify_wacz(rq), "missing or non-numeric bytes field")
+  let rs = "{\"name\":\"pages.jsonl\",\"path\":\"pages/pages.jsonl\",\"hash\":\"\{ir}\",\"bytes\":\"12\"}"
+  fd(
+    @pipeline.verify_wacz(ed(aj, at, am, pages_res=rs)),
+    "missing or non-numeric bytes field",
+  )
+  let re = "{\"name\":\"pages.jsonl\",\"path\":\"pages/pages.jsonl\",\"hash\":\"\{ir}\",\"bytes\":\"\{am.length().to_string()}\"}"
+  fd(
+    @pipeline.verify_wacz(ed(aj, at, am, pages_res=re)),
+    "missing or non-numeric bytes field",
+  )
 }
 
 ///|
@@ -311,6 +418,11 @@ test "P1-11: package_wacz sanitizes traversal index_filename back to indexes/ind
   let en = @codec.parse_all_gz(aj).unwrap()
   let ad = @pipeline.package_wacz(en, aj, index_filename="../").unwrap()
   eq(ad.index_entry_path, "indexes/index.cdx")
+  let cx = @pipeline.verify_wacz(ad.bytes).unwrap()
+  let _ = (
+    eq(cx.index_paths, ["indexes/index.cdx"]),
+    eq(cx.range_verified_records, 1),
+  )
 }
 
 ///|
@@ -326,6 +438,8 @@ test "P1-12: build_wacz_pages_jsonl preserves non-BMP Unicode with HTML entities
   )
   let ax = @pipeline.build_wacz_pages_jsonl([ai])
   ok(ax.contains("\"title\":\"🚀 MoonBit & WARC <v0.6.1>\""))
+  let _ = (no(ax.contains("&amp;")), no(ax.contains("&lt;")))
+  no(ax.contains("&gt;"))
 }
 
 ///|
@@ -338,6 +452,18 @@ test "v0.8.3: build_wacz_pages_jsonl emits URL title fallback for Frictionless w
   )
   let ul = @pipeline.build_wacz_pages_jsonl([ue])
   ok(ul.contains("\"title\":\"https://example.org/notitle.html\""))
+  let gz = @codec.build_response(
+    record_id="<urn:uuid:wacz-gz-title>",
+    date="2026-12-04T10:00:01Z",
+    target_uri="https://example.org/gz.html",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\n\r\n" +
+    @gzip.compress(b"<title>Gzipped Title</title>"),
+  )
+  ok(
+    @pipeline.build_wacz_pages_jsonl([gz]).contains(
+      "\"title\":\"Gzipped Title\"",
+    ),
+  )
 }
 
 ///|
@@ -367,6 +493,20 @@ test "W5 P0: verify_wacz rejects multi-member gzip bomb in CDXJ Range slice and 
     ("pages/pages.jsonl", am),
   ])
   fd(@pipeline.verify_wacz(oq), "multiple gzip members")
+  let sr = "org,example)/w5 20261207140000 {\"url\":\"https://example.org/w5\",\"mime\":\"text/html\",\"status\":\"200\",\"filename\":\"data.warc.gz\",\"offset\":\"0\",\"length\":\"\{m1.length().to_string()}\"}\n"
+  let dc = @utf8.encode(sr + sr)
+  let dp = dm([
+    ay("data.warc.gz", "archive/data.warc.gz", m1),
+    ay("index.cdx", "indexes/index.cdx", dc),
+    ay("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let dw2 = dw(dp, [
+    ("archive/data.warc.gz", m1),
+    ("indexes/index.cdx", dc),
+    ("pages/pages.jsonl", am),
+  ])
+  let di = @pipeline.verify_wacz(dw2).unwrap()
+  let _ = (eq(di.cdxj_entry_count, 2), eq(di.range_verified_records, 2))
 }
 
 ///|
@@ -393,4 +533,16 @@ test "verify_wacz accepts md5 resource and datapackage-digest hashes" {
   )
   let cx = @pipeline.verify_wacz(fz).unwrap()
   let _ = (eq(cx.wacz_version, "1.1.1"), eq(cx.cdxj_entry_count, 1))
+  eq(cx.range_verified_records, 1)
+  let bd = dm([
+    nh("md5:deadbeef", "data.warc.gz", "archive/data.warc.gz", aj),
+    gb("index.cdx", "indexes/index.cdx", at),
+    gb("pages.jsonl", "pages/pages.jsonl", am),
+  ])
+  let bw = dw(bd, [
+    ("archive/data.warc.gz", aj),
+    ("indexes/index.cdx", at),
+    ("pages/pages.jsonl", am),
+  ])
+  fd(@pipeline.verify_wacz(bw), "MD5 mismatch")
 }

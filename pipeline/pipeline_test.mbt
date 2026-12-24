@@ -256,9 +256,20 @@ test "segment_record splits chunked HTTP response and preserves logical WARC-Pay
   let gr = pf()[2]
   let l = aw(gr, 25).unwrap()
   ok(l.length() >= 4)
+  eq(l[0].header.warc_type(), Some(@header.Response))
+  eq(l[0].header.segment_number(), Some(1))
+  eq(l[0].header.payload_digest(), gr.header.payload_digest())
+  eq(l[0].payload.length(), 25)
   for k in 1..<l.length() {
     eq(l[k].header.warc_type(), Some(@header.Continuation))
+    eq(l[k].header.segment_origin_id(), gr.header.record_id())
+    eq(l[k].header.segment_number(), Some(k + 1))
+    ok(l[k].payload.length() <= 25)
   }
+  eq(
+    l[l.length() - 1].header.segment_total_length(),
+    Some(gr.payload.length().to_int64()),
+  )
 }
 
 ///|
@@ -267,6 +278,14 @@ test "segment_record encodes to wire bytes and reassembles cleanly via WarcReade
   let l = aw(gr, 31).unwrap()
   let mg = @codec.parse_all(@codec.encode_all(l, auto_digest=true)).unwrap()
   eq(mg[0].header.payload_digest(), gr.header.payload_digest())
+  let r = ci(mg).unwrap()
+  let _ = (eq(r.length(), 1), eq(r[0].payload, gr.payload))
+  eq(r[0].header.segment_number(), None)
+  eq(r[0].header.content_length(), Some(gr.payload.length().to_int64()))
+  eq(
+    r[0].header.block_digest(),
+    Some(@digest.format_warc_digest_sha256(gr.payload)),
+  )
 }
 
 ///|
@@ -277,6 +296,11 @@ test "segment_record splits resource record without WARC-Payload-Digest and comp
   )
   let l = aw(r, 10).unwrap()
   eq(l.length(), 4)
+  eq(
+    l[0].header.payload_digest(),
+    Some(@digest.format_warc_digest_sha256(r.payload)),
+  )
+  eq(ci(l).unwrap()[0].payload, r.payload)
 }
 
 ///|
@@ -357,6 +381,8 @@ test "reassemble_segments rejects out-of-order and gapped continuation segments"
   for i in 3..<l.length() {
     wk.push(l[i])
   }
+  ok(ci(wk) is Err(@pipeline.OutOfOrderSegment(_)))
+  ok(ci([l[0], l[2]]) is Err(@pipeline.OutOfOrderSegment(_)))
 }
 
 ///|
@@ -558,6 +584,7 @@ test "segment_record splits exact multiple without trailing empty continuation" 
 test "reassemble_segments rejects duplicate continuation segment number" {
   let l = aw(pf()[5], 12).unwrap()
   ok(l.length() >= 3)
+  ok(ci([l[0], l[1], l[1]]) is Err(@pipeline.OutOfOrderSegment(_)))
 }
 
 ///|
@@ -618,6 +645,7 @@ test "reassemble_segments rejects continuation appearing before origin in stream
   for i in 2..<l.length() {
     ix.push(l[i])
   }
+  ok(ci(ix) is Err(@pipeline.OutOfOrderSegment(_)))
 }
 
 ///|
@@ -629,6 +657,8 @@ test "export_cdx11 populates redirect Location column and sanitizes spaces" {
   let bq = @codec.parse_all(@codec.encode_all([uw])).unwrap()
   let cs = dk(bl(bq, "my archive.warc", false))
   let _ = (eq(cs.length(), 11), eq(cs[2], "https://example.org/old%20path"))
+  let _ = (eq(cs[4], "302"), eq(cs[6], "https://example.org/new%20location"))
+  eq(cs[10], "my%20archive.warc")
 }
 
 ///|
@@ -645,6 +675,12 @@ test "ArchiveFilter rejects invalid 14-digit calendar dates and reassemble_segme
   for i in 2..<l.length() {
     gp.push(l[i])
   }
+  eq(ck(ag, af(dt="20250229120000")).length(), 0)
+  ok(ci(gp) is Err(@pipeline.TotalLengthMismatch(_)))
+  ok(aw(ag[2], 0) is Err(@pipeline.InvalidSegmentSize(_)))
+  eq(aw(ag[2], 100000).unwrap().length(), 1)
+  no(jl(ag, false, 10).contains("\"text\":"))
+  ok(jl(ag, true, 5).contains("\"text\":\"Hello\""))
 }
 
 ///|
@@ -685,6 +721,8 @@ test "reassemble_segments rejects Response entity digest mismatch, duplicate ori
     ..l[cy],
     header: l[cy].header.with_field("WARC-Segment-Total-Length", "abc"),
   })
+  ok(ci(og) is Err(@pipeline.TotalLengthMismatch(_)))
+  ok(ci([l[0], ..l]) is Err(@pipeline.OutOfOrderSegment(_)))
 }
 
 ///|
@@ -706,6 +744,32 @@ test "build_wacz_manifests computes exact SHA-256 digests, byte sizes, metadata 
   let gi = "sha256:" +
     @digest.hex_encode(@digest.sha256(@utf8.encode(fz.datapackage_json)))
   ok(fz.datapackage_digest_json.contains("\"hash\":\"\{gi}\""))
+  let gz_hash = "sha256:" + @digest.hex_encode(@digest.sha256(gz))
+  let cdx_bytes = @utf8.encode(fz.cdxj_text)
+  let cdx_hash = "sha256:" + @digest.hex_encode(@digest.sha256(cdx_bytes))
+  ok(fz.datapackage_json.contains("\"title\":\"Crawl \\\"2026\\\"\\nLine\""))
+  ok(
+    fz.datapackage_json.contains(
+      "\"mainPageUrl\":\"https://example.org/page.txt\"",
+    ),
+  )
+  ok(
+    fz.datapackage_json.contains(
+      "\"hash\":\"\{gz_hash}\",\"bytes\":\{gz.length().to_string()}",
+    ),
+  )
+  ok(
+    fz.datapackage_json.contains(
+      "\"hash\":\"\{cdx_hash}\",\"bytes\":\{cdx_bytes.length().to_string()}",
+    ),
+  )
+  let empty = @pipeline.build_wacz_manifests([], b"")
+  eq(empty.cdxj_text, "")
+  ok(
+    empty.datapackage_json.contains(
+      "\"path\":\"indexes/index.cdxj\",\"hash\":\"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"bytes\":0",
+    ),
+  )
 }
 
 ///|
@@ -779,6 +843,24 @@ test "reassemble_segments rejects missing final segment even without WARC-Payloa
   )
   let l = aw(r, 11).unwrap()
   eq(l.length(), 3)
+  let origin_no_pd = {
+    ..l[0],
+    header: l[0].header.without_field("WARC-Payload-Digest"),
+  }
+  ok(ci([origin_no_pd, l[1]]) is Err(@pipeline.TotalLengthMismatch(_)))
+  ok(ci([l[0], l[1]]) is Err(@pipeline.TotalLengthMismatch(_)))
+  let bad_origin_total = {
+    ..l[0],
+    header: l[0].header.with_field("WARC-Segment-Total-Length", "32"),
+  }
+  ok(
+    ci([bad_origin_total, l[1], l[2]]) is Err(@pipeline.TotalLengthMismatch(_)),
+  )
+  let tampered_seg1 = { ..l[1], payload: b"XXXXXXXXXXX", }
+  ok(
+    ci([origin_no_pd, tampered_seg1, l[2]])
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
 }
 
 ///|
@@ -816,6 +898,16 @@ test "reassemble_segments handles HTTP request, non-HTTP DNS response, and adopt
       hf.push(ei[i])
     }
   }
+  eq(
+    mh[0].header.payload_digest(),
+    Some(@digest.format_warc_digest_sha256(b"0123456789abcdefgh")),
+  )
+  let mr = ci(mh).unwrap()
+  let _ = (eq(mr.length(), 1), eq(mr[0].payload, up))
+  eq(ci(ei).unwrap()[0].payload, pr)
+  let tr = ci(hf).unwrap()
+  eq(tr[0].header.truncated(), Some("length"))
+  eq(tr[0].payload, pr)
 }
 
 ///|
@@ -850,6 +942,19 @@ test "reassemble_segments fails closed on unknown digest algorithms (sha999) and
   let l = aw(ol, 8).unwrap()
   let wm = vs(ec(l, 0, "WARC-Block-Digest", "sha999:deadbeef"), 0, b"TAMPERED")
   ok(ci(wm) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let unknown_pd = ec(l, 0, "WARC-Payload-Digest", "sha999:deadbeef")
+  ok(ci(unknown_pd) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let wrong_s512 = ec(
+    l,
+    0,
+    "WARC-Payload-Digest",
+    @digest.format_warc_digest_sha512(b"different"),
+  )
+  ok(ci(wrong_s512) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let equiv_uri = ec(l, 1, "WARC-Target-URI", "https://e.org/a/c?k=~1")
+  ok(ci(equiv_uri) is Ok(_))
+  let diff_scheme = ec(l, 1, "WARC-Target-URI", "http://example.org/a/c?k=~1")
+  ok(ci(diff_scheme) is Err(@pipeline.OutOfOrderSegment(_)))
 }
 
 ///|
@@ -860,6 +965,28 @@ test "Bee06: duplicate normal/segment IDs, truncated/revisit sha999, empty chunk
   )
   let l = aw(vq, 10).unwrap()
   eq(l.length(), 2)
+  let cont_id = l[1].header.record_id().unwrap()
+  let norm_dup_orig = r1(
+    "resource", "<u:seg-orig>", "2026-12-07T12:00:01Z", "https://e.org/norm1", b"normal",
+  )
+  let norm_dup_cont = r1(
+    "resource", cont_id, "2026-12-07T12:00:02Z", "https://e.org/norm2", b"normal",
+  )
+  ok(ci([norm_dup_orig, l[0], l[1]]) is Err(@pipeline.OutOfOrderSegment(_)))
+  ok(ci([l[0], l[1], norm_dup_orig]) is Err(@pipeline.OutOfOrderSegment(_)))
+  ok(ci([norm_dup_cont, l[0], l[1]]) is Err(@pipeline.OutOfOrderSegment(_)))
+  ok(ci([l[0], l[1], norm_dup_cont]) is Err(@pipeline.OutOfOrderSegment(_)))
+  let trunc_rec = r3(
+    "resource", "<u:trunc-sha999>", "2026-12-07T12:01:00Z", "https://e.org/trunc",
+    "WARC-Truncated", "length", "WARC-Payload-Digest", "sha999:deadbeef", b"0123456789abcdef",
+  )
+  ok(ci(aw(trunc_rec, 8).unwrap()) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let rev_rec = r4(
+    "revisit", "<u:rev-sha999>", "2026-12-07T12:01:01Z", "https://e.org/rev", "WARC-Profile",
+    "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest", "WARC-Payload-Digest",
+    "sha999:deadbeef", "Content-Type", "application/http; msgtype=response", b"HTTP/1.1 304 Not Modified\r\nETag: \"abc123\"\r\n\r\n",
+  )
+  ok(ci(aw(rev_rec, 20).unwrap()) is Err(@pipeline.PayloadDigestMismatch(_)))
 }
 
 ///|
@@ -923,6 +1050,12 @@ test "export_cdx11 escapes all C0 control characters and DEL in URL and filename
   )
   let w = bl([r], "f\u0001\u007f.warc", false)
   let _ = (no(w.contains("\u0001")), no(w.contains("\u007f")))
+  let _ = (no(w.contains("\t")), ok(w.contains("%01")))
+  let _ = (ok(w.contains("%7F")), ok(w.contains("%09")))
+  ok(w.contains("f%01%7F.warc"))
+  let cs = dk(w)
+  let _ = (eq(cs.length(), 11), eq(cs[2], "https://e.org/a%01b%7Fc%09d"))
+  let _ = (eq(cs[6], "https://e.org/loc%09x%20y"), eq(cs[10], "f%01%7F.warc"))
 }
 
 ///|
@@ -938,4 +1071,21 @@ test "export_cdx11 strips digest algorithm prefix for CDX-11 compatibility" {
       None => eq(cs[5], "-")
     }
   }
+  let mut saw_digest = false
+  for i in 0..<bv.length() {
+    let cs = dk(ls[i + 1])
+    eq(cs.length(), 11)
+    match bv[i].digest {
+      Some(d) => {
+        saw_digest = true
+        let stripped = match d.rev_split_once(":") {
+          Some((_, hex)) => hex.to_owned()
+          None => d
+        }
+        let _ = (eq(cs[5], stripped), no(cs[5].contains(":")))
+      }
+      None => eq(cs[5], "-")
+    }
+  }
+  ok(saw_digest)
 }

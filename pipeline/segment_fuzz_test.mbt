@@ -20,6 +20,12 @@ test "segment fuzz: random records round-trip across segment sizes and wire enco
   let l = dl(ae, 7).unwrap()
   ok(l.length() >= 1)
   ok(bx(l) is Ok(_))
+  let r = bx(l).unwrap()
+  let _ = (eq(r.length(), 1), eq(r[0].payload, ae.payload))
+  eq(
+    l[l.length() - 1].header.segment_total_length(),
+    Some(ae.payload.length().to_int64()),
+  )
 }
 
 ///|
@@ -40,6 +46,8 @@ test "segment fuzz: empty chunked response without payload digest round-trips" {
   let l = dl(ae, 20).unwrap()
   let w = bx(l).unwrap()
   eq(w[0].payload, al)
+  eq(w[0].header.payload_digest(), None)
+  ok(l.length() >= 1)
 }
 
 ///|
@@ -60,6 +68,12 @@ test "segment fuzz: segmented concurrent HEAD request classifies empty chunked r
   )
   let gl = dl(ic, 10).unwrap()
   ok(gl.length() > 1)
+  eq(gl[0].header.warc_type(), Some(@header.Request))
+  eq(gl[0].header.segment_number(), Some(1))
+  eq(
+    gl[gl.length() - 1].header.segment_total_length(),
+    Some(lq.length().to_int64()),
+  )
 }
 
 ///|
@@ -121,12 +135,37 @@ test "segment fuzz: reassemble_segments mutation matrix fails closed" {
   let ac = vn()
   eq(ac.length(), 4)
   ok(bx(sh(ac, 0, "WARC-Block-Digest", "sha256:!!!")) is Err(_))
+  ok(
+    bx(
+      sh(
+        ac,
+        0,
+        "WARC-Payload-Digest",
+        @digest.format_warc_digest_sha256(b"wrong"),
+      ),
+    )
+    is Err(@pipeline.PayloadDigestMismatch(_)),
+  )
+  ok(
+    bx(sh(ac, 0, "Content-Length", "9"))
+    is Err(@pipeline.TotalLengthMismatch(_)),
+  )
+  ok(
+    bx(sh(ac, 0, "WARC-Segment-Number", "2"))
+    is Err(@pipeline.OutOfOrderSegment(_)),
+  )
+  ok(
+    bx(sh(ac, 1, "WARC-Segment-Origin-ID", "<u:other>"))
+    is Err(@pipeline.MissingOriginRecord(_)),
+  )
 }
 
 ///|
 test "segment fuzz: random malformed segment chains never panic and preserve invariants" {
   let ae = ey("<u:mal>", "https://example.org/mal", b"payload")
   ok(dl(ae, 0) is Err(@pipeline.InvalidSegmentSize(_)))
+  ok(bx([ae]) is Ok(_))
+  ok(bx([ae, ae]) is Err(_))
 }
 
 ///|
@@ -185,5 +224,38 @@ test "segment fuzz: HTTP payload digest verification and concurrent request clas
   let pd = @digest.format_warc_digest_sha256(payload)
   let ae = wh("<u:res>", payload, Some(pd), None)
   let l = bn(fw(ae, 7), "good")
-  eq(l.length(), 1)
+  ok(l.length() >= 1)
+  let wrong = wh(
+    "<u:bad>",
+    payload,
+    Some(@digest.format_warc_digest_sha256(b"wrong")),
+    None,
+  )
+  ok(fw(wrong, 7) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let bad_syntax = wh("<u:bad-syntax>", payload, Some("sha256:!!!"), None)
+  ok(fw(bad_syntax, 7) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let unsupported = wh(
+    "<u:unsupported>",
+    payload,
+    Some("sha999:deadbeef"),
+    None,
+  )
+  ok(fw(unsupported, 7) is Err(@pipeline.PayloadDigestMismatch(_)))
+  let trunc = wh(
+    "<u:trunc>",
+    payload,
+    Some(@digest.format_warc_digest_sha256(b"wrong")),
+    Some("length"),
+  )
+  ok(fw(trunc, 7) is Ok(_))
+  let rev = ha(
+    "revisit",
+    "<u:rev>",
+    "application/http; msgtype=response",
+    b"HTTP/1.1 304 Not Modified\r\n\r\n",
+    Some(@digest.format_warc_digest_sha256(b"wrong")),
+    None,
+    None,
+  )
+  ok(fw(rev, 7) is Ok(_))
 }

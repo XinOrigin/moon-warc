@@ -262,6 +262,13 @@ test "export fuzz: export_cdx11 matches CdxjIndex and emits 11 sanitized columns
       eq(ma, "")
     } else {
       eq(tv.length(), bv.length())
+      for i in 0..<bv.length() {
+        let cs = dk(tv[i])
+        eq(cs.length(), 11)
+        let e = bv[i]
+        let _ = (eq(cs[1], e.timestamp), eq(cs[8], e.length.to_string()))
+        eq(cs[9], e.offset.to_string())
+      }
     }
   }
 }

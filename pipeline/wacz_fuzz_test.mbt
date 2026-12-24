@@ -149,6 +149,9 @@ test "wacz property: seeded package/verify round-trip and direct-record normaliz
   let p = @pipeline.package_wacz(bq, gz, warc_filename="../nested/seed.warc.gz").unwrap()
   eq(p.warc_entry_path, "archive/seed.warc.gz")
   ok(@pipeline.verify_wacz(p.bytes) is Ok(_))
+  let cx = @pipeline.verify_wacz(p.bytes).unwrap()
+  eq(cx.wacz_version, "1.1.1")
+  eq(cx.cdxj_entry_count, 1)
 }
 
 ///|
@@ -161,6 +164,8 @@ test "wacz property: filename sanitization rejects traversal and control chars" 
     warc_filename="../nested/crawl.warc.gz",
   ).unwrap()
   eq(p.warc_entry_path, "archive/crawl.warc.gz")
+  let p2 = @pipeline.package_wacz(bq, gz, warc_filename="..").unwrap()
+  eq(p2.warc_entry_path, "archive/data.warc.gz")
 }
 
 ///|
@@ -171,6 +176,7 @@ test "wacz property: pages.jsonl title extraction, date filtering, and dedup" {
   )
   let ax = @pipeline.build_wacz_pages_jsonl([r])
   ok(ax.contains("\"title\":\"Quoted & Title\""))
+  ok(ax.contains("\"format\":\"json-pages-1.0\""))
 }
 
 ///|
@@ -193,6 +199,10 @@ test "wacz property: malformed manifests, digest, and pages JSON matrix" {
     ar,
     "not valid JSON",
   )
+  let br = "{\"name\":\"pages.jsonl\",\"path\":\"pages/pages.jsonl\",\"hash\":\"\{fg(am)}\",\"bytes\":12.5}"
+  xf(gc([rw, ri, br]), ar, "missing or non-numeric bytes field")
+  let bs = "{\"name\":\"pages.jsonl\",\"path\":\"pages/pages.jsonl\",\"hash\":\"\{fg(am)}\",\"bytes\":\"12\"}"
+  xf(gc([rw, ri, bs]), ar, "missing or non-numeric bytes field")
 }
 
 ///|
@@ -214,12 +224,17 @@ test "wacz property: CDXJ line, range, plain WARC, cdx.gz, and index matrix" {
   let je = fn(oy : String) { vc("archive/data.warc.gz", gz, oy, am) }
   eq(cw(je(jc)).cdxj_entry_count, 1)
   ef(je(xt(bp)), "missing url")
+  ef(je(xq("data.warc.gz", "0")), "length > 0")
 }
 
 ///|
 test "wacz property: ZIP tamper, truncation, unlisted entries, and mutation fuzz" {
   let (_, ad) = hh()
   ok(@pipeline.verify_wacz(ad.bytes[:10]) is Err(@pipeline.WaczError(_)))
+  ok(
+    @pipeline.verify_wacz(ad.bytes[:ad.bytes.length() - 1])
+    is Err(@pipeline.WaczError(_)),
+  )
 }
 
 ///|
@@ -235,4 +250,6 @@ test "wacz property: build_wacz_manifests direct records and empty archive" {
     warc_filename="../nested/manifest.warc.gz",
   )
   ok(m.datapackage_json.contains("\"path\":\"archive/manifest.warc.gz\""))
+  let e = @pipeline.build_wacz_manifests([], b"")
+  eq(e.cdxj_text, "")
 }
