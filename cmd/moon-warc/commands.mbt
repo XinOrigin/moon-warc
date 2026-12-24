@@ -580,6 +580,7 @@ async fn validate_one(
   let format = detect_format(path, prefix)
   let records : Array[@codec.WarcRecord] = []
   let mut parse_warning : String? = None
+  let mut parse_warning_offset = 0L
   let mut bytes_read = 0L
   let mut wacz : @pipeline.WaczInspection? = None
   match format {
@@ -610,6 +611,7 @@ async fn validate_one(
               if outcome.parse_error_code == Some("TRUNCATED_ARCHIVE") &&
                 records.length() > 0 {
                 parse_warning = Some(msg)
+                parse_warning_offset = outcome.parse_error_offset
               } else {
                 return {
                   format,
@@ -637,7 +639,16 @@ async fn validate_one(
   let report = @warc.validate_archive_with_options(records, options)
   let report = match mode {
     Strict => report
-    Compat => append_truncated_warning(report, parse_warning, bytes_read)
+    Compat =>
+      append_truncated_warning(
+        report,
+        parse_warning,
+        if parse_warning is Some(_) {
+          parse_warning_offset
+        } else {
+          bytes_read
+        },
+      )
   }
   { format, report, wacz, error: None, }
 }
@@ -837,6 +848,11 @@ async fn cmd_index(
   format_name : String,
   output : String?,
 ) -> Int32 raise CliError {
+  if format_name != "cdxj" && format_name != "cdx11" {
+    raise Usage(
+      "unsupported index format '" + format_name + "' (expected cdxj or cdx11)",
+    )
+  }
   let prefix = read_prefix(path, 8)
   let format = detect_format(path, prefix)
   let records : Array[@codec.WarcRecord] = []

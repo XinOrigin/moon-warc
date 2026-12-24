@@ -142,6 +142,84 @@ shutil.copy("docs/sample-cli.warc", batch / "nested" / "copy.warc")
 pathlib.Path(tmp, "corrupt-tail.warc").write_bytes(
     sample + b"WARC/1.1\r\nContent-Length: abc\r\n\r\n"
 )
+
+# Regression fixtures for CLI compat classification, segmented raw-chunked
+# digests, non-HTTP payloads, trailing garbage offsets, and large JSON output.
+bad_version = (
+    b"WARC/9.9\r\n"
+    b"WARC-Type: resource\r\n"
+    b"WARC-Record-ID: <urn:uuid:cli-bad-version>\r\n"
+    b"WARC-Date: 2026-12-24T00:00:00Z\r\n"
+    b"WARC-Target-URI: https://example.org/bad-version\r\n"
+    b"Content-Length: 0\r\n\r\n\r\n"
+)
+pathlib.Path(tmp, "bad-version.warc").write_bytes(sample + bad_version)
+
+seg_raw_body = b"5\r\nhello\r\n0\r\n\r\n"
+seg_full = (
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+    b"Transfer-Encoding: chunked\r\n\r\n" + seg_raw_body
+)
+seg_split = len(seg_full) // 2
+seg1 = seg_full[:seg_split]
+seg2 = seg_full[seg_split:]
+seg_origin = record([
+    ("WARC-Type", "response"),
+    ("WARC-Record-ID", "<urn:uuid:cli-seg-orig>"),
+    ("WARC-Date", "2026-12-24T00:00:00Z"),
+    ("WARC-Target-URI", "https://example.org/segmented"),
+    ("Content-Type", "application/http; msgtype=response"),
+    ("WARC-Segment-Number", "1"),
+    ("WARC-Payload-Digest", b32_sha1(seg_raw_body)),
+    ("WARC-Block-Digest", b32_sha1(seg1)),
+    ("Content-Length", str(len(seg1))),
+], seg1)
+seg_cont = record([
+    ("WARC-Type", "continuation"),
+    ("WARC-Record-ID", "<urn:uuid:cli-seg-cont>"),
+    ("WARC-Date", "2026-12-24T00:00:00Z"),
+    ("WARC-Target-URI", "https://example.org/segmented"),
+    ("WARC-Segment-Origin-ID", "<urn:uuid:cli-seg-orig>"),
+    ("WARC-Segment-Number", "2"),
+    ("WARC-Segment-Total-Length", str(len(seg_full))),
+    ("WARC-Payload-Digest", b32_sha1(seg_raw_body)),
+    ("WARC-Block-Digest", b32_sha1(seg2)),
+    ("Content-Length", str(len(seg2))),
+], seg2)
+pathlib.Path(tmp, "seg-rawchunk.warc").write_bytes(seg_origin + seg_cont)
+
+nonhttp_payload = (
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+    b"Transfer-Encoding: chunked\r\n\r\n" + seg_raw_body
+)
+nonhttp = record([
+    ("WARC-Type", "response"),
+    ("WARC-Record-ID", "<urn:uuid:cli-nonhttp>"),
+    ("WARC-Date", "2026-12-24T00:00:00Z"),
+    ("WARC-Target-URI", "https://example.org/nonhttp"),
+    ("Content-Type", "text/plain"),
+    ("Content-Length", str(len(nonhttp_payload))),
+    ("WARC-Block-Digest", b32_sha1(nonhttp_payload)),
+    ("WARC-Payload-Digest", b32_sha1(seg_raw_body)),
+], nonhttp_payload)
+pathlib.Path(tmp, "nonhttp.warc").write_bytes(nonhttp)
+
+pathlib.Path(tmp, "trailing-garbage.warc").write_bytes(
+    sample + b"garbage after valid records\r\n"
+)
+pathlib.Path(tmp, "plain-as.warc.gz").write_bytes(sample)
+pathlib.Path(tmp, "upper.WARC").write_bytes(sample)
+
+many_invalid = b"".join(
+    record([
+        ("WARC-Type", "resource"),
+        ("WARC-Date", "2026-12-24T00:00:00Z"),
+        ("WARC-Target-URI", f"https://example.org/invalid/{i}"),
+        ("Content-Length", "0"),
+    ], b"")
+    for i in range(1500)
+)
+pathlib.Path(tmp, "many-invalid.warc").write_bytes(many_invalid)
 PY
 
 RANGE_PORT="$("${PYTHON_BIN}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
@@ -273,6 +351,41 @@ for target in native js; do
   [ "$CODE" -eq 0 ] || { echo "ERROR: compat truncated gz exit $CODE (expected 0)" >&2; exit 1; }
   printf '%s' "$OUT" | json_check 'd["valid"] is True and d["record_count"] == 3 and d["diagnostics"][0]["code"] == "TRUNCATED_ARCHIVE"'
 
+  run_capture "$target" validate "$TMPDIR/bad-version.warc" --compat --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: compat bad version exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and "InvalidVersion" in d["error"]'
+
+  run_capture "$target" validate "$TMPDIR/seg-rawchunk.warc" --strict --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: strict segmented raw-chunked exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and d["error_count"] == 2'
+
+  run_capture "$target" validate "$TMPDIR/seg-rawchunk.warc" --compat --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: compat segmented raw-chunked exit $CODE (expected 0)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is True and d["error_count"] == 0 and d["warning_count"] == 2 and all(x["code"] == "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED" and x["severity"] == "warning" for x in d["diagnostics"])'
+
+  run_capture "$target" validate "$TMPDIR/nonhttp.warc" --compat --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: compat non-HTTP payload exit $CODE (expected 1)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and d["error_count"] == 1 and d["diagnostics"][0]["code"] == "PAYLOAD_DIGEST_MISMATCH"'
+
+  run_capture "$target" validate "$TMPDIR/trailing-garbage.warc" --compat --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: compat trailing garbage exit $CODE (expected 0)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is True and d["diagnostics"][0]["code"] == "TRUNCATED_ARCHIVE" and d["diagnostics"][0]["offset"] == 2419'
+
+  run_capture "$target" validate "$TMPDIR/many-invalid.warc" --json
+  [ "$CODE" -eq 1 ] || { echo "ERROR: many invalid validate exit $CODE (expected 1)" >&2; exit 1; }
+  [ "${#OUT}" -gt 16384 ] || { echo "ERROR: large JSON output truncated (${#OUT} bytes)" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["valid"] is False and d["error_count"] == 1500'
+
+  run_capture "$target" index "$TMPDIR/unknown.bin" --format bogus
+  [ "$CODE" -eq 2 ] || { echo "ERROR: index bogus format on unknown input exit $CODE (expected 2)" >&2; exit 1; }
+  printf '%s' "$ERR" | grep -q "unsupported index format 'bogus'" || {
+    echo "ERROR: index bogus format missing usage message: $ERR" >&2
+    exit 1
+  }
+
+  run_capture "$target" index docs/sample-cli.warc --format bogus
+  [ "$CODE" -eq 2 ] || { echo "ERROR: index bogus format exit $CODE (expected 2)" >&2; exit 1; }
+
   run_capture "$target" validate "$TMPDIR/corrupt-tail.warc" --compat --json
   [ "$CODE" -eq 1 ] || { echo "ERROR: compat structural corruption exit $CODE (expected 1)" >&2; exit 1; }
   printf '%s' "$OUT" | json_check 'd["valid"] is False and d["mode"] == "compat" and "error" in d'
@@ -307,6 +420,14 @@ for target in native js; do
   run_capture "$target" pack docs/sample-cli.warc -o "$TMPDIR/$target-warc.wacz" --json
   [ "$CODE" -eq 0 ] || { echo "ERROR: pack warc exit $CODE" >&2; exit 1; }
   printf '%s' "$OUT" | json_check 'd["format"] == "warc" and d["records"] == 4 and d["warc_entry"] == "archive/sample-cli.warc.gz"'
+
+  run_capture "$target" pack "$TMPDIR/plain-as.warc.gz" -o "$TMPDIR/$target-plain-as.wacz" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: pack plain-as-warc.gz exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["format"] == "warc" and d["warc_entry"] == "archive/plain-as.warc.gz"'
+
+  run_capture "$target" pack "$TMPDIR/upper.WARC" -o "$TMPDIR/$target-upper.wacz" --json
+  [ "$CODE" -eq 0 ] || { echo "ERROR: pack upper.WARC exit $CODE" >&2; exit 1; }
+  printf '%s' "$OUT" | json_check 'd["format"] == "warc" and d["warc_entry"] == "archive/upper.WARC.gz"'
 
   run_capture "$target" verify "$TMPDIR/$target-warc.wacz" --json
   [ "$CODE" -eq 0 ] || { echo "ERROR: verify packed warc wacz exit $CODE" >&2; exit 1; }

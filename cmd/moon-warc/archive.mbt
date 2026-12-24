@@ -122,6 +122,7 @@ fn record_stats_add(stats : RecordStats, rec : @codec.WarcRecord) -> Unit {
 struct ParseOutcome {
   parse_error : String?
   parse_error_code : String?
+  parse_error_offset : Int64
   bytes_read : Int64
 }
 
@@ -143,6 +144,7 @@ async fn scan_warc_stream(
 ) -> ParseOutcome raise CliError {
   let mut parse_error : String? = None
   let mut parse_error_code : String? = None
+  let mut parse_error_offset = 0L
   let mut bytes_read = 0L
   let chunk_size = 65536
   match format {
@@ -160,6 +162,7 @@ async fn scan_warc_stream(
                 "WARC gzip parse error: " + Debug::to_repr(e).to_string(),
               )
               parse_error_code = Some(classify_parse_error(e))
+              parse_error_offset = reader.bytes_consumed()
               return false
             }
           }
@@ -174,6 +177,7 @@ async fn scan_warc_stream(
               "WARC gzip finish error: " + Debug::to_repr(e).to_string(),
             )
             parse_error_code = Some(classify_parse_error(e))
+            parse_error_offset = reader.bytes_consumed()
           }
         }
       }
@@ -192,6 +196,7 @@ async fn scan_warc_stream(
                 "WARC parse error: " + Debug::to_repr(e).to_string(),
               )
               parse_error_code = Some(classify_parse_error(e))
+              parse_error_offset = reader.bytes_consumed()
               return false
             }
           }
@@ -206,6 +211,7 @@ async fn scan_warc_stream(
               "WARC finish error: " + Debug::to_repr(e).to_string(),
             )
             parse_error_code = Some(classify_parse_error(e))
+            parse_error_offset = reader.bytes_consumed()
           }
         }
       }
@@ -213,7 +219,7 @@ async fn scan_warc_stream(
     Wacz =>
       raise Data("internal error: WACZ input must be loaded as a container")
   }
-  { parse_error, parse_error_code, bytes_read, }
+  { parse_error, parse_error_code, parse_error_offset, bytes_read, }
 }
 
 ///|
@@ -287,41 +293,51 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
 
 ///|
 fn derive_warc_filename(path : String, format : ArchiveFormat) -> String {
-  let base = basename(path)
+  let base = basename(path).trim().to_owned()
+  if base.is_empty() {
+    return base
+  }
+  let lower = base.to_lower()
   match format {
-    WarcGz => base
-    Warc =>
-      if base.has_suffix(".warc") {
+    Wacz => base
+    WarcGz =>
+      if lower.has_suffix(".warc.gz") || lower.has_suffix(".gz") {
+        base
+      } else if lower.has_suffix(".warc") {
         base + ".gz"
       } else {
         base + ".warc.gz"
       }
-    Wacz => base
+    Warc =>
+      if lower.has_suffix(".warc.gz") {
+        base
+      } else if lower.has_suffix(".warc") {
+        base + ".gz"
+      } else if lower.has_suffix(".gz") {
+        base[0:base.length() - 3].to_owned() + ".warc.gz"
+      } else {
+        base + ".warc.gz"
+      }
   }
 }
 
 ///|
 fn find_main_page(records : Array[@codec.WarcRecord]) -> (String?, String?) {
-  let mut url : String? = None
-  let mut date : String? = None
+  let mut fallback : (String?, String?)? = None
   for rec in records {
     if rec.header.warc_type() == Some(@header.Response) {
-      if url is None {
-        match rec.header.target_uri() {
-          Some(u) => url = Some(u)
-          None => ()
-        }
-      }
-      if date is None {
-        match rec.header.warc_date() {
-          Some(d) => date = Some(d)
-          None => ()
-        }
-      }
+      let url = rec.header.target_uri()
+      let date = rec.header.warc_date()
       if url is Some(_) && date is Some(_) {
-        break
+        return (url, date)
+      }
+      if fallback is None && (url is Some(_) || date is Some(_)) {
+        fallback = Some((url, date))
       }
     }
   }
-  (url, date)
+  match fallback {
+    Some(pair) => pair
+    None => (None, None)
+  }
 }

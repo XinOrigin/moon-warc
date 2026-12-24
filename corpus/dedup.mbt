@@ -42,6 +42,36 @@ fn is_unified_ideograph_code(cp : Int32) -> Bool {
 }
 
 ///|
+fn is_unicode_digit_code(cp : Int32) -> Bool {
+  (cp >= 48 && cp <= 57) ||
+  (cp >= 0x0660 && cp <= 0x0669) ||
+  (cp >= 0x06F0 && cp <= 0x06F9) ||
+  (cp >= 0x0966 && cp <= 0x096F) ||
+  (cp >= 0x09E6 && cp <= 0x09EF) ||
+  (cp >= 0x0A66 && cp <= 0x0A6F) ||
+  (cp >= 0x0AE6 && cp <= 0x0AEF) ||
+  (cp >= 0x0B66 && cp <= 0x0B6F) ||
+  (cp >= 0x0BE6 && cp <= 0x0BEF) ||
+  (cp >= 0x0C66 && cp <= 0x0C6F) ||
+  (cp >= 0x0CE6 && cp <= 0x0CEF) ||
+  (cp >= 0x0D66 && cp <= 0x0D6F) ||
+  (cp >= 0x0E50 && cp <= 0x0E59) ||
+  (cp >= 0x0ED0 && cp <= 0x0ED9) ||
+  (cp >= 0xFF10 && cp <= 0xFF19)
+}
+
+///|
+fn is_indic_or_thai_letter_code(cp : Int32) -> Bool {
+  if cp >= 0x0900 && cp <= 0x0D7F {
+    !is_unicode_digit_code(cp)
+  } else if cp >= 0x0E00 && cp <= 0x0E7F {
+    !is_unicode_digit_code(cp)
+  } else {
+    false
+  }
+}
+
+///|
 fn is_unified_letter_code(cp : Int32) -> Bool {
   (cp >= 65 && cp <= 90) ||
   (cp >= 97 && cp <= 122) ||
@@ -60,18 +90,21 @@ fn is_unified_letter_code(cp : Int32) -> Bool {
   (cp >= 0x03F7 && cp <= 0x03FF) ||
   (cp >= 0x0400 && cp <= 0x04FF) ||
   (cp >= 0x05D0 && cp <= 0x05EA) ||
-  (cp >= 0x0621 && cp <= 0x063A) ||
+  (cp >= 0x0620 && cp <= 0x063F) ||
   (cp >= 0x0641 && cp <= 0x064A) ||
-  (cp >= 0x066E && cp <= 0x06D3) ||
+  (cp >= 0x066E && cp <= 0x066F) ||
+  (cp >= 0x0671 && cp <= 0x06D3) ||
   cp == 0x06D5 ||
   (cp >= 0x06EE && cp <= 0x06EF) ||
   (cp >= 0x06FA && cp <= 0x06FC) ||
+  cp == 0x06FF ||
   (cp >= 0x0750 && cp <= 0x077F) ||
-  (cp >= 0x0900 && cp <= 0x0D7F) ||
-  (cp >= 0x0E00 && cp <= 0x0E7F) ||
+  is_indic_or_thai_letter_code(cp) ||
   (cp >= 0xAC00 && cp <= 0xD7AF) ||
   (cp >= 0x1100 && cp <= 0x11FF) ||
   (cp >= 0x3130 && cp <= 0x318F) ||
+  (cp >= 0xFF21 && cp <= 0xFF3A) ||
+  (cp >= 0xFF41 && cp <= 0xFF5A) ||
   is_unified_ideograph_code(cp)
 }
 
@@ -93,7 +126,19 @@ fn fold_case_code(cp : Int32) -> Int32 {
     0x00FF
   } else if cp >= 0x0179 && cp <= 0x017E && (cp & 1) == 1 {
     cp + 1
+  } else if cp == 0x017F {
+    115
   } else if cp == 0x01A0 || cp == 0x01AF {
+    cp + 1
+  } else if cp >= 0x01CD && cp <= 0x01DC && (cp & 1) == 1 {
+    cp + 1
+  } else if cp >= 0x01DE && cp <= 0x01EF && (cp & 1) == 0 {
+    cp + 1
+  } else if cp >= 0x01F8 && cp <= 0x021F && (cp & 1) == 0 {
+    cp + 1
+  } else if cp >= 0x0222 && cp <= 0x0233 && (cp & 1) == 0 {
+    cp + 1
+  } else if cp >= 0x0246 && cp <= 0x024F && (cp & 1) == 0 {
     cp + 1
   } else if cp >= 0x0391 && cp <= 0x03A1 {
     cp + 32
@@ -107,6 +152,8 @@ fn fold_case_code(cp : Int32) -> Int32 {
     0x03CC
   } else if cp == 0x038E || cp == 0x038F {
     cp + 0x3F
+  } else if cp == 0x03C2 {
+    0x03C3
   } else if cp >= 0x0410 && cp <= 0x042F {
     cp + 32
   } else if cp >= 0x0400 && cp <= 0x040F {
@@ -115,6 +162,12 @@ fn fold_case_code(cp : Int32) -> Int32 {
     cp + 1
   } else if cp >= 0x1EA0 && cp <= 0x1EFF && (cp & 1) == 0 {
     cp + 1
+  } else if cp == 0x1E9E {
+    0x00DF
+  } else if cp >= 0xFF21 && cp <= 0xFF3A {
+    cp - 0xFF21 + 97
+  } else if cp >= 0xFF41 && cp <= 0xFF5A {
+    cp - 0xFF41 + 97
   } else {
     cp
   }
@@ -147,10 +200,7 @@ fn tokenize_words_internal(text : String) -> Array[String] {
       tokens.push(String::make(1, ch))
     } else if cp == 0x0640 || (cp >= 0x064B && cp <= 0x065F) {
       continue
-    } else if (cp >= 48 && cp <= 57) ||
-      (cp >= 0x0660 && cp <= 0x0669) ||
-      (cp >= 0x06F0 && cp <= 0x06F9) ||
-      is_unified_letter_code(cp) {
+    } else if is_unicode_digit_code(cp) || is_unified_letter_code(cp) {
       let folded = fold_case_code(cp)
       match folded.to_char() {
         Some(norm) => word.write_char(norm)
