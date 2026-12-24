@@ -188,6 +188,9 @@ pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
     if line.contains("\r") {
       return Err(InvalidHeaderLine("bare CR inside WARC header line"))
     }
+    if line.contains("\u0000") {
+      return Err(InvalidHeaderLine("NUL byte inside WARC header line"))
+    }
     raw_lines.push(line)
   }
   if raw_lines.is_empty() || raw_lines[0].is_empty() {
@@ -238,7 +241,8 @@ pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
 /// Looks up the first value of header `name` (case-insensitive).
 pub fn WarcHeader::get(self : WarcHeader, name : StringView) -> String? {
   for pair in self.fields {
-    if eq_ignore_ascii_case(pair.0, name) {
+    let clean = sanitize_header_name(pair.0)
+    if !clean.is_empty() && eq_ignore_ascii_case(clean, name) {
       return Some(pair.1)
     }
   }
@@ -253,7 +257,8 @@ pub fn WarcHeader::get_all(
 ) -> Array[String] {
   let out : Array[String] = []
   for pair in self.fields {
-    if eq_ignore_ascii_case(pair.0, name) {
+    let clean = sanitize_header_name(pair.0)
+    if !clean.is_empty() && eq_ignore_ascii_case(clean, name) {
       out.push(pair.1)
     }
   }

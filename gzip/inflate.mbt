@@ -258,6 +258,7 @@ fn build_huffman_into(
   offsets : FixedArray[Int32],
   bl_code : FixedArray[Int32],
   allow_empty~ : Bool = false,
+  allow_single_symbol~ : Bool = true,
 ) -> Result[Unit, GzipError] {
   let counts = tbl.counts
   for i in 0..<=max_huff_bits {
@@ -299,7 +300,7 @@ fn build_huffman_into(
       return Err(InvalidDeflateStream("oversubscribed Huffman code tree"))
     }
   }
-  if left > 0 && !(total_syms == 1 && counts[1] == 1) {
+  if left > 0 && !(allow_single_symbol && total_syms == 1 && counts[1] == 1) {
     return Err(InvalidDeflateStream("incomplete Huffman code tree"))
   }
   tbl.total_syms = total_syms
@@ -540,6 +541,7 @@ fn read_dynamic_tables(
       sc.offsets,
       sc.bl_code,
       allow_empty=false,
+      allow_single_symbol=false,
     ) {
     Ok(_) => ()
     Err(e) => return Err(e)

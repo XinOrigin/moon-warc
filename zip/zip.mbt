@@ -188,7 +188,7 @@ fn validate_entry_path(
   }
   for ch in check_name {
     let code = ch.to_int()
-    if code < 32 || code == 92 {
+    if code < 32 || code == 127 || (code >= 128 && code <= 159) || code == 92 {
       return Err(
         InvalidPath(
           "ZIP entry path contains control char or backslash: \{name}",
@@ -403,7 +403,88 @@ pub fn encode_store_zip(
 }
 
 ///|
-fn find_eocd(raw : BytesView) -> Int32? {
+fn eocd_candidate_plausible(
+  raw : BytesView,
+  pos : Int32,
+  base_offset : Int64,
+) -> Bool {
+  let abs_pos = base_offset + pos.to_int64()
+  let disk_num = match read_u16_le(raw, pos + 4) {
+    Ok(v) => v
+    Err(_) => return false
+  }
+  let cd_disk = match read_u16_le(raw, pos + 6) {
+    Ok(v) => v
+    Err(_) => return false
+  }
+  let disk_entries = match read_u16_le(raw, pos + 8) {
+    Ok(v) => v
+    Err(_) => return false
+  }
+  let entry_count = match read_u16_le(raw, pos + 10) {
+    Ok(v) => v
+    Err(_) => return false
+  }
+  let cd_size = match read_u32_le(raw, pos + 12) {
+    Ok(v) => v.to_uint64().reinterpret_as_int64()
+    Err(_) => return false
+  }
+  let cd_offset = match read_u32_le(raw, pos + 16) {
+    Ok(v) => v.to_uint64().reinterpret_as_int64()
+    Err(_) => return false
+  }
+  let has_sentinel = disk_num == 0xffff ||
+    cd_disk == 0xffff ||
+    disk_entries == 0xffff ||
+    entry_count == 0xffff ||
+    cd_size == 0xffffffffL ||
+    cd_offset == 0xffffffffL
+  if has_sentinel {
+    if pos < 20 {
+      return false
+    }
+    let loc_pos = pos - 20
+    match read_u32_le(raw, loc_pos) {
+      Ok(0x07064b50U) => ()
+      _ => return false
+    }
+    let z64_off = match read_u64_le_i64(raw, loc_pos + 8) {
+      Ok(v) => v
+      Err(_) => return false
+    }
+    if z64_off < 0L || z64_off > abs_pos - 76L {
+      return false
+    }
+    if z64_off >= base_offset {
+      let rel = (z64_off - base_offset).to_int()
+      match read_u32_le(raw, rel) {
+        Ok(0x06064b50U) => ()
+        _ => return false
+      }
+    }
+    return true
+  }
+  if cd_offset < 0L || cd_size < 0L || cd_offset + cd_size > abs_pos {
+    return false
+  }
+  if entry_count == 0 {
+    return cd_size == 0L && cd_offset == abs_pos
+  }
+  if cd_size < 46L {
+    return false
+  }
+  if cd_offset >= base_offset {
+    let rel = (cd_offset - base_offset).to_int()
+    match read_u32_le(raw, rel) {
+      Ok(0x02014b50U) => ()
+      _ => return false
+    }
+  }
+  true
+}
+
+///|
+fn find_eocd(raw : BytesView, base_offset~ : Int64 = 0L) -> Int32? {
   let len = raw.length()
   if len < 22 {
     return None
@@ -417,7 +498,8 @@ fn find_eocd(raw : BytesView) -> Int32? {
       raw[pos + 2] == b'\x05' &&
       raw[pos + 3] == b'\x06' {
       let comment_len = raw[pos + 20].to_int() | (raw[pos + 21].to_int() << 8)
-      if pos + 22 + comment_len == len {
+      if pos + 22 + comment_len == len &&
+        eocd_candidate_plausible(raw, pos, base_offset) {
         return Some(pos)
       }
     }

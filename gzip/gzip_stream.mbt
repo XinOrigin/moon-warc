@@ -254,6 +254,36 @@ fn GzipMemberStream::check_comp_limit(
 }
 
 ///|
+fn GzipMemberStream::check_comp_limit_with_trailer(
+  self : GzipMemberStream,
+  consumed : Int32,
+  produced : Int32,
+  prefetched_trailer : Int32,
+) -> GzipStreamStep? {
+  let needed = if prefetched_trailer >= 8 {
+    0L
+  } else {
+    8L - prefetched_trailer.to_int64()
+  }
+  if self.max_compressed_bytes >= 0L &&
+    (
+      self.max_compressed_bytes < needed ||
+      self.member_compressed_bytes > self.max_compressed_bytes - needed
+    ) {
+    return Some(
+      self.fail(
+        LimitExceeded(
+          "incomplete RFC 1952 Gzip member (\{self.member_compressed_bytes.to_string()} bytes) exceeds compressed member limit (\{self.max_compressed_bytes.to_string()})",
+        ),
+        consumed,
+        produced,
+      ),
+    )
+  }
+  None
+}
+
+///|
 fn read_u32_le_fixed(buf : FixedArray[Byte], off : Int32) -> UInt32 {
   buf[off].to_uint() |
   (buf[off + 1].to_uint() << 8) |
@@ -313,6 +343,17 @@ pub fn GzipMemberStream::step(
         self.phase = HeaderFixed
       }
       HeaderFixed => {
+        if self.max_compressed_bytes >= 0L &&
+          self.max_compressed_bytes < 10L &&
+          src_len.to_int64() > self.max_compressed_bytes {
+          return self.fail(
+            LimitExceeded(
+              "incomplete RFC 1952 Gzip member (\{self.member_compressed_bytes.to_string()} bytes) exceeds compressed member limit (\{self.max_compressed_bytes.to_string()})",
+            ),
+            in_pos,
+            out_pos - dst_off,
+          )
+        }
         while self.hdr_got < 10 {
           if in_pos >= src_len {
             match self.check_comp_limit(in_pos, out_pos - dst_off) {
@@ -361,6 +402,10 @@ pub fn GzipMemberStream::step(
         }
         self.flg = flg
         match self.check_comp_limit(in_pos, out_pos - dst_off) {
+          Some(s) => return s
+          None => ()
+        }
+        match self.check_comp_limit_with_trailer(in_pos, out_pos - dst_off, 0) {
           Some(s) => return s
           None => ()
         }
@@ -576,6 +621,15 @@ pub fn GzipMemberStream::step(
               status: OutputFull,
             }
           StreamEnd => {
+            match
+              self.check_comp_limit_with_trailer(
+                in_pos,
+                out_pos - dst_off,
+                self.inflate.trailing_bytes_count(),
+              ) {
+              Some(s) => return s
+              None => ()
+            }
             self.trailer_got = 0
             self.phase = Trailer
           }

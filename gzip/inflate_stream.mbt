@@ -157,13 +157,17 @@ pub fn InflateStream::total_out(self : InflateStream) -> Int64 {
 /// Returns the number of whole trailing bytes prefetched from an earlier input chunk
 /// that remain buffered after `StreamEnd`.
 pub fn InflateStream::trailing_bytes_count(self : InflateStream) -> Int32 {
-  self.bit_cnt / 8
+  if self.phase == Done {
+    self.bit_cnt / 8
+  } else {
+    0
+  }
 }
 
 ///|
 /// Pops the next whole trailing byte buffered in the bit accumulator after `StreamEnd`, if any.
 pub fn InflateStream::take_trailing_byte(self : InflateStream) -> Byte? {
-  if self.bit_cnt >= 8 {
+  if self.phase == Done && self.bit_cnt >= 8 {
     let b = (self.bit_buf & 0xffUL).to_int().to_byte()
     self.bit_buf = self.bit_buf >> 8
     self.bit_cnt = self.bit_cnt - 8
@@ -549,6 +553,7 @@ pub fn InflateStream::step(
             self.offsets,
             self.bl_code,
             allow_empty=false,
+            allow_single_symbol=false,
           ) {
           Ok(_) => ()
           Err(e) => return self.fail(e, in_pos, out_pos - dst_off)

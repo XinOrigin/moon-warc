@@ -116,7 +116,7 @@ pub fn parse_remote_eocd(
     )
   }
 
-  let eocd_rel = match find_eocd(tail_bytes) {
+  let eocd_rel = match find_eocd(tail_bytes, base_offset=tail_start) {
     Some(p) => p
     None =>
       return Err(InvalidArchive("missing ZIP End of Central Directory (EOCD)"))
@@ -318,6 +318,21 @@ pub fn parse_remote_central_directory(
 ) -> Result[Array[ZipEntryMeta], ZipError] {
   if plan.cd_offset < 0L || plan.cd_size < 0L || plan.entry_count < 0L {
     return Err(InvalidArchive("invalid remote Central Directory plan"))
+  }
+  if plan.cd_upper_bound < 0L ||
+    plan.total_size < 0L ||
+    plan.cd_offset > plan.cd_upper_bound ||
+    plan.cd_size > plan.cd_upper_bound - plan.cd_offset ||
+    plan.cd_offset > plan.total_size ||
+    plan.cd_size > plan.total_size - plan.cd_offset {
+    return Err(InvalidArchive("remote Central Directory plan out of bounds"))
+  }
+  if plan.cd_size > 0L {
+    let expected_end = plan.cd_offset + plan.cd_size - 1L
+    if plan.cd_range.start != plan.cd_offset ||
+      plan.cd_range.end_inclusive != expected_end {
+      return Err(InvalidArchive("remote Central Directory plan range mismatch"))
+    }
   }
   if cd_bytes.length().to_int64() != plan.cd_size {
     return Err(
@@ -526,10 +541,8 @@ pub fn parse_remote_central_directory(
       )
     }
 
-    if !is_empty_dir {
-      let min_end = lfh_offset + 30L + name_len.to_int64() + comp_size
-      entry_spans.push((lfh_offset, min_end))
-    }
+    let min_end = lfh_offset + 30L + name_len.to_int64() + comp_size
+    entry_spans.push((lfh_offset, min_end))
 
     entries.push({
       name,
@@ -584,8 +597,9 @@ fn validate_data_offset_bounds(
   verified_data_offset : Int64,
   cd_offset : Int64,
 ) -> Result[Unit, ZipError] {
+  let name_len = @utf8.encode(entry.name).length().to_int64()
   let min_data_offset = match
-    checked_add_nonneg(entry.local_header_offset, 30L) {
+    checked_add_nonneg(entry.local_header_offset, 30L + name_len) {
     Some(v) => v
     None =>
       return Err(
@@ -594,7 +608,12 @@ fn validate_data_offset_bounds(
   }
   if verified_data_offset < min_data_offset {
     return Err(
-      TruncatedEntry("ZIP entry data exceeds Central Directory boundary"),
+      TruncatedEntry("ZIP entry data offset precedes LFH filename/extra field"),
+    )
+  }
+  if entry.data_offset >= 0L && verified_data_offset != entry.data_offset {
+    return Err(
+      TruncatedEntry("ZIP entry data offset disagrees with parsed LFH"),
     )
   }
   if cd_offset >= 0L {

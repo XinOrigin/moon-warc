@@ -535,16 +535,61 @@ pub fn WarcReader::finish(self : WarcReader) -> Result[Unit, CodecError] {
           }
         }
       }
-    ReadPayload(_, expected, _, _) =>
+    ReadPayload(_, expected, _, _) => {
+      let avail = self.available()
+      if avail < expected {
+        return Err(
+          UnexpectedEof(
+            "truncated WARC payload at EOF: expected \{expected.to_string()} bytes, got \{avail.to_string()}",
+          ),
+        )
+      }
+      if avail - expected < 4 {
+        return Err(
+          UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF"),
+        )
+      }
+      let sep = self.cursor + expected
+      if self.buf[sep] != b'\r' ||
+        self.buf[sep + 1] != b'\n' ||
+        self.buf[sep + 2] != b'\r' ||
+        self.buf[sep + 3] != b'\n' {
+        let err = InvalidTrailingSeparator(
+          "expected \\r\\n\\r\\n after WARC payload at offset \{self.total_consumed.to_string()}",
+        )
+        self.sticky_err = Some(err)
+        return Err(err)
+      }
       Err(
         UnexpectedEof(
-          "truncated WARC payload at EOF: expected \{expected.to_string()} bytes, got \{self.available().to_string()}",
+          "unconsumed or incomplete WARC record remaining at EOF (\{avail.to_string()} bytes)",
         ),
       )
-    ReadTrailingCrlf(_, _, _, _) =>
+    }
+    ReadTrailingCrlf(_, _, _, _) => {
+      let avail = self.available()
+      if avail < 4 {
+        return Err(
+          UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF"),
+        )
+      }
+      let c = self.cursor
+      if self.buf[c] != b'\r' ||
+        self.buf[c + 1] != b'\n' ||
+        self.buf[c + 2] != b'\r' ||
+        self.buf[c + 3] != b'\n' {
+        let err = InvalidTrailingSeparator(
+          "expected \\r\\n\\r\\n after WARC payload at offset \{self.total_consumed.to_string()}",
+        )
+        self.sticky_err = Some(err)
+        return Err(err)
+      }
       Err(
-        UnexpectedEof("missing trailing \\r\\n\\r\\n record separator at EOF"),
+        UnexpectedEof(
+          "unconsumed or incomplete WARC record remaining at EOF (\{avail.to_string()} bytes)",
+        ),
       )
+    }
   }
 }
 
@@ -779,17 +824,23 @@ pub fn scan_all_gz(
         return false
       }
       last_member_end = m.compressed_offset + m.compressed_length
+      let staged : Array[WarcRecord] = []
       match
         scan_all(m.uncompressed, limits~, fn(rec) {
-          on_record({
+          staged.push({
             header: rec.header,
             payload: rec.payload,
             offset: m.compressed_offset,
             record_length: m.compressed_length,
           })
-          count = count + 1L
         }) {
-        Ok(_) => true
+        Ok(_) => {
+          for rec in staged {
+            on_record(rec)
+            count = count + 1L
+          }
+          true
+        }
         Err(e) => {
           err_opt = Some(e)
           false
@@ -1081,6 +1132,24 @@ pub fn WarcGzReader::finish(self : WarcGzReader) -> Result[Unit, CodecError] {
     return Err(
       UnexpectedEof("unconsumed buffered records remaining at end of .warc.gz"),
     )
+  }
+  match self.sticky_err {
+    Some(e) => return Err(e)
+    None => ()
+  }
+  while self.in_len > self.in_cursor ||
+        !self.gz.is_idle() ||
+        self.gz_output_full {
+    match self.next_record() {
+      Ok(Some(_)) =>
+        return Err(
+          UnexpectedEof(
+            "unconsumed buffered records remaining at end of .warc.gz",
+          ),
+        )
+      Ok(None) => break
+      Err(e) => return Err(e)
+    }
   }
   match self.sticky_err {
     Some(e) => return Err(e)
