@@ -4,12 +4,12 @@ Covers:
   V1  ValidationReport aggregation (error_count / warning_count / is_valid)
   V2  duplicate WARC-Record-ID summarized once per duplicated ID
   V3  resolve_revisits target invariants (payload-bearing, no self-target, cycle-free)
-  V4  strict vs compat diagnostic correspondence (and documented drift)
+  V4  strict vs compat diagnostic correspondence (documented downgrades; code-changing request-line case)
   V5  ISO 28500 §9 segment-chain validation (accepted chains + error completeness)
   V6  revisit digest verification leniency (inconclusive target treated as match)
   V7  lenient parse completeness / prefix invariants
   V8  CLI compat append_truncated_warning invariants
-  V9  diagnostic code inventory vs docs
+  V9  diagnostic code inventory vs docs (40 codes, docs aligned)
 """
 
 from __future__ import annotations
@@ -249,7 +249,7 @@ def compare_revisit_digests(rev_pd: str, target_pd: str, target: dict) -> bool |
     return True if res is None else res
 
 
-def verify_revisit_digest_without_target_header(rev_pd: str, target: dict) -> bool | None:
+def vrh(rev_pd: str, target: dict) -> bool | None:
     if parse_digest(rev_pd) is None:
         return None
     res = verify_digest_against_target_payload(rev_pd, target)
@@ -283,7 +283,7 @@ def resolve_revisit_by_id(records, all_id_to_index, idx, hdr, rev_id):
                     result = ("InvalidExplicitTarget", None)
                     break
             elif hdr.get("pd") is not None and target["pd"] is None:
-                if verify_revisit_digest_without_target_header(hdr["pd"], target) is not True:
+                if vrh(hdr["pd"], target) is not True:
                     result = ("InvalidExplicitTarget", None)
                     break
             result = ("ResolvedId", (t_idx, target["rid"]))
@@ -435,7 +435,7 @@ def check_revisit_resolution(c: Checker) -> None:
         ):
             c.eq(parse_digest(tpd)[1] == parse_digest(rpd)[1], True, "ByRecordId requires matching same-algo digest")
         # Inconclusive target (segmented/truncated or unparseable HTTP) without target pd
-        # is treated as compatible by verify_revisit_digest_without_target_header.
+        # is treated as compatible by vrh.
         if (
             r["match_kind"] == "ByRecordId"
             and refmode == "target"
@@ -471,7 +471,7 @@ def check_revisit_resolution(c: Checker) -> None:
         "V3-CE1",
         "resolve_revisits resolves ByRecordId a revisit with a bogus digest when the "
         "referenced payload-bearing target is segmented/truncated and omits WARC-Payload-Digest "
-        "(verify_revisit_digest_without_target_header returns Some(true) for inconclusive targets)",
+        "(vrh maps inconclusive vdp None to Some(true))",
         found_seg_lenient,
     )
     c.check(found_http_lenient is not None, "expected unparseable HTTP leniency witness")
@@ -606,19 +606,26 @@ def check_strict_compat(c: Checker) -> None:
                 if s[2] != s[4]:
                     code_changed.add(s[0])
     c.check("raw_chunked" in downgraded, "raw_chunked downgraded")
-    c.check(len(downgraded) > 1, "expected additional compat downgrades beyond documented claim")
-    c.counterexample(
-        "V4-CE1",
-        "docs/ARCHITECTURE.md §6.3 and CHANGELOG claim compat downgrades only "
-        "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED, but code also downgrades PAYLOAD_DIGEST_MATCHES_RAW_BODY, "
-        "DUPLICATE_RECORD_ID (wget metadata / identical warcinfo), and accepts HTTP request lines "
-        "without version (replacing INVALID_HTTP_PAYLOAD with HTTP_REQUEST_LINE_WITHOUT_VERSION)",
-        {"downgraded_scenarios": sorted(downgraded), "code_changed_scenarios": sorted(code_changed)},
+    c.eq(
+        downgraded,
+        {"raw_chunked", "raw_body", "dup_wget", "dup_warcinfo", "req_no_version"},
+        "all five documented compat downgrade scenarios downgrade",
     )
+    arch = (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf-8")
+    evidence = (ROOT / "docs/EVIDENCE.md").read_text(encoding="utf-8")
+    for code in (
+        "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+        "PAYLOAD_DIGEST_MATCHES_RAW_BODY",
+        "HTTP_REQUEST_LINE_WITHOUT_VERSION",
+    ):
+        c.check(code in arch, f"docs/ARCHITECTURE.md documents compat downgrade {code}")
+        c.check(code in evidence, f"docs/EVIDENCE.md documents compat downgrade {code}")
+    c.check("identical repeated `warcinfo`" in arch, "docs/ARCHITECTURE.md documents warcinfo duplicate downgrade")
+    c.check("wget `<1.14.1`" in arch, "docs/ARCHITECTURE.md documents wget duplicate downgrade")
     c.check("req_no_version" in code_changed, "request-line compat changes diagnostic code")
     c.counterexample(
         "V4-CE2",
-        "compat diagnostics are not a same-code subset of strict diagnostics: "
+        "compat diagnostics are not a same-code subset of strict diagnostics (documented code change): "
         "strict INVALID_HTTP_PAYLOAD becomes compat HTTP_REQUEST_LINE_WITHOUT_VERSION",
         {"strict": "INVALID_HTTP_PAYLOAD", "compat": "HTTP_REQUEST_LINE_WITHOUT_VERSION"},
     )
@@ -1056,21 +1063,23 @@ def check_diagnostic_inventory(c: Checker) -> None:
     for rel in ("validate/validate.mbt", "validate/mode.mbt", "validate/revisit.mbt"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         for m in re.findall(r'"([A-Z][A-Z0-9_]+)"', text):
-            if m in ("HEAD", "CONNECT"):
+            if m in ("HEAD", "CONNECT", "INVALID_"):
                 continue
             found.add(m)
+    validate_text = (ROOT / "validate/validate.mbt").read_text(encoding="utf-8")
+    if 'rdv(c, "Block"' in validate_text:
+        found.add("BLOCK_DIGEST_MISMATCH")
+        found.add("INVALID_BLOCK_DIGEST")
     c.case()
     c.eq(found, DIAGNOSTIC_CODES, "diagnostic code inventory matches model")
     c.eq(len(found), 40, "40 unique diagnostic codes")
     evidence = (ROOT / "docs/EVIDENCE.md").read_text(encoding="utf-8")
     arch = (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf-8")
-    documented_stale = "38 unique codes" in evidence or "38 Diagnostic Codes" in arch
-    c.check(documented_stale, "expected stale 38-code claim on main 987ffbd")
-    c.counterexample(
-        "V9-CE1",
-        "docs/EVIDENCE.md and docs/ARCHITECTURE.md claim 38 diagnostic codes, but the source "
-        "emits 40 unique codes (HEAD/CONNECT are HTTP method names, not codes); PR #40 fixes this",
-        {"actual_count": len(found), "documented": 38},
+    c.check("40 unique codes" in evidence, "docs/EVIDENCE.md claims 40 unique codes")
+    c.check("validate (40 Diagnostic Codes" in arch, "docs/ARCHITECTURE.md claims 40 diagnostic codes")
+    c.check(
+        "38 unique codes" not in evidence and "38 Diagnostic Codes" not in arch,
+        "no stale 38-code claim remains in docs",
     )
 
 

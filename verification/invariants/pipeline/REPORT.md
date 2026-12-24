@@ -1,6 +1,6 @@
 # Implicit invariants report: pipeline / validate / corpus / cmd
 
-Base: `XinOrigin/moon-warc` main `987ffbd` (2026-12-24).
+Base: `XinOrigin/moon-warc` main `6ec6746` (2026-12-24, after slimming PRs #49-#55).
 Scope: `pipeline/{wacz,wacz_remote,segment,export,filter}.mbt`, `validate/`,
 `corpus/`, `cmd/moon-warc/`. Only files under `verification/invariants/pipeline/`
 are added.
@@ -36,7 +36,10 @@ are added.
   URI+digest fallback priority is exact ref URI, normalized ref URI, exact
   target URI, normalized target URI.
 - Strict/compat: same diagnostic count; compat never increases errors, never
-  decreases warnings, and strict-valid implies compat-valid.
+  decreases warnings, and strict-valid implies compat-valid; all five
+  documented downgrade scenarios downgrade, and docs list every downgraded
+  code (raw-chunked, raw-body, request-line-without-version, identical
+  warcinfo duplicate IDs, wget metadata duplicate IDs).
 - ISO 28500 §9 segment chain: an accepted chain has contiguous segment numbers
   `2..N`, final `WARC-Segment-Total-Length == sum(payload lengths)`, no
   truncation on origin or non-final continuations, equivalent target URIs, and
@@ -48,8 +51,10 @@ are added.
 - `append_truncated_warning`: `None` leaves the report unchanged; otherwise
   `record_count`/`error_count` unchanged, `warning_count + 1`, diagnostics
   preserved plus one `TRUNCATED_ARCHIVE` warning at `bytes_read`.
-- Diagnostic inventory: 40 unique codes in `validate/` (excluding HTTP method
-  names `HEAD`/`CONNECT`).
+- Diagnostic inventory: 40 unique codes in `validate/` (36 static codes in
+  `validate.mbt` + 2 dynamic block-digest codes emitted by `rdv` + 2 in
+  `mode.mbt`, excluding HTTP method names `HEAD`/`CONNECT`); both
+  `docs/EVIDENCE.md` and `docs/ARCHITECTURE.md` claim 40 codes.
 
 ### segment (`segment_model.py`)
 
@@ -186,22 +191,20 @@ witness):
   configurations.
 - P8 14-digit timestamp lexical order equals chronological order.
 
-## Counterexamples (47 recorded)
+## Counterexamples (45 recorded)
 
 All are reproducible from the models; `probe` marks findings re-probed against
 the MoonBit code in this pass.
 
 | ID | Finding | Class |
 | --- | --- | --- |
-| V3-CE1 | `resolve_revisits` resolves `ByRecordId` a bogus revisit digest when the target is segmented/truncated and omits `WARC-Payload-Digest` (`verify_revisit_digest_without_target_header` maps inconclusive `None` to `Some(true)`) | leniency bug |
+| V3-CE1 | `resolve_revisits` resolves `ByRecordId` a bogus revisit digest when the target is segmented/truncated and omits `WARC-Payload-Digest` (`vrh` maps inconclusive `vdp` `None` to `Some(true)`) | leniency bug |
 | V3-CE2 | Same leniency when the referenced HTTP response target is unparseable and omits `WARC-Payload-Digest` | leniency bug |
 | V6-CE1 | `validate_archive` emits no diagnostic for a revisit with bogus digest against a same-URI segmented/truncated target lacking `WARC-Payload-Digest`; non-segmented target warns `UNRESOLVED_REVISIT` | leniency bug |
-| V4-CE1 | Docs claim compat downgrades only `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`; code also downgrades `PAYLOAD_DIGEST_MATCHES_RAW_BODY`, `DUPLICATE_RECORD_ID` (wget metadata / identical warcinfo), and accepts request lines without version | docs/code drift |
-| V4-CE2 | Compat diagnostics are not a same-code subset: strict `INVALID_HTTP_PAYLOAD` becomes compat `HTTP_REQUEST_LINE_WITHOUT_VERSION` | docs/code drift |
+| V4-CE2 | Compat diagnostics are not a same-code subset: strict `INVALID_HTTP_PAYLOAD` becomes compat `HTTP_REQUEST_LINE_WITHOUT_VERSION` (documented code change) | design note |
 | V5-CE1 | Duplicate-ID segmented origin with no continuations is skipped by the cross-record loop; only `DUPLICATE_RECORD_ID` is emitted, `INCOMPLETE_SEGMENTED_RECORD` is missing | validation gap |
 | V5-CE2 | Diagnostics are emitted pass-1 record order then cross-record origin order, so `record_index` is not monotonic (origin idx 1 before continuation idx 0) | ordering contract |
 | V8-CE1 | CLI compat `append_truncated_warning` appends `record_index = -1`, violating the library `record_index in [0, record_count)` invariant | contract violation |
-| V9-CE1 | Docs claim 38 diagnostic codes; source has 40 unique codes (PR #40 pending fixes this) | docs drift |
 | S5-CE1 | `validate_archive` accepts HEAD + concurrent GET with empty chunked body and `sha256("")` (0 errors, 0 warnings); `reassemble_segments` rejects with `PayloadDigestMismatch` because segment's `is_explicit_bodiless` includes `!has_body_req` and validate's does not | validate/segment drift (probe) |
 | S6-CE1 | `validate_archive` accepts standalone 200 empty chunked body with `sha256("")` and only Warning `INVALID_HTTP_CHUNKED_BODY`; `reassemble_segments` rejects with `PayloadDigestMismatch` (no empty-chunked fallback in segment) | validate/segment drift (probe) |
 | S3-CE1 | `segment_record` preserves a producer-quirk `WARC-Payload-Digest` matching raw chunked body; `reassemble_segments` strictly verifies de-chunked entity and fails | roundtrip gap |

@@ -1,7 +1,7 @@
 # Pipeline / validate / corpus / CLI implicit invariants
 
 Executable models and z3 proofs for implicit invariants of `XinOrigin/moon-warc` at
-base main `987ffbd`, covering `pipeline/` (`wacz`, `wacz_remote`, `segment`, `export`,
+base main `6ec6746`, covering `pipeline/` (`wacz`, `wacz_remote`, `segment`, `export`,
 `filter`), `validate/`, `corpus/`, and `cmd/moon-warc/`.
 
 Everything here is additive and self-contained: pure Python 3 standard library plus
@@ -15,7 +15,7 @@ discovery.
 bash verification/invariants/pipeline/run.sh
 ```
 
-The suite is deterministic and finishes in about one second on the development
+The suite is deterministic and finishes in about 1.5 seconds on the development
 machine. If `z3` is not installed, SMT proofs print `SKIP` and the rest still runs.
 
 ## Files
