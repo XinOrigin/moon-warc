@@ -83,20 +83,20 @@ test("inspect_archive on the real WACZ sample returns summary and provenance", a
   assert.equal(sc.artifacts[0].kind, "archive");
   assert.equal(sc.artifacts[0].path, SAMPLE_WACZ);
   assert.equal(sc.artifacts[0].format, "wacz");
-  assert.equal(sc.artifacts[0].size_bytes, 56115);
+  assert.equal(sc.artifacts[0].size_bytes, 56113);
   assert.equal(sc.artifacts[0].sha256, expectedSha);
   assert.equal(sc.artifacts[0].archive_id, `sha256:${expectedSha}`);
 
   const prov = sc.provenance;
   assert.equal(prov.engine, "moon-warc");
-  assert.equal(prov.engine_version, "0.8.7");
+  assert.equal(prov.engine_version, "0.8.8");
   assert.equal(prov.engine_mode, "binary");
   assert.equal(prov.exit_code, 0);
   assert.equal(prov.signal, null);
   assert.equal(prov.archive_id, `sha256:${expectedSha}`);
   assert.equal(prov.archive_sha256, expectedSha);
   assert.equal(prov.archive_path, SAMPLE_WACZ);
-  assert.equal(prov.archive_size_bytes, 56115);
+  assert.equal(prov.archive_size_bytes, 56113);
   assert.equal(prov.client_name, "moon-warc-test-host");
   assert.equal(prov.client_version, "0.1.0");
   assert.ok(prov.protocol_version);
@@ -293,7 +293,7 @@ test("moon-run engine mode works and records the wrapper command", async (t) => 
     assert.equal(res.structuredContent.data.records, 4);
     const prov = res.structuredContent.provenance;
     assert.equal(prov.engine_mode, "moon-run");
-    assert.equal(prov.engine_version, "0.8.7");
+    assert.equal(prov.engine_version, "0.8.8");
     assert.equal(prov.exit_code, 0);
     assert.equal(prov.command[0], moonPath);
     assert.deepEqual(prov.command.slice(1, 6), ["run", "cmd/moon-warc", "--target", "native", "--"]);

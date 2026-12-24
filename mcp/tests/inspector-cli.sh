@@ -81,7 +81,7 @@ assert(inspectWacz.isError === false, "inspect wacz isError");
 assert(inspectWacz.structuredContent.status === "ok", "inspect wacz status");
 assert(inspectWacz.structuredContent.data.format === "wacz", "inspect wacz format");
 assert(inspectWacz.structuredContent.data.records === 5, "inspect wacz records");
-assert(inspectWacz.structuredContent.provenance.engine_version === "0.8.7", "inspect wacz engine_version");
+assert(inspectWacz.structuredContent.provenance.engine_version === "0.8.8", "inspect wacz engine_version");
 assert(inspectWacz.structuredContent.provenance.client_name.length > 0, "inspect wacz client_name");
 assert(inspectWacz.structuredContent.provenance.archive_id.startsWith("sha256:"), "inspect wacz archive_id");
 

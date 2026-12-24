@@ -7,7 +7,7 @@
 
 ## 1. Context
 
-`moon-warc` v0.8.7 is a pure-MoonBit, zero-external-dependency web-archive and LLM-corpus library with a real-file CLI (`inspect`, `validate`, `index`, `pack`, `verify`, `clean`, `replay`). It implements ISO 28500 WARC 1.0/1.1/0.17, multi-member `.warc.gz`, WACZ 1.1.1 packaging/verification, strict/compat validation with 40 diagnostic codes, CDXJ/CDX-11 indexes, Sans-IO HTTP 206 remote WACZ replay, and a FineWeb-inspired corpus cleaning and SimHash/MinHash deduplication engine. The library is Sans-IO and compiles to `wasm`, `wasm-gc`, `js`, and `native`; the CLI is the only package that performs filesystem and network I/O. See [ARCHITECTURE.md](../ARCHITECTURE.md) and [LIMITATIONS.md](../LIMITATIONS.md).
+`moon-warc` v0.8.8 is a pure-MoonBit, zero-external-dependency web-archive and LLM-corpus library with a real-file CLI (`inspect`, `validate`, `index`, `pack`, `verify`, `clean`, `replay`). It implements ISO 28500 WARC 1.0/1.1/0.17, multi-member `.warc.gz`, WACZ 1.1.1 packaging/verification, strict/compat validation with 40 diagnostic codes, CDXJ/CDX-11 indexes, Sans-IO HTTP 206 remote WACZ replay, and a FineWeb-inspired corpus cleaning and SimHash/MinHash deduplication engine. The library is Sans-IO and compiles to `wasm`, `wasm-gc`, `js`, and `native`; the CLI is the only package that performs filesystem and network I/O. See [ARCHITECTURE.md](../ARCHITECTURE.md) and [LIMITATIONS.md](../LIMITATIONS.md).
 
 The v0.9–v1.0 strategy is to turn this library into **AI-native Web Archive & Data Infrastructure** with **MCP-first** distribution:
 
@@ -69,7 +69,7 @@ The tools compose into three workflows: **Archive Audit**, **Historical Change A
 
 ### D4 — CLI as the phase-1 execution adapter
 
-**Decision.** Engine talks to MoonBit Core through a single `ExecutionAdapter` port. Phase 1 ships `CliExecutionAdapter`, which spawns the `moon-warc` binary with an argv array (`shell: false`), `--json` output, and maps exit codes `0`/`1`/`2` to structured results and errors. The adapter is the only component that knows CLI argv and JSON shapes. v0.8.7 already provides `inspect`, `validate`, `index`, `clean`, and `replay`; v0.9 adds the CLI subcommands needed by the remaining tools (`snapshot`, `dedup`, `quality`, `export`) as thin MoonBit wrappers over existing core APIs. `compare_snapshots` diffing and `search_snapshots` CDXJ-to-SQLite indexing are Engine orchestration over adapter outputs, not reimplementations of WARC parsing. v1.0 adds `NativeExecutionAdapter` (in-process MoonBit compiled to JS/Wasm or an N-API binding) behind the same port; adapter selection is `MOON_WARC_ADAPTER=cli|native` (default `cli` in v0.9).
+**Decision.** Engine talks to MoonBit Core through a single `ExecutionAdapter` port. Phase 1 ships `CliExecutionAdapter`, which spawns the `moon-warc` binary with an argv array (`shell: false`), `--json` output, and maps exit codes `0`/`1`/`2` to structured results and errors. The adapter is the only component that knows CLI argv and JSON shapes. v0.8.8 already provides `inspect`, `validate`, `index`, `clean`, and `replay`; v0.9 adds the CLI subcommands needed by the remaining tools (`snapshot`, `dedup`, `quality`, `export`) as thin MoonBit wrappers over existing core APIs. `compare_snapshots` diffing and `search_snapshots` CDXJ-to-SQLite indexing are Engine orchestration over adapter outputs, not reimplementations of WARC parsing. v1.0 adds `NativeExecutionAdapter` (in-process MoonBit compiled to JS/Wasm or an N-API binding) behind the same port; adapter selection is `MOON_WARC_ADAPTER=cli|native` (default `cli` in v0.9).
 
 **Why.** The CLI is already tested on native and js targets and isolates crashes, hangs, and memory spikes in a child process. It lets the MCP layer ship without waiting for MoonBit/Node FFI maturity, while keeping all archive semantics in MoonBit. The port prevents CLI details from leaking into services and makes the native adapter a drop-in later.
 
@@ -193,7 +193,7 @@ Additive optional fields are minor changes. Removing/renaming fields, changing d
 - **No code changes in this freeze PR.** Only files under `docs/mcp/` are added.
 - **MoonBit gates unchanged.** The library still targets `wasm`, `wasm-gc`, `js`, `native`; CI's strict check, four-target tests, fmt/`.mbti`, interop, bench, NOTICE, package, and docs gates remain in force.
 - **Docs gates.** All relative links in this directory resolve; no root README/dossier size or numeric-claim rules are affected.
-- **Honest claims.** The MCP server, Engine, jobs, artifacts, and remote transport are v0.9 deliverables, not v0.8.7 features. v0.8.7 remains the stable baseline. Core limitations in [LIMITATIONS.md](../LIMITATIONS.md) still apply.
+- **Honest claims.** The MCP server, Engine, jobs, artifacts, and remote transport are v0.9 deliverables, not v0.8.8 features. v0.8.8 remains the stable baseline. Core limitations in [LIMITATIONS.md](../LIMITATIONS.md) still apply.
 
 ## 7. Implementation plan (6 weeks, 5 workgroups)
 

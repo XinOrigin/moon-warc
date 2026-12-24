@@ -1,7 +1,7 @@
 ///|
 test "hardening root facade library_version and sample_archive_bytes roundtrip" {
   let got = "\{@moon_warc.library_version()}|\{@moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap().length()}|\{@moon_warc.encode_archive(@moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap()) == @moon_warc.sample_archive_bytes()}|\{@moon_warc.encode_archive(@moon_warc.parse_archive(@moon_warc.sample_archive_bytes()).unwrap(), auto_digest=false) == @moon_warc.sample_archive_bytes()}"
-  assert_eq(got, "0.8.7|6|true|true")
+  assert_eq(got, "0.8.8|6|true|true")
 }
 
 ///|

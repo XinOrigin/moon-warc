@@ -50,7 +50,7 @@ moon run cmd/moon-warc --target native -- replay <wacz-url> \
 ```
 
 - Options: `--url <target-url>` (default: first page in `pages.jsonl`), `--timestamp <ts>` (default: latest capture for that URL; `--date` is an alias), `--tail-bytes <n>` (ZIP tail probe size, default `65664`; small archives can use `2048`), `-o <out>` (write the raw response body), `--json`.
-- Measured on the live sample (`--tail-bytes 2048`, native and js identical): 7 HTTP 206 Range requests, 3 RTTs, 6,424 of 56,115 B fetched (88.6% saved), replaying `https://moonbit-archive.org/index.html` @ `20261204080000` as HTTP 200 `text/html` 1,103 B.
+- Measured on the live sample (`--tail-bytes 2048`, native and js identical): 7 HTTP 206 Range requests, 3 RTTs, 6,425 of 56,113 B fetched (88.5% saved), replaying `https://moonbit-archive.org/index.html` @ `20261204080000` as HTTP 200 `text/html` 1,103 B.
 - Exit codes: `0` success; `1` remote WACZ verification/index/replay failure (e.g. URL not in CDXJ); `2` usage, network, or I/O error (e.g. 404, server without Range support).
 - Implementation: `WaczRemoteSession` (Sans-IO 206 state machine) + `moonbitlang/core/async/http`; requests send `Accept-Encoding: identity` so CDNs do not gzip Range responses and break `Content-Range` offsets.
 
@@ -110,3 +110,18 @@ bash scripts/verify_cli.sh
 ```
 
 This runs the CLI smoke matrix on both `native` and `js` targets, including exit-code checks, corrupt-archive rejection, a local Python Range server (206 / 404 / non-Range 200), replay, batch mode, and compat classification. CI runs the same script on `ubuntu-latest`.
+
+## Verify docs, gates, and verification models
+
+```bash
+python3 tools/gates/check_docs.py --check-actual-tests   # docs budgets/links/numbers vs static test blocks
+python3 tools/gates/check_notice.py                      # NOTICE/LICENSE parity + 0-import Wasm
+python3 tools/gates/check_package.py                     # moon package --list hygiene
+python3 tools/gates/check_bench.py                       # 10/10 native benchmarks + regression baseline
+bash verification/formal/run.sh                          # executable formal models + z3 proofs + mutation self-test
+python3 verification/concurrency/check_all.py            # remote 206 session / segment / gzip stream models
+bash verification/invariants/core/run.sh                 # core package implicit invariants
+bash verification/invariants/pipeline/run.sh             # pipeline/validate/corpus/CLI invariants
+```
+
+The MCP-first v0.9 architecture freeze lives in [`docs/mcp/`](mcp/README.md); the TypeScript stdio spike is in [`mcp/`](../mcp/README.md) (`cd mcp && npm ci && npm run build && npm test`, 27 tests).

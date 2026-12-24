@@ -78,7 +78,7 @@ def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
         if not wait_until(page, lambda: page.locator("#tab-remote206").is_visible()):
             print(f"FAIL {name}: remote 206 tab did not open"); ok = False
         page.click("#btn-remote-sim")
-        if not wait_until(page, lambda: "56,115" in text(page, "#tm-total")):
+        if not wait_until(page, lambda: "56,113" in text(page, "#tm-total")):
             print(f"FAIL {name}: offline 206 simulation did not finish"); ok = False
         else: print(f"PASS {name}: offline 206 simulation -> total {text(page, '#tm-total')}, saved {text(page, '#tm-saved')}, {text(page, '#tm-reqs')}")
     finally:

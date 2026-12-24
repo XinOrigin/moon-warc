@@ -1,7 +1,7 @@
 # English community post draft (ready to publish)
 
 > Verify numbers/links against the latest release before posting; based on
-> `v0.8.7` / `main` on 2026-12-24.
+> `v0.8.8` / `main` on 2026-12-24.
 
 ## Title
 

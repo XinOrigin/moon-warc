@@ -1167,16 +1167,16 @@ The Engine MUST access MoonBit Core only through `ExecutionAdapter`. The phase-1
 
 | Adapter method | CLI command | Availability | Notes |
 | --- | --- | --- | --- |
-| `version()` | `moon-warc --version` | v0.8.7 | Returns `moon-warc <version>`; verified at startup |
-| `inspect()` | `moon-warc inspect <path> --json` | v0.8.7 | Single-file JSON: `file`, `format`, `size_bytes`, `records`, `types`, `offsets`, `wacz?` |
-| `validate()` | `moon-warc validate <path> --strict\|--compat --json` | v0.8.7 | Exit `0` valid, `1` invalid/data error, `2` usage/I/O; JSON report or `{valid:false,error}` |
-| `index()` | `moon-warc index <path> --format cdxj -o <out>` | v0.8.7 | CDXJ lines; Engine parses into SQLite `snapshots` |
-| `clean()` | `moon-warc clean <path> -o <out.jsonl> --json` | v0.8.7 + v0.9 flags | v0.9 adds `--dedup none\|exact\|simhash\|minhash\|hybrid`, `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl\|jsonl.gz` |
+| `version()` | `moon-warc --version` | v0.8.8 | Returns `moon-warc <version>`; verified at startup |
+| `inspect()` | `moon-warc inspect <path> --json` | v0.8.8 | Single-file JSON: `file`, `format`, `size_bytes`, `records`, `types`, `offsets`, `wacz?` |
+| `validate()` | `moon-warc validate <path> --strict\|--compat --json` | v0.8.8 | Exit `0` valid, `1` invalid/data error, `2` usage/I/O; JSON report or `{valid:false,error}` |
+| `index()` | `moon-warc index <path> --format cdxj -o <out>` | v0.8.8 | CDXJ lines; Engine parses into SQLite `snapshots` |
+| `clean()` | `moon-warc clean <path> -o <out.jsonl> --json` | v0.8.8 + v0.9 flags | v0.9 adds `--dedup none\|exact\|simhash\|minhash\|hybrid`, `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl\|jsonl.gz` |
 | `snapshot()` | `moon-warc snapshot <path> --snapshot-id <id> \| --url <url> [--timestamp <ts>] [--max-body-bytes <n>] --json` | v0.9 addition | Returns snapshot metadata, decoded body (UTF-8 or base64), `body_sha256`, `decoded`, `content_encoding` |
 | `dedup()` | `moon-warc dedup <corpus.jsonl> --method <m> [--simhash-max-hamming <n>] [--minhash-threshold <t>] --keep <k> -o <out.jsonl> --report <report.json> --json` | v0.9 addition | Uses MoonBit Core SimHash/MinHash LSH; writes kept corpus + full report |
 | `quality()` | `moon-warc quality <corpus.jsonl> --json` | v0.9 addition | Aggregates `CorpusDocument` metrics; optional `-o <report.json>` |
 | `export()` | `moon-warc export <corpus.jsonl> --format jsonl\|jsonl.gz [--fields <csv>] [--include-provenance] [--split-bytes <n>] -o <out> --manifest <manifest.json> --json` | v0.9 addition | Writes dataset part(s) + manifest |
-| `replay()` | `moon-warc replay <wacz-url> [--url <u>] [--timestamp <t>] [--tail-bytes <n>] --json` | v0.8.7 | Remote HTTP 206 replay; SSRF guard applied by Engine before invocation |
+| `replay()` | `moon-warc replay <wacz-url> [--url <u>] [--timestamp <t>] [--tail-bytes <n>] --json` | v0.8.8 | Remote HTTP 206 replay; SSRF guard applied by Engine before invocation |
 
 `compare_snapshots` is Engine orchestration: it calls `snapshot()` twice and computes metadata/text diff in TypeScript. `search_snapshots` is Engine orchestration: it calls `index()` and parses CDXJ lines into SQLite. Neither reimplements WARC parsing.
 
