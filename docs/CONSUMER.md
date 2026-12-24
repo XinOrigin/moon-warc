@@ -89,7 +89,8 @@ org,example,cdn)/app.json 20261125120005 {"url":"https://cdn.example.org/app.jso
   `cmd/moon-warc` supports `native`, `js`, and `wasm` (its file I/O uses
   `moonbitlang/core/async/fs` on native/wasm and Node `fs` on JS).
 - Verified on 2026-12-24 with moon `0.1.20261218` / moonc `v1.0.0-rc3` and
-  `XinOrigin/moon_warc@0.8.7` from mooncakes.io.
+  `XinOrigin/moon_warc@0.8.6` from mooncakes.io; `@0.8.7` is the v0.8.7
+  release (re-verify the consumer install after publish).
 
 For a complete downstream example, see
 [`examples/corpus_to_jsonl`](../examples/corpus_to_jsonl/) and

@@ -206,6 +206,9 @@ fixture validates cleanly).
   member lengths match exactly.
 - SURT normalization differs on trailing slashes (`.../12795/` vs
   `.../12795`) and `www.` stripping (`org,iana,www)/` vs `org,iana)/`).
+- Raw non-ASCII URI code points are percent-encoded as UTF-8 (uppercase hex) in
+  `normalize_uri`, `canonical_uri`, and `to_surt`, so raw and percent-encoded
+  forms are RFC 3986-equivalent and SURT/CDXJ keys stay ASCII-safe.
 - moon-warc's CDXJ index skips `metadata` records but indexes `dns:` URIs
   (with a `dns:` SURT, matching `cdxj-indexer`); `cdxj-indexer` also indexes
   metadata records. `file:` URIs are indexed with a non-hierarchical SURT
@@ -239,6 +242,16 @@ list.
 `datapackage-digest.json` and resource hashes, with algorithm-specific mismatch
 messages. `wacz validate` itself rejects MD5 WACZs due to a py-wacz bug;
 moon-warc accepts them.
+
+### 10. Common Crawl WET `conversion` `WARC-Refers-To`
+
+Common Crawl WET archives contain `conversion` records whose `WARC-Refers-To`
+points at the source `response` in the companion WARC file. Validating a
+standalone WET archive therefore does not emit `UNRESOLVED_REFERS_TO` for
+`conversion` records (`<...>` syntax is still checked; `revisit` and other
+record types still warn). A 38-sample Common Crawl sweep across 8 crawls
+(86,901 records, including the 73.2 MB `CC-MAIN-2025-30` WET segment)
+validates with 0 errors / 0 warnings in strict and compat modes.
 
 ## Strict/compat dual-track
 

@@ -18,7 +18,7 @@ Every quantitative claim in the README, dossier, FAQ, and Feishu copy maps to a 
 
 | Claim | Value | Reproduce | CI / fixture | Machine / toolchain / date |
 | --- | --- | --- | --- | --- |
-| Tests pass on 4 targets | 397 tests on main `8c1a6f3` | `moon test --warn-list '@a' --target all` | CI `Check and Test` 3 OS; main run [51553627415](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415) on `8c1a6f3`; PR #27 run [51547095487](https://github.com/XinOrigin/moon-warc/actions/runs/51547095487) | Local native run 2026-12-24 on main `8c1a6f3`: `Total tests: 397, passed: 397` |
+| Tests pass on 4 targets | 549 tests on main `987ffbd` (wasm/js/native 549; wasm-gc 521) | `moon test --warn-list '@a' --target all` | CI `Check and Test` 3 OS; main run [51576943658](https://github.com/XinOrigin/moon-warc/actions/runs/51576943658) on `987ffbd` | Local 2026-12-24 on main `987ffbd`: wasm/js/native `Total tests: 549, passed: 549`; wasm-gc `Total tests: 521, passed: 521` |
 | Executable doc-tests | 3 `moonbit check` blocks in `README.mbt.md` | `moon test --target native` | `README.mbt.md` (byte-identical to `README.md`) | Local 2026-12-24 |
 | Real-world interop | 24 fixtures + 3 reverse checks, all pass | `python3 scripts/verify_interop.py` | `fixtures/interop/MANIFEST.json`, `docs/INTEROP.md`, CI `interop` job | 2026-12-24; `warcio==1.8.2`, `wacz==0.6.0`, `cdxj-indexer==1.5.0`; Python 3.12.3; moonc rc3 |
 | Strict/compat dual-track | `ValidationMode::{Strict,Compat}`, lenient parse; compat downgrades `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`, `PAYLOAD_DIGEST_MATCHES_RAW_BODY`, `HTTP_REQUEST_LINE_WITHOUT_VERSION`, repeated identical `warcinfo` IDs, and wget `<1.14.1` metadata duplicate IDs to warnings; structural corruption stays an error; truncated archives return `TRUNCATED_ARCHIVE` with `complete=false` | `moon test --target native`; `moon run cmd/moon-warc --target native -- validate <file> --compat` | `validate/mode_test.mbt`; fixtures `warcio/example-iana.org-chunked.warc`, `warcio/example-trunc.warc` | 2026-12-24; PRs #28, #32, #38 |
@@ -43,10 +43,13 @@ Every quantitative claim in the README, dossier, FAQ, and Feishu copy maps to a 
 
 ## CI runs referenced
 
-- `main` at `8c1a6f3` (after #29–#31): `Check and Test` run [51553627415](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415) — success (3 OS + interop); `pages-build-deployment` run [51553624956](https://github.com/XinOrigin/moon-warc/actions/runs/51553624956) — success. Previous main `d43b4f3`: CI [51549630534](https://github.com/XinOrigin/moon-warc/actions/runs/51549630534), Pages [51549628522](https://github.com/XinOrigin/moon-warc/actions/runs/51549628522) — success.
+- `main` at `987ffbd` (after #23–#39, final v0.8.7): `Check and Test` run [51576943658](https://github.com/XinOrigin/moon-warc/actions/runs/51576943658) — success (3 OS + interop); `pages-build-deployment` run [51576941241](https://github.com/XinOrigin/moon-warc/actions/runs/51576941241) — success. Previous main `8c1a6f3`: CI [51553627415](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415), Pages [51553624956](https://github.com/XinOrigin/moon-warc/actions/runs/51553624956) — success. Previous main `d43b4f3`: CI [51549630534](https://github.com/XinOrigin/moon-warc/actions/runs/51549630534), Pages [51549628522](https://github.com/XinOrigin/moon-warc/actions/runs/51549628522) — success.
 - PR #27 (`feat/interop-fixtures`, head `6a28d38`): run [51547095487](https://github.com/XinOrigin/moon-warc/actions/runs/51547095487) — 4/4 jobs success (3 OS + interop).
 - PR #28 (`feat/interop-compat`, stacked on #27): run [51547607509](https://github.com/XinOrigin/moon-warc/actions/runs/51547607509) — 4/4 jobs success (3 OS + interop); merged as `d43b4f3`.
+- PR #34 (`feat/lane-b3-fuzz`, head `9f7fbaa`): run [51564604143](https://github.com/XinOrigin/moon-warc/actions/runs/51564604143) — 4/4 jobs success; merged as `f83234b`.
 - PR #36 (`docs/benchmarks-rc3`): run [51556023913](https://github.com/XinOrigin/moon-warc/actions/runs/51556023913) — 4/4 jobs success (3 OS + interop); refreshes `docs/BENCHMARKS.md` with rc3 numbers and adds `scripts/bench_external.py`.
+- PR #38 (`feat/lane-a2-ia-wacz-sweep`, head `bbe8a74`): run [51565118475](https://github.com/XinOrigin/moon-warc/actions/runs/51565118475) — 4/4 jobs success; merged as `fef70bf`.
+- PR #39 (`feat/cc-sweep`, head `84c4bed`): run [51574723737](https://github.com/XinOrigin/moon-warc/actions/runs/51574723737) — 4/4 jobs success; merged as `987ffbd`.
 - Older runs (`#48496020547`, `#47279001161`, `#48500292193`) are historical and are not cited as current evidence.
 
 ## What is not claimed

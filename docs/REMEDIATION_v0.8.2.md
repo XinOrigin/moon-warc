@@ -86,7 +86,7 @@
 
 ## 5. `v0.8.4–v0.8.7` 后续演进：5 算法全闭环验真与明确边界（Non-Goals）
 
-在 `v0.8.2–v0.8.3` 基础上，`v0.8.4–v0.8.7` 进一步在严格校验入口（`reassemble_segments`、`WaczRemoteSession`、`export_jsonl` 等，区分于对未知扩展算法报 Warning 的 `validate_archive`）升级为 **fail-closed** 实现（四端全量测试由 `315` 提升至 **`484/484 passed`**（main `eea91f9`）；main `eea91f9` 3-OS CI 全绿（见 [`docs/EVIDENCE.md`](EVIDENCE.md)）：
+在 `v0.8.2–v0.8.3` 基础上，`v0.8.4–v0.8.7` 进一步在严格校验入口（`reassemble_segments`、`WaczRemoteSession`、`export_jsonl` 等，区分于对未知扩展算法报 Warning 的 `validate_archive`）升级为 **fail-closed** 实现（四端全量测试由 `315` 提升至 **`549/549 passed`**（main `987ffbd`；wasm-gc 521）；main `987ffbd` 3-OS CI 全绿（run 51576943658，见 [`docs/EVIDENCE.md`](EVIDENCE.md)）：
 
 1. **5 算法纯 MoonBit 增量/多编码验真与 fail-closed 阻断（`digest/`, `pipeline/segment.mbt`, `pipeline/wacz_remote.mbt`, `validate/`）**：
    - 新增纯 MoonBit RFC 1321 **`MD5`**（`Md5Hasher` / `md5`）与 FIPS 180-4 **`SHA-384` / `SHA-512`**（`Sha384Hasher` / `Sha512Hasher`），覆盖 Base32（含 32 位 Hex MD5 与 `======` Base32 歧义消解）、标准/URL-safe Base64、Hex 及连字符算法名（`sha-1:` / `sha-256:` / `sha-384:` / `sha-512:`）。

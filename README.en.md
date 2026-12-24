@@ -42,7 +42,7 @@ Other subcommands: `index`, `clean`, `--help`, `--version`. `inspect`/`validate`
 
 | Claim | Reproduce | Evidence / fixture |
 | --- | --- | --- |
-| Tests pass on 4 targets (397 on main `8c1a6f3`) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
+| Tests pass on 4 targets (549 on main `987ffbd`; wasm-gc 521) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
 | Real-world interop: 24 fixtures + 3 reverse checks | `python3 scripts/verify_interop.py` | `fixtures/interop/`, [docs/INTEROP.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) |
 | Real-file CLI (replay/batch/compat) | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`, `docs/sample-timemachine.wacz` |
 | 10 native microbenchmarks | `moon bench --release --target native` | `moon_warc_bench_test.mbt`; see [docs/BENCHMARKS.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) |

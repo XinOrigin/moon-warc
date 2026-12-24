@@ -42,7 +42,7 @@ moon run cmd/moon-warc --target native -- validate docs/ --compat --json
 
 | 主张 | 复现命令 | 证据 / 夹具 |
 | --- | --- | --- |
-| 四端测试（397 项，main `8c1a6f3`） | `moon test --warn-list '@a' --target all` | CI 3 OS；[docs/EVIDENCE.md] |
+| 四端测试（549 项；wasm-gc 521，main `987ffbd`） | `moon test --warn-list '@a' --target all` | CI 3 OS；[docs/EVIDENCE.md] |
 | 真实互操作 24 夹具 + 3 反向 | `python3 scripts/verify_interop.py` | `fixtures/interop/`、[docs/INTEROP.md] |
 | 真实文件 CLI（replay/批处理/compat） | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
 | 10 项原生微基准 | `moon bench --release --target native` | `moon_warc_bench_test.mbt`；见 [BENCHMARKS] |
