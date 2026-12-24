@@ -506,7 +506,7 @@ test "negative out-of-range and non-UTC WARC-Date formats rejected" {
 }
 
 ///|
-test "negative duplicate WARC-Record-ID flags every offending record" {
+test "negative duplicate WARC-Record-ID summarized once per duplicated ID" {
   let r1 = @codec.build_warcinfo(
     record_id="<urn:uuid:dup-id>",
     date="2026-11-25T10:00:00Z",
@@ -528,7 +528,17 @@ test "negative duplicate WARC-Record-ID flags every offending record" {
   )
   let report = @validate.validate_archive([r1, r2, r3])
   assert_false(report.is_valid())
-  assert_eq(neg_count_code(report, "DUPLICATE_RECORD_ID"), 3)
+  assert_eq(neg_count_code(report, "DUPLICATE_RECORD_ID"), 1)
+  let mut summary = ""
+  for d in report.diagnostics {
+    if d.code == "DUPLICATE_RECORD_ID" {
+      summary = d.message
+    }
+  }
+  assert_true(summary.contains("3 times"))
+  assert_true(summary.contains("#0"))
+  assert_true(summary.contains("#1"))
+  assert_true(summary.contains("#2"))
 }
 
 ///|

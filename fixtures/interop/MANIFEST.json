@@ -45,6 +45,17 @@
         },
         "moon_cdxj": {
           "lines": 2
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Valid WARC/1.0 with warcinfo, response, request, revisit, request; canonical warcio fixture."
@@ -86,6 +97,17 @@
         },
         "moon_cdxj": {
           "lines": 2
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Multi-member .warc.gz version of example.warc; compressed offsets match cdxj-indexer."
@@ -127,6 +149,17 @@
         },
         "moon_cdxj": {
           "lines": 1
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 3,
+          "codes": []
         }
       },
       "notes": "Valid .warc.gz with two warcinfo records and a resource record."
@@ -151,7 +184,7 @@
           "errors": 1,
           "warnings": 0,
           "codes": [
-            "PAYLOAD_DIGEST_MISMATCH"
+            "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"
           ]
         },
         "warcio_check": {
@@ -170,9 +203,22 @@
         },
         "moon_cdxj": {
           "lines": 1
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 1,
+          "codes": [
+            "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"
+          ]
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 3,
+          "codes": []
         }
       },
-      "notes": "Known producer bug (warcio#74 / Heritrix3#769): WARC-Payload-Digest is SHA-1 of the raw chunked HTTP body (hex encoded), not the dechunked entity. Strict rejects (stage 1: PAYLOAD_DIGEST_MISMATCH; stage 2 adds dedicated PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED); compat downgrades to Warning. warcio check passes because its checker also hashes the raw chunked body; moon-warc re-encoding writes the spec-correct dechunked digest, which warcio check then flags."
+      "notes": "Known producer bug (warcio#74 / Heritrix3#769): WARC-Payload-Digest is SHA-1 of the raw chunked HTTP body (hex encoded), not the dechunked entity. Strict rejects with dedicated PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED error; compat downgrades it to Warning and validates with 1 warning. warcio check passes because its checker also hashes the raw chunked body; moon-warc re-encoding writes the spec-correct dechunked digest, which warcio check then flags."
     },
     {
       "id": "warcio-example-trunc-warc",
@@ -198,9 +244,16 @@
         "cdxj_indexer": {
           "exit": 0,
           "lines": 1
+        },
+        "moon_lenient": {
+          "complete": false,
+          "records": 2,
+          "codes": [
+            "TRUNCATED_ARCHIVE"
+          ]
         }
       },
-      "notes": "Truncated/corrupt archive: response Content-Length is 973 but the HTTP payload is 975 bytes, so the trailing CRLFCRLF separator is misaligned. Strict parse fails; lenient parse returns the 2 complete warcinfo records as prefix plus TRUNCATED_ARCHIVE. warcio parses 4 records but reports block+payload digest failures."
+      "notes": "Truncated/corrupt archive: response Content-Length is 973 but the HTTP payload is 975 bytes, so the trailing CRLFCRLF separator is misaligned. Strict parse fails with InvalidTrailingSeparator; lenient parse returns the 2 complete warcinfo records as prefix plus TRUNCATED_ARCHIVE (complete=false). warcio parses 4 records but reports block+payload digest failures."
     },
     {
       "id": "warcio-example-digest-warc",
@@ -219,7 +272,7 @@
         "moon_records": 4,
         "moon_strict": {
           "valid": false,
-          "errors": 5,
+          "errors": 2,
           "warnings": 4,
           "codes": [
             "DUPLICATE_RECORD_ID",
@@ -243,9 +296,24 @@
         },
         "moon_cdxj": {
           "lines": 0
+        },
+        "moon_compat": {
+          "valid": false,
+          "errors": 2,
+          "warnings": 4,
+          "codes": [
+            "DUPLICATE_RECORD_ID",
+            "INVALID_PAYLOAD_DIGEST",
+            "UNRESOLVED_CONCURRENT_TO"
+          ]
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 4,
+          "codes": []
         }
       },
-      "notes": "Intentionally invalid: 4 request records share one WARC-Record-ID; first payload digest uses invalid Base32 (digit 1); later digests use Base64. Stage 1 reports 4 duplicate-ID errors; stage 2 summarizes them into one diagnostic."
+      "notes": "Intentionally invalid: 4 request records share one WARC-Record-ID; first payload digest uses invalid Base32 (digit 1); later digests use Base64. Duplicate ID is summarized as one diagnostic (appears 4 times, records #0..#3); compat keeps the duplicate-ID and invalid-digest errors."
     },
     {
       "id": "warcio-example-space-in-target-uri-warc-gz",
@@ -284,6 +352,17 @@
         },
         "moon_cdxj": {
           "lines": 1
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 2,
+          "codes": []
         }
       },
       "notes": "Resource with a space in WARC-Target-URI (file:///example with spaces.png). Both tools index it; differences are URL/SURT percent-encoding (raw space vs %20) and digest encoding (hex preserved vs base32 normalized)."
@@ -325,6 +404,17 @@
         },
         "moon_cdxj": {
           "lines": 3
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Valid wget-style .warc.gz; all digests pass in both tools. cdxj-indexer emits 4 entries (response + 3 metadata/resource records); moon-warc emits 3 because it skips the metadata record type."
@@ -360,6 +450,19 @@
         "cdxj_indexer": {
           "exit": 1,
           "lines": 0
+        },
+        "moon_compat": {
+          "valid": false,
+          "errors": 1,
+          "warnings": 0,
+          "codes": [
+            "BLOCK_DIGEST_MISMATCH"
+          ]
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Gzip file with multiple WARC records per gzip member (non-seekable layout). warcio/cdxj-indexer reject with ArchiveLoadFailed; moon-warc parses all 6 records and reports the real block-digest mismatch on record 4."
@@ -393,6 +496,17 @@
         "cdxj_indexer": {
           "exit": 1,
           "lines": 0
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Gzip file with multiple records per member; warcio/cdxj-indexer reject for seekability, moon-warc parses and validates all 6 records."
@@ -421,9 +535,16 @@
         "cdxj_indexer": {
           "exit": 1,
           "lines": 1
+        },
+        "moon_lenient": {
+          "complete": false,
+          "records": 0,
+          "codes": [
+            "TRUNCATED_ARCHIVE"
+          ]
         }
       },
-      "notes": "Corrupt chunked WARC: first record declares Content-Length 1613 but only 343 payload bytes remain. Both tools fail; lenient parse returns 0 complete records + TRUNCATED_ARCHIVE."
+      "notes": "Corrupt chunked WARC: first record declares Content-Length 1613 but only 343 payload bytes remain. Both tools fail; lenient parse returns 0 complete records plus TRUNCATED_ARCHIVE (complete=false)."
     },
     {
       "id": "warcio-post-test-warc-gz",
@@ -462,6 +583,17 @@
         },
         "moon_cdxj": {
           "lines": 3
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 6,
+          "codes": []
         }
       },
       "notes": "Valid .warc.gz with POST request/response pairs."
@@ -503,6 +635,17 @@
         },
         "moon_cdxj": {
           "lines": 2
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 3,
+          "codes": []
         }
       },
       "notes": "py-wacz test fixture used as input for py-wacz WACZ generation."
@@ -564,7 +707,7 @@
           "range_verified_records": 1
         }
       },
-      "notes": "py-wacz test fixture: archive/example-collection.warc has a .warc extension but gzip-compressed content. Gzip-magic detection accepts it; wacz validate and moon-warc verify_wacz both accept and range-verify the entry."
+      "notes": "py-wacz test fixture: archive/example-collection.warc has a .warc extension but gzip-compressed content. wacz validate accepts; moon-warc (after PR #24 gzip-magic detection) verifies it and range-verifies the single CDXJ entry."
     },
     {
       "id": "pywacz-invalid_example_1-wacz",
@@ -686,6 +829,17 @@
         },
         "moon_cdxj": {
           "lines": 1
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_lenient": {
+          "complete": true,
+          "records": 4,
+          "codes": []
         }
       },
       "notes": "Real Common Crawl WARC/1.0 (Apache Nutch 1.21): warcinfo, request, response, metadata. Both tools validate; CDXJ SURT differs only by trailing slash (moon-warc keeps it, cdxj-indexer strips it)."
@@ -716,9 +870,16 @@
         "cdxj_indexer": {
           "exit": 0,
           "lines": 7
+        },
+        "moon_lenient": {
+          "complete": false,
+          "records": 0,
+          "codes": [
+            "PARSE_ERROR"
+          ]
         }
       },
-      "notes": "Internet Archive canonical example is WARC/0.17 (2008 pre-ISO draft). warcio/cdxj-indexer accept; moon-warc supports ISO 28500 WARC 1.0/1.1 only and rejects with HeaderError(InvalidVersion). Documented scope boundary."
+      "notes": "Internet Archive canonical example is WARC/0.17 (2008 pre-ISO draft). warcio/cdxj-indexer accept; moon-warc supports ISO 28500 WARC 1.0/1.1 only and rejects with HeaderError(InvalidVersion). Lenient parse reports PARSE_ERROR (not TRUNCATED_ARCHIVE) with complete=false. Documented scope boundary."
     },
     {
       "id": "cdxj-cdxj-indexer-example-cdxj",

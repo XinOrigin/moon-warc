@@ -53,9 +53,10 @@ standard verification gates.
 ### What the script checks
 
 1. **Integrity** — every fixture's byte size and SHA-256 match `MANIFEST.json`.
-2. **moon-warc → reference tools** — parse, strict validation, CDXJ indexing,
-   and re-encoding of every WARC fixture; `verify_wacz` on every WACZ fixture;
-   semantic comparison of moon-warc CDXJ output with `cdxj-indexer`.
+2. **moon-warc → reference tools** — parse, strict and compat validation,
+   lenient parse, CDXJ indexing, and re-encoding of every WARC fixture;
+   `verify_wacz` on every WACZ fixture; semantic comparison of moon-warc CDXJ
+   output with `cdxj-indexer`.
 3. **Reference tools → moon-warc (reverse direction)** — `warcio` generates a
    plain and a gzipped WARC containing a normal and a chunked HTTP response;
    `py-wacz` generates a WACZ 1.1.1 from `warcio/example.warc`; moon-warc must
@@ -82,7 +83,7 @@ original `.warc.gz` files (complete RFC 1952 gzip members), so compressed
 member offsets and lengths are preserved and can be compared directly with
 `cdxj-indexer`.
 
-## Matrix (strict mode)
+## Matrix (strict and compat modes)
 
 Run on 2026-12-24 with:
 
@@ -92,48 +93,51 @@ Run on 2026-12-24 with:
 
 `PASS*` means the actual outcome matches the expected outcome in
 `MANIFEST.json` and includes documented reference-tool differences (listed
-below).
+below). `moon-warc strict` is the default profile; `moon-warc compat` is the
+opt-in compatibility profile (see [Strict/compat dual-track](#strictcompat-dual-track)).
+For parse failures, the compat column shows the lenient-parse result because
+compat validation only applies to successfully parsed archives.
 
-| Fixture | Kind | moon-warc strict | Reference tool | Conclusion |
-| --- | --- | --- | --- | --- |
-| `warcio/example.warc` | warc | valid (6 records, e=0 w=0) | `warcio check` exit 0, 0 digest failures | PASS* (plain-WARC CDXJ length +4) |
-| `warcio/example.warc.gz` | warc.gz | valid (6 records) | `warcio check` exit 0 | PASS |
-| `warcio/example-resource.warc.gz` | warc.gz | valid (3 records) | `warcio check` exit 0 | PASS |
-| `warcio/example-iana.org-chunked.warc` | warc | invalid: 1 error `PAYLOAD_DIGEST_MISMATCH` (stage 1) | `warcio check` exit 0 (raw-chunked digest passes) | PASS* — known producer bug; compat mode adds `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` |
-| `warcio/example-trunc.warc` | warc | parse error `InvalidTrailingSeparator` at offset 2560 | `warcio check` exit 1, 2 digest failures (parses 4 records) | PASS* — truncated archive; lenient parse returns 2-record prefix + `TRUNCATED_ARCHIVE` |
-| `warcio/example-digest.warc` | warc | invalid: 5 errors, 4 warnings (stage 1: 4 duplicate-ID errors) | `warcio check` exit 1, 1 digest failure | PASS* — intentionally invalid; stage 2 summarizes duplicate IDs into 1 diagnostic |
-| `warcio/example-space-in-target-uri.warc.gz` | warc.gz | valid (2 records) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — moon-warc emits 1 CDXJ entry; URL/SURT percent-encoding and digest encoding differ |
-| `warcio/example-wget-bad-target-uri.warc.gz` | warc.gz | valid (6 records) | `warcio check` exit 0; `cdxj-indexer` 4 entries | PASS* — moon-warc skips `metadata` record type (3 entries) |
-| `warcio/example-bad-non-chunked.warc.gz` | warc.gz | invalid: 1 error `BLOCK_DIGEST_MISMATCH` (6 records parsed) | `warcio check` exit 1, `ArchiveLoadFailed` (non-chunked gzip layout) | PASS* — moon-warc parses multi-record gzip members |
-| `warcio/example-bad.warc.gz.bad` | warc (gzip magic) | valid (6 records) | `warcio check` exit 1, `ArchiveLoadFailed` | PASS* — same gzip layout difference |
-| `warcio/example-wrong-chunks.warc.gz` | warc.gz | parse error `UnexpectedEof` (expected 1613 bytes, got 343) | `warcio check` exit 1, `ArchiveLoadFailed` | PASS |
-| `warcio/post-test.warc.gz` | warc.gz | valid (6 records) | `warcio check` exit 0 | PASS |
-| `py-wacz/example-resource.warc.gz` | warc.gz | valid (3 records) | `warcio check` exit 0 | PASS |
-| `py-wacz/generated-example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 2 pages, 2 CDXJ entries, 2 range-verified | `wacz validate` exit 0 | PASS |
-| `py-wacz/valid_example_2.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 1 page, 1 CDXJ entry, 1 range-verified | `wacz validate` exit 0 | PASS — gzip-magic detection handles `.warc` entry with gzip data |
-| `py-wacz/invalid_example_1.wacz` | wacz | `verify_wacz` error: missing `datapackage-digest.json` | `wacz validate` exit 1 | PASS |
-| `replayweb/example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 14 CDXJ entries, 14 range-verified | `wacz validate` exit 0 | PASS |
-| `replayweb/iframetest.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 2 CDXJ entries, 2 range-verified | `wacz validate` exit 0 | PASS |
-| `commoncrawl/cc-main-2025-38-excerpt.warc.gz` | warc.gz | valid (4 records) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — SURT trailing slash differs |
-| `internetarchive/ia-blackbook-excerpt.warc.gz` | warc.gz | parse error `HeaderError(InvalidVersion("WARC/0.17"))` | `warcio check` exit 0; `cdxj-indexer` 7 entries | PASS* — WARC/0.17 is a pre-ISO draft, out of scope |
-| `cdxj/cdxj-indexer-example.cdxj` | cdxj | 2 CDXJ entries | reproducible with `cdxj-indexer` | PASS* (plain-WARC length +4) |
-| `cdxj/cdxj-indexer-example-warc-gz.cdxj` | cdxj | 2 CDXJ entries | reproducible | PASS |
-| `cdxj/cdxj-indexer-cc-excerpt.cdxj` | cdxj | 1 CDXJ entry | reproducible | PASS* (SURT trailing slash) |
-| `cdxj/cdxj-indexer-ia-excerpt.cdxj` | cdxj | moon-warc cannot parse WARC/0.17 | reproducible (7 entries) | PASS* (documented scope boundary) |
+| Fixture | Kind | moon-warc strict | moon-warc compat | Reference tool | Conclusion |
+| --- | --- | --- | --- | --- | --- |
+| `warcio/example.warc` | warc | valid (6 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0, 0 digest failures | PASS* (plain-WARC CDXJ length +4) |
+| `warcio/example.warc.gz` | warc.gz | valid (6 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0 | PASS |
+| `warcio/example-resource.warc.gz` | warc.gz | valid (3 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0 | PASS |
+| `warcio/example-iana.org-chunked.warc` | warc | invalid: 1 error `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` | valid: 0 errors, 1 warning `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` | `warcio check` exit 0 (raw-chunked digest passes) | PASS* — known producer bug; compat downgrades to warning |
+| `warcio/example-trunc.warc` | warc | parse error `InvalidTrailingSeparator` at offset 2560 | lenient: 2 complete records + `TRUNCATED_ARCHIVE` (`complete=false`) | `warcio check` exit 1, 2 digest failures (parses 4 records) | PASS* — truncated archive |
+| `warcio/example-digest.warc` | warc | invalid: 2 errors, 4 warnings (1 summarized `DUPLICATE_RECORD_ID`, 1 `INVALID_PAYLOAD_DIGEST`, 4 `UNRESOLVED_CONCURRENT_TO`) | invalid: 2 errors, 4 warnings (same) | `warcio check` exit 1, 1 digest failure | PASS* — intentionally invalid |
+| `warcio/example-space-in-target-uri.warc.gz` | warc.gz | valid (2 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — moon-warc emits 1 CDXJ entry; URL/SURT percent-encoding and digest encoding differ |
+| `warcio/example-wget-bad-target-uri.warc.gz` | warc.gz | valid (6 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0; `cdxj-indexer` 4 entries | PASS* — moon-warc skips `metadata` record type (3 entries) |
+| `warcio/example-bad-non-chunked.warc.gz` | warc.gz | invalid: 1 error `BLOCK_DIGEST_MISMATCH` (6 records parsed) | invalid: 1 error `BLOCK_DIGEST_MISMATCH` | `warcio check` exit 1, `ArchiveLoadFailed` (non-chunked gzip layout) | PASS* — moon-warc parses multi-record gzip members |
+| `warcio/example-bad.warc.gz.bad` | warc (gzip magic) | valid (6 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 1, `ArchiveLoadFailed` | PASS* — same gzip layout difference |
+| `warcio/example-wrong-chunks.warc.gz` | warc.gz | parse error `UnexpectedEof` (expected 1613 bytes, got 343) | lenient: 0 complete records + `TRUNCATED_ARCHIVE` (`complete=false`) | `warcio check` exit 1, `ArchiveLoadFailed` | PASS |
+| `warcio/post-test.warc.gz` | warc.gz | valid (6 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0 | PASS |
+| `py-wacz/example-resource.warc.gz` | warc.gz | valid (3 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0 | PASS |
+| `py-wacz/generated-example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 2 pages, 2 CDXJ entries, 2 range-verified | n/a | `wacz validate` exit 0 | PASS |
+| `py-wacz/valid_example_2.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 1 page, 1 CDXJ entry, 1 range-verified | n/a | `wacz validate` exit 0 | PASS — gzip-magic detection handles `.warc` entry with gzip data |
+| `py-wacz/invalid_example_1.wacz` | wacz | `verify_wacz` error: missing `datapackage-digest.json` | n/a | `wacz validate` exit 1 | PASS |
+| `replayweb/example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 14 CDXJ entries, 14 range-verified | n/a | `wacz validate` exit 0 | PASS |
+| `replayweb/iframetest.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 2 CDXJ entries, 2 range-verified | n/a | `wacz validate` exit 0 | PASS |
+| `commoncrawl/cc-main-2025-38-excerpt.warc.gz` | warc.gz | valid (4 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — SURT trailing slash differs |
+| `internetarchive/ia-blackbook-excerpt.warc.gz` | warc.gz | parse error `HeaderError(InvalidVersion("WARC/0.17"))` | lenient: 0 complete records + `PARSE_ERROR` (`complete=false`) | `warcio check` exit 0; `cdxj-indexer` 7 entries | PASS* — WARC/0.17 is a pre-ISO draft, out of scope |
+| `cdxj/cdxj-indexer-example.cdxj` | cdxj | 2 CDXJ entries | n/a | reproducible with `cdxj-indexer` | PASS* (plain-WARC length +4) |
+| `cdxj/cdxj-indexer-example-warc-gz.cdxj` | cdxj | 2 CDXJ entries | n/a | reproducible | PASS |
+| `cdxj/cdxj-indexer-cc-excerpt.cdxj` | cdxj | 1 CDXJ entry | n/a | reproducible | PASS* (SURT trailing slash) |
+| `cdxj/cdxj-indexer-ia-excerpt.cdxj` | cdxj | moon-warc cannot parse WARC/0.17 | n/a | reproducible (7 entries) | PASS* (documented scope boundary) |
 
 ### Reverse direction (reference tools generate → moon-warc)
 
 | Generated input | Generator | Reference check | moon-warc result |
 | --- | --- | --- | --- |
-| `warcio-generated.warc` (normal + chunked response) | `warcio 1.8.2` `WARCWriter` | `warcio check` exit 0 | parse ok (2 records); strict rejects the chunked record (raw-chunked digest) |
-| `warcio-generated.warc.gz` | `warcio 1.8.2` `WARCWriter(gzip=True)` | `warcio check` exit 0 | parse ok (2 records); strict rejects the chunked record |
+| `warcio-generated.warc` (normal + chunked response) | `warcio 1.8.2` `WARCWriter` | `warcio check` exit 0 | parse ok (2 records); strict rejects the chunked record with `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`; compat validates with 1 warning |
+| `warcio-generated.warc.gz` | `warcio 1.8.2` `WARCWriter(gzip=True)` | `warcio check` exit 0 | parse ok (2 records); strict rejects the chunked record with `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`; compat validates with 1 warning |
 | `pywacz-generated.wacz` | `wacz 0.6.0 create -f -d` from `warcio/example.warc` | `wacz validate` exit 0 | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 2 pages, 2 CDXJ entries, 2 range-verified |
 
 The reverse test confirms that `warcio 1.8.2`'s own writer produces the
 raw-chunked payload digest for chunked HTTP responses (its `check` command
 accepts it because it hashes the raw chunked body too). This is the same
 producer behavior as `warcio#74` / `Heritrix3#769`; moon-warc strict rejects
-it, and compat mode will downgrade it to an explicit warning.
+it, and compat mode downgrades it to an explicit warning.
 
 ## Known differences
 
@@ -143,10 +147,9 @@ The response record's `WARC-Payload-Digest` is the SHA-1 of the raw chunked
 HTTP body (including chunk framing), hex encoded, instead of the dechunked
 entity required by ISO 28500. The block digest is correct.
 
-- moon-warc strict: `PAYLOAD_DIGEST_MISMATCH` (stage 1) → dedicated
-  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` error in stage 2.
-- moon-warc compat (stage 2): `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` warning;
-  the archive validates with 1 warning.
+- moon-warc strict: `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` error.
+- moon-warc compat: `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` warning; the archive
+  validates with 1 warning.
 - `warcio check`: passes (its checker also hashes the raw chunked body).
 - moon-warc re-encoding writes the spec-correct dechunked digest; `warcio
   check` then reports 1 payload digest failure on the re-encoded file. This is
@@ -158,7 +161,7 @@ The response record declares `Content-Length: 973` but the HTTP payload is 975
 bytes, so the trailing `\r\n\r\n` separator is misaligned at offset 2560.
 
 - moon-warc strict: parse fails with `InvalidTrailingSeparator`.
-- moon-warc lenient parse (stage 2): returns the 2 complete `warcinfo` records
+- moon-warc lenient parse: returns the 2 complete `warcinfo` records
   as the parsed prefix plus a `TRUNCATED_ARCHIVE` error diagnostic; `complete`
   is `false`, so the archive is never silently treated as complete.
 - `warcio check`: parses 4 records but reports block and payload digest
@@ -170,10 +173,10 @@ bytes, so the trailing `\r\n\r\n` separator is misaligned at offset 2560.
 Four request records share one `WARC-Record-ID`; the first payload digest uses
 invalid Base32 (digit `1`), and later digests use Base64.
 
-- Stage 1: moon-warc reports 4 `DUPLICATE_RECORD_ID` errors (one per record).
-- Stage 2: one summarized `DUPLICATE_RECORD_ID` diagnostic per duplicated ID
-  (count + record indices), so the archive reports 2 errors total (1 duplicate
-  summary + 1 invalid payload digest) and 4 `UNRESOLVED_CONCURRENT_TO` warnings.
+- moon-warc reports one summarized `DUPLICATE_RECORD_ID` diagnostic per
+  duplicated ID (count + record indices), so the archive reports 2 errors total
+  (1 duplicate summary + 1 invalid payload digest) and 4
+  `UNRESOLVED_CONCURRENT_TO` warnings in both strict and compat modes.
 - `warcio check`: exit 1, 1 payload digest failure.
 
 ### 4. WARC/0.17 (`internetarchive/ia-blackbook-excerpt.warc.gz`)
@@ -219,21 +222,32 @@ non-HTML WARCs; `wacz validate` accepts the result, while moon-warc requires
 `pages/pages.jsonl`. The committed `py-wacz/generated-example.wacz` is generated
 with `-d` from `warcio/example.warc` (2 pages detected) and passes both tools.
 
-## Strict/compat dual-track (stage 2)
+## Strict/compat dual-track
 
 The strict profile remains the default and does not relax any check. The
 compat profile is opt-in and only downgrades known producer quirks to explicit
 warnings:
 
-- `ValidationMode` (`Strict` | `Compat`) and `ValidationOptions`.
+- `ValidationMode` (`Strict` | `Compat`) and `ValidationOptions`
+  (`ValidationOptions::default()`, `::strict()`, `::compat()`).
+- `validate_archive_with_options(data, options)` and
+  `validate_archive_compat(data)`; `validate_archive(data)` remains the strict
+  wrapper.
 - `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`: Error in strict, Warning in compat.
+- Duplicate `WARC-Record-ID` is summarized once per duplicated ID in both
+  modes.
 - Lenient parse (`parse_archive_lenient` / `parse_archive_gz_lenient`) returns
-  the parsed prefix plus a `TRUNCATED_ARCHIVE` error diagnostic and
-  `complete = false`; strict parse still fails.
-- Duplicate `WARC-Record-ID` is summarized once per duplicated ID.
+  `LenientParseResult { records, diagnostics, complete }`: the parsed prefix
+  plus a `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) error diagnostic and
+  `complete = false` on any failure. Strict parse still fails; lenient parse
+  never reports an incomplete archive as complete.
+- The root facade re-exports `validate_archive_with_options`,
+  `validate_archive_compat`, `parse_archive_lenient`, and
+  `parse_archive_gz_lenient`.
 
-The stage 2 PR updates this document and `MANIFEST.json` with the compat
-column and results.
+`scripts/verify_interop.py` checks the strict report, the compat report, and
+the lenient parse result for every WARC fixture, and the JSON report includes
+all three.
 
 ## Versions and commands
 
@@ -268,3 +282,6 @@ cdxj-indexer <fixture>
   verified structurally and by range extraction.
 - The fixtures are small excerpts (a few records); they exercise format and
   digest edge cases, not throughput or multi-GB streaming.
+- Compat mode is intentionally narrow: it only downgrades
+  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`; duplicate IDs, digest mismatches,
+  truncation, and WARC/0.17 remain errors or parse failures.
