@@ -268,3 +268,36 @@ test "parse_uri and to_surt accept RFC 3986 empty port, validate IPv6, and canon
   assert_eq(@surt.parse_uri("http://a:b:80/"), Err(@surt.MissingHost))
   assert_eq(@surt.parse_uri("http://2001:db8::1/"), Err(@surt.MissingHost))
 }
+
+///|
+test "to_surt falls back for non-hierarchical and empty-authority URIs" {
+  assert_eq(
+    @surt.to_surt("file:///example%20with%20spaces.png"),
+    Ok("file:/example%20with%20spaces.png"),
+  )
+  assert_eq(
+    @surt.to_surt("file:///Example/Path.PNG"),
+    Ok("file:/example/path.png"),
+  )
+  assert_eq(@surt.to_surt("file:///a?b=C&a=D"), Ok("file:/a?a=d&b=c"))
+  assert_eq(@surt.to_surt("file:///a#Frag"), Ok("file:/a"))
+  assert_eq(@surt.to_surt("file://"), Ok("file:"))
+  assert_eq(@surt.to_surt("file:///"), Ok("file:/"))
+  assert_eq(@surt.to_surt("dns:example.org"), Ok("dns:example.org"))
+  assert_eq(@surt.to_surt("dns:Example.ORG"), Ok("dns:example.org"))
+  assert_eq(@surt.to_surt("urn:uuid:ABCD"), Ok("urn:uuid:abcd"))
+  assert_eq(
+    @surt.to_surt("mailto:Foo@Example.COM"),
+    Ok("mailto:foo@example.com"),
+  )
+  assert_eq(
+    @surt.to_surt("tag:example.com,2020:foo"),
+    Ok("tag:example.com,2020:foo"),
+  )
+  assert_eq(@surt.to_surt("ftp:///x"), Ok("ftp:/x"))
+  assert_eq(@surt.to_surt("file://localhost/a/b"), Ok("localhost)/a/b"))
+  assert_eq(@surt.to_surt("http:///missing-host"), Err(@surt.MissingHost))
+  assert_eq(@surt.to_surt("https:///missing-host"), Err(@surt.MissingHost))
+  assert_eq(@surt.to_surt("http:foo"), Err(@surt.MissingScheme))
+  assert_eq(@surt.to_surt("example.com/no-scheme"), Err(@surt.MissingScheme))
+}

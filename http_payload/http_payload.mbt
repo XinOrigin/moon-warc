@@ -67,6 +67,36 @@ fn parse_ascii_int(s : String) -> Int32? {
 }
 
 ///|
+fn trim_header_name_trailing_ws(s : String) -> String {
+  let mut end = s.length()
+  while end > 0 {
+    let c = s[end - 1].to_int()
+    if c == 32 || c == 9 {
+      end = end - 1
+    } else {
+      break
+    }
+  }
+  if end == s.length() {
+    s
+  } else {
+    s[0:end].to_owned()
+  }
+}
+
+///|
+fn is_framing_header_name(name : String) -> Bool {
+  let lower = name.to_lower()
+  lower == "content-length" ||
+  lower == "transfer-encoding" ||
+  lower == "host" ||
+  lower == "connection" ||
+  lower == "trailer" ||
+  lower == "te" ||
+  lower == "upgrade"
+}
+
+///|
 fn parse_header_lines(
   lines : Array[String],
 ) -> Result[Array[(String, String)], HttpError] {
@@ -98,7 +128,14 @@ fn parse_header_lines(
     match line.split_once(":") {
       None => return Err(InvalidHeaderLine(line))
       Some((k, v)) => {
-        let name = k.to_owned()
+        let raw_name = k.to_owned()
+        let name = trim_header_name_trailing_ws(raw_name)
+        if name.is_empty() {
+          continue
+        }
+        if name.length() != raw_name.length() && is_framing_header_name(name) {
+          return Err(InvalidHeaderLine(line))
+        }
         if !is_valid_http_field_name(name) {
           return Err(InvalidHeaderLine(line))
         }

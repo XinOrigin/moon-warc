@@ -408,3 +408,42 @@ test "RFC 9112 §7.1 chunk-size whitespace and chunk-extension control char hard
     Ok(b"hello"),
   )
 }
+
+///|
+test "parse_http_response tolerates empty field-name lines and non-framing whitespace before colon" {
+  let raw = b"HTTP/1.1 200 OK\r\n: frame-ancestors 'self';\r\n: form-action 'self'\r\nContent-Type: text/html\r\nP3P : CP=\"NOI DSP COR\"\r\nX-Custom : value\r\n\r\nhi"
+  match @http_payload.parse_http_response(raw) {
+    Ok(resp) => {
+      assert_eq(resp.status_code, 200)
+      assert_eq(resp.content_type_mime(), Some("text/html"))
+      assert_eq(
+        @http_payload.header_value(resp.headers, "p3p"),
+        Some("CP=\"NOI DSP COR\""),
+      )
+      assert_eq(
+        @http_payload.header_value(resp.headers, "x-custom"),
+        Some("value"),
+      )
+      assert_eq(resp.body, b"hi")
+    }
+    Err(_) => fail("unexpected HTTP parse error")
+  }
+  assert_true(
+    @http_payload.parse_http_response(
+      b"HTTP/1.1 200 OK\r\nContent-Length : 5\r\n\r\nhello",
+    )
+    is Err(@http_payload.InvalidHeaderLine("Content-Length : 5")),
+  )
+  assert_true(
+    @http_payload.parse_http_response(
+      b"HTTP/1.1 200 OK\r\nTransfer-Encoding : chunked\r\n\r\n0\r\n\r\n",
+    )
+    is Err(@http_payload.InvalidHeaderLine("Transfer-Encoding : chunked")),
+  )
+  assert_true(
+    @http_payload.parse_http_response(
+      b"HTTP/1.1 200 OK\r\nHost : example.org\r\n\r\n",
+    )
+    is Err(@http_payload.InvalidHeaderLine("Host : example.org")),
+  )
+}
