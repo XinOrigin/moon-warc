@@ -102,7 +102,7 @@ below).
 | `warcio/example-iana.org-chunked.warc` | warc | invalid: 1 error `PAYLOAD_DIGEST_MISMATCH` (stage 1) | `warcio check` exit 0 (raw-chunked digest passes) | PASS* — known producer bug; compat mode adds `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` |
 | `warcio/example-trunc.warc` | warc | parse error `InvalidTrailingSeparator` at offset 2560 | `warcio check` exit 1, 2 digest failures (parses 4 records) | PASS* — truncated archive; lenient parse returns 2-record prefix + `TRUNCATED_ARCHIVE` |
 | `warcio/example-digest.warc` | warc | invalid: 5 errors, 4 warnings (stage 1: 4 duplicate-ID errors) | `warcio check` exit 1, 1 digest failure | PASS* — intentionally invalid; stage 2 summarizes duplicate IDs into 1 diagnostic |
-| `warcio/example-space-in-target-uri.warc.gz` | warc.gz | valid (2 records) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — moon-warc CDXJ skips non-HTTP `file:` URI |
+| `warcio/example-space-in-target-uri.warc.gz` | warc.gz | valid (2 records) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — moon-warc emits 1 CDXJ entry; URL/SURT percent-encoding and digest encoding differ |
 | `warcio/example-wget-bad-target-uri.warc.gz` | warc.gz | valid (6 records) | `warcio check` exit 0; `cdxj-indexer` 4 entries | PASS* — moon-warc skips `metadata` record type (3 entries) |
 | `warcio/example-bad-non-chunked.warc.gz` | warc.gz | invalid: 1 error `BLOCK_DIGEST_MISMATCH` (6 records parsed) | `warcio check` exit 1, `ArchiveLoadFailed` (non-chunked gzip layout) | PASS* — moon-warc parses multi-record gzip members |
 | `warcio/example-bad.warc.gz.bad` | warc (gzip magic) | valid (6 records) | `warcio check` exit 1, `ArchiveLoadFailed` | PASS* — same gzip layout difference |
@@ -110,7 +110,7 @@ below).
 | `warcio/post-test.warc.gz` | warc.gz | valid (6 records) | `warcio check` exit 0 | PASS |
 | `py-wacz/example-resource.warc.gz` | warc.gz | valid (3 records) | `warcio check` exit 0 | PASS |
 | `py-wacz/generated-example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 2 pages, 2 CDXJ entries, 2 range-verified | `wacz validate` exit 0 | PASS |
-| `py-wacz/valid_example_2.wacz` | wacz | `verify_wacz` error: range slice for plain WARC does not begin with `WARC/` | `wacz validate` exit 0 | PASS* — `.warc` entry contains gzip data |
+| `py-wacz/valid_example_2.wacz` | wacz | `verify_wacz` ok: 1.1.1, 6 entries, 4 resources, 1 page, 1 CDXJ entry, 1 range-verified | `wacz validate` exit 0 | PASS — gzip-magic detection handles `.warc` entry with gzip data |
 | `py-wacz/invalid_example_1.wacz` | wacz | `verify_wacz` error: missing `datapackage-digest.json` | `wacz validate` exit 1 | PASS |
 | `replayweb/example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 14 CDXJ entries, 14 range-verified | `wacz validate` exit 0 | PASS |
 | `replayweb/iframetest.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 2 CDXJ entries, 2 range-verified | `wacz validate` exit 0 | PASS |
@@ -200,15 +200,17 @@ fixture validates cleanly).
   member lengths match exactly.
 - SURT normalization differs on trailing slashes (`.../12795/` vs
   `.../12795`) and `www.` stripping (`org,iana,www)/` vs `org,iana)/`).
-- moon-warc's CDXJ index skips `metadata` records and non-HTTP URIs (`file:`,
-  `dns:`); `cdxj-indexer` indexes them.
+- moon-warc's CDXJ index skips `metadata` records and `dns:` URIs;
+  `cdxj-indexer` indexes them. `file:` URIs are indexed with a non-hierarchical
+  SURT (`file:/...`); for URIs containing spaces, `cdxj-indexer` percent-encodes
+  the space (`%20`) and normalizes digests to base32, while moon-warc preserves
+  the raw URL and the input digest encoding (hex).
 
 ### 7. WACZ `.warc` extension with gzip content (`py-wacz/valid_example_2.wacz`)
 
 The archive entry is named `archive/example-collection.warc` but contains gzip
-data. `wacz validate` accepts it; moon-warc treats `.warc` as plain and rejects
-the range slice (`does not begin with WARC/`). The embedded WARC itself parses
-and validates cleanly when read directly (moon-warc auto-detects gzip magic).
+data. Gzip-magic detection accepts it; `wacz validate` and moon-warc
+`verify_wacz` both accept the archive and range-verify the entry.
 
 ### 8. WACZ `pages/pages.jsonl` requirement
 

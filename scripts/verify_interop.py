@@ -579,6 +579,36 @@ def strip_www_surt(surt: str) -> str:
     return ",".join(parts) + sep + rest
 
 
+def normalize_url_for_compare(url: str) -> str:
+    try:
+        from urllib.parse import unquote
+        return unquote(url)
+    except Exception:
+        return url.replace("%20", " ")
+
+
+def normalize_surt_for_compare(surt: str) -> str:
+    return surt.replace("%20", " ").replace("%2520", "%20")
+
+
+def digest_bytes(value: str) -> Optional[bytes]:
+    if not value or ":" not in value:
+        return None
+    algo, raw = value.split(":", 1)
+    raw = raw.strip()
+    try:
+        if len(raw) in (32, 40, 64, 96, 128) and all(c in "0123456789abcdefABCDEF" for c in raw):
+            return bytes.fromhex(raw)
+        pad = "=" * (-len(raw) % 8)
+        return base64.b32decode(raw.upper() + pad)
+    except Exception:
+        try:
+            pad = "=" * (-len(raw) % 4)
+            return base64.urlsafe_b64decode(raw + pad)
+        except Exception:
+            return None
+
+
 def compare_cdxj(
     moon_lines: List[str],
     ref_lines: List[str],
@@ -605,6 +635,19 @@ def compare_cdxj(
                 match_idx = i
                 break
         if match_idx is None:
+            for i, re_ in enumerate(ref_entries):
+                if i in used_ref:
+                    continue
+                rd = re_["data"]
+                if (
+                    normalize_url_for_compare(str(rd.get("url", "")))
+                    == normalize_url_for_compare(str(md.get("url", "")))
+                    and re_["timestamp"] == me["timestamp"]
+                    and str(rd.get("offset")) == str(md.get("offset"))
+                ):
+                    match_idx = i
+                    break
+        if match_idx is None:
             diffs.append(
                 f"moon-warc entry not found in cdxj-indexer output: {me['surt']} {me['timestamp']} offset={md.get('offset')}"
             )
@@ -621,15 +664,32 @@ def compare_cdxj(
                 known_diffs.append(
                     f"SURT www stripping differs for {md.get('url')}: moon-warc={me['surt']} cdxj-indexer={re_['surt']}"
                 )
+            elif normalize_surt_for_compare(me["surt"]) == normalize_surt_for_compare(re_["surt"]):
+                known_diffs.append(
+                    f"SURT percent-encoding differs for {md.get('url')}: moon-warc={me['surt']} cdxj-indexer={re_['surt']}"
+                )
             else:
                 diffs.append(
                     f"SURT differs for {md.get('url')}: moon-warc={me['surt']} cdxj-indexer={re_['surt']}"
                 )
+        if normalize_url_for_compare(str(md.get("url", ""))) != normalize_url_for_compare(str(rd.get("url", ""))):
+            diffs.append(
+                f"url differs: moon-warc={md.get('url')!r} cdxj-indexer={rd.get('url')!r}"
+            )
+        elif str(md.get("url", "")) != str(rd.get("url", "")):
+            known_diffs.append(
+                f"URL percent-encoding differs for {md.get('url')}: moon-warc={md.get('url')!r} cdxj-indexer={rd.get('url')!r}"
+            )
         for field in ("digest", "mime", "status", "filename"):
             if str(md.get(field, "")) != str(rd.get(field, "")):
-                diffs.append(
-                    f"{field} differs for {md.get('url')}: moon-warc={md.get(field)!r} cdxj-indexer={rd.get(field)!r}"
-                )
+                if field == "digest" and digest_bytes(str(md.get(field, ""))) is not None and digest_bytes(str(md.get(field, ""))) == digest_bytes(str(rd.get(field, ""))):
+                    known_diffs.append(
+                        f"digest encoding differs for {md.get('url')}: moon-warc={md.get(field)!r} cdxj-indexer={rd.get(field)!r}"
+                    )
+                else:
+                    diffs.append(
+                        f"{field} differs for {md.get('url')}: moon-warc={md.get(field)!r} cdxj-indexer={rd.get(field)!r}"
+                    )
         ml = md.get("length")
         rl = rd.get("length")
         if str(ml) != str(rl):

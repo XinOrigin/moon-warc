@@ -283,10 +283,10 @@
           "lines": 1
         },
         "moon_cdxj": {
-          "lines": 0
+          "lines": 1
         }
       },
-      "notes": "Resource with a space in WARC-Target-URI (file:///example with spaces.png). warcio/cdxj-indexer percent-encode the space; moon-warc validates the record but its CDXJ index skips non-HTTP file: URIs."
+      "notes": "Resource with a space in WARC-Target-URI (file:///example with spaces.png). Both tools index it; differences are URL/SURT percent-encoding (raw space vs %20) and digest encoding (hex preserved vs base32 normalized)."
     },
     {
       "id": "warcio-example-wget-bad-target-uri-warc-gz",
@@ -555,11 +555,16 @@
           "valid": true
         },
         "moon_wacz": {
-          "ok": false,
-          "error_contains": "does not begin with WARC/"
+          "ok": true,
+          "wacz_version": "1.1.1",
+          "entry_count": 6,
+          "resource_count": 4,
+          "page_count": 1,
+          "cdxj_entry_count": 1,
+          "range_verified_records": 1
         }
       },
-      "notes": "py-wacz test fixture: archive/example-collection.warc has a .warc extension but gzip-compressed content. wacz validate accepts; moon-warc treats .warc as plain and rejects the range slice. Known extension-vs-magic difference."
+      "notes": "py-wacz test fixture: archive/example-collection.warc has a .warc extension but gzip-compressed content. Gzip-magic detection accepts it; wacz validate and moon-warc verify_wacz both accept and range-verify the entry."
     },
     {
       "id": "pywacz-invalid_example_1-wacz",
