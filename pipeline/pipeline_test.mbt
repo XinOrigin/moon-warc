@@ -485,6 +485,34 @@ test "export_cdx11 outputs header and 11 space-delimited fields sorted lexicogra
 }
 
 ///|
+test "export_cdx11 strips digest algorithm prefix to match CDX-11 base32 convention" {
+  let recs = make_pipeline_fixture()
+  let cdx = @pipeline.export_cdx11(recs, filename="pipe-crawl.warc")
+  let lines : Array[String] = []
+  for lv in cdx.split("\n") {
+    lines.push(lv.to_owned())
+  }
+  assert_true(lines.length() > 1)
+  for i in 1..<lines.length() {
+    let cols : Array[String] = []
+    for c in lines[i].split(" ") {
+      cols.push(c.to_owned())
+    }
+    assert_eq(cols.length(), 11)
+    assert_false(cols[5].contains(":"))
+    assert_false(cols[5].has_prefix("sha1:"))
+    assert_false(cols[5].has_prefix("sha256:"))
+    if cols[5] != "-" {
+      assert_true(
+        cols[5].length() == 32 ||
+        cols[5].length() == 52 ||
+        cols[5].length() == 56,
+      )
+    }
+  }
+}
+
+///|
 test "export_cdx11 can omit header line" {
   let recs = make_pipeline_fixture()
   let cdx = @pipeline.export_cdx11(

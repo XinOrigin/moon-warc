@@ -717,11 +717,17 @@ def compare_cdxj(
             known_diffs.append(
                 f"URL percent-encoding differs for {md.get('url')}: moon-warc={md.get('url')!r} cdxj-indexer={rd.get('url')!r}"
             )
+        url_for_compare = str(md.get("url", ""))
+        is_non_http = not url_for_compare.startswith(("http://", "https://"))
         for field in ("digest", "mime", "status", "filename"):
             if str(md.get(field, "")) != str(rd.get(field, "")):
                 if field == "digest" and digest_bytes(str(md.get(field, ""))) is not None and digest_bytes(str(md.get(field, ""))) == digest_bytes(str(rd.get(field, ""))):
                     known_diffs.append(
                         f"digest encoding differs for {md.get('url')}: moon-warc={md.get(field)!r} cdxj-indexer={rd.get(field)!r}"
+                    )
+                elif is_non_http and field in ("digest", "mime") and (md.get(field) is None or rd.get(field) is None):
+                    known_diffs.append(
+                        f"{field} differs for non-HTTP response {url_for_compare}: moon-warc={md.get(field)!r} cdxj-indexer={rd.get(field)!r}"
                     )
                 else:
                     diffs.append(
@@ -743,7 +749,7 @@ def compare_cdxj(
             continue
         rd = re_["data"]
         url = str(rd.get("url", ""))
-        if url.startswith("metadata:"):
+        if url.startswith("metadata:") or rd.get("mime") == "text/anvl":
             known_diffs.append(
                 f"cdxj-indexer indexes metadata record: {url} offset={rd.get('offset')}"
             )

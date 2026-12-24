@@ -859,9 +859,20 @@
       "sha256": "cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
       "bytes": 11823,
       "expected": {
-        "moon_parse": "err",
-        "moon_parse_error": "InvalidVersion",
-        "moon_strict": null,
+        "moon_parse": "ok",
+        "moon_records": 11,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "moon_compat": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
         "warcio_check": {
           "exit": 0,
           "parse_ok": true,
@@ -871,15 +882,16 @@
           "exit": 0,
           "lines": 7
         },
+        "moon_cdxj": {
+          "lines": 4
+        },
         "moon_lenient": {
-          "complete": false,
-          "records": 0,
-          "codes": [
-            "PARSE_ERROR"
-          ]
+          "complete": true,
+          "records": 11,
+          "codes": []
         }
       },
-      "notes": "Internet Archive canonical example is WARC/0.17 (2008 pre-ISO draft). warcio/cdxj-indexer accept; moon-warc supports ISO 28500 WARC 1.0/1.1 only and rejects with HeaderError(InvalidVersion). Lenient parse reports PARSE_ERROR (not TRUNCATED_ARCHIVE) with complete=false. Documented scope boundary."
+      "notes": "Internet Archive canonical example is WARC/0.17 (2008 pre-ISO draft). moon-warc accepts WARC/0.17 alongside ISO 28500 WARC/1.0/1.1, parses all 11 excerpt records (822 in the full file), validates strict/compat with 0 errors/warnings, and emits 4 CDXJ entries (metadata records skipped; SURT www/trailing-slash differences vs cdxj-indexer's 7 entries)."
     },
     {
       "id": "cdxj-cdxj-indexer-example-cdxj",

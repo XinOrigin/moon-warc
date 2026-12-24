@@ -299,6 +299,36 @@ fn report_raw_chunked_digest(
 }
 
 ///|
+fn report_raw_body_digest(
+  diags : Array[Diagnostic],
+  mode : ValidationMode,
+  idx : Int32,
+  off : Int64,
+  pd : String,
+) -> Unit {
+  match mode {
+    Strict =>
+      push_diag(
+        diags,
+        Error,
+        "PAYLOAD_DIGEST_MATCHES_RAW_BODY",
+        idx,
+        off,
+        "WARC-Payload-Digest \{pd} matches the raw HTTP body instead of the Content-Length-delimited entity (known producer quirk: stale HTTP Content-Length, e.g. ArchiveWeb.page/warcio.js); ISO 28500 requires the digest of the entity body; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)",
+      )
+    Compat =>
+      push_diag(
+        diags,
+        Warning,
+        "PAYLOAD_DIGEST_MATCHES_RAW_BODY",
+        idx,
+        off,
+        "WARC-Payload-Digest \{pd} matches the raw HTTP body instead of the Content-Length-delimited entity (known producer quirk: stale HTTP Content-Length, e.g. ArchiveWeb.page/warcio.js); ISO 28500 requires the digest of the entity body; compat mode downgrades this producer quirk to a warning",
+      )
+  }
+}
+
+///|
 fn report_payload_digest_verification(
   diags : Array[Diagnostic],
   mode : ValidationMode,
@@ -310,14 +340,50 @@ fn report_payload_digest_verification(
   raw_body : Bytes,
 ) -> Unit {
   match entity_res {
-    Ok(false) if is_chunked &&
-      @digest.verify_warc_digest(pd, raw_body) is Ok(true) =>
-      report_raw_chunked_digest(diags, mode, idx, off, pd)
+    Ok(false) if @digest.verify_warc_digest(pd, raw_body) is Ok(true) =>
+      if is_chunked {
+        report_raw_chunked_digest(diags, mode, idx, off, pd)
+      } else {
+        report_raw_body_digest(diags, mode, idx, off, pd)
+      }
     _ =>
       report_digest_verification(
         diags, idx, off, "WARC-Payload-Digest", "INVALID_PAYLOAD_DIGEST", "PAYLOAD_DIGEST_MISMATCH",
         pd, entity_res,
       )
+  }
+}
+
+///|
+fn parse_http_request_without_version(
+  raw : Bytes,
+) -> @http_payload.HttpRequest? {
+  let nl = match raw.find(b"\n") {
+    Some(i) => i
+    None => return None
+  }
+  let line_end = if nl > 0 && raw[nl - 1] == b'\r' { nl - 1 } else { nl }
+  let first_line = @utf8.decode_lossy(raw[0:line_end])
+  let (method_name, rest) = match first_line.split_once(" ") {
+    Some(pair) => pair
+    None => return None
+  }
+  if method_name.is_empty() || rest.is_empty() || rest.contains(" ") {
+    return None
+  }
+  for i in 0..<method_name.length() {
+    let c = method_name[i].to_int()
+    if c < 65 || c > 90 {
+      return None
+    }
+  }
+  let out = @buffer.Buffer(capacity=raw.length() + 10)
+  out.write_string_utf8(method_name + " " + rest + " HTTP/0.9")
+  out.write_bytesview(raw[line_end:])
+  let rewritten = out.to_bytes()
+  match @http_payload.parse_http_request(rewritten[:]) {
+    Ok(req) => Some(req)
+    Err(_) => None
   }
 }
 
@@ -415,8 +481,30 @@ fn verify_payload_digest_against(
           }
         }
       }
-    Some(@header.Request) if is_http_media_type(hdr, default_when_absent=true) =>
-      match @http_payload.parse_http_request(payload_bytes) {
+    Some(@header.Request) if is_http_media_type(hdr, default_when_absent=true) => {
+      let parsed_req = match @http_payload.parse_http_request(payload_bytes) {
+        Ok(req) => Ok(req)
+        Err(e) =>
+          match mode {
+            Compat =>
+              match parse_http_request_without_version(payload_bytes) {
+                Some(req) => {
+                  push_diag(
+                    diags,
+                    Warning,
+                    "HTTP_REQUEST_LINE_WITHOUT_VERSION",
+                    idx,
+                    off,
+                    "HTTP request line lacks HTTP-version (known producer quirk: ArchiveWeb.page/warcio.js); compat mode accepts the request for WARC-Payload-Digest verification with a warning",
+                  )
+                  Ok(req)
+                }
+                None => Err(e)
+              }
+            Strict => Err(e)
+          }
+      }
+      match parsed_req {
         Err(_) =>
           push_diag(
             diags,
@@ -459,6 +547,7 @@ fn verify_payload_digest_against(
               )
           }
       }
+    }
     _ =>
       report_digest_verification(
         diags,
@@ -614,6 +703,62 @@ fn check_revisit_digest_by_uri(
       "revisit WARC-Payload-Digest could not be resolved to a payload-bearing record in archive",
     )
   }
+}
+
+///|
+fn is_wget_metadata_duplicate(
+  records : Array[@codec.WarcRecord],
+  indices : Array[Int32],
+) -> Bool {
+  if indices.length() < 2 {
+    return false
+  }
+  for i in indices {
+    if i < 0 || i >= records.length() {
+      return false
+    }
+    let hdr = records[i].header
+    let type_ok = match hdr.warc_type() {
+      Some(@header.Resource) | Some(@header.Metadata) => true
+      _ => false
+    }
+    if !type_ok {
+      return false
+    }
+    let uri_ok = match hdr.target_uri() {
+      Some(u) => u.has_prefix("metadata://gnu.org/software/wget/warc/")
+      None => false
+    }
+    if !uri_ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_identical_warcinfo_duplicate(
+  records : Array[@codec.WarcRecord],
+  indices : Array[Int32],
+) -> Bool {
+  if indices.length() < 2 {
+    return false
+  }
+  let first = records[indices[0]]
+  for i in indices {
+    if i < 0 || i >= records.length() {
+      return false
+    }
+    let rec = records[i]
+    let type_ok = match rec.header.warc_type() {
+      Some(@header.WarcInfo) => true
+      _ => false
+    }
+    if !type_ok || rec.header != first.header || rec.payload != first.payload {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -777,14 +922,38 @@ fn validate_archive_with_mode(
             for i in indices {
               parts.push("#" + i.to_string())
             }
-            push_diag(
-              diags,
-              Error,
-              "DUPLICATE_RECORD_ID",
-              idx,
-              off,
-              "duplicate WARC-Record-ID \{id} appears \{indices.length().to_string()} times (records \{parts.join(", ")})",
-            )
+            let base_msg = "duplicate WARC-Record-ID \{id} appears \{indices.length().to_string()} times (records \{parts.join(", ")})"
+            match mode {
+              Compat if is_wget_metadata_duplicate(records, indices) =>
+                push_diag(
+                  diags,
+                  Warning,
+                  "DUPLICATE_RECORD_ID",
+                  idx,
+                  off,
+                  base_msg +
+                  " (known wget <1.14.1 metadata resource quirk; compat mode downgrades to a warning)",
+                )
+              Compat if is_identical_warcinfo_duplicate(records, indices) =>
+                push_diag(
+                  diags,
+                  Warning,
+                  "DUPLICATE_RECORD_ID",
+                  idx,
+                  off,
+                  base_msg +
+                  " (identical repeated warcinfo record quirk; compat mode downgrades to a warning)",
+                )
+              _ =>
+                push_diag(
+                  diags,
+                  Error,
+                  "DUPLICATE_RECORD_ID",
+                  idx,
+                  off,
+                  base_msg,
+                )
+            }
           }
           _ => ()
         }

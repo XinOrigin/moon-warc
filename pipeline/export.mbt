@@ -53,6 +53,14 @@ fn sanitize_cdx_field(s : String) -> String {
 }
 
 ///|
+fn cdx11_digest_value(d : String) -> String {
+  match d.rev_split_once(":") {
+    Some((_, hex)) => hex.to_owned()
+    None => d
+  }
+}
+
+///|
 fn find_http_header_split(raw : BytesView) -> (Int32, Int32)? {
   match (raw.find(b"\r\n\r\n"), raw.find(b"\n\n")) {
     (Some(a), Some(b)) =>
@@ -148,8 +156,9 @@ fn cdx_redirect_key(e : @cdxj.CdxjEntry) -> String {
 
 ///|
 /// Exports records in classic 11-column space-delimited CDX format
-/// (`N b a m s k r M S V g`: SURT, timestamp, URL, MIME, status, digest, redirect, -, length, offset, filename),
-/// sorted lexicographically identically to `CdxjIndex`.
+/// (`N b a m s k r M S V g`: SURT, timestamp, URL, MIME, status, base32 digest without
+/// algorithm prefix, redirect, -, length, offset, filename), sorted lexicographically
+/// identically to `CdxjIndex`.
 pub fn export_cdx11(
   records : Array[@codec.WarcRecord],
   filename~ : String = "archive.warc",
@@ -207,7 +216,7 @@ pub fn export_cdx11(
     }
     out.write_char(' ')
     match e.digest {
-      Some(d) => out.write_string(sanitize_cdx_field(d))
+      Some(d) => out.write_string(sanitize_cdx_field(cdx11_digest_value(d)))
       None => out.write_char('-')
     }
     out.write_char(' ')

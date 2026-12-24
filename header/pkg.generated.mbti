@@ -85,6 +85,7 @@ pub fn WarcType::to_wire_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WarcVersion {
+  Warc0_17
   Warc1_0
   Warc1_1
 }
