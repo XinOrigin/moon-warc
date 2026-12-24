@@ -8,8 +8,10 @@ import {
   "XinOrigin/moon_warc/pipeline",
   "XinOrigin/moon_warc/validate",
   "XinOrigin/moon_warc/zip",
+  "moonbitlang/core/async/http",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
 }
 
 #cfg(any(target="native", target="wasm"))

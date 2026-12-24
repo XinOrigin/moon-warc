@@ -36,13 +36,13 @@ fn severity_name(s : @validate.Severity) -> String {
 }
 
 ///|
-fn inspect_json(
+fn inspect_json_value(
   path : String,
   format : ArchiveFormat,
   size_bytes : Int64,
   stats : RecordStats,
   wacz : @pipeline.WaczInspection?,
-) -> String {
+) -> Json {
   let obj : Map[String, Json] = Map([])
   obj["file"] = Json::string(path)
   obj["format"] = Json::string(format.name())
@@ -82,7 +82,20 @@ fn inspect_json(
     }
     None => ()
   }
-  Json::object(obj).stringify(escape_slash=false)
+  Json::object(obj)
+}
+
+///|
+fn inspect_json(
+  path : String,
+  format : ArchiveFormat,
+  size_bytes : Int64,
+  stats : RecordStats,
+  wacz : @pipeline.WaczInspection?,
+) -> String {
+  inspect_json_value(path, format, size_bytes, stats, wacz).stringify(
+    escape_slash=false,
+  )
 }
 
 ///|
@@ -129,13 +142,13 @@ fn print_inspect_text(
 }
 
 ///|
-fn validate_json(
+fn validate_json_value(
   path : String,
   format : ArchiveFormat,
   mode : ValidateMode,
   report : @validate.ValidationReport,
   wacz : @pipeline.WaczInspection?,
-) -> String {
+) -> Json {
   let obj : Map[String, Json] = Map([])
   obj["file"] = Json::string(path)
   obj["format"] = Json::string(format.name())
@@ -161,7 +174,36 @@ fn validate_json(
     }
     None => ()
   }
-  Json::object(obj).stringify(escape_slash=false)
+  Json::object(obj)
+}
+
+///|
+fn validate_json(
+  path : String,
+  format : ArchiveFormat,
+  mode : ValidateMode,
+  report : @validate.ValidationReport,
+  wacz : @pipeline.WaczInspection?,
+) -> String {
+  validate_json_value(path, format, mode, report, wacz).stringify(
+    escape_slash=false,
+  )
+}
+
+///|
+fn validate_error_json_value(
+  path : String,
+  format : ArchiveFormat,
+  mode : ValidateMode,
+  msg : String,
+) -> Json {
+  let obj : Map[String, Json] = Map([])
+  obj["file"] = Json::string(path)
+  obj["format"] = Json::string(format.name())
+  obj["mode"] = Json::string(mode.name())
+  obj["valid"] = Json::boolean(false)
+  obj["error"] = Json::string(msg)
+  Json::object(obj)
 }
 
 ///|
@@ -171,13 +213,9 @@ fn validate_error_json(
   mode : ValidateMode,
   msg : String,
 ) -> String {
-  let obj : Map[String, Json] = Map([])
-  obj["file"] = Json::string(path)
-  obj["format"] = Json::string(format.name())
-  obj["mode"] = Json::string(mode.name())
-  obj["valid"] = Json::boolean(false)
-  obj["error"] = Json::string(msg)
-  Json::object(obj).stringify(escape_slash=false)
+  validate_error_json_value(path, format, mode, msg).stringify(
+    escape_slash=false,
+  )
 }
 
 ///|
@@ -284,6 +322,19 @@ fn pack_json(
 }
 
 ///|
+fn corpus_dropped_json(st : @corpus.CorpusStats) -> Json {
+  let dropped : Map[String, Json] = Map([])
+  dropped["non_html"] = Json::number(st.dropped_non_html.to_double())
+  dropped["http_status"] = Json::number(st.dropped_http_status.to_double())
+  dropped["too_short"] = Json::number(st.dropped_too_short.to_double())
+  dropped["low_quality"] = Json::number(st.dropped_low_quality.to_double())
+  dropped["language"] = Json::number(st.dropped_language.to_double())
+  dropped["exact_dup"] = Json::number(st.dropped_exact_dup.to_double())
+  dropped["near_dup"] = Json::number(st.dropped_near_dup.to_double())
+  Json::object(dropped)
+}
+
+///|
 fn clean_json(
   path : String,
   output : String,
@@ -297,21 +348,46 @@ fn clean_json(
   obj["format"] = Json::string(format.name())
   obj["records"] = Json::number(st.total_records.to_double())
   obj["kept_documents"] = Json::number(st.kept_documents.to_double())
-  let dropped : Map[String, Json] = Map([])
-  dropped["non_html"] = Json::number(st.dropped_non_html.to_double())
-  dropped["http_status"] = Json::number(st.dropped_http_status.to_double())
-  dropped["too_short"] = Json::number(st.dropped_too_short.to_double())
-  dropped["low_quality"] = Json::number(st.dropped_low_quality.to_double())
-  dropped["language"] = Json::number(st.dropped_language.to_double())
-  dropped["exact_dup"] = Json::number(st.dropped_exact_dup.to_double())
-  dropped["near_dup"] = Json::number(st.dropped_near_dup.to_double())
-  obj["dropped"] = Json::object(dropped)
+  obj["dropped"] = corpus_dropped_json(st)
   obj["jsonl_bytes"] = Json::number(jsonl_bytes.to_double())
   Json::object(obj).stringify(escape_slash=false)
 }
 
 ///|
-async fn cmd_inspect(path : String, json : Bool) -> Int32 raise CliError {
+fn clean_batch_json(
+  inputs : Array[String],
+  output : String,
+  st : @corpus.CorpusStats,
+  jsonl_bytes : Int32,
+) -> String {
+  let obj : Map[String, Json] = Map([])
+  obj["output"] = Json::string(output)
+  obj["files"] = Json::array(inputs.map(p => Json::string(p)))
+  obj["file_count"] = Json::number(inputs.length().to_double())
+  obj["records"] = Json::number(st.total_records.to_double())
+  obj["kept_documents"] = Json::number(st.kept_documents.to_double())
+  obj["dropped"] = corpus_dropped_json(st)
+  obj["jsonl_bytes"] = Json::number(jsonl_bytes.to_double())
+  Json::object(obj).stringify(escape_slash=false)
+}
+
+///|
+struct InspectResult {
+  format : ArchiveFormat
+  size_bytes : Int64
+  stats : RecordStats
+  wacz : @pipeline.WaczInspection?
+}
+
+///|
+struct InspectBatchEntry {
+  path : String
+  result : InspectResult?
+  error : String?
+}
+
+///|
+async fn inspect_one(path : String) -> InspectResult raise CliError {
   let prefix = read_prefix(path, 8)
   let format = detect_format(path, prefix)
   match format {
@@ -321,24 +397,11 @@ async fn cmd_inspect(path : String, json : Bool) -> Int32 raise CliError {
       for rec in loaded.records {
         record_stats_add(stats, rec)
       }
-      if json {
-        println(
-          inspect_json(
-            path,
-            format,
-            loaded.file_size,
-            stats,
-            Some(loaded.inspection),
-          ),
-        )
-      } else {
-        print_inspect_text(
-          path,
-          format,
-          loaded.file_size,
-          stats,
-          Some(loaded.inspection),
-        )
+      {
+        format,
+        size_bytes: loaded.file_size,
+        stats,
+        wacz: Some(loaded.inspection),
       }
     }
     _ => {
@@ -350,22 +413,169 @@ async fn cmd_inspect(path : String, json : Bool) -> Int32 raise CliError {
         Some(msg) => raise Data(msg)
         None => ()
       }
-      if json {
-        println(inspect_json(path, format, outcome.bytes_read, stats, None))
-      } else {
-        print_inspect_text(path, format, outcome.bytes_read, stats, None)
-      }
+      { format, size_bytes: outcome.bytes_read, stats, wacz: None, }
     }
   }
-  0
 }
 
 ///|
-async fn cmd_validate(
-  path : String,
-  mode : ValidateMode,
+fn inspect_batch_json(
+  entries : Array[InspectBatchEntry],
+  ok_count : Int32,
+  failed_count : Int32,
+  total_records : Int32,
+  total_bytes : Int64,
+) -> String {
+  let files = entries.map(entry => {
+    match entry.result {
+      Some(res) =>
+        inspect_json_value(
+          entry.path,
+          res.format,
+          res.size_bytes,
+          res.stats,
+          res.wacz,
+        )
+      None => {
+        let obj : Map[String, Json] = Map([])
+        obj["file"] = Json::string(entry.path)
+        obj["error"] = Json::string(entry.error.unwrap_or("unknown error"))
+        Json::object(obj)
+      }
+    }
+  })
+  let obj : Map[String, Json] = Map([])
+  obj["files"] = Json::array(files)
+  let summary : Map[String, Json] = Map([])
+  summary["files"] = Json::number(entries.length().to_double())
+  summary["ok"] = Json::number(ok_count.to_double())
+  summary["failed"] = Json::number(failed_count.to_double())
+  summary["records"] = Json::number(total_records.to_double())
+  summary["total_bytes"] = json_int64(total_bytes)
+  obj["summary"] = Json::object(summary)
+  Json::object(obj).stringify(escape_slash=false)
+}
+
+///|
+async fn cmd_inspect(
+  paths : Array[String],
   json : Bool,
 ) -> Int32 raise CliError {
+  if !is_batch_inputs(paths) {
+    let res = inspect_one(paths[0])
+    if json {
+      println(
+        inspect_json(paths[0], res.format, res.size_bytes, res.stats, res.wacz),
+      )
+    } else {
+      print_inspect_text(
+        paths[0],
+        res.format,
+        res.size_bytes,
+        res.stats,
+        res.wacz,
+      )
+    }
+    return 0
+  }
+  let files = expand_inputs(paths)
+  let entries : Array[InspectBatchEntry] = []
+  let mut ok_count = 0
+  let mut failed_count = 0
+  let mut total_records = 0
+  let mut total_bytes = 0L
+  let mut exit_code = 0
+  for path in files {
+    try {
+      let res = inspect_one(path)
+      entries.push({ path, result: Some(res), error: None, })
+      ok_count = ok_count + 1
+      total_records = total_records + res.stats.count
+      total_bytes = total_bytes + res.size_bytes
+    } catch {
+      e => {
+        let msg = error_message(e)
+        entries.push({ path, result: None, error: Some(msg), })
+        failed_count = failed_count + 1
+        let code = error_exit_code(e)
+        if code == 2 {
+          exit_code = 2
+        } else if exit_code == 0 {
+          exit_code = 1
+        }
+      }
+    }
+  }
+  if json {
+    println(
+      inspect_batch_json(
+        entries, ok_count, failed_count, total_records, total_bytes,
+      ),
+    )
+  } else {
+    for i in 0..<entries.length() {
+      if i > 0 {
+        println("")
+      }
+      let entry = entries[i]
+      match entry.result {
+        Some(res) =>
+          print_inspect_text(
+            entry.path,
+            res.format,
+            res.size_bytes,
+            res.stats,
+            res.wacz,
+          )
+        None => {
+          println("File: " + entry.path)
+          println("Error: " + entry.error.unwrap_or("unknown error"))
+        }
+      }
+    }
+    println("")
+    println(
+      "Summary: " +
+      entries.length().to_string() +
+      " file(s), " +
+      ok_count.to_string() +
+      " ok, " +
+      failed_count.to_string() +
+      " failed, " +
+      total_records.to_string() +
+      " record(s), " +
+      total_bytes.to_string() +
+      " byte(s)",
+    )
+  }
+  exit_code
+}
+
+///|
+struct ValidateOutcome {
+  format : ArchiveFormat
+  report : @validate.ValidationReport
+  wacz : @pipeline.WaczInspection?
+  error : String?
+}
+
+///|
+struct ValidateBatchEntry {
+  path : String
+  outcome : ValidateOutcome?
+  error : String?
+}
+
+///|
+fn empty_validation_report() -> @validate.ValidationReport {
+  { record_count: 0, error_count: 0, warning_count: 0, diagnostics: [], }
+}
+
+///|
+async fn validate_one(
+  path : String,
+  mode : ValidateMode,
+) -> ValidateOutcome raise CliError {
   let prefix = read_prefix(path, 8)
   let format = detect_format(path, prefix)
   let records : Array[@codec.WarcRecord] = []
@@ -374,22 +584,15 @@ async fn cmd_validate(
   let mut wacz : @pipeline.WaczInspection? = None
   match format {
     Wacz => {
-      let mut loaded_opt : LoadedWacz? = None
-      try {
-        loaded_opt = Some(load_wacz(path))
-      } catch {
+      let loaded = load_wacz(path) catch {
         Data(msg) =>
-          if json {
-            println(validate_error_json(path, format, mode, msg))
-            return 1
-          } else {
-            raise Data(msg)
+          return {
+            format,
+            report: empty_validation_report(),
+            wacz: None,
+            error: Some(msg),
           }
         e => raise e
-      }
-      let loaded = match loaded_opt {
-        Some(l) => l
-        None => raise Data("internal error: WACZ load returned no result")
       }
       for rec in loaded.records {
         records.push(rec)
@@ -407,9 +610,20 @@ async fn cmd_validate(
               if records.length() > 0 {
                 parse_warning = Some(msg)
               } else {
-                raise Data(msg)
+                return {
+                  format,
+                  report: empty_validation_report(),
+                  wacz: None,
+                  error: Some(msg),
+                }
               }
-            Strict => raise Data(msg)
+            Strict =>
+              return {
+                format,
+                report: empty_validation_report(),
+                wacz: None,
+                error: Some(msg),
+              }
           }
         None => ()
       }
@@ -420,16 +634,195 @@ async fn cmd_validate(
     Strict => raw_report
     Compat => apply_compat(records, raw_report, parse_warning, bytes_read)
   }
-  let valid = report.is_valid()
-  if json {
-    println(validate_json(path, format, mode, report, wacz))
+  { format, report, wacz, error: None, }
+}
+
+///|
+fn validate_batch_json(
+  entries : Array[ValidateBatchEntry],
+  mode : ValidateMode,
+  valid_files : Int32,
+  invalid_files : Int32,
+  failed_files : Int32,
+  error_count : Int32,
+  warning_count : Int32,
+) -> String {
+  let files = entries.map(entry => {
+    match entry.outcome {
+      Some(outcome) =>
+        match outcome.error {
+          Some(msg) =>
+            validate_error_json_value(entry.path, outcome.format, mode, msg)
+          None =>
+            validate_json_value(
+              entry.path,
+              outcome.format,
+              mode,
+              outcome.report,
+              outcome.wacz,
+            )
+        }
+      None => {
+        let obj : Map[String, Json] = Map([])
+        obj["file"] = Json::string(entry.path)
+        obj["mode"] = Json::string(mode.name())
+        obj["valid"] = Json::boolean(false)
+        obj["error"] = Json::string(entry.error.unwrap_or("unknown error"))
+        Json::object(obj)
+      }
+    }
+  })
+  let obj : Map[String, Json] = Map([])
+  obj["files"] = Json::array(files)
+  let summary : Map[String, Json] = Map([])
+  summary["files"] = Json::number(entries.length().to_double())
+  summary["valid"] = Json::number(valid_files.to_double())
+  summary["invalid"] = Json::number(invalid_files.to_double())
+  summary["failed"] = Json::number(failed_files.to_double())
+  summary["error_count"] = Json::number(error_count.to_double())
+  summary["warning_count"] = Json::number(warning_count.to_double())
+  obj["summary"] = Json::object(summary)
+  Json::object(obj).stringify(escape_slash=false)
+}
+
+///|
+async fn cmd_validate(
+  paths : Array[String],
+  mode : ValidateMode,
+  json : Bool,
+) -> Int32 raise CliError {
+  if !is_batch_inputs(paths) {
+    let path = paths[0]
+    let outcome = validate_one(path, mode)
+    match outcome.error {
+      Some(msg) =>
+        if json {
+          println(validate_error_json(path, outcome.format, mode, msg))
+          1
+        } else {
+          raise Data(msg)
+        }
+      None => {
+        let report = outcome.report
+        if json {
+          println(
+            validate_json(path, outcome.format, mode, report, outcome.wacz),
+          )
+        } else {
+          print_validate_text(path, outcome.format, mode, report, outcome.wacz)
+        }
+        if report.is_valid() {
+          0
+        } else {
+          1
+        }
+      }
+    }
   } else {
-    print_validate_text(path, format, mode, report, wacz)
-  }
-  if valid {
-    0
-  } else {
-    1
+    let files = expand_inputs(paths)
+    let entries : Array[ValidateBatchEntry] = []
+    let mut valid_files = 0
+    let mut invalid_files = 0
+    let mut failed_files = 0
+    let mut error_count = 0
+    let mut warning_count = 0
+    let mut exit_code = 0
+    for path in files {
+      try {
+        let outcome = validate_one(path, mode)
+        match outcome.error {
+          Some(msg) => {
+            entries.push({ path, outcome: Some(outcome), error: Some(msg), })
+            failed_files = failed_files + 1
+            if exit_code == 0 {
+              exit_code = 1
+            }
+          }
+          None => {
+            entries.push({ path, outcome: Some(outcome), error: None, })
+            error_count = error_count + outcome.report.error_count
+            warning_count = warning_count + outcome.report.warning_count
+            if outcome.report.is_valid() {
+              valid_files = valid_files + 1
+            } else {
+              invalid_files = invalid_files + 1
+              if exit_code == 0 {
+                exit_code = 1
+              }
+            }
+          }
+        }
+      } catch {
+        e => {
+          let msg = error_message(e)
+          let code = error_exit_code(e)
+          entries.push({ path, outcome: None, error: Some(msg), })
+          failed_files = failed_files + 1
+          if code == 2 {
+            exit_code = 2
+          } else if exit_code == 0 {
+            exit_code = 1
+          }
+        }
+      }
+    }
+    if json {
+      println(
+        validate_batch_json(
+          entries, mode, valid_files, invalid_files, failed_files, error_count, warning_count,
+        ),
+      )
+    } else {
+      for i in 0..<entries.length() {
+        if i > 0 {
+          println("")
+        }
+        let entry = entries[i]
+        match entry.outcome {
+          Some(outcome) =>
+            match outcome.error {
+              Some(msg) => {
+                println("File: " + entry.path)
+                println("Format: " + outcome.format.name())
+                println("Mode: " + mode.name())
+                println("Valid: false")
+                println("Error: " + msg)
+              }
+              None =>
+                print_validate_text(
+                  entry.path,
+                  outcome.format,
+                  mode,
+                  outcome.report,
+                  outcome.wacz,
+                )
+            }
+          None => {
+            println("File: " + entry.path)
+            println("Mode: " + mode.name())
+            println("Valid: false")
+            println("Error: " + entry.error.unwrap_or("unknown error"))
+          }
+        }
+      }
+      println("")
+      println(
+        "Summary: " +
+        entries.length().to_string() +
+        " file(s), " +
+        valid_files.to_string() +
+        " valid, " +
+        invalid_files.to_string() +
+        " invalid, " +
+        failed_files.to_string() +
+        " failed, " +
+        error_count.to_string() +
+        " error(s), " +
+        warning_count.to_string() +
+        " warning(s)",
+      )
+    }
+    exit_code
   }
 }
 
@@ -613,11 +1006,9 @@ async fn cmd_verify(path : String, json : Bool) -> Int32 raise CliError {
 }
 
 ///|
-async fn cmd_clean(
+async fn load_records_for_clean(
   path : String,
-  output : String,
-  json : Bool,
-) -> Int32 raise CliError {
+) -> (Array[@codec.WarcRecord], ArchiveFormat) raise CliError {
   let prefix = read_prefix(path, 8)
   let format = detect_format(path, prefix)
   let records : Array[@codec.WarcRecord] = []
@@ -636,15 +1027,66 @@ async fn cmd_clean(
       }
     }
   }
+  (records, format)
+}
+
+///|
+async fn cmd_clean(
+  paths : Array[String],
+  output : String,
+  json : Bool,
+) -> Int32 raise CliError {
+  if !is_batch_inputs(paths) {
+    let path = paths[0]
+    let (records, format) = load_records_for_clean(path)
+    let result = @warc.build_corpus(records)
+    let jsonl = @warc.export_corpus_jsonl(result)
+    let jsonl_bytes = @utf8.encode(jsonl)
+    write_file_bytes(output, jsonl_bytes)
+    let st = result.stats
+    if json {
+      println(clean_json(path, output, format, st, jsonl_bytes.length()))
+    } else {
+      println("Cleaned: " + path + " -> " + output)
+      println("Records: " + st.total_records.to_string())
+      println("Kept documents: " + st.kept_documents.to_string())
+      println(
+        "Dropped: non_html=" +
+        st.dropped_non_html.to_string() +
+        " http_status=" +
+        st.dropped_http_status.to_string() +
+        " too_short=" +
+        st.dropped_too_short.to_string() +
+        " low_quality=" +
+        st.dropped_low_quality.to_string() +
+        " language=" +
+        st.dropped_language.to_string() +
+        " exact_dup=" +
+        st.dropped_exact_dup.to_string() +
+        " near_dup=" +
+        st.dropped_near_dup.to_string(),
+      )
+      println("JSONL bytes: " + jsonl_bytes.length().to_string())
+    }
+    return 0
+  }
+  let files = expand_inputs(paths)
+  let records : Array[@codec.WarcRecord] = []
+  for path in files {
+    let (recs, _format) = load_records_for_clean(path)
+    for rec in recs {
+      records.push(rec)
+    }
+  }
   let result = @warc.build_corpus(records)
   let jsonl = @warc.export_corpus_jsonl(result)
   let jsonl_bytes = @utf8.encode(jsonl)
   write_file_bytes(output, jsonl_bytes)
   let st = result.stats
   if json {
-    println(clean_json(path, output, format, st, jsonl_bytes.length()))
+    println(clean_batch_json(files, output, st, jsonl_bytes.length()))
   } else {
-    println("Cleaned: " + path + " -> " + output)
+    println("Cleaned: " + files.length().to_string() + " file(s) -> " + output)
     println("Records: " + st.total_records.to_string())
     println("Kept documents: " + st.kept_documents.to_string())
     println(

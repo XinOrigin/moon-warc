@@ -129,3 +129,69 @@ async fn read_prefix(path : String, max_len : Int32) -> Bytes raise CliError {
   }
   buf[:n].to_owned()
 }
+
+///|
+extern "js" fn node_stat_kind_sync(
+  path : String,
+  follow_symlink : Bool,
+) -> Int32 =
+  #| (path, follow) => {
+  #|   try {
+  #|     const fs = require("node:fs");
+  #|     const st = follow ? fs.statSync(path) : fs.lstatSync(path);
+  #|     if (st.isDirectory()) return 1;
+  #|     if (st.isFile()) return 0;
+  #|     return 2;
+  #|   } catch (e) {
+  #|     globalThis.__moon_warc_cli_err = String((e && e.message) || e);
+  #|     return -1;
+  #|   }
+  #| }
+
+///|
+extern "js" fn node_readdir_sync(path : String) -> FixedArray[String] =
+  #| (path) => {
+  #|   try { return require("node:fs").readdirSync(path).sort(); }
+  #|   catch (e) {
+  #|     globalThis.__moon_warc_cli_err = String((e && e.message) || e);
+  #|     return [];
+  #|   }
+  #| }
+
+///|
+async fn path_kind(
+  path : String,
+  follow_symlink~ : Bool = true,
+) -> PathKind raise CliError {
+  @async.pause()
+  let code = node_stat_kind_sync(path, follow_symlink)
+  if code < 0 {
+    raise Io("failed to stat '" + path + "': " + node_last_error())
+  }
+  if code == 1 {
+    PathDir
+  } else if code == 0 {
+    PathFile
+  } else {
+    PathOther
+  }
+}
+
+///|
+async fn list_dir(path : String) -> Array[String] raise CliError {
+  @async.pause()
+  let names = node_readdir_sync(path)
+  let err = node_last_error()
+  if !err.is_empty() {
+    raise Io("failed to list directory '" + path + "': " + err)
+  }
+  Array::from_iter(names.iter())
+}
+
+///|
+extern "js" fn cli_exit(code : Int32) -> Unit =
+  #| (code) => {
+  #|   if (typeof process !== "undefined") {
+  #|     process.exitCode = code;
+  #|   }
+  #| }
