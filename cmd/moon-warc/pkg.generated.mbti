@@ -1,0 +1,24 @@
+// Generated file, DON'T EDIT IT
+package "XinOrigin/moon_warc/cmd/moon-warc"
+
+// Values
+
+// Errors
+type CliError
+
+// Types and methods
+type ArchiveFormat
+
+type LoadedWacz
+
+type Options
+
+type ParseOutcome
+
+type RecordStats
+
+type ValidateMode
+
+// Type aliases
+
+// Traits

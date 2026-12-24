@@ -1,0 +1,72 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:cli-sample-0001>
+WARC-Date: 2026-12-24T00:00:00Z
+WARC-Filename: sample-cli.warc
+Content-Type: application/warc-fields
+Content-Length: 66
+WARC-Block-Digest: sha1:ZFH5P444EBSE3NBBMFVK7WE7PDYYPDI5
+
+software: moon-warc-cli-sample/1.0
+format: WARC File Format 1.1
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:cli-sample-0002>
+WARC-Date: 2026-12-24T00:00:01Z
+WARC-Target-URI: https://example.org/moonbit/warc.html
+WARC-Concurrent-To: <urn:uuid:cli-sample-0003>
+Content-Type: application/http; msgtype=request
+Content-Length: 92
+WARC-Block-Digest: sha1:LDM6CAB23FSVOZVML33UTG4RHTRI53YP
+
+GET /moonbit/warc.html HTTP/1.1
+Host: example.org
+User-Agent: moon-warc-cli-sample/1.0
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:cli-sample-0003>
+WARC-Date: 2026-12-24T00:00:02Z
+WARC-Target-URI: https://example.org/moonbit/warc.html
+WARC-Concurrent-To: <urn:uuid:cli-sample-0002>
+Content-Type: application/http; msgtype=response
+Content-Length: 639
+WARC-Block-Digest: sha1:HV466N4VUDJ57TBCLH2FWGHB6QG4NS64
+WARC-Payload-Digest: sha1:2LH7EFWSAO3IVMG233VPBVBX5XUW5HAU
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 559
+
+<!doctype html>
+<html><head><title>MoonBit WARC CLI Sample</title></head>
+<body>
+<article>
+<h1>MoonBit WARC CLI Sample</h1>
+<p>MoonBit WARC tools read and validate ISO 28500 web archives, stream multi-member gzip files in fixed-size chunks, and package captures as WACZ 1.1.1 containers for replay and research.</p>
+<p>This small sample archive contains a warcinfo record, an HTTP request, a successful HTML response, and a missing-page response so that inspect, validate, index, pack, verify, and clean can be tried in seconds.</p>
+</article>
+</body></html>
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:cli-sample-0004>
+WARC-Date: 2026-12-24T00:00:03Z
+WARC-Target-URI: https://example.org/missing.html
+Content-Type: application/http; msgtype=response
+Content-Length: 254
+WARC-Block-Digest: sha1:7Q3SXHMST6NHFOSJ27BDJYTNASWIHYQG
+WARC-Payload-Digest: sha1:CNN6ENVNZRXLFDTJYSCMZQHQJAQCIZN6
+
+HTTP/1.1 404 Not Found
+Content-Type: text/html; charset=utf-8
+Content-Length: 167
+
+<!doctype html><html><head><title>Not Found</title></head><body><h1>404 Not Found</h1><p>The requested page is not available in this sample archive.</p></body></html>
+
+

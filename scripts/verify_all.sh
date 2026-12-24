@@ -43,7 +43,7 @@ moon check --warn-list '@a' --target all
 echo "=== Strict Tests (--warn-list '@a' --target all: wasm, wasm-gc, js, native) ==="
 moon test --warn-list '@a' --target all
 
-for req in cmd/main/main.mbt examples/crawler_to_rag/main.mbt scripts/verify_oracle.py docs/sample-timemachine.wacz; do
+for req in cmd/main/main.mbt cmd/moon-warc/main.mbt examples/crawler_to_rag/main.mbt scripts/verify_oracle.py scripts/verify_cli.sh docs/sample-timemachine.wacz docs/sample-cli.warc docs/sample-cli.warc.gz; do
   if [ ! -f "$req" ]; then
     echo "ERROR: required verification file missing: $req" >&2
     exit 1
@@ -57,6 +57,9 @@ moon run cmd/main --target js
 echo "=== Example: crawler_to_rag (native & js) ==="
 moon run examples/crawler_to_rag --target native
 moon run examples/crawler_to_rag --target js
+
+echo "=== CLI Smoke (native & js) ==="
+bash scripts/verify_cli.sh
 
 echo "=== Differential Oracle (Python) ==="
 if [ -z "${PYTHON_BIN}" ]; then

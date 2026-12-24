@@ -64,6 +64,9 @@ jobs:
           moon run cmd/main --target js
           moon run examples/crawler_to_rag --target native
           moon run examples/crawler_to_rag --target js
+      - name: CLI smoke (native & js)
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: bash scripts/verify_cli.sh
       - name: Differential Oracle (Python)
         if: ${{ matrix.os == 'ubuntu-latest' }}
         shell: bash
