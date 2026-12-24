@@ -1,5 +1,7 @@
 ///|
-/// Frictionless Data & WebRecorder WACZ 1.1.1 manifest artifacts generated for a `.warc.gz` archive.
+type Recs = Array[@codec.WarcRecord]
+
+///|
 #derive(Eq, Debug)
 pub(all) struct WaczManifests {
   datapackage_json : String
@@ -8,76 +10,100 @@ pub(all) struct WaczManifests {
 }
 
 ///|
-fn write_wacz_resource_json(
-  sb : StringBuilder,
-  name : String,
-  path : String,
-  raw_bytes : BytesView,
-) -> Unit {
-  let hash_str = "sha256:" + @digest.hex_encode(@digest.sha256(raw_bytes))
-  sb.write_char('{')
-  let mut first = true
-  first = write_json_str_field(sb, first, "name", name)
-  first = write_json_str_field(sb, first, "path", path)
-  first = write_json_str_field(sb, first, "hash", hash_str)
-  first = write_json_int64_field(
-    sb,
-    first,
-    "bytes",
-    raw_bytes.length().to_int64(),
-  )
-  ignore(first)
-  sb.write_char('}')
+fn res_json(s : StringBuilder, n : String, p : String, d : BytesView) -> Unit {
+  let hash = "sha256:" + @digest.hex_encode(@digest.sha256(d))
+  s.write_char('{')
+  let mut f = true
+  f = wj_str(s, f, "name", n)
+  f = wj_str(s, f, "path", p)
+  f = wj_str(s, f, "hash", hash)
+  f = wj_num(s, f, "bytes", d.length().to_string())
+  ignore(f)
+  s.write_char('}')
 }
 
 ///|
-fn sanitize_wacz_basename(raw : String, fallback : String) -> String {
+fn is_ctrl(c : Int32) -> Bool {
+  c < 32 || c == 127 || (c >= 128 && c <= 159)
+}
+
+///|
+fn sanitize_base(raw : String, fallback : String) -> String {
   let trimmed = raw.trim().to_owned()
   let mut last_sep = -1
   for i in 0..<trimmed.length() {
     let ch = trimmed[i].to_int()
-    if ch == 47 || ch == 92 {
-      last_sep = i
-    }
+    let _ = if ch == 47 || ch == 92 { last_sep = i }
   }
   let base = if last_sep >= 0 {
     trimmed[last_sep + 1:trimmed.length()].trim().to_owned()
   } else {
     trimmed
   }
-  if base.is_empty() || base == "." || base == ".." {
+  guard !(base.is_empty() || base == "." || base == "..") else {
     return fallback
   }
   for ch in base {
-    let c = ch.to_int()
-    if c < 32 || c == 127 || (c >= 128 && c <= 159) {
-      return fallback
-    }
+    guard !is_ctrl(ch.to_int()) else { return fallback }
   }
   base
 }
 
 ///|
-fn sanitize_wacz_filename(raw : String) -> String {
-  sanitize_wacz_basename(raw, "data.warc.gz")
+fn sanitize_file(raw : String) -> String {
+  sanitize_base(raw, "data.warc.gz")
 }
 
 ///|
-fn wacz_normalize_records(
-  records : Array[@codec.WarcRecord],
-  warc_gz_bytes : BytesView,
-) -> Array[@codec.WarcRecord] {
-  match @codec.parse_all_gz(warc_gz_bytes) {
-    Ok(parsed) if parsed.length() == records.length() => parsed
-    _ => records
+fn norm_recs(recs : Recs, gz : BytesView) -> Recs {
+  match @codec.parse_all_gz(gz) {
+    Ok(parsed) if parsed.length() == recs.length() => parsed
+    _ => recs
   }
 }
 
 ///|
-/// Generates WebRecorder WACZ 1.1.1 specification manifests (`datapackage.json`,
-/// `datapackage-digest.json`, and `indexes/index.cdxj`) over `records` and their
-/// corresponding compressed `.warc.gz` archive bytes (`warc_gz_bytes`), computing
-/// exact lowercase SHA-256 hex digests and byte sizes across archive and index payloads.
+fn dp_json(
+  title : String,
+  main_page_url : String?,
+  main_page_date : String?,
+  resources : Array[(String, String, BytesView)],
+) -> String {
+  let dp = StringBuilder()
+  dp.write_char('{')
+  let mut f = true
+  f = wj_str(dp, f, "profile", "data-package")
+  f = wj_str(dp, f, "wacz_version", "1.1.1")
+  f = wj_str(dp, f, "title", title)
+  f = wj_opt(dp, f, "mainPageUrl", main_page_url)
+  f = wj_opt(dp, f, "mainPageDate", main_page_date)
+  let _ = if !f { dp.write_char(',') }
+  wj_esc(dp, "resources")
+  dp.write_string(":[")
+  for i in 0..<resources.length() {
+    let _ = if i > 0 { dp.write_char(',') }
+    let (n, p, d) = resources[i]
+    res_json(dp, n, p, d)
+  }
+  dp.write_string("]}")
+  dp.to_string()
+}
+
+///|
+fn dd_json(dp_json : String) -> String {
+  let dp_hash = "sha256:" +
+    @digest.hex_encode(@digest.sha256(@utf8.encode(dp_json)))
+  let dd = StringBuilder()
+  dd.write_char('{')
+  let mut f = true
+  f = wj_str(dd, f, "path", "datapackage.json")
+  f = wj_str(dd, f, "hash", dp_hash)
+  ignore(f)
+  dd.write_char('}')
+  dd.to_string()
+}
+
+///|
 pub fn build_wacz_manifests(
   records : Array[@codec.WarcRecord],
   warc_gz_bytes : BytesView,
@@ -86,61 +112,18 @@ pub fn build_wacz_manifests(
   main_page_url? : String,
   main_page_date? : String,
 ) -> WaczManifests {
-  let clean_warc_name = sanitize_wacz_filename(warc_filename)
-  let effective_records = wacz_normalize_records(records, warc_gz_bytes)
-  let cdx_body = @cdxj.CdxjIndex::build(
-    effective_records,
-    filename=clean_warc_name,
-  ).format_all()
+  let clean = sanitize_file(warc_filename)
+  let recs = norm_recs(records, warc_gz_bytes)
+  let cdx_body = @cdxj.CdxjIndex::build(recs, filename=clean).format_all()
   let cdxj_text = if cdx_body.is_empty() { "" } else { cdx_body + "\n" }
-  let cdxj_bytes = @utf8.encode(cdxj_text)
-
-  let dp = StringBuilder()
-  dp.write_char('{')
-  let mut first = true
-  first = write_json_str_field(dp, first, "profile", "data-package")
-  first = write_json_str_field(dp, first, "wacz_version", "1.1.1")
-  first = write_json_str_field(dp, first, "title", title)
-  match main_page_url {
-    Some(u) => first = write_json_str_field(dp, first, "mainPageUrl", u)
-    None => ()
-  }
-  match main_page_date {
-    Some(d) => first = write_json_str_field(dp, first, "mainPageDate", d)
-    None => ()
-  }
-  if !first {
-    dp.write_char(',')
-  }
-  write_json_escaped(dp, "resources")
-  dp.write_string(":[")
-  write_wacz_resource_json(
-    dp,
-    clean_warc_name,
-    "archive/" + clean_warc_name,
-    warc_gz_bytes,
-  )
-  dp.write_char(',')
-  write_wacz_resource_json(dp, "index.cdxj", "indexes/index.cdxj", cdxj_bytes)
-  dp.write_string("]}")
-  let datapackage_json = dp.to_string()
-
-  let dp_hash = "sha256:" +
-    @digest.hex_encode(@digest.sha256(@utf8.encode(datapackage_json)))
-  let dd = StringBuilder()
-  dd.write_char('{')
-  let mut dd_first = true
-  dd_first = write_json_str_field(dd, dd_first, "path", "datapackage.json")
-  dd_first = write_json_str_field(dd, dd_first, "hash", dp_hash)
-  ignore(dd_first)
-  dd.write_char('}')
-  let datapackage_digest_json = dd.to_string()
-
-  { datapackage_json, datapackage_digest_json, cdxj_text, }
+  let dp = dp_json(title, main_page_url, main_page_date, [
+    (clean, "archive/" + clean, warc_gz_bytes),
+    ("index.cdxj", "indexes/index.cdxj", @utf8.encode(cdxj_text)),
+  ])
+  { datapackage_json: dp, datapackage_digest_json: dd_json(dp), cdxj_text, }
 }
 
 ///|
-/// Complete binary WebRecorder WACZ 1.1.1 package output along with its constituent manifests.
 #derive(Eq, Debug)
 pub(all) struct WaczPackage {
   bytes : Bytes
@@ -154,7 +137,6 @@ pub(all) struct WaczPackage {
 }
 
 ///|
-/// Verified inspection summary returned by `verify_wacz`.
 #derive(Eq, Debug)
 pub(all) struct WaczInspection {
   wacz_version : String
@@ -173,8 +155,8 @@ pub(all) struct WaczInspection {
 }
 
 ///|
-fn sanitize_wacz_index_name(raw : String) -> String {
-  let base = sanitize_wacz_basename(raw, "index.cdx")
+fn sanitize_idx(raw : String) -> String {
+  let base = sanitize_base(raw, "index.cdx")
   let lower = ascii_lower_str(base)
   if lower.has_suffix(".cdx") || lower.has_suffix(".cdxj") {
     base
@@ -188,8 +170,8 @@ fn ascii_lower_str(s : String) -> String {
   let sb = StringBuilder()
   for ch in s {
     let c = ch.to_int()
-    if c >= 65 && c <= 90 {
-      sb.write_char(Int32::unsafe_to_char(c + 32))
+    let _ = if c >= 65 && c <= 90 {
+      sb.write_char((c + 32).to_byte().to_char())
     } else {
       sb.write_char(ch)
     }
@@ -201,13 +183,9 @@ fn ascii_lower_str(s : String) -> String {
 fn wacz_hash_matches(declared : String, data : BytesView) -> Bool {
   let lower = ascii_lower_str(declared.trim().to_owned())
   match lower.split_once(":") {
-    Some((algo, hex)) =>
-      match algo {
-        "sha256" => hex == @digest.hex_encode(@digest.sha256(data))
-        "md5" => hex == @digest.hex_encode(@digest.md5(data))
-        _ => false
-      }
-    None => false
+    Some(("sha256", hex)) => hex == @digest.hex_encode(@digest.sha256(data))
+    Some(("md5", hex)) => hex == @digest.hex_encode(@digest.md5(data))
+    _ => false
   }
 }
 
@@ -215,12 +193,9 @@ fn wacz_hash_matches(declared : String, data : BytesView) -> Bool {
 fn wacz_hash_mismatch_message(declared : String, path : String) -> String {
   let lower = ascii_lower_str(declared.trim().to_owned())
   match lower.split_once(":") {
-    Some((algo, _)) =>
-      match algo {
-        "md5" => "WACZ resource MD5 mismatch for \{path}"
-        "sha256" => "WACZ resource SHA-256 mismatch for \{path}"
-        _ => "WACZ resource unsupported hash algorithm for \{path}"
-      }
+    Some(("md5", _)) => "WACZ resource MD5 mismatch for \{path}"
+    Some(("sha256", _)) => "WACZ resource SHA-256 mismatch for \{path}"
+    Some(_) => "WACZ resource unsupported hash algorithm for \{path}"
     None => "WACZ resource missing or malformed hash for \{path}"
   }
 }
@@ -229,136 +204,101 @@ fn wacz_hash_mismatch_message(declared : String, path : String) -> String {
 fn wacz_digest_mismatch_message(declared : String) -> String {
   let lower = ascii_lower_str(declared.trim().to_owned())
   match lower.split_once(":") {
-    Some((algo, _)) =>
-      match algo {
-        "md5" => "datapackage-digest.json MD5 mismatch against datapackage.json"
-        "sha256" =>
-          "datapackage-digest.json SHA-256 mismatch against datapackage.json"
-        _ => "datapackage-digest.json unsupported hash algorithm"
-      }
+    Some(("md5", _)) =>
+      "datapackage-digest.json MD5 mismatch against datapackage.json"
+    Some(("sha256", _)) =>
+      "datapackage-digest.json SHA-256 mismatch against datapackage.json"
+    Some(_) => "datapackage-digest.json unsupported hash algorithm"
     None => "datapackage-digest.json missing or malformed hash"
   }
 }
 
 ///|
-fn find_substr(haystack : String, needle : String, start : Int32) -> Int32? {
-  let hlen = haystack.length()
-  let nlen = needle.length()
-  if nlen == 0 {
+fn find_sub(haystack : String, needle : String, start : Int32) -> Int32? {
+  if needle.is_empty() {
     return Some(start)
   }
-  if start < 0 || nlen > hlen - start {
-    return None
+  guard start >= 0 && start <= haystack.length() else { return None }
+  match haystack[start:].find(needle) {
+    Some(p) => Some(p + start)
+    None => None
   }
-  let limit = hlen - nlen
-  for i in start..<=limit {
-    let mut matched = true
-    for j in 0..<nlen {
-      if haystack[i + j] != needle[j] {
-        matched = false
-        break
-      }
-    }
-    if matched {
-      return Some(i)
-    }
-  }
-  None
 }
 
 ///|
-fn decode_basic_html_entities(raw : String) -> String {
-  let sb = StringBuilder()
-  let len = raw.length()
+fn decode_entities(raw : String) -> String {
+  let (sb, len) = (StringBuilder(), raw.length())
   let mut seg_start = 0
   let mut i = 0
+  let entities : Array[(String, Char)] = [
+    ("&amp;", '&'),
+    ("&lt;", '<'),
+    ("&gt;", '>'),
+    ("&quot;", '"'),
+    ("&#39;", '\''),
+  ]
   while i < len {
     if raw[i] == '&' {
       let mut repl : Char? = None
       let mut adv = 0
-      if i + 5 <= len && raw[i:i + 5] == "&amp;" {
-        repl = Some('&')
-        adv = 5
-      } else if i + 4 <= len && raw[i:i + 4] == "&lt;" {
-        repl = Some('<')
-        adv = 4
-      } else if i + 4 <= len && raw[i:i + 4] == "&gt;" {
-        repl = Some('>')
-        adv = 4
-      } else if i + 6 <= len && raw[i:i + 6] == "&quot;" {
-        repl = Some('"')
-        adv = 6
-      } else if i + 5 <= len && raw[i:i + 5] == "&#39;" {
-        repl = Some('\'')
-        adv = 5
-      }
-      match repl {
-        Some(ch) => {
-          if i > seg_start {
-            sb.write_view(raw[seg_start:i])
-          }
-          sb.write_char(ch)
-          i = i + adv
-          seg_start = i
-          continue
+      for e in entities {
+        if starts_at(raw, i, e.0) {
+          repl = Some(e.1)
+          adv = e.0.length()
+          break
         }
-        None => ()
+      }
+      if repl is Some(ch) {
+        let _ = if i > seg_start { sb.write_view(raw[seg_start:i]) }
+        sb.write_char(ch)
+        i = i + adv
+        seg_start = i
+        continue
       }
     }
     i = i + 1
   }
-  if seg_start < len {
-    sb.write_view(raw[seg_start:len])
-  }
+  let _ = if seg_start < len { sb.write_view(raw[seg_start:len]) }
   sb.to_string()
 }
 
 ///|
-fn collapse_whitespace(raw : String) -> String {
+fn collapse_ws(raw : String) -> String {
   let sb = StringBuilder()
   let mut in_ws = true
   for ch in raw {
     let c = ch.to_int()
-    if c == 32 || c == 9 || c == 10 || c == 13 {
-      if !in_ws {
-        sb.write_char(' ')
-        in_ws = true
-      }
-    } else {
-      sb.write_char(ch)
-      in_ws = false
-    }
+    let ws = c == 32 || c == 9 || c == 10 || c == 13
+    let _ = if ws && !in_ws { sb.write_char(' ') }
+    in_ws = ws
+    let _ = if !ws { sb.write_char(ch) }
   }
   sb.to_string().trim().to_owned()
 }
 
 ///|
-fn starts_with_at(s : String, pos : Int32, needle : String) -> Bool {
+fn starts_at(s : String, pos : Int32, needle : String) -> Bool {
   pos >= 0 &&
   pos + needle.length() <= s.length() &&
   s[pos:pos + needle.length()] == needle
 }
 
 ///|
-fn is_tag_name_delim(s : String, pos : Int32) -> Bool {
-  if pos >= s.length() {
-    return true
-  }
+fn tag_delim(s : String, pos : Int32) -> Bool {
+  guard pos < s.length() else { return true }
   let c = s[pos].to_int()
   c == 32 || c == 9 || c == 10 || c == 13 || c == 47 || c == 62
 }
 
 ///|
-fn find_tag_end_quote_aware(lower : String, start : Int32) -> Int32? {
+fn tag_end(lower : String, start : Int32) -> Int32? {
   let len = lower.length()
   let mut i = start
   let mut quote = 0
   while i < len {
     let c = lower[i].to_int()
     if quote != 0 {
-      if c == quote {
-        quote = 0
-      }
+      let _ = if c == quote { quote = 0 }
     } else if c == 34 || c == 39 {
       quote = c
     } else if c == 62 {
@@ -370,98 +310,69 @@ fn find_tag_end_quote_aware(lower : String, start : Int32) -> Int32? {
 }
 
 ///|
-fn find_title_close(lower : String, start : Int32) -> Int32? {
+fn title_close(lower : String, start : Int32) -> Int32? {
   let len = lower.length()
   let mut pos = start
   while true {
-    match find_substr(lower, "</title", pos) {
-      Some(p) => {
-        let mut j = p + 7
-        while j < len {
-          let c = lower[j].to_int()
-          if c == 32 || c == 9 || c == 10 || c == 13 {
-            j = j + 1
-          } else {
-            break
-          }
-        }
-        if j < len && lower[j] == '>' {
-          return Some(p)
-        }
-        pos = p + 7
-      }
-      None => return None
+    guard find_sub(lower, "</title", pos) is Some(p) else { return None }
+    let mut j = p + 7
+    while j < len {
+      let c = lower[j].to_int()
+      guard c == 32 || c == 9 || c == 10 || c == 13 else { break }
+      j = j + 1
     }
+    guard j >= len || lower[j] != '>' else { return Some(p) }
+    pos = p + 7
   }
   None
 }
 
 ///|
-fn extract_html_title(html_bytes : BytesView) -> String? {
+fn html_title(html_bytes : BytesView) -> String? {
   let text = @utf8.decode_lossy(html_bytes)
   let lower = ascii_lower_str(text)
   let len = lower.length()
   let mut i = 0
   while i < len {
-    if lower[i] != '<' {
+    guard lower[i] == '<' else {
       i = i + 1
       continue
     }
-    if starts_with_at(lower, i, "<!--") {
-      match find_substr(lower, "-->", i + 4) {
-        Some(p) => {
-          i = p + 3
-          continue
-        }
-        None => return None
-      }
+    if starts_at(lower, i, "<!--") {
+      guard find_sub(lower, "-->", i + 4) is Some(p) else { return None }
+      i = p + 3
+      continue
     }
-    if starts_with_at(lower, i, "<script") && is_tag_name_delim(lower, i + 7) {
-      match find_substr(lower, "</script>", i + 7) {
-        Some(p) => {
-          i = p + 9
-          continue
-        }
-        None => return None
-      }
+    if starts_at(lower, i, "<script") && tag_delim(lower, i + 7) {
+      guard find_sub(lower, "</script>", i + 7) is Some(p) else { return None }
+      i = p + 9
+      continue
     }
-    if starts_with_at(lower, i, "<style") && is_tag_name_delim(lower, i + 6) {
-      match find_substr(lower, "</style>", i + 6) {
-        Some(p) => {
-          i = p + 8
-          continue
-        }
-        None => return None
-      }
+    if starts_at(lower, i, "<style") && tag_delim(lower, i + 6) {
+      guard find_sub(lower, "</style>", i + 6) is Some(p) else { return None }
+      i = p + 8
+      continue
     }
-    if starts_with_at(lower, i, "<textarea") && is_tag_name_delim(lower, i + 9) {
-      match find_substr(lower, "</textarea>", i + 9) {
-        Some(p) => {
-          i = p + 11
-          continue
-        }
-        None => return None
-      }
-    }
-    if starts_with_at(lower, i, "<title") && is_tag_name_delim(lower, i + 6) {
-      let tag_end = match find_tag_end_quote_aware(lower, i + 6) {
-        Some(p) => p
-        None => return None
-      }
-      let close_pos = match find_title_close(lower, tag_end + 1) {
-        Some(p) => p
-        None => return None
-      }
-      if close_pos <= tag_end + 1 {
+    if starts_at(lower, i, "<textarea") && tag_delim(lower, i + 9) {
+      guard find_sub(lower, "</textarea>", i + 9) is Some(p) else {
         return None
       }
+      i = p + 11
+      continue
+    }
+    if starts_at(lower, i, "<title") && tag_delim(lower, i + 6) {
+      let tag_end = match tag_end(lower, i + 6) {
+        Some(p) => p
+        None => return None
+      }
+      let close_pos = match title_close(lower, tag_end + 1) {
+        Some(p) => p
+        None => return None
+      }
+      guard close_pos > tag_end + 1 else { return None }
       let raw_title = text[tag_end + 1:close_pos].to_owned()
-      let cleaned = collapse_whitespace(decode_basic_html_entities(raw_title))
-      if cleaned.is_empty() {
-        return None
-      } else {
-        return Some(cleaned)
-      }
+      let cleaned = collapse_ws(decode_entities(raw_title))
+      return if cleaned.is_empty() { None } else { Some(cleaned) }
     }
     i = i + 1
   }
@@ -469,15 +380,17 @@ fn extract_html_title(html_bytes : BytesView) -> String? {
 }
 
 ///|
-fn is_html_mime(mime : String) -> Bool {
+fn html_mime(mime : String) -> Bool {
   let lower = ascii_lower_str(mime.trim().to_owned())
   lower == "text/html" || lower == "application/xhtml+xml"
 }
 
 ///|
-/// Builds a WACZ 1.1.1 `pages/pages.jsonl` document (`json-pages-1.0` header line
-/// followed by one JSON object per HTTP 200 HTML response record with RFC 3339 `ts`
-/// and optional extracted `<title>`).
+fn gz_magic(b : BytesView) -> Bool {
+  b.length() >= 2 && b[0] == b'\x1f' && b[1] == b'\x8b'
+}
+
+///|
 pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
   let sb = StringBuilder()
   sb.write_string(
@@ -485,9 +398,7 @@ pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
   )
   let seen : Map[String, Bool] = Map([])
   for rec in records {
-    if rec.header.warc_type() != Some(@header.Response) {
-      continue
-    }
+    guard rec.header.warc_type() == Some(@header.Response) else { continue }
     let url = match rec.header.target_uri() {
       Some(u) if !u.trim().is_empty() => u.trim().to_owned()
       _ => continue
@@ -504,23 +415,14 @@ pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
       Ok(r) => r
       Err(_) => continue
     }
-    if resp.status_code != 200 {
-      continue
-    }
-    let mime = resp.content_type_mime().unwrap_or("")
-    if !is_html_mime(mime) {
-      continue
-    }
+    guard resp.status_code == 200 else { continue }
+    guard html_mime(resp.content_type_mime().unwrap_or("")) else { continue }
     let dedup_key = url.length().to_string() + ":" + url + ts
-    if seen.contains(dedup_key) {
-      continue
-    }
+    guard !seen.contains(dedup_key) else { continue }
     seen[dedup_key] = true
     let title_opt = match @http_payload.extract_entity_body(resp) {
       Ok(ent) => {
-        let html_bytes = if ent.length() >= 2 &&
-          ent[0] == b'\x1f' &&
-          ent[1] == b'\x8b' &&
+        let html_bytes = if gz_magic(ent) &&
           remote_has_gzip_content_encoding(resp.headers) {
           match @gzip.decompress(ent[:], max_output_bytes=16777216) {
             Ok(plain) => plain
@@ -529,73 +431,44 @@ pub fn build_wacz_pages_jsonl(records : Array[@codec.WarcRecord]) -> String {
         } else {
           ent
         }
-        extract_html_title(html_bytes)
+        html_title(html_bytes)
       }
       Err(_) => None
     }
-    let page_title = match title_opt {
-      Some(t) => t
-      None => url
-    }
+    let page_title = title_opt.unwrap_or(url)
     sb.write_char('{')
-    let mut first = true
-    first = write_json_str_field(sb, first, "url", url)
-    first = write_json_str_field(sb, first, "ts", ts)
-    first = write_json_str_field(sb, first, "title", page_title)
-    ignore(first)
+    let mut f = true
+    f = wj_str(sb, f, "url", url)
+    f = wj_str(sb, f, "ts", ts)
+    f = wj_str(sb, f, "title", page_title)
+    ignore(f)
     sb.write_string("}\n")
   }
   sb.to_string()
 }
 
 ///|
-fn pick_wacz_dos_timestamp(
+fn dos_of(d : @header.WarcDate) -> (UInt32, UInt32) {
+  @zip.dos_date_time(d.year, d.month, d.day, d.hour, d.minute, d.second)
+}
+
+///|
+fn pick_dos(
   records : Array[@codec.WarcRecord],
   main_page_date : String?,
 ) -> (UInt32, UInt32) {
-  match main_page_date {
-    Some(d) =>
-      match @header.WarcDate::parse(d) {
-        Ok(wd) =>
-          return @zip.dos_date_time(
-            wd.year,
-            wd.month,
-            wd.day,
-            wd.hour,
-            wd.minute,
-            wd.second,
-          )
-        Err(_) => ()
-      }
-    None => ()
+  if main_page_date is Some(d) && @header.WarcDate::parse(d) is Ok(wd) {
+    return dos_of(wd)
   }
   for rec in records {
-    match rec.header.warc_date() {
-      Some(d) =>
-        match @header.WarcDate::parse(d) {
-          Ok(wd) =>
-            return @zip.dos_date_time(
-              wd.year,
-              wd.month,
-              wd.day,
-              wd.hour,
-              wd.minute,
-              wd.second,
-            )
-          Err(_) => ()
-        }
-      None => ()
+    if rec.header.warc_date() is Some(d) && @header.WarcDate::parse(d) is Ok(wd) {
+      return dos_of(wd)
     }
   }
   (0U, @zip.default_dos_date)
 }
 
 ///|
-/// Packages `records` and their multi-member `.warc.gz` bytes into a complete,
-/// deterministic WebRecorder WACZ 1.1.1 binary `.wacz` ZIP (`Method=0` `STORE`,
-/// `GPFlag=0x0800`, `extra_field_length=0`) directly playable by `ReplayWeb.page` / `wabac.js`.
-/// Writes `archive/<warc>`, `indexes/<index>` (default `index.cdx`), `pages/pages.jsonl`,
-/// `datapackage.json`, and `datapackage-digest.json`.
 pub fn package_wacz(
   records : Array[@codec.WarcRecord],
   warc_gz_bytes : BytesView,
@@ -605,114 +478,52 @@ pub fn package_wacz(
   main_page_url? : String,
   main_page_date? : String,
 ) -> Result[WaczPackage, PipelineError] {
-  let clean_warc_name = sanitize_wacz_filename(warc_filename)
-  let clean_index_name = sanitize_wacz_index_name(index_filename)
-  let warc_entry_path = "archive/" + clean_warc_name
-  let index_entry_path = "indexes/" + clean_index_name
-  let pages_entry_path = "pages/pages.jsonl"
-
-  let effective_records = wacz_normalize_records(records, warc_gz_bytes)
-  let cdx_body = @cdxj.CdxjIndex::build(
-    effective_records,
-    filename=clean_warc_name,
-  ).format_all()
+  let clean_warc = sanitize_file(warc_filename)
+  let clean_index = sanitize_idx(index_filename)
+  let warc_path = "archive/" + clean_warc
+  let index_path = "indexes/" + clean_index
+  let pages_path = "pages/pages.jsonl"
+  let recs = norm_recs(records, warc_gz_bytes)
+  let cdx_body = @cdxj.CdxjIndex::build(recs, filename=clean_warc).format_all()
   let cdxj_text = if cdx_body.is_empty() { "" } else { cdx_body + "\n" }
   let cdxj_bytes = @utf8.encode(cdxj_text)
-  let pages_jsonl = build_wacz_pages_jsonl(effective_records)
+  let pages_jsonl = build_wacz_pages_jsonl(recs)
   let pages_bytes = @utf8.encode(pages_jsonl)
-
-  let dp = StringBuilder()
-  dp.write_char('{')
-  let mut first = true
-  first = write_json_str_field(dp, first, "profile", "data-package")
-  first = write_json_str_field(dp, first, "wacz_version", "1.1.1")
-  first = write_json_str_field(dp, first, "title", title)
-  match main_page_url {
-    Some(u) => first = write_json_str_field(dp, first, "mainPageUrl", u)
-    None => ()
-  }
-  match main_page_date {
-    Some(d) => first = write_json_str_field(dp, first, "mainPageDate", d)
-    None => ()
-  }
-  if !first {
-    dp.write_char(',')
-  }
-  write_json_escaped(dp, "resources")
-  dp.write_string(":[")
-  write_wacz_resource_json(dp, clean_warc_name, warc_entry_path, warc_gz_bytes)
-  dp.write_char(',')
-  write_wacz_resource_json(dp, clean_index_name, index_entry_path, cdxj_bytes)
-  dp.write_char(',')
-  write_wacz_resource_json(dp, "pages.jsonl", pages_entry_path, pages_bytes)
-  dp.write_string("]}")
-  let datapackage_json = dp.to_string()
-  let dp_bytes = @utf8.encode(datapackage_json)
-
-  let dp_hash = "sha256:" + @digest.hex_encode(@digest.sha256(dp_bytes))
-  let dd = StringBuilder()
-  dd.write_char('{')
-  let mut dd_first = true
-  dd_first = write_json_str_field(dd, dd_first, "path", "datapackage.json")
-  dd_first = write_json_str_field(dd, dd_first, "hash", dp_hash)
-  ignore(dd_first)
-  dd.write_char('}')
-  let datapackage_digest_json = dd.to_string()
-  let dd_bytes = @utf8.encode(datapackage_digest_json)
-
-  let (mod_time, mod_date) = pick_wacz_dos_timestamp(
-    effective_records, main_page_date,
-  )
-  let zip_bytes = match
-    @zip.encode_store_zip([
-      @zip.ZipInputEntry::new(
-        warc_entry_path,
-        warc_gz_bytes.to_owned(),
-        mod_time~,
-        mod_date~,
-      ),
-      @zip.ZipInputEntry::new(
-        index_entry_path,
-        cdxj_bytes,
-        mod_time~,
-        mod_date~,
-      ),
-      @zip.ZipInputEntry::new(
-        pages_entry_path,
-        pages_bytes,
-        mod_time~,
-        mod_date~,
-      ),
-      @zip.ZipInputEntry::new(
-        "datapackage.json",
-        dp_bytes,
-        mod_time~,
-        mod_date~,
-      ),
-      @zip.ZipInputEntry::new(
-        "datapackage-digest.json",
-        dd_bytes,
-        mod_time~,
-        mod_date~,
-      ),
-    ]) {
+  let dp = dp_json(title, main_page_url, main_page_date, [
+    (clean_warc, warc_path, warc_gz_bytes),
+    (clean_index, index_path, cdxj_bytes),
+    ("pages.jsonl", pages_path, pages_bytes),
+  ])
+  let dp_bytes = @utf8.encode(dp)
+  let dd = dd_json(dp)
+  let dd_bytes = @utf8.encode(dd)
+  let (mod_time, mod_date) = pick_dos(recs, main_page_date)
+  let entries : Array[(String, Bytes)] = [
+    (warc_path, warc_gz_bytes.to_owned()),
+    (index_path, cdxj_bytes),
+    (pages_path, pages_bytes),
+    ("datapackage.json", dp_bytes),
+    ("datapackage-digest.json", dd_bytes),
+  ]
+  let inputs = entries.map(fn(e) {
+    @zip.ZipInputEntry::new(e.0, e.1, mod_time~, mod_date~)
+  })
+  let zip_bytes = match @zip.encode_store_zip(inputs) {
     Ok(b) => b
     Err(e) =>
-      return Err(
-        WaczError(
-          "failed to encode WACZ ZIP container: \{Debug::to_repr(e).to_string()}",
-        ),
+      return werr(
+        "failed to encode WACZ ZIP container: \{Debug::to_repr(e).to_string()}",
       )
   }
   Ok({
     bytes: zip_bytes,
-    datapackage_json,
-    datapackage_digest_json,
+    datapackage_json: dp,
+    datapackage_digest_json: dd,
     cdxj_text,
     pages_jsonl,
-    warc_entry_path,
-    index_entry_path,
-    pages_entry_path,
+    warc_entry_path: warc_path,
+    index_entry_path: index_path,
+    pages_entry_path: pages_path,
   })
 }
 
@@ -725,9 +536,25 @@ fn json_get_string(obj : Map[String, Json], key : String) -> String? {
 }
 
 ///|
-fn parse_json_nonneg_num_i64(n : Double, repr : String?) -> Int64? {
+fn json_ne_str(obj : Map[String, Json], key : String) -> Bool {
+  match json_get_string(obj, key) {
+    Some(v) => !v.trim().is_empty()
+    None => false
+  }
+}
+
+///|
+fn parse_json(s : String) -> Json? {
+  let v = @json.parse(s, reject_duplicate_keys=true, preserve_number_repr=true) catch {
+    _ => return None
+  }
+  Some(v)
+}
+
+///|
+fn parse_num(n : Double, repr : String?) -> Int64? {
   match repr {
-    Some(raw) => parse_decimal_i64(raw)
+    Some(raw) => parse_dec(raw)
     None =>
       if n.is_nan() ||
         n.is_inf() ||
@@ -744,7 +571,7 @@ fn parse_json_nonneg_num_i64(n : Double, repr : String?) -> Int64? {
 ///|
 fn json_get_strict_uint_i64(obj : Map[String, Json], key : String) -> Int64? {
   match obj.get(key) {
-    Some(Number(n, repr~)) => parse_json_nonneg_num_i64(n, repr)
+    Some(Number(n, repr~)) => parse_num(n, repr)
     _ => None
   }
 }
@@ -752,28 +579,22 @@ fn json_get_strict_uint_i64(obj : Map[String, Json], key : String) -> Int64? {
 ///|
 fn json_get_int64(obj : Map[String, Json], key : String) -> Int64? {
   match obj.get(key) {
-    Some(Number(n, repr~)) => parse_json_nonneg_num_i64(n, repr)
-    Some(String(s)) => parse_decimal_i64(s)
+    Some(Number(n, repr~)) => parse_num(n, repr)
+    Some(String(s)) => parse_dec(s)
     _ => None
   }
 }
 
 ///|
-fn parse_decimal_i64(s : String) -> Int64? {
-  let trimmed = s.trim().to_owned()
-  if trimmed.is_empty() {
-    return None
-  }
+fn parse_dec(s : String) -> Int64? {
+  let t = s.trim().to_owned()
+  guard !t.is_empty() else { return None }
   let mut acc = 0L
-  for ch in trimmed {
+  for ch in t {
     let c = ch.to_int()
-    if c < 48 || c > 57 {
-      return None
-    }
+    guard c >= 48 && c <= 57 else { return None }
     let d = (c - 48).to_int64()
-    if acc > (9223372036854775807L - d) / 10L {
-      return None
-    }
+    guard acc <= (9223372036854775807L - d) / 10L else { return None }
     acc = acc * 10L + d
   }
   Some(acc)
@@ -781,58 +602,45 @@ fn parse_decimal_i64(s : String) -> Int64? {
 
 ///|
 fn is_safe_wacz_resource_path(path : String) -> Bool {
-  if path.is_empty() || path.has_prefix("/") || path.has_suffix("/") {
+  guard !path.is_empty() && !path.has_prefix("/") && !path.has_suffix("/") else {
     return false
   }
-  if path.length() >= 2 &&
-    (
-      (path[0].to_int() >= 65 && path[0].to_int() <= 90) ||
-      (path[0].to_int() >= 97 && path[0].to_int() <= 122)
-    ) &&
-    path[1].to_int() == 58 {
-    return false
+  if path.length() >= 2 && path[1].to_int() == 58 {
+    let c0 = path[0].to_int()
+    guard !((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122)) else {
+      return false
+    }
   }
   for ch in path {
     let c = ch.to_int()
-    if c < 32 || c == 127 || (c >= 128 && c <= 159) || c == 92 {
-      return false
-    }
+    guard !(is_ctrl(c) || c == 92) else { return false }
   }
   for seg in path.split("/") {
     let s = seg.to_owned()
-    if s.is_empty() || s == "." || s == ".." {
-      return false
-    }
+    guard !(s.is_empty() || s == "." || s == "..") else { return false }
   }
   true
 }
 
 ///|
 fn is_safe_bare_filename(fname : String) -> Bool {
-  if fname.is_empty() || fname == "." || fname == ".." {
+  guard !(fname.is_empty() || fname == "." || fname == "..") else {
     return false
   }
   for ch in fname {
     let c = ch.to_int()
-    if c < 32 || c == 127 || (c >= 128 && c <= 159) || c == 47 || c == 92 {
-      return false
-    }
+    guard !(is_ctrl(c) || c == 47 || c == 92) else { return false }
   }
   true
 }
 
 ///|
 fn starts_with_warc_magic(data : BytesView) -> Bool {
-  data.length() >= 5 &&
-  data[0] == b'W' &&
-  data[1] == b'A' &&
-  data[2] == b'R' &&
-  data[3] == b'C' &&
-  data[4] == b'/'
+  data.length() >= 5 && data[0:5] == b"WARC/"
 }
 
 ///|
-fn cdxj_status_valid(co : Map[String, Json]) -> Bool {
+fn status_ok(co : Map[String, Json]) -> Bool {
   match co.get("status") {
     None | Some(Null) => true
     Some(_) =>
@@ -844,7 +652,7 @@ fn cdxj_status_valid(co : Map[String, Json]) -> Bool {
 }
 
 ///|
-fn validate_wacz_warc_slice(
+fn check_slice(
   slice : BytesView,
   target_entry : String,
 ) -> Result[Unit, PipelineError] {
@@ -854,20 +662,14 @@ fn validate_wacz_warc_slice(
   }
   match @codec.parse_all(slice, limits~) {
     Ok(recs) if !recs.is_empty() => Ok(())
-    Ok(_) =>
-      Err(
-        WaczError("WACZ Range slice contains no WARC records: \{target_entry}"),
-      )
+    Ok(_) => werr("WACZ Range slice contains no WARC records: \{target_entry}")
     Err(e) => {
-      // py-wacz CDXJ lengths may exclude the trailing CRLFCRLF separator.
       let padded = slice.to_owned() + b"\r\n\r\n"
       match @codec.parse_all(padded[:], limits~) {
         Ok(recs) if !recs.is_empty() => Ok(())
         _ =>
-          Err(
-            WaczError(
-              "WACZ Range slice is not a valid WARC record: \{Debug::to_repr(e).to_string()}: \{target_entry}",
-            ),
+          werr(
+            "WACZ Range slice is not a valid WARC record: \{Debug::to_repr(e).to_string()}: \{target_entry}",
           )
       }
     }
@@ -875,585 +677,424 @@ fn validate_wacz_warc_slice(
 }
 
 ///|
-/// Verifies a binary WebRecorder WACZ 1.1.1 container end-to-end in memory:
-/// parses the PKWARE ZIP Central Directory, validates all entry paths and CRC-32s,
-/// rejects unlisted non-directory files and duplicate resource entries,
-/// verifies `datapackage-digest.json` hash over `datapackage.json` (sha256 or md5),
-/// verifies every resource's declared hash and byte length (rejecting self-referencing manifests),
-/// checks mandatory `pages/pages.jsonl` (`json-pages-1.0`), and performs simulated HTTP Range
-/// extraction & Gzip decompression checks against all CDXJ `(offset, length)` pointers.
+fn[T] werr(m : String) -> Result[T, PipelineError] {
+  Err(WaczError(m))
+}
+
+///|
+const IDX_LIM : String = "cumulative uncompressed WACZ index bytes exceed limit (134217728)"
+
+///|
 pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
-  let archive = match @zip.ZipArchive::parse(raw) {
+  let z = match @zip.ZipArchive::parse(raw) {
     Ok(z) => z
     Err(e) =>
-      return Err(
-        WaczError(
-          "invalid WACZ ZIP container: \{Debug::to_repr(e).to_string()}",
-        ),
+      return werr(
+        "invalid WACZ ZIP container: \{Debug::to_repr(e).to_string()}",
       )
   }
-  let dp_bytes = match archive.extract_view("datapackage.json") {
+  let dpb = match z.extract_view("datapackage.json") {
     Ok(b) => b
     Err(e) =>
-      return Err(
-        WaczError(
-          "missing or corrupt datapackage.json: \{Debug::to_repr(e).to_string()}",
-        ),
+      return werr(
+        "missing or corrupt datapackage.json: \{Debug::to_repr(e).to_string()}",
       )
   }
-  let dd_bytes = match archive.extract_view("datapackage-digest.json") {
+  let ddb = match z.extract_view("datapackage-digest.json") {
     Ok(b) => b
     Err(e) =>
-      return Err(
-        WaczError(
-          "missing or corrupt datapackage-digest.json: \{Debug::to_repr(e).to_string()}",
-        ),
+      return werr(
+        "missing or corrupt datapackage-digest.json: \{Debug::to_repr(e).to_string()}",
       )
   }
-  let datapackage_json = @utf8.decode(dp_bytes) catch {
-    _ => return Err(WaczError("datapackage.json is not valid UTF-8"))
+  let dpt = @utf8.decode(dpb) catch {
+    _ => return werr("datapackage.json is not valid UTF-8")
   }
-  let datapackage_digest_json = @utf8.decode(dd_bytes) catch {
-    _ => return Err(WaczError("datapackage-digest.json is not valid UTF-8"))
+  let ddt = @utf8.decode(ddb) catch {
+    _ => return werr("datapackage-digest.json is not valid UTF-8")
   }
-  let dd_val = @json.parse(
-    datapackage_digest_json,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    _ => return Err(WaczError("datapackage-digest.json is not valid JSON"))
+  let ddo = match parse_json(ddt) {
+    Some(Object(m)) => m
+    Some(_) => return werr("datapackage-digest.json must be a JSON object")
+    None => return werr("datapackage-digest.json is not valid JSON")
   }
-  let dd_obj = match dd_val {
-    Object(m) => m
-    _ => return Err(WaczError("datapackage-digest.json must be a JSON object"))
+  guard json_get_string(ddo, "path") == Some("datapackage.json") else {
+    return werr("datapackage-digest.json path must be \"datapackage.json\"")
   }
-  if json_get_string(dd_obj, "path") != Some("datapackage.json") {
-    return Err(
-      WaczError("datapackage-digest.json path must be \"datapackage.json\""),
-    )
+  match json_get_string(ddo, "hash") {
+    Some(h) if wacz_hash_matches(h, dpb) => ()
+    Some(h) => return werr(wacz_digest_mismatch_message(h))
+    None => return werr("datapackage-digest.json missing or malformed hash")
   }
-  match json_get_string(dd_obj, "hash") {
-    Some(h) if wacz_hash_matches(h, dp_bytes) => ()
-    Some(h) => return Err(WaczError(wacz_digest_mismatch_message(h)))
-    None =>
-      return Err(WaczError("datapackage-digest.json missing or malformed hash"))
+  let dpo = match parse_json(dpt) {
+    Some(Object(m)) => m
+    Some(_) => return werr("datapackage.json must be a JSON object")
+    None => return werr("datapackage.json is not valid JSON")
   }
-
-  let dp_val = @json.parse(
-    datapackage_json,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    _ => return Err(WaczError("datapackage.json is not valid JSON"))
+  guard json_get_string(dpo, "profile") == Some("data-package") else {
+    return werr("datapackage.json profile must be \"data-package\"")
   }
-  let dp_obj = match dp_val {
-    Object(m) => m
-    _ => return Err(WaczError("datapackage.json must be a JSON object"))
-  }
-  if json_get_string(dp_obj, "profile") != Some("data-package") {
-    return Err(WaczError("datapackage.json profile must be \"data-package\""))
-  }
-  let wacz_version = match json_get_string(dp_obj, "wacz_version") {
+  let wv = match json_get_string(dpo, "wacz_version") {
     Some(v) if !v.trim().is_empty() => v
-    _ => return Err(WaczError("datapackage.json missing wacz_version"))
+    _ => return werr("datapackage.json missing wacz_version")
   }
-  let title = match dp_obj.get("title") {
+  let title = match dpo.get("title") {
     None => None
     Some(String(t)) => Some(t)
-    Some(_) => return Err(WaczError("datapackage.json title must be a string"))
+    Some(_) => return werr("datapackage.json title must be a string")
   }
-  match dp_obj.get("mainPageUrl") {
+  match dpo.get("mainPageUrl") {
     None => ()
     Some(String(u)) if !u.trim().is_empty() => ()
     Some(_) =>
-      return Err(
-        WaczError("datapackage.json mainPageUrl must be a non-empty string"),
-      )
+      return werr("datapackage.json mainPageUrl must be a non-empty string")
   }
-  match dp_obj.get("mainPageDate") {
+  match dpo.get("mainPageDate") {
     None => ()
     Some(String(d)) if !d.trim().is_empty() => ()
     Some(_) =>
-      return Err(
-        WaczError("datapackage.json mainPageDate must be a non-empty string"),
-      )
+      return werr("datapackage.json mainPageDate must be a non-empty string")
   }
-  let resources = match dp_obj.get("resources") {
+  let rs = match dpo.get("resources") {
     Some(Array(arr)) if !arr.is_empty() => arr
-    _ => return Err(WaczError("datapackage.json missing non-empty resources"))
+    _ => return werr("datapackage.json missing non-empty resources")
   }
 
-  let archive_paths : Array[String] = []
-  let index_paths : Array[String] = []
-  let index_texts : Array[String] = []
-  let seen_paths : Map[String, Bool] = Map([])
-  let accounted_paths : Map[String, Bool] = Map([])
-  accounted_paths["datapackage.json"] = true
-  accounted_paths["datapackage-digest.json"] = true
-  let verified_archive_paths : Map[String, Bool] = Map([])
-  let verified_deflate_archives : Map[String, BytesView] = Map([])
-  let mut pages_jsonl = ""
-  let mut has_pages_jsonl = false
-  let mut cdxj_text = ""
-  let mut page_count = 0
-  let mut cumulative_index_bytes = 0L
+  let ap : Array[String] = []
+  let ip : Array[String] = []
+  let it : Array[String] = []
+  let sn : Map[String, Bool] = Map([])
+  let ac : Map[String, Bool] = Map([])
+  ac["datapackage.json"] = true
+  ac["datapackage-digest.json"] = true
+  let va : Map[String, Bool] = Map([])
+  let vd : Map[String, BytesView] = Map([])
+  let mut pt = ""
+  let mut hp = false
+  let mut ct = ""
+  let mut pn = 0
+  let mut ci = 0L
 
-  for item in resources {
-    let robj = match item {
+  for itm in rs {
+    let ro = match itm {
       Object(m) => m
-      _ =>
-        return Err(
-          WaczError("datapackage resource entry must be a JSON object"),
-        )
+      _ => return werr("datapackage resource entry must be a JSON object")
     }
-    match json_get_string(robj, "name") {
-      Some(n) if !n.trim().is_empty() => ()
-      _ => return Err(WaczError("datapackage resource missing name"))
+    guard json_ne_str(ro, "name") else {
+      return werr("datapackage resource missing name")
     }
-    let path = match json_get_string(robj, "path") {
-      Some(p) if !p.is_empty() => p
-      _ => return Err(WaczError("datapackage resource missing path"))
+    guard json_get_string(ro, "path") is Some(p) && !p.is_empty() else {
+      return werr("datapackage resource missing path")
     }
-    if !is_safe_wacz_resource_path(path) {
-      return Err(WaczError("invalid WACZ resource path: \{path}"))
+    guard is_safe_wacz_resource_path(p) else {
+      return werr("invalid WACZ resource path: \{p}")
     }
-    if path == "datapackage.json" || path == "datapackage-digest.json" {
-      return Err(WaczError("datapackage.json resources must not list \{path}"))
+    guard p != "datapackage.json" && p != "datapackage-digest.json" else {
+      return werr("datapackage.json resources must not list \{p}")
     }
-    if seen_paths.contains(path) {
-      return Err(
-        WaczError("duplicate WACZ resource path in datapackage.json: \{path}"),
-      )
+    guard !sn.contains(p) else {
+      return werr("duplicate WACZ resource path in datapackage.json: \{p}")
     }
-    seen_paths[path] = true
-    accounted_paths[path] = true
-    let extract_limit = if path.has_prefix("archive/") {
-      match archive.find(path) {
-        Some(m) if m.compression_method == 0 => raw.length()
-        _ => 67108864
-      }
-    } else {
-      67108864
+    sn[p] = true
+    ac[p] = true
+    let el = match z.find(p) {
+      Some(m) if p.has_prefix("archive/") && m.compression_method == 0 =>
+        raw.length()
+      _ => 67108864
     }
-    let data = match
-      archive.extract_view(path, max_output_bytes=extract_limit) {
+    let da = match z.extract_view(p, max_output_bytes=el) {
       Ok(b) => b
       Err(e) =>
-        return Err(
-          WaczError(
-            "failed extracting WACZ resource \{path}: \{Debug::to_repr(e).to_string()}",
-          ),
+        return werr(
+          "failed extracting WACZ resource \{p}: \{Debug::to_repr(e).to_string()}",
         )
     }
-    match json_get_strict_uint_i64(robj, "bytes") {
-      Some(exp_bytes) if exp_bytes == data.length().to_int64() => ()
-      Some(_) =>
-        return Err(WaczError("WACZ resource byte size mismatch for \{path}"))
+    match json_get_strict_uint_i64(ro, "bytes") {
+      Some(ex) if ex == da.length().to_int64() => ()
+      Some(_) => return werr("WACZ resource byte size mismatch for \{p}")
       None =>
-        return Err(
-          WaczError(
-            "WACZ resource missing or non-numeric bytes field for \{path}",
-          ),
-        )
+        return werr("WACZ resource missing or non-numeric bytes field for \{p}")
     }
-    match json_get_string(robj, "hash") {
-      Some(h) if wacz_hash_matches(h, data) => ()
-      Some(h) => return Err(WaczError(wacz_hash_mismatch_message(h, path)))
-      None => return Err(WaczError("WACZ resource missing hash for \{path}"))
+    match json_get_string(ro, "hash") {
+      Some(h) if wacz_hash_matches(h, da) => ()
+      Some(h) => return werr(wacz_hash_mismatch_message(h, p))
+      None => return werr("WACZ resource missing hash for \{p}")
     }
-    if path.has_prefix("archive/") {
-      archive_paths.push(path)
-      verified_archive_paths[path] = true
-      match archive.find(path) {
-        Some(m) if m.compression_method != 0 =>
-          verified_deflate_archives[path] = data
+    if p.has_prefix("archive/") {
+      ap.push(p)
+      va[p] = true
+      match z.find(p) {
+        Some(m) if m.compression_method != 0 => vd[p] = da
         _ => ()
       }
-    } else if path.has_prefix("indexes/") {
-      index_paths.push(path)
-      let lower_path = ascii_lower_str(path)
-      let max_idx_bytes = 134217728L
-      let rem_idx_bytes = max_idx_bytes - cumulative_index_bytes
-      if rem_idx_bytes < 0L {
-        return Err(
-          WaczError(
-            "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
-          ),
-        )
-      }
-      let idx_raw_opt : BytesView? = if lower_path.has_suffix(".cdx") ||
-        lower_path.has_suffix(".cdxj") {
-        if data.length().to_int64() > rem_idx_bytes {
-          return Err(
-            WaczError(
-              "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
-            ),
-          )
-        }
-        cumulative_index_bytes = cumulative_index_bytes +
-          data.length().to_int64()
-        Some(data)
-      } else if lower_path.has_suffix(".cdx.gz") ||
-        lower_path.has_suffix(".cdxj.gz") {
-        match @gzip.decompress(data, max_output_bytes=rem_idx_bytes.to_int()) {
+    } else if p.has_prefix("indexes/") {
+      ip.push(p)
+      let lp = ascii_lower_str(p)
+      let rm = 134217728L - ci
+      guard rm >= 0L else { return werr(IDX_LIM) }
+      let mut iro : BytesView? = None
+      if lp.has_suffix(".cdx") || lp.has_suffix(".cdxj") {
+        guard da.length().to_int64() <= rm else { return werr(IDX_LIM) }
+        ci = ci + da.length().to_int64()
+        iro = Some(da)
+      } else if lp.has_suffix(".cdx.gz") || lp.has_suffix(".cdxj.gz") {
+        match @gzip.decompress(da, max_output_bytes=rm.to_int()) {
           Ok(plain) => {
-            if plain.length().to_int64() > rem_idx_bytes {
-              return Err(
-                WaczError(
-                  "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
-                ),
-              )
-            }
-            cumulative_index_bytes = cumulative_index_bytes +
-              plain.length().to_int64()
-            Some(plain[:])
+            guard plain.length().to_int64() <= rm else { return werr(IDX_LIM) }
+            ci = ci + plain.length().to_int64()
+            iro = Some(plain[:])
           }
           Err(e) =>
-            return Err(
-              WaczError(
-                "failed decompressing WACZ index \{path}: \{Debug::to_repr(e).to_string()}",
-              ),
+            return werr(
+              "failed decompressing WACZ index \{p}: \{Debug::to_repr(e).to_string()}",
             )
         }
       } else {
-        if data.length().to_int64() > rem_idx_bytes {
-          return Err(
-            WaczError(
-              "cumulative uncompressed WACZ index bytes exceed limit (134217728)",
-            ),
-          )
-        }
-        cumulative_index_bytes = cumulative_index_bytes +
-          data.length().to_int64()
-        None
+        guard da.length().to_int64() <= rm else { return werr(IDX_LIM) }
+        ci = ci + da.length().to_int64()
       }
-      match idx_raw_opt {
-        Some(idx_bytes) => {
-          let idx_str = @utf8.decode(idx_bytes) catch {
-            _ => return Err(WaczError("WACZ index \{path} is not valid UTF-8"))
-          }
-          index_texts.push(idx_str)
-          if cdxj_text.is_empty() {
-            cdxj_text = idx_str
-          }
+      if iro is Some(ib) {
+        let ix = @utf8.decode(ib) catch {
+          _ => return werr("WACZ index \{p} is not valid UTF-8")
         }
-        None => ()
+        it.push(ix)
+        let _ = if ct.is_empty() { ct = ix }
       }
-    } else if path == "pages/pages.jsonl" {
-      has_pages_jsonl = true
-      let pstr = @utf8.decode(data) catch {
-        _ => return Err(WaczError("pages/pages.jsonl is not valid UTF-8"))
+    } else if p == "pages/pages.jsonl" {
+      hp = true
+      let ps = @utf8.decode(da) catch {
+        _ => return werr("pages/pages.jsonl is not valid UTF-8")
       }
-      pages_jsonl = pstr
-      let mut line_no = 0
-      for raw_line in pstr.split("\n") {
-        let line = raw_line.trim().to_owned()
-        if line.is_empty() {
-          continue
-        }
-        let jv = @json.parse(
-          line,
-          reject_duplicate_keys=true,
-          preserve_number_repr=true,
-        ) catch {
-          _ =>
-            return Err(
-              WaczError(
-                "invalid JSON in pages/pages.jsonl line \{line_no.to_string()}",
-              ),
+      pt = ps
+      let mut ln = 0
+      for rl in ps.split("\n") {
+        let li = rl.trim().to_owned()
+        guard !li.is_empty() else { continue }
+        let jo = match parse_json(li) {
+          Some(Object(m)) => m
+          Some(_) =>
+            return werr(
+              "pages/pages.jsonl line \{ln.to_string()} must be a JSON object",
+            )
+          None =>
+            return werr(
+              "invalid JSON in pages/pages.jsonl line \{ln.to_string()}",
             )
         }
-        let jo = match jv {
-          Object(m) => m
-          _ =>
-            return Err(
-              WaczError(
-                "pages/pages.jsonl line \{line_no.to_string()} must be a JSON object",
-              ),
-            )
-        }
-        if line_no == 0 {
-          if json_get_string(jo, "format") != Some("json-pages-1.0") {
-            return Err(
-              WaczError(
-                "pages/pages.jsonl header missing format=json-pages-1.0",
-              ),
+        if ln == 0 {
+          guard json_get_string(jo, "format") == Some("json-pages-1.0") else {
+            return werr(
+              "pages/pages.jsonl header missing format=json-pages-1.0",
             )
           }
         } else {
-          let url_ok = match json_get_string(jo, "url") {
-            Some(u) if !u.trim().is_empty() => true
-            _ => false
-          }
-          let ts_ok = match json_get_string(jo, "ts") {
-            Some(t) if !t.trim().is_empty() => true
-            _ => false
-          }
-          if !url_ok || !ts_ok {
-            return Err(
-              WaczError(
-                "pages/pages.jsonl entry missing non-empty url/ts at line \{line_no.to_string()}",
-              ),
+          guard json_ne_str(jo, "url") && json_ne_str(jo, "ts") else {
+            return werr(
+              "pages/pages.jsonl entry missing non-empty url/ts at line \{ln.to_string()}",
             )
           }
           match jo.get("title") {
-            None => ()
-            Some(String(_)) => ()
+            None | Some(String(_)) => ()
             Some(_) =>
-              return Err(
-                WaczError(
-                  "pages/pages.jsonl title must be a string at line \{line_no.to_string()}",
-                ),
+              return werr(
+                "pages/pages.jsonl title must be a string at line \{ln.to_string()}",
               )
           }
-          page_count = page_count + 1
+          pn = pn + 1
         }
-        line_no = line_no + 1
+        ln = ln + 1
       }
-      if line_no == 0 {
-        return Err(WaczError("pages/pages.jsonl must contain header line"))
+      guard ln > 0 else {
+        return werr("pages/pages.jsonl must contain header line")
       }
     }
   }
 
-  // Reject any unlisted non-directory file inside the ZIP container (prevents unhashed smuggling)
-  for entry in archive.entries() {
-    if accounted_paths.contains(entry.name) {
-      continue
-    }
-    let is_empty_dir = entry.name.has_suffix("/") &&
-      entry.compression_method == 0 &&
-      entry.compressed_size == 0L &&
-      entry.uncompressed_size == 0L
-    if !is_empty_dir {
-      return Err(
-        WaczError(
-          "unlisted file in WACZ ZIP not accounted for in datapackage.json: \{entry.name}",
-        ),
+  for en in z.entries() {
+    guard !ac.contains(en.name) else { continue }
+    let ed = en.name.has_suffix("/") &&
+      en.compression_method == 0 &&
+      en.compressed_size == 0L &&
+      en.uncompressed_size == 0L
+    guard ed else {
+      return werr(
+        "unlisted file in WACZ ZIP not accounted for in datapackage.json: \{en.name}",
       )
     }
   }
-
-  if archive_paths.is_empty() {
-    return Err(WaczError("WACZ datapackage has no archive/ resources"))
+  guard !ap.is_empty() else {
+    return werr("WACZ datapackage has no archive/ resources")
   }
-  if index_paths.is_empty() || index_texts.is_empty() {
-    return Err(
-      WaczError("WACZ datapackage has no valid CDX/CDXJ index resources"),
-    )
+  guard !(ip.is_empty() || it.is_empty()) else {
+    return werr("WACZ datapackage has no valid CDX/CDXJ index resources")
   }
-  if !has_pages_jsonl {
-    return Err(
-      WaczError("WACZ datapackage missing required pages/pages.jsonl resource"),
-    )
+  guard hp else {
+    return werr("WACZ datapackage missing required pages/pages.jsonl resource")
   }
 
-  // Validate ALL CDXJ index files and perform simulated ReplayWeb.page HTTP Range extraction checks
-  let mut cdxj_entry_count = 0
-  let mut range_verified_records = 0
-  let verified_slices : Map[String, Bool] = Map([])
-  for idx_body in index_texts {
-    for raw_line in idx_body.split("\n") {
-      let line = raw_line.trim().to_owned()
-      if line.is_empty() || line.has_prefix("!") {
-        continue
-      }
-      let (surt, rest1) = match line.split_once(" ") {
+  let mut cn = 0
+  let mut rn = 0
+  let vs : Map[String, Bool] = Map([])
+  for ibd in it {
+    for rl in ibd.split("\n") {
+      let li = rl.trim().to_owned()
+      guard !li.is_empty() && !li.has_prefix("!") else { continue }
+      let (su, r1) = match li.split_once(" ") {
         Some(p) => p
-        None => return Err(WaczError("malformed CDXJ line in WACZ index"))
+        None => return werr("malformed CDXJ line in WACZ index")
       }
-      if surt.is_empty() {
-        return Err(WaczError("malformed CDXJ line in WACZ index"))
+      guard !su.is_empty() else {
+        return werr("malformed CDXJ line in WACZ index")
       }
-      let (ts, json_v) = match rest1.trim_start().split_once(" ") {
+      let (ts, jv) = match r1.trim_start().split_once(" ") {
         Some(p) => p
-        None => return Err(WaczError("malformed CDXJ line in WACZ index"))
+        None => return werr("malformed CDXJ line in WACZ index")
       }
-      let ts_str = ts.to_owned()
-      if ts_str.is_empty() || ts_str.has_prefix("{") {
-        return Err(WaczError("malformed CDXJ line in WACZ index"))
+      let tss = ts.to_owned()
+      guard !tss.is_empty() && !tss.has_prefix("{") else {
+        return werr("malformed CDXJ line in WACZ index")
       }
-      let json_part = json_v.trim().to_owned()
-      let cv = @json.parse(
-        json_part,
-        reject_duplicate_keys=true,
-        preserve_number_repr=true,
-      ) catch {
-        _ => return Err(WaczError("invalid JSON payload in WACZ CDXJ line"))
+      let jp = jv.trim().to_owned()
+      let co = match parse_json(jp) {
+        Some(Object(m)) => m
+        Some(_) => return werr("CDXJ JSON payload must be an object")
+        None => return werr("invalid JSON payload in WACZ CDXJ line")
       }
-      let co = match cv {
-        Object(m) => m
-        _ => return Err(WaczError("CDXJ JSON payload must be an object"))
+      guard json_ne_str(co, "url") else { return werr("CDXJ line missing url") }
+      guard status_ok(co) else {
+        return werr("CDXJ line has invalid status field")
       }
-      match json_get_string(co, "url") {
-        Some(u) if !u.trim().is_empty() => ()
-        _ => return Err(WaczError("CDXJ line missing url"))
-      }
-      if !cdxj_status_valid(co) {
-        return Err(WaczError("CDXJ line has invalid status field"))
-      }
-      let fname = match json_get_string(co, "filename") {
+      let fna = match json_get_string(co, "filename") {
         Some(f) if !f.is_empty() => f
-        _ => return Err(WaczError("CDXJ line missing filename"))
+        _ => return werr("CDXJ line missing filename")
       }
-      if !is_safe_bare_filename(fname) {
-        return Err(
-          WaczError(
-            "CDXJ filename must be a safe bare basename without path prefix: \{fname}",
-          ),
+      guard is_safe_bare_filename(fna) else {
+        return werr(
+          "CDXJ filename must be a safe bare basename without path prefix: \{fna}",
         )
       }
-      let target_entry = "archive/" + fname
-      if !verified_archive_paths.contains(target_entry) {
-        return Err(
-          WaczError(
-            "CDXJ filename references archive not verified in datapackage.json: \{target_entry}",
-          ),
+      let tg = "archive/" + fna
+      guard va.contains(tg) else {
+        return werr(
+          "CDXJ filename references archive not verified in datapackage.json: \{tg}",
         )
       }
-      let meta = match archive.find(target_entry) {
+      let mt = match z.find(tg) {
         Some(m) => m
         None =>
-          return Err(
-            WaczError(
-              "CDXJ filename references missing WACZ archive entry: \{target_entry}",
-            ),
+          return werr(
+            "CDXJ filename references missing WACZ archive entry: \{tg}",
           )
       }
-      let off = match json_get_int64(co, "offset") {
+      let of = match json_get_int64(co, "offset") {
         Some(v) => v
-        None => return Err(WaczError("CDXJ line missing or invalid offset"))
+        None => return werr("CDXJ line missing or invalid offset")
       }
-      let len = match json_get_int64(co, "length") {
+      let le = match json_get_int64(co, "length") {
         Some(v) => v
-        None => return Err(WaczError("CDXJ line missing or invalid length"))
+        None => return werr("CDXJ line missing or invalid length")
       }
-      if off < 0L || len <= 0L {
-        return Err(
-          WaczError(
-            "CDXJ range offset/length must satisfy offset >= 0 and length > 0 for \{target_entry}",
-          ),
+      guard of >= 0L && le > 0L else {
+        return werr(
+          "CDXJ range offset/length must satisfy offset >= 0 and length > 0 for \{tg}",
         )
       }
-      let slice = if meta.compression_method == 0 {
-        match archive.read_range_view(target_entry, off, len) {
+      let sl = if mt.compression_method == 0 {
+        match z.read_range_view(tg, of, le) {
           Ok(s) => s
           Err(e) =>
-            return Err(
-              WaczError(
-                "WACZ Range read failed for \{target_entry}: \{Debug::to_repr(e).to_string()}",
-              ),
+            return werr(
+              "WACZ Range read failed for \{tg}: \{Debug::to_repr(e).to_string()}",
             )
         }
       } else {
-        match verified_deflate_archives.get(target_entry) {
+        match vd.get(tg) {
           Some(full) => {
-            let full_len = full.length().to_int64()
-            if off > full_len || len > full_len - off {
-              return Err(
-                WaczError(
-                  "WACZ CDXJ range out of bounds for deflated archive \{target_entry}",
-                ),
+            let flen = full.length().to_int64()
+            guard of <= flen && le <= flen - of else {
+              return werr(
+                "WACZ CDXJ range out of bounds for deflated archive \{tg}",
               )
             }
-            let st = off.to_int()
-            full[st:st + len.to_int()]
+            let st = of.to_int()
+            full[st:st + le.to_int()]
           }
           None =>
-            return Err(
-              WaczError(
-                "missing extracted buffer for deflated WACZ archive \{target_entry}",
-              ),
+            return werr(
+              "missing extracted buffer for deflated WACZ archive \{tg}",
             )
         }
       }
-      let slice_key = "\{target_entry}:\{off.to_string()}:\{len.to_string()}"
-      if verified_slices.contains(slice_key) {
-        range_verified_records = range_verified_records + 1
+      let sk = "\{tg}:\{of.to_string()}:\{le.to_string()}"
+      if vs.contains(sk) {
+        rn = rn + 1
       } else {
-        let is_gz_path = ascii_lower_str(target_entry).has_suffix(".gz")
-        let slice_has_gz_magic = slice.length() >= 2 &&
-          slice[0] == b'\x1f' &&
-          slice[1] == b'\x8b'
-        if is_gz_path && !slice_has_gz_magic {
-          return Err(
-            WaczError(
-              "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{target_entry}",
-            ),
+        let ig = ascii_lower_str(tg).has_suffix(".gz")
+        let hg = gz_magic(sl)
+        guard !ig || hg else {
+          return werr(
+            "WACZ Range slice for .gz archive lacks RFC 1952 magic bytes: \{tg}",
           )
         }
-        if slice_has_gz_magic {
+        if hg {
           match
-            @gzip.try_decompress_member(slice, max_member_output_bytes=67108864) {
-            @gzip.Parsed(gz_m, next_pos) => {
-              if next_pos != slice.length() {
-                return Err(
-                  WaczError(
-                    "WACZ Range gzip slice contains trailing bytes or multiple gzip members (\{next_pos.to_string()} != \{slice.length().to_string()}): \{target_entry}",
-                  ),
+            @gzip.try_decompress_member(sl, max_member_output_bytes=67108864) {
+            @gzip.Parsed(gm, np) => {
+              guard np == sl.length() else {
+                return werr(
+                  "WACZ Range gzip slice contains trailing bytes or multiple gzip members (\{np.to_string()} != \{sl.length().to_string()}): \{tg}",
                 )
               }
-              if !starts_with_warc_magic(gz_m.uncompressed[:]) {
-                return Err(
-                  WaczError(
-                    "WACZ Range decompressed slice does not begin with WARC/: \{target_entry}",
-                  ),
+              guard starts_with_warc_magic(gm.uncompressed[:]) else {
+                return werr(
+                  "WACZ Range decompressed slice does not begin with WARC/: \{tg}",
                 )
               }
-              match
-                validate_wacz_warc_slice(gz_m.uncompressed[:], target_entry) {
+              match check_slice(gm.uncompressed[:], tg) {
                 Ok(_) => ()
                 Err(e) => return Err(e)
               }
-              verified_slices[slice_key] = true
-              range_verified_records = range_verified_records + 1
             }
             @gzip.NeedMoreInput =>
-              return Err(
-                WaczError(
-                  "WACZ Range gzip slice failed decompression: truncated RFC 1952 gzip member in \{target_entry}",
-                ),
+              return werr(
+                "WACZ Range gzip slice failed decompression: truncated RFC 1952 gzip member in \{tg}",
               )
             @gzip.Failed(e) =>
-              return Err(
-                WaczError(
-                  "WACZ Range gzip slice failed decompression: \{Debug::to_repr(e).to_string()}",
-                ),
+              return werr(
+                "WACZ Range gzip slice failed decompression: \{Debug::to_repr(e).to_string()}",
               )
           }
         } else {
-          if !starts_with_warc_magic(slice) {
-            return Err(
-              WaczError(
-                "WACZ Range slice for plain WARC does not begin with WARC/: \{target_entry}",
-              ),
+          guard starts_with_warc_magic(sl) else {
+            return werr(
+              "WACZ Range slice for plain WARC does not begin with WARC/: \{tg}",
             )
           }
-          match validate_wacz_warc_slice(slice, target_entry) {
+          match check_slice(sl, tg) {
             Ok(_) => ()
             Err(e) => return Err(e)
           }
-          verified_slices[slice_key] = true
-          range_verified_records = range_verified_records + 1
         }
+        vs[sk] = true
+        rn = rn + 1
       }
-      cdxj_entry_count = cdxj_entry_count + 1
+      cn = cn + 1
     }
   }
 
   Ok({
-    wacz_version,
+    wacz_version: wv,
     title,
-    entry_count: archive.entries().length(),
-    resource_count: resources.length(),
-    archive_paths,
-    index_paths,
-    page_count,
-    cdxj_entry_count,
-    range_verified_records,
-    datapackage_json,
-    datapackage_digest_json,
-    pages_jsonl,
-    cdxj_text,
+    entry_count: z.entries().length(),
+    resource_count: rs.length(),
+    archive_paths: ap,
+    index_paths: ip,
+    page_count: pn,
+    cdxj_entry_count: cn,
+    range_verified_records: rn,
+    datapackage_json: dpt,
+    datapackage_digest_json: ddt,
+    pages_jsonl: pt,
+    cdxj_text: ct,
   })
 }
