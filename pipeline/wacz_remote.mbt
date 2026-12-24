@@ -274,6 +274,7 @@ fn remote_verify_warc_payload_digest(
   data : BytesView,
   is_truncated : Bool,
   archive_path : String,
+  raw_body? : BytesView,
 ) -> Result[Unit, PipelineError] {
   match hdr.payload_digest() {
     None => Ok(())
@@ -298,11 +299,16 @@ fn remote_verify_warc_payload_digest(
         match @digest.verify_warc_digest(pd, data) {
           Ok(true) => Ok(())
           Ok(false) =>
-            Err(
-              WaczError(
-                "remote replay cryptographic digest mismatch: WARC-Payload-Digest failed for \{archive_path}",
-              ),
-            )
+            match raw_body {
+              Some(raw) if @digest.verify_warc_digest(pd, raw) == Ok(true) =>
+                Ok(())
+              _ =>
+                Err(
+                  WaczError(
+                    "remote replay cryptographic digest mismatch: WARC-Payload-Digest failed for \{archive_path}",
+                  ),
+                )
+            }
           Err(@digest.InvalidAlgorithm(msg)) =>
             Err(
               WaczError(
@@ -363,12 +369,20 @@ fn remote_verify_cdxj_mime(
 }
 
 ///|
-fn remote_is_valid_sha256_uri(s : String) -> Bool {
+fn remote_is_valid_hash_uri(s : String) -> Bool {
   let lower = ascii_lower_str(s)
-  if !lower.has_prefix("sha256:") || lower.length() != 71 {
+  let prefix_len = if lower.has_prefix("sha256:") {
+    7
+  } else if lower.has_prefix("md5:") {
+    4
+  } else {
     return false
   }
-  for i in 7..<71 {
+  let expected_len = if prefix_len == 7 { 71 } else { 36 }
+  if lower.length() != expected_len {
+    return false
+  }
+  for i in prefix_len..<expected_len {
     let c = lower[i].to_int()
     let is_hex = (c >= 48 && c <= 57) || (c >= 97 && c <= 102)
     if !is_hex {
@@ -974,15 +988,13 @@ fn WaczRemoteSession::verify_and_build_index(
       WaczError("datapackage-digest.json path must be \"datapackage.json\""),
     )
   }
-  let expected_dp_hash = "sha256:" +
-    @digest.hex_encode(@digest.sha256(dp_bytes))
   match json_get_string(dd_obj, "hash") {
-    Some(h) if ascii_lower_str(h) == expected_dp_hash => ()
-    _ =>
+    Some(h) if wacz_hash_matches(h, dp_bytes) => ()
+    Some(h) =>
+      return self.fail_session(WaczError(wacz_digest_mismatch_message(h)))
+    None =>
       return self.fail_session(
-        WaczError(
-          "datapackage-digest.json SHA-256 mismatch against datapackage.json",
-        ),
+        WaczError("datapackage-digest.json missing or malformed hash"),
       )
   }
 
@@ -1090,10 +1102,10 @@ fn WaczRemoteSession::verify_and_build_index(
         )
       }
       match json_get_string(robj, "hash") {
-        Some(h) if remote_is_valid_sha256_uri(h) => ()
+        Some(h) if remote_is_valid_hash_uri(h) => ()
         _ =>
           return self.fail_session(
-            WaczError("WACZ archive missing valid sha256 hash for \{path}"),
+            WaczError("WACZ archive missing valid sha256/md5 hash for \{path}"),
           )
       }
       archive_paths.push(path)
@@ -1111,12 +1123,15 @@ fn WaczRemoteSession::verify_and_build_index(
           WaczError("WACZ resource byte size mismatch for \{path}"),
         )
       }
-      let actual_hash = "sha256:" + @digest.hex_encode(@digest.sha256(data))
       match json_get_string(robj, "hash") {
-        Some(h) if ascii_lower_str(h) == actual_hash => ()
-        _ =>
+        Some(h) if wacz_hash_matches(h, data) => ()
+        Some(h) =>
           return self.fail_session(
-            WaczError("WACZ resource SHA-256 mismatch for \{path}"),
+            WaczError(wacz_hash_mismatch_message(h, path)),
+          )
+        None =>
+          return self.fail_session(
+            WaczError("WACZ resource missing hash for \{path}"),
           )
       }
       if path.has_prefix("indexes/") {
@@ -2217,6 +2232,28 @@ pub fn WaczRemoteSession::supply_replay_range(
     }
     match @codec.parse_all(data, limits=reader_limits) {
       Ok(recs) => recs
+      Err(@codec.UnexpectedEof(msg)) if msg.contains("missing trailing") => {
+        let buf = @buffer.Buffer(capacity=data.length() + 4)
+        buf.write_bytesview(data)
+        buf.write_bytesview(b"\r\n\r\n")
+        let padded = buf.to_bytes()
+        match @codec.parse_all(padded[:], limits=reader_limits) {
+          Ok(recs) if recs.length() == 1 &&
+            recs[0].record_length == data.length().to_int64() + 4L => recs
+          Ok(_) =>
+            return Err(
+              WaczError(
+                "failed parsing remote plain WARC replay member after trailing-separator padding: unexpected record count",
+              ),
+            )
+          Err(e) =>
+            return Err(
+              WaczError(
+                "failed parsing remote plain WARC replay member: \{Debug::to_repr(e).to_string()}",
+              ),
+            )
+        }
+      }
       Err(e) =>
         return Err(
           WaczError(
@@ -2452,29 +2489,33 @@ pub fn WaczRemoteSession::supply_replay_range(
           entity[:],
           is_truncated,
           pending.archive_path,
+          raw_body=resp.body[:],
         ) {
         Ok(_) => ()
         Err(e) => return Err(e)
       }
+      let cdxj_matches_entity = @digest.verify_warc_digest(norm_cdxj, entity[:]) ==
+        Ok(true)
+      let cdxj_matches_raw_body = @digest.verify_warc_digest(
+          norm_cdxj,
+          resp.body[:],
+        ) ==
+        Ok(true)
       let digest_ok = if is_truncated {
         block_digest_verified &&
         (
-          @digest.verify_warc_digest(norm_cdxj, entity[:]) == Ok(true) ||
+          cdxj_matches_entity ||
           @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
         )
+      } else if cdxj_matches_entity || cdxj_matches_raw_body {
+        true
       } else {
-        match @digest.verify_warc_digest(norm_cdxj, entity[:]) {
-          Ok(true) => true
-          _ =>
-            match
-              (record.header.payload_digest(), record.header.block_digest()) {
-              (None, Some(bd)) =>
-                block_digest_verified &&
-                remote_digests_equal(bd, norm_cdxj) &&
-                @digest.verify_warc_digest(norm_cdxj, record.payload[:]) ==
-                Ok(true)
-              _ => false
-            }
+        match (record.header.payload_digest(), record.header.block_digest()) {
+          (None, Some(bd)) =>
+            block_digest_verified &&
+            remote_digests_equal(bd, norm_cdxj) &&
+            @digest.verify_warc_digest(norm_cdxj, record.payload[:]) == Ok(true)
+          _ => false
         }
       }
       if !digest_ok {
@@ -2484,12 +2525,19 @@ pub fn WaczRemoteSession::supply_replay_range(
           ),
         )
       }
-      if !entity.is_empty() &&
+      let mut replay_entity = entity
+      if !is_truncated &&
+        !resp.is_chunked() &&
+        !cdxj_matches_entity &&
+        cdxj_matches_raw_body {
+        replay_entity = resp.body
+      }
+      if !replay_entity.is_empty() &&
         remote_has_gzip_content_encoding(resp.headers) &&
-        remote_has_gzip_magic(entity) {
+        remote_has_gzip_magic(replay_entity) {
         match
           @gzip.decompress(
-            entity[:],
+            replay_entity[:],
             max_output_bytes=self.limits.max_http_gzip_bytes,
           ) {
           Ok(plain) => body_bytes = plain
@@ -2501,7 +2549,7 @@ pub fn WaczRemoteSession::supply_replay_range(
             )
         }
       } else {
-        body_bytes = entity
+        body_bytes = replay_entity
       }
     }
     @header.Response | @header.Resource | @header.Conversion => {

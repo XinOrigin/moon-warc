@@ -198,6 +198,49 @@ fn ascii_lower_str(s : String) -> String {
 }
 
 ///|
+fn wacz_hash_matches(declared : String, data : BytesView) -> Bool {
+  let lower = ascii_lower_str(declared.trim().to_owned())
+  match lower.split_once(":") {
+    Some((algo, hex)) =>
+      match algo {
+        "sha256" => hex == @digest.hex_encode(@digest.sha256(data))
+        "md5" => hex == @digest.hex_encode(@digest.md5(data))
+        _ => false
+      }
+    None => false
+  }
+}
+
+///|
+fn wacz_hash_mismatch_message(declared : String, path : String) -> String {
+  let lower = ascii_lower_str(declared.trim().to_owned())
+  match lower.split_once(":") {
+    Some((algo, _)) =>
+      match algo {
+        "md5" => "WACZ resource MD5 mismatch for \{path}"
+        "sha256" => "WACZ resource SHA-256 mismatch for \{path}"
+        _ => "WACZ resource unsupported hash algorithm for \{path}"
+      }
+    None => "WACZ resource missing or malformed hash for \{path}"
+  }
+}
+
+///|
+fn wacz_digest_mismatch_message(declared : String) -> String {
+  let lower = ascii_lower_str(declared.trim().to_owned())
+  match lower.split_once(":") {
+    Some((algo, _)) =>
+      match algo {
+        "md5" => "datapackage-digest.json MD5 mismatch against datapackage.json"
+        "sha256" =>
+          "datapackage-digest.json SHA-256 mismatch against datapackage.json"
+        _ => "datapackage-digest.json unsupported hash algorithm"
+      }
+    None => "datapackage-digest.json missing or malformed hash"
+  }
+}
+
+///|
 fn find_substr(haystack : String, needle : String, start : Int32) -> Int32? {
   let hlen = haystack.length()
   let nlen = needle.length()
@@ -835,8 +878,8 @@ fn validate_wacz_warc_slice(
 /// Verifies a binary WebRecorder WACZ 1.1.1 container end-to-end in memory:
 /// parses the PKWARE ZIP Central Directory, validates all entry paths and CRC-32s,
 /// rejects unlisted non-directory files and duplicate resource entries,
-/// verifies `datapackage-digest.json` SHA-256 over `datapackage.json`, verifies
-/// every resource's SHA-256 and byte length (rejecting self-referencing manifests),
+/// verifies `datapackage-digest.json` hash over `datapackage.json` (sha256 or md5),
+/// verifies every resource's declared hash and byte length (rejecting self-referencing manifests),
 /// checks mandatory `pages/pages.jsonl` (`json-pages-1.0`), and performs simulated HTTP Range
 /// extraction & Gzip decompression checks against all CDXJ `(offset, length)` pointers.
 pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
@@ -889,16 +932,11 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
       WaczError("datapackage-digest.json path must be \"datapackage.json\""),
     )
   }
-  let expected_dp_hash = "sha256:" +
-    @digest.hex_encode(@digest.sha256(dp_bytes))
   match json_get_string(dd_obj, "hash") {
-    Some(h) if ascii_lower_str(h) == expected_dp_hash => ()
-    _ =>
-      return Err(
-        WaczError(
-          "datapackage-digest.json SHA-256 mismatch against datapackage.json",
-        ),
-      )
+    Some(h) if wacz_hash_matches(h, dp_bytes) => ()
+    Some(h) => return Err(WaczError(wacz_digest_mismatch_message(h)))
+    None =>
+      return Err(WaczError("datapackage-digest.json missing or malformed hash"))
   }
 
   let dp_val = @json.parse(
@@ -1018,10 +1056,10 @@ pub fn verify_wacz(raw : BytesView) -> Result[WaczInspection, PipelineError] {
           ),
         )
     }
-    let actual_hash = "sha256:" + @digest.hex_encode(@digest.sha256(data))
     match json_get_string(robj, "hash") {
-      Some(h) if ascii_lower_str(h) == actual_hash => ()
-      _ => return Err(WaczError("WACZ resource SHA-256 mismatch for \{path}"))
+      Some(h) if wacz_hash_matches(h, data) => ()
+      Some(h) => return Err(WaczError(wacz_hash_mismatch_message(h, path)))
+      None => return Err(WaczError("WACZ resource missing hash for \{path}"))
     }
     if path.has_prefix("archive/") {
       archive_paths.push(path)

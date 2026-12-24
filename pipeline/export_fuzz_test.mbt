@@ -357,7 +357,11 @@ test "export fuzz: export_cdx11 matches CdxjIndex and emits 11 sanitized columns
       assert_eq(
         cols[5],
         match e.digest {
-          Some(d) => exp_fuzz_sanitize(d)
+          Some(d) =>
+            match d.rev_split_once(":") {
+              Some((_, hex)) => exp_fuzz_sanitize(hex.to_owned())
+              None => exp_fuzz_sanitize(d)
+            }
           None => "-"
         },
       )

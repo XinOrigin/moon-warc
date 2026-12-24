@@ -119,11 +119,11 @@ compat validation only applies to successfully parsed archives.
 | `replayweb/example.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 14 CDXJ entries, 14 range-verified | n/a | `wacz validate` exit 0 | PASS |
 | `replayweb/iframetest.wacz` | wacz | `verify_wacz` ok: 1.1.1, 5 entries, 3 resources, 1 page, 2 CDXJ entries, 2 range-verified | n/a | `wacz validate` exit 0 | PASS |
 | `commoncrawl/cc-main-2025-38-excerpt.warc.gz` | warc.gz | valid (4 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0; `cdxj-indexer` 1 entry | PASS* — SURT trailing slash differs |
-| `internetarchive/ia-blackbook-excerpt.warc.gz` | warc.gz | parse error `HeaderError(InvalidVersion("WARC/0.17"))` | lenient: 0 complete records + `PARSE_ERROR` (`complete=false`) | `warcio check` exit 0; `cdxj-indexer` 7 entries | PASS* — WARC/0.17 is a pre-ISO draft, out of scope |
+| `internetarchive/ia-blackbook-excerpt.warc.gz` | warc.gz | valid (11 records, e=0 w=0) | valid (e=0 w=0) | `warcio check` exit 0; `cdxj-indexer` 7 entries | PASS* — WARC/0.17 pre-ISO draft supported; moon-warc emits 4 CDXJ entries (metadata skipped; SURT www/trailing-slash differences) |
 | `cdxj/cdxj-indexer-example.cdxj` | cdxj | 2 CDXJ entries | n/a | reproducible with `cdxj-indexer` | PASS* (plain-WARC length +4) |
 | `cdxj/cdxj-indexer-example-warc-gz.cdxj` | cdxj | 2 CDXJ entries | n/a | reproducible | PASS |
 | `cdxj/cdxj-indexer-cc-excerpt.cdxj` | cdxj | 1 CDXJ entry | n/a | reproducible | PASS* (SURT trailing slash) |
-| `cdxj/cdxj-indexer-ia-excerpt.cdxj` | cdxj | moon-warc cannot parse WARC/0.17 | n/a | reproducible (7 entries) | PASS* (documented scope boundary) |
+| `cdxj/cdxj-indexer-ia-excerpt.cdxj` | cdxj | 4 CDXJ entries (metadata skipped) | n/a | reproducible (7 entries) | PASS* (SURT www/trailing-slash + metadata skip) |
 
 ### Reverse direction (reference tools generate → moon-warc)
 
@@ -182,10 +182,11 @@ invalid Base32 (digit `1`), and later digests use Base64.
 ### 4. WARC/0.17 (`internetarchive/ia-blackbook-excerpt.warc.gz`)
 
 Internet Archive's canonical `ExampleArcAndWarcFiles` sample is WARC/0.17
-(2008 pre-ISO draft). `warcio` and `cdxj-indexer` accept it; moon-warc supports
-ISO 28500 WARC 1.0/1.1 only and rejects it with
-`HeaderError(InvalidVersion("WARC/0.17"))`. This is a documented scope
-boundary, not a regression.
+(2008 pre-ISO draft). moon-warc accepts WARC/0.17 alongside ISO 28500 WARC
+1.0/1.1: it parses all 11 excerpt records (822 in the full 2.4 MiB file),
+validates strict/compat with 0 errors/warnings, and emits 4 CDXJ entries
+(metadata records skipped; SURT www/trailing-slash differences vs
+`cdxj-indexer`'s 7 entries).
 
 ### 5. Gzip member layout (`example-bad-non-chunked.warc.gz`, `example-bad.warc.gz.bad`)
 
@@ -221,6 +222,13 @@ data. Gzip-magic detection accepts it; `wacz validate` and moon-warc
 non-HTML WARCs; `wacz validate` accepts the result, while moon-warc requires
 `pages/pages.jsonl`. The committed `py-wacz/generated-example.wacz` is generated
 with `-d` from `warcio/example.warc` (2 pages detected) and passes both tools.
+The real archive.org samples `GHOST - Black & White.wacz` (item
+`ghost-black-white-wacz`), `GHOST - UNCANNY x DEATHBODY.wacz` (item
+`ghost-uncanny-x-deathbody-wacz`; both contain an empty `archive/*.warc`), and
+`GHOST - SCAPEGOAT.wacz` (item `ghost-scapegoat-wacz`; WARC/1.0 archive with a
+single-CRLF record separator) also omit `pages/pages.jsonl`; `wacz validate`
+accepts all three while moon-warc rejects them for the missing mandatory page
+list.
 
 ## Strict/compat dual-track
 
@@ -234,8 +242,16 @@ warnings:
   `validate_archive_compat(data)`; `validate_archive(data)` remains the strict
   wrapper.
 - `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`: Error in strict, Warning in compat.
+- `PAYLOAD_DIGEST_MATCHES_RAW_BODY`: Error in strict, Warning in compat for
+  stale HTTP `Content-Length` captures (e.g. ArchiveWeb.page/warcio.js) where
+  `WARC-Payload-Digest` matches the full HTTP body after headers rather than the
+  Content-Length-delimited prefix.
+- `HTTP_REQUEST_LINE_WITHOUT_VERSION`: Warning in compat for ArchiveWeb.page
+  request lines such as `GET /` without an `HTTP/1.x` token; strict still
+  reports `INVALID_HTTP_PAYLOAD`.
 - Duplicate `WARC-Record-ID` is summarized once per duplicated ID in both
-  modes.
+  modes; compat additionally downgrades identical repeated `warcinfo` records
+  and the wget `<1.14.1` metadata resource quirk to warnings.
 - Lenient parse (`parse_archive_lenient` / `parse_archive_gz_lenient`) returns
   `LenientParseResult { records, diagnostics, complete }`: the parsed prefix
   plus a `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) error diagnostic and
@@ -271,8 +287,9 @@ cdxj-indexer <fixture>
 
 ## Limitations and remaining risks
 
-- The Internet Archive fixture is WARC/0.17; modern IA WARC/1.0/1.1 captures
-  are not vendored (the common `pywb` sample is in a GPL-3.0 repository).
+- The Internet Archive fixture is WARC/0.17 (now supported); modern IA
+  WARC/1.0/1.1 captures are not vendored (the common `pywb` sample is in a
+  GPL-3.0 repository).
 - `warcio check` and `warcio`'s writer both use raw-chunked payload digests;
   results on chunked archives must be read with that in mind.
 - Signed WACZ authentication (`wacz validate --verify-auth`) is not exercised
@@ -283,5 +300,6 @@ cdxj-indexer <fixture>
 - The fixtures are small excerpts (a few records); they exercise format and
   digest edge cases, not throughput or multi-GB streaming.
 - Compat mode is intentionally narrow: it only downgrades
-  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`; duplicate IDs, digest mismatches,
-  truncation, and WARC/0.17 remain errors or parse failures.
+  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` and the wget <1.14.1 metadata
+  duplicate `WARC-Record-ID` quirk; duplicate IDs elsewhere, digest
+  mismatches, and truncation remain errors.

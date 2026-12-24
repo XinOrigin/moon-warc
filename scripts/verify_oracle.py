@@ -1595,7 +1595,7 @@ fn main {{
         exp_surt, exp_ts, _, _, _, exp_dig = expected_cdx_tuples[idx]
         assert cols[0] == exp_surt
         assert cols[1] == exp_ts
-        assert cols[5] == exp_dig
+        assert cols[5] == exp_dig.split(":", 1)[1]
         assert cols[10] == "oracle-a.warc"
 
     jsonl_lines = [line.split("|", 1)[1] for line in by_prefix["PIPE_JSONL"]]
