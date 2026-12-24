@@ -1,0 +1,799 @@
+{
+  "schema": 1,
+  "generated": "2026-12-24",
+  "description": "Real-world WARC/WACZ/CDXJ interoperability fixtures for XinOrigin/moon-warc",
+  "tool_versions": {
+    "warcio": "1.8.2",
+    "wacz": "0.6.0",
+    "cdxj-indexer": "1.5.0"
+  },
+  "fixtures": [
+    {
+      "id": "warcio-example-warc",
+      "path": "warcio/example.warc",
+      "kind": "warc",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example.warc",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "5cc2724ab2969d5fd00a9b9293cce2a50ba0471ea03822e03f513715171ca0d3",
+      "bytes": 5120,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 2
+        },
+        "moon_cdxj": {
+          "lines": 2
+        }
+      },
+      "notes": "Valid WARC/1.0 with warcinfo, response, request, revisit, request; canonical warcio fixture."
+    },
+    {
+      "id": "warcio-example-warc-gz",
+      "path": "warcio/example.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "5144459799b3bcb894d5143e0d8171c20c591a41733608e8392346e95e0bcf6b",
+      "bytes": 3816,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 2
+        },
+        "moon_cdxj": {
+          "lines": 2
+        }
+      },
+      "notes": "Multi-member .warc.gz version of example.warc; compressed offsets match cdxj-indexer."
+    },
+    {
+      "id": "warcio-example-resource-warc-gz",
+      "path": "warcio/example-resource.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-resource.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "9d3f830f757a3733d56de5b76b5a3ccabb5de4cfdfed2559205b9c719ee6cbdb",
+      "bytes": 1779,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 3,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 1
+        },
+        "moon_cdxj": {
+          "lines": 1
+        }
+      },
+      "notes": "Valid .warc.gz with two warcinfo records and a resource record."
+    },
+    {
+      "id": "warcio-example-iana-org-chunked-warc",
+      "path": "warcio/example-iana.org-chunked.warc",
+      "kind": "warc",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-iana.org-chunked.warc",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "539c746feb63bd12da81375485e906115b874899d68e4f190f5d70d1785c3933",
+      "bytes": 8831,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 3,
+        "moon_strict": {
+          "valid": false,
+          "errors": 1,
+          "warnings": 0,
+          "codes": [
+            "PAYLOAD_DIGEST_MISMATCH"
+          ]
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 1,
+          "parse_ok": true,
+          "digest_failures": 1
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 1
+        },
+        "moon_cdxj": {
+          "lines": 1
+        }
+      },
+      "notes": "Known producer bug (warcio#74 / Heritrix3#769): WARC-Payload-Digest is SHA-1 of the raw chunked HTTP body (hex encoded), not the dechunked entity. Strict rejects (stage 1: PAYLOAD_DIGEST_MISMATCH; stage 2 adds dedicated PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED); compat downgrades to Warning. warcio check passes because its checker also hashes the raw chunked body; moon-warc re-encoding writes the spec-correct dechunked digest, which warcio check then flags."
+    },
+    {
+      "id": "warcio-example-trunc-warc",
+      "path": "warcio/example-trunc.warc",
+      "kind": "warc",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-trunc.warc",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "2f14d2a2ff6ce39a2f76ecd806a838793c33a8a3bd8d1f02868de65b1e1ef908",
+      "bytes": 3370,
+      "expected": {
+        "moon_parse": "err",
+        "moon_parse_error": "InvalidTrailingSeparator",
+        "moon_strict": null,
+        "warcio_check": {
+          "exit": 1,
+          "parse_ok": true,
+          "digest_failures": 2
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 1
+        }
+      },
+      "notes": "Truncated/corrupt archive: response Content-Length is 973 but the HTTP payload is 975 bytes, so the trailing CRLFCRLF separator is misaligned. Strict parse fails; lenient parse returns the 2 complete warcinfo records as prefix plus TRUNCATED_ARCHIVE. warcio parses 4 records but reports block+payload digest failures."
+    },
+    {
+      "id": "warcio-example-digest-warc",
+      "path": "warcio/example-digest.warc",
+      "kind": "warc",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-digest.warc",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "bfaf8596b743a8fc018abe7fd47f8e63598dd126f77cebe7142dd896c09f96cd",
+      "bytes": 3672,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 4,
+        "moon_strict": {
+          "valid": false,
+          "errors": 5,
+          "warnings": 4,
+          "codes": [
+            "DUPLICATE_RECORD_ID",
+            "INVALID_PAYLOAD_DIGEST",
+            "UNRESOLVED_CONCURRENT_TO"
+          ]
+        },
+        "warcio_check": {
+          "exit": 1,
+          "parse_ok": true,
+          "digest_failures": 1
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 0
+        },
+        "moon_cdxj": {
+          "lines": 0
+        }
+      },
+      "notes": "Intentionally invalid: 4 request records share one WARC-Record-ID; first payload digest uses invalid Base32 (digit 1); later digests use Base64. Stage 1 reports 4 duplicate-ID errors; stage 2 summarizes them into one diagnostic."
+    },
+    {
+      "id": "warcio-example-space-in-target-uri-warc-gz",
+      "path": "warcio/example-space-in-target-uri.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-space-in-target-uri.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "86e0039c4dadb395a1ba1101b964e2524771bbadd9837af1fd1f3ef1c873b5f4",
+      "bytes": 583,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 2,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 1
+        },
+        "moon_cdxj": {
+          "lines": 0
+        }
+      },
+      "notes": "Resource with a space in WARC-Target-URI (file:///example with spaces.png). warcio/cdxj-indexer percent-encode the space; moon-warc validates the record but its CDXJ index skips non-HTTP file: URIs."
+    },
+    {
+      "id": "warcio-example-wget-bad-target-uri-warc-gz",
+      "path": "warcio/example-wget-bad-target-uri.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-wget-bad-target-uri.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "46c5ac2c893a5e2036b45821ca373fcb3c57bb4de69ea47bb5a18878248a1fa0",
+      "bytes": 3267,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 4
+        },
+        "moon_cdxj": {
+          "lines": 3
+        }
+      },
+      "notes": "Valid wget-style .warc.gz; all digests pass in both tools. cdxj-indexer emits 4 entries (response + 3 metadata/resource records); moon-warc emits 3 because it skips the metadata record type."
+    },
+    {
+      "id": "warcio-example-bad-non-chunked-warc-gz",
+      "path": "warcio/example-bad-non-chunked.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-bad-non-chunked.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "2fb33d4b5c6fb2739fbe7d46c60e72b432a44facb456134f0125d5e8faf6d74a",
+      "bytes": 2113,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": false,
+          "errors": 1,
+          "warnings": 0,
+          "codes": [
+            "BLOCK_DIGEST_MISMATCH"
+          ]
+        },
+        "warcio_check": {
+          "exit": 1,
+          "parse_ok": false,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 1,
+          "lines": 0
+        }
+      },
+      "notes": "Gzip file with multiple WARC records per gzip member (non-seekable layout). warcio/cdxj-indexer reject with ArchiveLoadFailed; moon-warc parses all 6 records and reports the real block-digest mismatch on record 4."
+    },
+    {
+      "id": "warcio-example-bad-warc-gz-bad",
+      "path": "warcio/example-bad.warc.gz.bad",
+      "kind": "warc",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-bad.warc.gz.bad",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "1031dd5e89139b2195863a934aa2d27e2a525c675ad90bf3ccab470953f46e22",
+      "bytes": 1950,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 1,
+          "parse_ok": false,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 1,
+          "lines": 0
+        }
+      },
+      "notes": "Gzip file with multiple records per member; warcio/cdxj-indexer reject for seekability, moon-warc parses and validates all 6 records."
+    },
+    {
+      "id": "warcio-example-wrong-chunks-warc-gz",
+      "path": "warcio/example-wrong-chunks.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/example-wrong-chunks.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "1f563e1b9ac122efff45b3002928ff873bd84db64dd70b1b00c81dd1a1875160",
+      "bytes": 1575,
+      "expected": {
+        "moon_parse": "err",
+        "moon_parse_error": "UnexpectedEof",
+        "moon_strict": null,
+        "warcio_check": {
+          "exit": 1,
+          "parse_ok": false,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 1,
+          "lines": 1
+        }
+      },
+      "notes": "Corrupt chunked WARC: first record declares Content-Length 1613 but only 343 payload bytes remain. Both tools fail; lenient parse returns 0 complete records + TRUNCATED_ARCHIVE."
+    },
+    {
+      "id": "warcio-post-test-warc-gz",
+      "path": "warcio/post-test.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/warcio/65a4f78a981760af1a57f9a4ed441803937a5691/test/data/post-test.warc.gz",
+        "repo": "https://github.com/webrecorder/warcio",
+        "revision": "65a4f78a981760af1a57f9a4ed441803937a5691",
+        "license": "Apache-2.0"
+      },
+      "sha256": "4a889c4d15f5624557f5fad4026b4346f33c514f0aae1e18c7823b4c6943dce4",
+      "bytes": 3593,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 6,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 3
+        },
+        "moon_cdxj": {
+          "lines": 3
+        }
+      },
+      "notes": "Valid .warc.gz with POST request/response pairs."
+    },
+    {
+      "id": "pywacz-example-resource-warc-gz",
+      "path": "py-wacz/example-resource.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/py-wacz/v0.6.0/tests/fixtures/example-resource.warc.gz",
+        "repo": "https://github.com/webrecorder/py-wacz",
+        "revision": "3f9875e75345ab1e33b5954b37be513311214fd7",
+        "license": "MIT"
+      },
+      "sha256": "93b52b397872d2de60357d67ef76059274da9317363fb30c8b36a413e1021a9c",
+      "bytes": 1537,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 3,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 2
+        },
+        "moon_cdxj": {
+          "lines": 2
+        }
+      },
+      "notes": "py-wacz test fixture used as input for py-wacz WACZ generation."
+    },
+    {
+      "id": "pywacz-generated-example-wacz",
+      "path": "py-wacz/generated-example.wacz",
+      "kind": "wacz",
+      "source": {
+        "url": "generated locally by wacz 0.6.0 from fixtures/interop/warcio/example.warc",
+        "repo": "https://github.com/webrecorder/py-wacz",
+        "revision": "3f9875e75345ab1e33b5954b37be513311214fd7",
+        "license": "MIT",
+        "command": "wacz create -f -d -o generated-example.wacz warcio/example.warc"
+      },
+      "sha256": "06086ea1b1e5afd77c96cd6140c278cc7da12581f65d4875692832d51c3808d6",
+      "bytes": 7061,
+      "expected": {
+        "wacz_validate": {
+          "exit": 0,
+          "valid": true
+        },
+        "moon_wacz": {
+          "ok": true,
+          "wacz_version": "1.1.1",
+          "entry_count": 6,
+          "resource_count": 4,
+          "page_count": 2,
+          "cdxj_entry_count": 2,
+          "range_verified_records": 2
+        }
+      },
+      "notes": "Reverse direction: py-wacz 0.6.0 generates a WACZ 1.1.1 with CDXJ index and pages/pages.jsonl; moon-warc verify_wacz accepts it and range-verifies both index entries."
+    },
+    {
+      "id": "pywacz-valid_example_2-wacz",
+      "path": "py-wacz/valid_example_2.wacz",
+      "kind": "wacz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/py-wacz/v0.6.0/tests/fixtures/valid_example_2.wacz",
+        "repo": "https://github.com/webrecorder/py-wacz",
+        "revision": "3f9875e75345ab1e33b5954b37be513311214fd7",
+        "license": "MIT"
+      },
+      "sha256": "f8a3fc207be1d0822c3f5a001e589afd362140a54feda1183634239dc599f762",
+      "bytes": 4559,
+      "expected": {
+        "wacz_validate": {
+          "exit": 0,
+          "valid": true
+        },
+        "moon_wacz": {
+          "ok": false,
+          "error_contains": "does not begin with WARC/"
+        }
+      },
+      "notes": "py-wacz test fixture: archive/example-collection.warc has a .warc extension but gzip-compressed content. wacz validate accepts; moon-warc treats .warc as plain and rejects the range slice. Known extension-vs-magic difference."
+    },
+    {
+      "id": "pywacz-invalid_example_1-wacz",
+      "path": "py-wacz/invalid_example_1.wacz",
+      "kind": "wacz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/py-wacz/v0.6.0/tests/fixtures/invalid_example_1.wacz",
+        "repo": "https://github.com/webrecorder/py-wacz",
+        "revision": "3f9875e75345ab1e33b5954b37be513311214fd7",
+        "license": "MIT"
+      },
+      "sha256": "7204852a23250eb5438ce6c30d4c7157c8361d05774751cf629dd99378776ef4",
+      "bytes": 485,
+      "expected": {
+        "wacz_validate": {
+          "exit": 1,
+          "valid": false
+        },
+        "moon_wacz": {
+          "ok": false,
+          "error_contains": "datapackage-digest.json"
+        }
+      },
+      "notes": "Intentionally invalid WACZ (missing datapackage-digest.json, bad resource hash); both tools reject."
+    },
+    {
+      "id": "replayweb-example-wacz",
+      "path": "replayweb/example.wacz",
+      "kind": "wacz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/replayweb.page/main/mkdocs/site/docs/examples/example.wacz",
+        "repo": "https://github.com/webrecorder/replayweb.page",
+        "revision": "main (2026-12-24)",
+        "license": "AGPL-3.0 (repository); sample WACZ recording data"
+      },
+      "sha256": "c544f0dee8ea4b22c6e48f5a872fcac00e3909c67d31104327d0f13fb3afae7a",
+      "bytes": 163224,
+      "expected": {
+        "wacz_validate": {
+          "exit": 0,
+          "valid": true
+        },
+        "moon_wacz": {
+          "ok": true,
+          "wacz_version": "1.1.1",
+          "entry_count": 5,
+          "resource_count": 3,
+          "page_count": 1,
+          "cdxj_entry_count": 14,
+          "range_verified_records": 14
+        }
+      },
+      "notes": "ReplayWeb.page docs example WACZ 1.1.1 (ArchiveWeb.page 0.8.1); index file is named index.cdx but contains CDXJ lines. Both tools accept."
+    },
+    {
+      "id": "replayweb-iframetest-wacz",
+      "path": "replayweb/iframetest.wacz",
+      "kind": "wacz",
+      "source": {
+        "url": "https://raw.githubusercontent.com/webrecorder/replayweb.page/main/mkdocs/site/docs/examples/iframetest.wacz",
+        "repo": "https://github.com/webrecorder/replayweb.page",
+        "revision": "main (2026-12-24)",
+        "license": "AGPL-3.0 (repository); sample WACZ recording data"
+      },
+      "sha256": "12be31d28491037f2accdaeff46e1a83bcd3ba2c7dc7ee447e851fc2bfff3ed3",
+      "bytes": 6148,
+      "expected": {
+        "wacz_validate": {
+          "exit": 0,
+          "valid": true
+        },
+        "moon_wacz": {
+          "ok": true,
+          "wacz_version": "1.1.1",
+          "entry_count": 5,
+          "resource_count": 3,
+          "page_count": 1,
+          "cdxj_entry_count": 2,
+          "range_verified_records": 2
+        }
+      },
+      "notes": "ReplayWeb.page docs example WACZ 1.1.1 (ArchiveWeb.page 0.15.1); small iframe/localhost recording. Both tools accept."
+    },
+    {
+      "id": "commoncrawl-cc-main-2025-38-excerpt",
+      "path": "commoncrawl/cc-main-2025-38-excerpt.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://data.commoncrawl.org/crawl-data/CC-MAIN-2025-38/segments/1757047532641.17/warc/CC-MAIN-20250905112101-20250905142101-00000.warc.gz",
+        "repo": "https://commoncrawl.org/",
+        "revision": "CC-MAIN-2025-38 (2025-09-05)",
+        "license": "Common Crawl Terms of Use (public crawl data)",
+        "note": "Byte-exact prefix: first 4 complete RFC 1952 gzip members (6709 bytes) fetched with HTTP Range 0-65535; original member offsets preserved."
+      },
+      "sha256": "3cb0ce9fe1e86a72bbff470e2a06bdcee82b4e8c54c2e8df792950f0c2bdc51e",
+      "bytes": 6709,
+      "expected": {
+        "moon_parse": "ok",
+        "moon_records": 4,
+        "moon_strict": {
+          "valid": true,
+          "errors": 0,
+          "warnings": 0,
+          "codes": []
+        },
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "moon_encode_warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 1
+        },
+        "moon_cdxj": {
+          "lines": 1
+        }
+      },
+      "notes": "Real Common Crawl WARC/1.0 (Apache Nutch 1.21): warcinfo, request, response, metadata. Both tools validate; CDXJ SURT differs only by trailing slash (moon-warc keeps it, cdxj-indexer strips it)."
+    },
+    {
+      "id": "internetarchive-ia-blackbook-excerpt",
+      "path": "internetarchive/ia-blackbook-excerpt.warc.gz",
+      "kind": "warc.gz",
+      "source": {
+        "url": "https://archive.org/download/ExampleArcAndWarcFiles/IAH-20080430204825-00000-blackbook.warc.gz",
+        "mirror": "https://raw.githubusercontent.com/richardlehane/webarchive/master/examples/IAH-20080430204825-00000-blackbook.warc.gz",
+        "repo": "https://archive.org/details/ExampleArcAndWarcFiles",
+        "revision": "IAH-20080430204825-00000-blackbook (2008-04-30)",
+        "license": "Internet Archive sample crawl data (public item ExampleArcAndWarcFiles); mirror repo Apache-2.0",
+        "note": "Byte-exact prefix: first 11 complete RFC 1952 gzip members (11823 bytes) of the 2496731-byte original; SHA-1 4a86012055f9f375c42c4bd26f03fbf475920059 matches archive.org metadata."
+      },
+      "sha256": "cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
+      "bytes": 11823,
+      "expected": {
+        "moon_parse": "err",
+        "moon_parse_error": "InvalidVersion",
+        "moon_strict": null,
+        "warcio_check": {
+          "exit": 0,
+          "parse_ok": true,
+          "digest_failures": 0
+        },
+        "cdxj_indexer": {
+          "exit": 0,
+          "lines": 7
+        }
+      },
+      "notes": "Internet Archive canonical example is WARC/0.17 (2008 pre-ISO draft). warcio/cdxj-indexer accept; moon-warc supports ISO 28500 WARC 1.0/1.1 only and rejects with HeaderError(InvalidVersion). Documented scope boundary."
+    },
+    {
+      "id": "cdxj-cdxj-indexer-example-cdxj",
+      "path": "cdxj/cdxj-indexer-example.cdxj",
+      "kind": "cdxj",
+      "source": {
+        "url": "generated locally by cdxj-indexer 1.5.0 from fixtures/interop/warcio/example.warc",
+        "repo": "https://github.com/webrecorder/cdxj-indexer",
+        "revision": "1.5.0",
+        "license": "Apache-2.0",
+        "command": "cdxj-indexer warcio/example.warc"
+      },
+      "source_fixture": "warcio/example.warc",
+      "sha256": "e9015d9c0169919800bb728c44521ef7d613e704512be16968eb10480e6024dd",
+      "bytes": 428,
+      "expected": {
+        "lines": 2,
+        "reproducible": true
+      },
+      "notes": "Reference CDXJ output committed for reproducibility comparison."
+    },
+    {
+      "id": "cdxj-cdxj-indexer-example-warc-gz-cdxj",
+      "path": "cdxj/cdxj-indexer-example-warc-gz.cdxj",
+      "kind": "cdxj",
+      "source": {
+        "url": "generated locally by cdxj-indexer 1.5.0 from fixtures/interop/warcio/example.warc.gz",
+        "repo": "https://github.com/webrecorder/cdxj-indexer",
+        "revision": "1.5.0",
+        "license": "Apache-2.0",
+        "command": "cdxj-indexer warcio/example.warc.gz"
+      },
+      "source_fixture": "warcio/example.warc.gz",
+      "sha256": "349eb1355cae0ac963c07825ced23de43c08b50c3e2659a2625eae74cb55f5e8",
+      "bytes": 433,
+      "expected": {
+        "lines": 2,
+        "reproducible": true
+      },
+      "notes": "Reference CDXJ output committed for reproducibility comparison."
+    },
+    {
+      "id": "cdxj-cdxj-indexer-cc-excerpt-cdxj",
+      "path": "cdxj/cdxj-indexer-cc-excerpt.cdxj",
+      "kind": "cdxj",
+      "source": {
+        "url": "generated locally by cdxj-indexer 1.5.0 from fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz",
+        "repo": "https://github.com/webrecorder/cdxj-indexer",
+        "revision": "1.5.0",
+        "license": "Apache-2.0",
+        "command": "cdxj-indexer commoncrawl/cc-main-2025-38-excerpt.warc.gz"
+      },
+      "source_fixture": "commoncrawl/cc-main-2025-38-excerpt.warc.gz",
+      "sha256": "dcbf17d9f6915829868400eb7dbfa47be8382e258191f53cf1290e930e79d326",
+      "bytes": 276,
+      "expected": {
+        "lines": 1,
+        "reproducible": true
+      },
+      "notes": "Reference CDXJ output committed for reproducibility comparison."
+    },
+    {
+      "id": "cdxj-cdxj-indexer-ia-excerpt-cdxj",
+      "path": "cdxj/cdxj-indexer-ia-excerpt.cdxj",
+      "kind": "cdxj",
+      "source": {
+        "url": "generated locally by cdxj-indexer 1.5.0 from fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
+        "repo": "https://github.com/webrecorder/cdxj-indexer",
+        "revision": "1.5.0",
+        "license": "Apache-2.0",
+        "command": "cdxj-indexer internetarchive/ia-blackbook-excerpt.warc.gz"
+      },
+      "source_fixture": "internetarchive/ia-blackbook-excerpt.warc.gz",
+      "sha256": "e42a9baa8fde81a81973f59aa96c247da9b06f4fe1addeb7d862386b08dd2564",
+      "bytes": 1614,
+      "expected": {
+        "lines": 7,
+        "reproducible": true
+      },
+      "notes": "Reference CDXJ output committed for reproducibility comparison."
+    }
+  ]
+}
