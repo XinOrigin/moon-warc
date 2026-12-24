@@ -606,8 +606,13 @@ pub fn MinHashLshIndex::new(
   let (b, use_lsh) = if clean_threshold <= 0.0 {
     (0, false)
   } else if bands > 0 {
-    let clamped = if bands > p { p } else { bands }
-    (clamped, true)
+    let max_bands = p / 2
+    let clamped = if bands > max_bands { max_bands } else { bands }
+    if clamped <= 0 {
+      (0, false)
+    } else {
+      (clamped, true)
+    }
   } else {
     let auto_b = select_lsh_bands(p, clean_threshold)
     if auto_b <= 0 {

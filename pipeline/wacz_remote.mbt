@@ -384,6 +384,116 @@ fn remote_has_gzip_magic(data : BytesView) -> Bool {
 }
 
 ///|
+fn remote_normalize_cdxj_timestamp(raw : String) -> String? {
+  let s = raw.trim().to_owned()
+  if s.length() < 14 || s.length() > 17 {
+    return None
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if c < 48 || c > 57 {
+      return None
+    }
+  }
+  let base = s[0:14].to_owned()
+  match @header.WarcDate::parse_cdxj_timestamp(base) {
+    Ok(_) => Some(base)
+    Err(_) => None
+  }
+}
+
+///|
+fn remote_timestamp_epoch_seconds(raw : String) -> Int64? {
+  let norm = match remote_normalize_cdxj_timestamp(raw) {
+    Some(v) => v
+    None => return None
+  }
+  let wd = match @header.WarcDate::parse_cdxj_timestamp(norm) {
+    Ok(v) => v
+    Err(_) => return None
+  }
+  let y = if wd.month <= 2 {
+    (wd.year - 1).to_int64()
+  } else {
+    wd.year.to_int64()
+  }
+  let era = if y >= 0L { y / 400L } else { (y - 399L) / 400L }
+  let yoe = y - era * 400L
+  let adj_m = wd.month + (if wd.month > 2 { -3 } else { 9 })
+  let doy = (153L * adj_m.to_int64() + 2L) / 5L + wd.day.to_int64() - 1L
+  let doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
+  let days = era * 146097L + doe - 719468L
+  Some(
+    days * 86400L +
+    wd.hour.to_int64() * 3600L +
+    wd.minute.to_int64() * 60L +
+    wd.second.to_int64(),
+  )
+}
+
+///|
+fn remote_pick_closest(
+  matches : Array[@cdxj.CdxjEntry],
+  timestamp : String,
+) -> @cdxj.CdxjEntry? {
+  if matches.is_empty() {
+    return None
+  }
+  let target_sec = match remote_timestamp_epoch_seconds(timestamp) {
+    Some(v) => v
+    None => return Some(matches[0])
+  }
+  let max_diff = 9223372036854775807L
+  let mut best = matches[0]
+  let mut best_diff = match remote_timestamp_epoch_seconds(best.timestamp) {
+    Some(v) => (v - target_sec).abs()
+    None => max_diff
+  }
+  for i in 1..<matches.length() {
+    let cand = matches[i]
+    let diff = match remote_timestamp_epoch_seconds(cand.timestamp) {
+      Some(v) => (v - target_sec).abs()
+      None => max_diff
+    }
+    if diff < best_diff {
+      best = cand
+      best_diff = diff
+    }
+  }
+  Some(best)
+}
+
+///|
+fn remote_lookup_closest_by_url(
+  entries : Array[@cdxj.CdxjEntry],
+  url : String,
+  timestamp : String,
+) -> @cdxj.CdxjEntry? {
+  let matches : Array[@cdxj.CdxjEntry] = []
+  for e in entries {
+    if e.url == url {
+      matches.push(e)
+    }
+  }
+  if matches.is_empty() {
+    for e in entries {
+      if @surt.uris_equivalent(e.url, url) {
+        matches.push(e)
+      }
+    }
+  }
+  if matches.is_empty() {
+    let lower_url = ascii_lower_str(url)
+    for e in entries {
+      if ascii_lower_str(e.url) == lower_url {
+        matches.push(e)
+      }
+    }
+  }
+  remote_pick_closest(matches, timestamp)
+}
+
+///|
 fn remote_has_gzip_content_encoding(headers : Array[(String, String)]) -> Bool {
   for pair in headers {
     if ascii_lower_str(pair.0) == "content-encoding" {
@@ -1794,10 +1904,21 @@ pub fn WaczRemoteSession::lookup_prefix(
         if lower.has_prefix("http://") ||
           lower.has_prefix("https://") ||
           lower.has_prefix("ftp://") {
-          match @surt.to_surt(clean) {
+          let found = match @surt.to_surt(clean) {
             Ok(s) => idx.lookup_prefix(s)
             Err(_) => idx.lookup_prefix(clean)
           }
+          if !found.is_empty() {
+            return found
+          }
+          let lower_clean = ascii_lower_str(clean)
+          let out : Array[@cdxj.CdxjEntry] = []
+          for e in idx.entries() {
+            if ascii_lower_str(e.url).has_prefix(lower_clean) {
+              out.push(e)
+            }
+          }
+          out
         } else {
           idx.lookup_prefix(clean)
         }
@@ -1808,7 +1929,7 @@ pub fn WaczRemoteSession::lookup_prefix(
 
 ///|
 /// Queries the CDXJ entry for `url` closest in capture time to `timestamp`
-/// (accepts both 14-digit CDXJ timestamps and ISO 8601 / RFC 3339 timestamps).
+/// (accepts 14-digit and 17-digit millisecond CDXJ timestamps plus ISO 8601 / RFC 3339 timestamps).
 pub fn WaczRemoteSession::lookup_closest(
   self : WaczRemoteSession,
   url : String,
@@ -1819,9 +1940,18 @@ pub fn WaczRemoteSession::lookup_closest(
     Some(idx) => {
       let norm_ts = match normalize_timestamp(timestamp) {
         Some(t) => t
-        None => timestamp
+        None =>
+          match remote_normalize_cdxj_timestamp(timestamp) {
+            Some(t) => t
+            None => timestamp.trim().to_owned()
+          }
       }
-      idx.lookup_closest(url, norm_ts)
+      let exact_matches = idx.lookup_exact(url)
+      if !exact_matches.is_empty() {
+        remote_pick_closest(exact_matches, norm_ts)
+      } else {
+        remote_lookup_closest_by_url(idx.entries(), url, norm_ts)
+      }
     }
   }
 }
@@ -2020,18 +2150,19 @@ pub fn WaczRemoteSession::supply_replay_range(
   self.round_trips = self.round_trips + 1
 
   let is_gz_path = ascii_lower_str(pending.archive_path).has_suffix(".gz")
+  let slice_has_gz_magic = remote_has_gzip_magic(data)
+  if is_gz_path && !slice_has_gz_magic {
+    return Err(
+      WaczError(
+        "replay range slice for .gz archive lacks RFC 1952 gzip magic bytes: \{pending.archive_path}",
+      ),
+    )
+  }
   let reader_limits : @codec.ReaderLimits = {
     max_header_bytes: 65536,
     max_payload_bytes: self.limits.max_replay_uncompressed_bytes,
   }
-  let parsed_records = if is_gz_path {
-    if !remote_has_gzip_magic(data) {
-      return Err(
-        WaczError(
-          "replay range slice for .gz archive lacks RFC 1952 gzip magic bytes: \{pending.archive_path}",
-        ),
-      )
-    }
+  let parsed_records = if slice_has_gz_magic {
     let plain = match
       @gzip.try_decompress_member(
         data,
@@ -2144,6 +2275,7 @@ pub fn WaczRemoteSession::supply_replay_range(
       )
   }
   let uri_matches = actual_uri == pending.cdxj_entry.url ||
+    @surt.uris_equivalent(actual_uri, pending.cdxj_entry.url) ||
     @surt.to_surt(actual_uri) == Ok(pending.cdxj_entry.surt)
   if !uri_matches {
     return Err(
@@ -2171,7 +2303,11 @@ pub fn WaczRemoteSession::supply_replay_range(
   }
   let expected_ts = match normalize_timestamp(pending.cdxj_entry.timestamp) {
     Some(ts) => ts
-    None => pending.cdxj_entry.timestamp.trim().to_owned()
+    None =>
+      match remote_normalize_cdxj_timestamp(pending.cdxj_entry.timestamp) {
+        Some(ts) => ts
+        None => pending.cdxj_entry.timestamp.trim().to_owned()
+      }
   }
   if actual_ts != expected_ts {
     return Err(
