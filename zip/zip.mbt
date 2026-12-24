@@ -1,5 +1,4 @@
 ///|
-/// Errors returned by the zero-dependency PKWARE ZIP `STORE` / `DEFLATE` container codec.
 #derive(Eq, Debug)
 pub(all) enum ZipError {
   InvalidArchive(String)
@@ -11,7 +10,57 @@ pub(all) enum ZipError {
 }
 
 ///|
-/// Input entry specification for building a deterministic PKWARE ZIP `STORE` archive.
+let errs : Array[String] = [
+  "ZIP64 64-bit field exceeds Int64 range", "ZIP entry data exceeds Central Directory boundary",
+  "missing ZIP End of Central Directory (EOCD)", "EOCD has ZIP64 sentinel without valid ZIP64 Locator",
+  "EOCD non-sentinel fields disagree with ZIP64 EOCD", "ZIP Central Directory out of bounds",
+  "ZIP archive has empty Central Directory", "ZIP entry data offset disagrees with parsed LFH",
+  "ZIP entry data offset precedes LFH filename/extra field", "ZIP entry filename is not valid UTF-8",
+  "ZIP entry has negative size or extra field length", "ZIP entry name exceeds 65535 bytes",
+  "ZIP entry name must not be empty", "ZIP64 EOCD offset out of bounds", "encrypted ZIP entry is not supported",
+  "encrypted ZIP local header is not supported", "invalid Central Directory signature",
+  "invalid ZIP64 EOCD record size", "invalid ZIP64 EOCD signature", "invalid remote Central Directory plan",
+  "missing ZIP64 compressed size", "missing ZIP64 disk start", "missing ZIP64 local header offset",
+  "missing ZIP64 uncompressed size", "multi-disk ZIP archives are not supported",
+  "multi-disk ZIP entry is not supported", "multi-disk ZIP64 Central Directory unsupported",
+  "multi-disk ZIP64 archives are not supported", "multi-disk ZIP64 entry is not supported",
+  "remote Central Directory plan out of bounds", "remote Central Directory plan range mismatch",
+  "remote ZIP tail window overflows Int64", "remote ZIP tail_start must be non-negative",
+  "truncated Central Directory File Header", "truncated Central Directory variable fields",
+  "truncated ZIP extra field",
+]
+
+///|
+fn[T] ia_r(msg : String) -> Result[T, ZipError] {
+  Err(InvalidArchive(msg))
+}
+
+///|
+fn[T] ip_r(msg : String) -> Result[T, ZipError] {
+  Err(InvalidPath(msg))
+}
+
+///|
+fn[T] te_r(msg : String) -> Result[T, ZipError] {
+  Err(TruncatedEntry(msg))
+}
+
+///|
+fn[T] cm_r(msg : String) -> Result[T, ZipError] {
+  Err(ChecksumMismatch(msg))
+}
+
+///|
+fn[T] um_r(m : Int32) -> Result[T, ZipError] {
+  Err(UnsupportedMethod(m))
+}
+
+///|
+fn[T] de_r(e : @gzip.GzipError) -> Result[T, ZipError] {
+  Err(DecompressError(e))
+}
+
+///|
 #derive(Eq, Debug)
 pub(all) struct ZipInputEntry {
   name : String
@@ -21,12 +70,20 @@ pub(all) struct ZipInputEntry {
 }
 
 ///|
-/// Legal default DOS date (`1980-01-01` = `0x0021`), avoiding invalid `0x0000` zero-dates.
 pub let default_dos_date : UInt32 = 0x0021U
 
 ///|
-/// Converts UTC calendar components into packed MS-DOS `(mod_time, mod_date)` fields,
-/// clamping years before `1980` to `1980-01-01` (`0x0021`).
+fn clamp_i32(v : Int32, lo : Int32, hi : Int32) -> Int32 {
+  if v < lo {
+    lo
+  } else if v > hi {
+    hi
+  } else {
+    v
+  }
+}
+
+///|
 pub fn dos_date_time(
   year : Int32,
   month : Int32,
@@ -35,15 +92,13 @@ pub fn dos_date_time(
   minute : Int32,
   second : Int32,
 ) -> (UInt32, UInt32) {
-  if year < 1980 {
-    return (0U, default_dos_date)
-  }
+  guard !(year < 1980) else { return (0U, default_dos_date) }
   let y = if year > 2107 { 2107 - 1980 } else { year - 1980 }
-  let m = if month < 1 { 1 } else if month > 12 { 12 } else { month }
-  let d = if day < 1 { 1 } else if day > 31 { 31 } else { day }
-  let h = if hour < 0 { 0 } else if hour > 23 { 23 } else { hour }
-  let min = if minute < 0 { 0 } else if minute > 59 { 59 } else { minute }
-  let sec = if second < 0 { 0 } else if second > 59 { 59 } else { second }
+  let m = clamp_i32(month, 1, 12)
+  let d = clamp_i32(day, 1, 31)
+  let h = clamp_i32(hour, 0, 23)
+  let min = clamp_i32(minute, 0, 59)
+  let sec = clamp_i32(second, 0, 59)
   let mod_date = (y.reinterpret_as_uint() << 9) |
     (m.reinterpret_as_uint() << 5) |
     d.reinterpret_as_uint()
@@ -54,21 +109,31 @@ pub fn dos_date_time(
 }
 
 ///|
-/// Creates a `ZipInputEntry` with UTF-8 relative path `name` and safe default DOS date `1980-01-01`.
+fn safe_dos_date(d : UInt32) -> UInt32 {
+  let d16 = d & 0xffffU
+  if d16 == 0U {
+    default_dos_date
+  } else {
+    d16
+  }
+}
+
+///|
 pub fn ZipInputEntry::new(
   name : String,
   data : Bytes,
   mod_time~ : UInt32 = 0U,
   mod_date~ : UInt32 = default_dos_date,
 ) -> ZipInputEntry {
-  let d16 = mod_date & 0xffffU
-  let safe_date = if d16 == 0U { default_dos_date } else { d16 }
-  { name, data, mod_time: mod_time & 0xffffU, mod_date: safe_date, }
+  {
+    name,
+    data,
+    mod_time: mod_time & 0xffffU,
+    mod_date: safe_dos_date(mod_date),
+  }
 }
 
 ///|
-/// Parsed metadata for a single entry inside a PKWARE ZIP archive, including exact
-/// `local_header_offset` and `data_offset` for zero-extra-RTT HTTP Range reads.
 #derive(Eq, Debug)
 pub(all) struct ZipEntryMeta {
   name : String
@@ -85,123 +150,90 @@ pub(all) struct ZipEntryMeta {
 }
 
 ///|
-/// Parsed in-memory PKWARE ZIP archive supporting `STORE` (`method=0`) and `DEFLATE` (`method=8`)
-/// extraction as well as direct byte-range slicing over `STORE` entries.
 struct ZipArchive {
   raw : BytesView
   entries : Array[ZipEntryMeta]
 }
 
 ///|
-fn write_u16_le(buf : @buffer.Buffer, v : Int32) -> Unit {
-  buf.write_byte((v & 0xff).to_byte())
-  buf.write_byte(((v >> 8) & 0xff).to_byte())
+fn w16s(buf : @buffer.Buffer, vs : Array[Int32]) -> Unit {
+  vs.each(fn(v) { buf.write_uint16_le(v.to_uint16()) })
 }
 
 ///|
-fn write_u32_le(buf : @buffer.Buffer, v : UInt32) -> Unit {
-  buf.write_byte((v & 0xffU).to_byte())
-  buf.write_byte(((v >> 8) & 0xffU).to_byte())
-  buf.write_byte(((v >> 16) & 0xffU).to_byte())
-  buf.write_byte(((v >> 24) & 0xffU).to_byte())
+fn w32s(buf : @buffer.Buffer, vs : Array[UInt32]) -> Unit {
+  vs.each(fn(v) { buf.write_uint_le(v) })
 }
 
 ///|
-fn write_u64_le(buf : @buffer.Buffer, v : Int64) -> Unit {
-  let u = v.reinterpret_as_uint64()
-  for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
-    buf.write_byte(((u >> shift) & 0xffUL).to_int().to_byte())
-  }
+fn w64s(buf : @buffer.Buffer, vs : Array[Int64]) -> Unit {
+  vs.each(fn(v) { buf.write_int64_le(v) })
 }
 
 ///|
-fn read_u16_le(raw : BytesView, off : Int32) -> Result[Int32, ZipError] {
-  if off < 0 || raw.length() - off < 2 {
-    return Err(InvalidArchive("unexpected EOF reading ZIP u16 field"))
-  }
-  Ok(raw[off].to_int() | (raw[off + 1].to_int() << 8))
+fn u16_at(raw : BytesView, off : Int32) -> Int32 {
+  raw[off].to_int() | (raw[off + 1].to_int() << 8)
 }
 
 ///|
-fn read_u32_le(raw : BytesView, off : Int32) -> Result[UInt32, ZipError] {
-  if off < 0 || raw.length() - off < 4 {
-    return Err(InvalidArchive("unexpected EOF reading ZIP u32 field"))
-  }
-  Ok(
-    raw[off].to_uint() |
-    (raw[off + 1].to_uint() << 8) |
-    (raw[off + 2].to_uint() << 16) |
-    (raw[off + 3].to_uint() << 24),
-  )
+fn u32_at(raw : BytesView, off : Int32) -> UInt32 {
+  raw[off].to_uint() |
+  (raw[off + 1].to_uint() << 8) |
+  (raw[off + 2].to_uint() << 16) |
+  (raw[off + 3].to_uint() << 24)
 }
 
 ///|
-fn read_u64_le_i64(raw : BytesView, off : Int32) -> Result[Int64, ZipError] {
-  if off < 0 || raw.length() - off < 8 {
-    return Err(InvalidArchive("unexpected EOF reading ZIP u64 field"))
-  }
+fn u64_at(raw : BytesView, off : Int32) -> Int64 {
   let mut acc = 0UL
   for i in 0..<8 {
     acc = acc | (raw[off + i].to_uint().to_uint64() << (i * 8))
   }
-  let signed = acc.reinterpret_as_int64()
-  if signed < 0L {
-    return Err(InvalidArchive("ZIP64 64-bit field exceeds Int64 range"))
+  acc.reinterpret_as_int64()
+}
+
+///|
+fn u32_or_ffff(v : Int64) -> UInt32 {
+  if v >= 0xffffffffL {
+    0xffffffffU
+  } else {
+    v.to_int().reinterpret_as_uint()
   }
-  Ok(signed)
 }
 
 ///|
 fn validate_entry_path(
-  name : String,
+  n : String,
   allow_dir~ : Bool = false,
 ) -> Result[Unit, ZipError] {
-  if name.is_empty() {
-    return Err(InvalidPath("ZIP entry name must not be empty"))
+  guard !n.is_empty() else { return ip_r(errs[12]) }
+  guard !n.has_prefix("/") else {
+    return ip_r("ZIP entry path must be a relative file path: \{n}")
   }
-  if name.has_prefix("/") {
-    return Err(
-      InvalidPath("ZIP entry path must be a relative file path: \{name}"),
-    )
-  }
-  if name.length() >= 2 &&
-    (
-      (name[0].to_int() >= 65 && name[0].to_int() <= 90) ||
-      (name[0].to_int() >= 97 && name[0].to_int() <= 122)
-    ) &&
-    name[1].to_int() == 58 {
-    return Err(
-      InvalidPath(
-        "ZIP entry path must not contain a drive-letter prefix: \{name}",
-      ),
-    )
-  }
-  let check_name = if name.has_suffix("/") {
-    if !allow_dir || name.length() == 1 {
-      return Err(
-        InvalidPath("ZIP entry path must be a relative file path: \{name}"),
-      )
+  if n.length() >= 2 && n[1].to_int() == 58 {
+    let c0 = n[0].to_int()
+    guard !((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122)) else {
+      return ip_r("ZIP entry path must not contain a drive-letter prefix: \{n}")
     }
-    name[0:name.length() - 1].to_owned()
+  }
+  let cn = if n.has_suffix("/") {
+    guard !(!allow_dir || n.length() == 1) else {
+      return ip_r("ZIP entry path must be a relative file path: \{n}")
+    }
+    n[0:n.length() - 1].to_owned()
   } else {
-    name
+    n
   }
-  for ch in check_name {
-    let code = ch.to_int()
-    if code < 32 || code == 127 || (code >= 128 && code <= 159) || code == 92 {
-      return Err(
-        InvalidPath(
-          "ZIP entry path contains control char or backslash: \{name}",
-        ),
-      )
+  for ch in cn {
+    let c = ch.to_int()
+    guard !(c < 32 || c == 92 || (c >= 127 && c <= 159)) else {
+      return ip_r("ZIP entry path contains control char or backslash: \{n}")
     }
   }
-  for seg in check_name.split("/") {
-    let s = seg.to_owned()
-    if s.is_empty() || s == "." || s == ".." {
-      return Err(
-        InvalidPath("ZIP entry path contains invalid segment: \{name}"),
-      )
+  for sg in cn.split("/") {
+    let s = sg.to_owned()
+    guard !(s.is_empty() || s == "." || s == "..") else {
+      return ip_r("ZIP entry path contains invalid segment: \{n}")
     }
   }
   Ok(())
@@ -209,744 +241,505 @@ fn validate_entry_path(
 
 ///|
 priv struct CdRecord {
-  name_bytes : Bytes
+  nb : Bytes
   crc : UInt32
-  size : Int32
-  lfh_offset : Int64
-  mod_time : UInt32
-  mod_date : UInt32
+  sz : Int32
+  lo : Int64
+  mt : UInt32
+  md : UInt32
 }
 
 ///|
-/// Encodes `entries` into a deterministic PKWARE APPNOTE ZIP container using
-/// `Method=0` (`STORE`), `GPFlag=0x0800` (UTF-8, Bit 3 Data Descriptor strictly `0`),
-/// and `extra_field_length=0` for `< 4 GiB` archives so `ReplayWeb.page` / `wabac.js`
-/// can compute exact entry data offsets in zero extra HTTP Range RTTs.
-pub fn encode_store_zip(
-  entries : Array[ZipInputEntry],
-) -> Result[Bytes, ZipError] {
+pub fn encode_store_zip(es : Array[ZipInputEntry]) -> Result[Bytes, ZipError] {
   let seen : Map[String, Bool] = Map([])
-  let encoded_names : Array[Bytes] = []
-  let mut est_data_and_lfh = 0L
-  let mut est_cd = 0L
-  for entry in entries {
-    match validate_entry_path(entry.name) {
+  let en : Array[Bytes] = []
+  let mut ed = 0L
+  let mut ec = 0L
+  for e in es {
+    match validate_entry_path(e.name) {
       Ok(_) => ()
       Err(e) => return Err(e)
     }
-    if seen.contains(entry.name) {
-      return Err(InvalidPath("duplicate ZIP entry name: \{entry.name}"))
+    guard !seen.contains(e.name) else {
+      return ip_r("duplicate ZIP entry name: \{e.name}")
     }
-    seen[entry.name] = true
-    let name_bytes = @utf8.encode(entry.name)
-    if name_bytes.length() > 65535 {
-      return Err(InvalidPath("ZIP entry name exceeds 65535 bytes"))
-    }
-    let need_z64 = est_data_and_lfh >= 0xffffffffL
-    est_data_and_lfh = est_data_and_lfh +
-      30L +
-      name_bytes.length().to_int64() +
-      entry.data.length().to_int64()
-    est_cd = est_cd +
-      46L +
-      name_bytes.length().to_int64() +
-      (if need_z64 { 12L } else { 0L })
-    encoded_names.push(name_bytes)
+    seen[e.name] = true
+    let nb = @utf8.encode(e.name)
+    guard !(nb.length() > 65535) else { return ip_r(errs[11]) }
+    let nz = ed >= 0xffffffffL
+    ed = ed + 30L + nb.length().to_int64() + e.data.length().to_int64()
+    ec = ec + 46L + nb.length().to_int64() + (if nz { 12L } else { 0L })
+    en.push(nb)
   }
-  let total_entries_i64 = entries.length().to_int64()
-  let need_z64_eocd = total_entries_i64 >= 0xffffL ||
-    est_cd >= 0xffffffffL ||
-    est_data_and_lfh >= 0xffffffffL
-  let est_total = est_data_and_lfh +
-    est_cd +
-    (if need_z64_eocd { 76L } else { 0L }) +
-    22L
-  if est_total > 2147483647L {
-    return Err(
-      InvalidArchive(
-        "encoded ZIP archive (\{est_total.to_string()} bytes) exceeds 2 GiB in-memory Buffer limit",
-      ),
+  let ti = es.length().to_int64()
+  let ne = ti >= 0xffffL || ec >= 0xffffffffL || ed >= 0xffffffffL
+  let et = ed + ec + (if ne { 76L } else { 0L }) + 22L
+  guard !(et > 2147483647L) else {
+    return ia_r(
+      "encoded ZIP archive (\{et.to_string()} bytes) exceeds 2 GiB in-memory Buffer limit",
     )
   }
-
-  let cd_records : Array[CdRecord] = []
-  let out = @buffer.Buffer(capacity=est_total.to_int())
-  let mut cursor = 0L
-
-  for idx in 0..<entries.length() {
-    let entry = entries[idx]
-    let name_bytes = encoded_names[idx]
-    let size = entry.data.length()
-    let crc = @gzip.crc32(entry.data)
-    let d16 = entry.mod_date & 0xffffU
-    let safe_date = if d16 == 0U { default_dos_date } else { d16 }
-    let mod_time_i32 = (entry.mod_time & 0xffffU).reinterpret_as_int()
-    let mod_date_i32 = safe_date.reinterpret_as_int()
-    let lfh_offset = cursor
-
-    // Local File Header (30 bytes + name_bytes, extra_len = 0)
-    write_u32_le(out, 0x04034b50U)
-    write_u16_le(out, 20) // version needed: 2.0
-    write_u16_le(out, 0x0800) // GPFlag: UTF-8 only, Bit 3 = 0
-    write_u16_le(out, 0) // Method = STORE (0)
-    write_u16_le(out, mod_time_i32)
-    write_u16_le(out, mod_date_i32)
-    write_u32_le(out, crc)
-    write_u32_le(out, size.reinterpret_as_uint())
-    write_u32_le(out, size.reinterpret_as_uint())
-    write_u16_le(out, name_bytes.length())
-    write_u16_le(out, 0) // extra_field_length = 0 (wabac.js zero-RTT fast path)
-    out.write_bytesview(name_bytes[:])
-    out.write_bytesview(entry.data[:])
-
-    cursor = cursor + 30L + name_bytes.length().to_int64() + size.to_int64()
-    cd_records.push({
-      name_bytes,
-      crc,
-      size,
-      lfh_offset,
-      mod_time: entry.mod_time & 0xffffU,
-      mod_date: safe_date & 0xffffU,
-    })
+  let cr : Array[CdRecord] = []
+  let o = @buffer.Buffer(capacity=et.to_int())
+  let mut cur = 0L
+  for i in 0..<es.length() {
+    let e = es[i]
+    let nb = en[i]
+    let sz = e.data.length()
+    let crc = @gzip.crc32(e.data)
+    let sd = safe_dos_date(e.mod_date)
+    let mt = e.mod_time & 0xffffU
+    let lo = cur
+    w32s(o, [0x04034b50U])
+    w16s(o, [20, 0x0800, 0])
+    w16s(o, [mt.reinterpret_as_int(), sd.reinterpret_as_int()])
+    w32s(o, [crc, sz.reinterpret_as_uint(), sz.reinterpret_as_uint()])
+    w16s(o, [nb.length(), 0])
+    o.write_bytesview(nb[:])
+    o.write_bytesview(e.data[:])
+    cur = cur + 30L + nb.length().to_int64() + sz.to_int64()
+    cr.push({ nb, crc, sz, lo, mt, md: sd, })
   }
-
-  let cd_offset = cursor
-  let mut cd_size = 0L
-  for rec in cd_records {
-    let need_zip64_off = rec.lfh_offset >= 0xffffffffL
-    let extra_len = if need_zip64_off { 12 } else { 0 }
-    let ver_needed = if need_zip64_off { 45 } else { 20 }
-    let lfh_off_u32 = if need_zip64_off {
-      0xffffffffU
-    } else {
-      rec.lfh_offset.to_int().reinterpret_as_uint()
+  let co = cur
+  let mut cs = 0L
+  for r in cr {
+    let nzo = r.lo >= 0xffffffffL
+    let el = if nzo { 12 } else { 0 }
+    let vn = if nzo { 45 } else { 20 }
+    let lu = if nzo { 0xffffffffU } else { r.lo.to_int().reinterpret_as_uint() }
+    w32s(o, [0x02014b50U])
+    w16s(o, [0x0314, vn, 0x0800, 0])
+    w16s(o, [r.mt.reinterpret_as_int()])
+    w16s(o, [r.md.reinterpret_as_int()])
+    w32s(o, [r.crc, r.sz.reinterpret_as_uint(), r.sz.reinterpret_as_uint()])
+    w16s(o, [r.nb.length(), el, 0, 0, 0])
+    w32s(o, [0x81a40000U, lu])
+    o.write_bytesview(r.nb[:])
+    if nzo {
+      w16s(o, [0x0001, 8])
+      w64s(o, [r.lo])
     }
-    write_u32_le(out, 0x02014b50U)
-    write_u16_le(out, 0x0314) // Unix + PKWARE 2.0
-    write_u16_le(out, ver_needed)
-    write_u16_le(out, 0x0800) // UTF-8 flag
-    write_u16_le(out, 0) // Method = STORE
-    write_u16_le(out, rec.mod_time.reinterpret_as_int())
-    write_u16_le(out, rec.mod_date.reinterpret_as_int())
-    write_u32_le(out, rec.crc)
-    write_u32_le(out, rec.size.reinterpret_as_uint())
-    write_u32_le(out, rec.size.reinterpret_as_uint())
-    write_u16_le(out, rec.name_bytes.length())
-    write_u16_le(out, extra_len)
-    write_u16_le(out, 0) // comment length
-    write_u16_le(out, 0) // disk number start
-    write_u16_le(out, 0) // internal file attributes
-    write_u32_le(out, 0x81a40000U) // external file attributes (-rw-r--r--)
-    write_u32_le(out, lfh_off_u32)
-    out.write_bytesview(rec.name_bytes[:])
-    if need_zip64_off {
-      write_u16_le(out, 0x0001) // ZIP64 Extended Information Extra Field
-      write_u16_le(out, 8)
-      write_u64_le(out, rec.lfh_offset)
-    }
-    cd_size = cd_size +
-      46L +
-      rec.name_bytes.length().to_int64() +
-      extra_len.to_int64()
+    cs = cs + 46L + r.nb.length().to_int64() + el.to_int64()
   }
-
-  let total_entries = cd_records.length().to_int64()
-  let need_zip64_eocd = total_entries >= 0xffffL ||
-    cd_size >= 0xffffffffL ||
-    cd_offset >= 0xffffffffL
-  if need_zip64_eocd {
-    let zip64_eocd_offset = cd_offset + cd_size
-    // ZIP64 End of Central Directory Record (56 bytes)
-    write_u32_le(out, 0x06064b50U)
-    write_u64_le(out, 44L)
-    write_u16_le(out, 0x032d)
-    write_u16_le(out, 45)
-    write_u32_le(out, 0U)
-    write_u32_le(out, 0U)
-    write_u64_le(out, total_entries)
-    write_u64_le(out, total_entries)
-    write_u64_le(out, cd_size)
-    write_u64_le(out, cd_offset)
-    // ZIP64 End of Central Directory Locator (20 bytes)
-    write_u32_le(out, 0x07064b50U)
-    write_u32_le(out, 0U)
-    write_u64_le(out, zip64_eocd_offset)
-    write_u32_le(out, 1U)
+  let te = cr.length().to_int64()
+  let nz2 = te >= 0xffffL || cs >= 0xffffffffL || co >= 0xffffffffL
+  if nz2 {
+    let zo = co + cs
+    w32s(o, [0x06064b50U])
+    w64s(o, [44L])
+    w16s(o, [0x032d, 45])
+    w32s(o, [0U, 0U])
+    w64s(o, [te, te, cs, co])
+    w32s(o, [0x07064b50U, 0U])
+    w64s(o, [zo])
+    w32s(o, [1U])
   }
-
-  let eocd_entries = if total_entries >= 0xffffL {
-    0xffff
-  } else {
-    total_entries.to_int()
-  }
-  let eocd_cd_size = if cd_size >= 0xffffffffL {
-    0xffffffffU
-  } else {
-    cd_size.to_int().reinterpret_as_uint()
-  }
-  let eocd_cd_off = if cd_offset >= 0xffffffffL {
-    0xffffffffU
-  } else {
-    cd_offset.to_int().reinterpret_as_uint()
-  }
-  // End of Central Directory Record (22 bytes)
-  write_u32_le(out, 0x06054b50U)
-  write_u16_le(out, 0)
-  write_u16_le(out, 0)
-  write_u16_le(out, eocd_entries)
-  write_u16_le(out, eocd_entries)
-  write_u32_le(out, eocd_cd_size)
-  write_u32_le(out, eocd_cd_off)
-  write_u16_le(out, 0)
-
-  Ok(out.to_bytes())
+  let ee = if te >= 0xffffL { 0xffff } else { te.to_int() }
+  let ecs = u32_or_ffff(cs)
+  let eco = u32_or_ffff(co)
+  w32s(o, [0x06054b50U])
+  w16s(o, [0, 0, ee, ee])
+  w32s(o, [ecs, eco])
+  w16s(o, [0])
+  Ok(o.to_bytes())
 }
 
 ///|
-fn eocd_candidate_plausible(
-  raw : BytesView,
-  pos : Int32,
-  base_offset : Int64,
-) -> Bool {
-  let abs_pos = base_offset + pos.to_int64()
-  let disk_num = match read_u16_le(raw, pos + 4) {
-    Ok(v) => v
-    Err(_) => return false
-  }
-  let cd_disk = match read_u16_le(raw, pos + 6) {
-    Ok(v) => v
-    Err(_) => return false
-  }
-  let disk_entries = match read_u16_le(raw, pos + 8) {
-    Ok(v) => v
-    Err(_) => return false
-  }
-  let entry_count = match read_u16_le(raw, pos + 10) {
-    Ok(v) => v
-    Err(_) => return false
-  }
-  let cd_size = match read_u32_le(raw, pos + 12) {
-    Ok(v) => v.to_uint64().reinterpret_as_int64()
-    Err(_) => return false
-  }
-  let cd_offset = match read_u32_le(raw, pos + 16) {
-    Ok(v) => v.to_uint64().reinterpret_as_int64()
-    Err(_) => return false
-  }
-  let has_sentinel = disk_num == 0xffff ||
-    cd_disk == 0xffff ||
-    disk_entries == 0xffff ||
-    entry_count == 0xffff ||
-    cd_size == 0xffffffffL ||
-    cd_offset == 0xffffffffL
-  if has_sentinel {
-    if pos < 20 {
-      return false
-    }
-    let loc_pos = pos - 20
-    match read_u32_le(raw, loc_pos) {
-      Ok(0x07064b50U) => ()
-      _ => return false
-    }
-    let z64_off = match read_u64_le_i64(raw, loc_pos + 8) {
-      Ok(v) => v
-      Err(_) => return false
-    }
-    if z64_off < 0L || z64_off > abs_pos - 76L {
-      return false
-    }
-    if z64_off >= base_offset {
-      let rel = (z64_off - base_offset).to_int()
-      match read_u32_le(raw, rel) {
-        Ok(0x06064b50U) => ()
-        _ => return false
-      }
+fn eocd_candidate_plausible(r : BytesView, p : Int32, bo : Int64) -> Bool {
+  let ap = bo + p.to_int64()
+  let dn = u16_at(r, p + 4)
+  let cdd = u16_at(r, p + 6)
+  let de = u16_at(r, p + 8)
+  let ec = u16_at(r, p + 10)
+  let cs = u32_at(r, p + 12).to_uint64().reinterpret_as_int64()
+  let co = u32_at(r, p + 16).to_uint64().reinterpret_as_int64()
+  let hs = dn == 0xffff ||
+    cdd == 0xffff ||
+    de == 0xffff ||
+    ec == 0xffff ||
+    cs == 0xffffffffL ||
+    co == 0xffffffffL
+  if hs {
+    guard !(p < 20) else { return false }
+    let lp = p - 20
+    guard !(u32_at(r, lp) != 0x07064b50U) else { return false }
+    let zo = u64_at(r, lp + 8)
+    guard !(zo < 0L || zo > ap - 76L) else { return false }
+    if zo >= bo {
+      let rl = (zo - bo).to_int()
+      guard !(u32_at(r, rl) != 0x06064b50U) else { return false }
     }
     return true
   }
-  if cd_offset < 0L || cd_size < 0L || cd_offset + cd_size > abs_pos {
-    return false
-  }
-  if entry_count == 0 {
-    return cd_size == 0L && cd_offset == abs_pos
-  }
-  if cd_size < 46L {
-    return false
-  }
-  if cd_offset >= base_offset {
-    let rel = (cd_offset - base_offset).to_int()
-    match read_u32_le(raw, rel) {
-      Ok(0x02014b50U) => ()
-      _ => return false
-    }
+  guard !(co < 0L || cs < 0L || co + cs > ap) else { return false }
+  guard !(ec == 0) else { return cs == 0L && co == ap }
+  guard !(cs < 46L) else { return false }
+  if co >= bo {
+    let rl = (co - bo).to_int()
+    guard !(u32_at(r, rl) != 0x02014b50U) else { return false }
   }
   true
 }
 
 ///|
-fn find_eocd(raw : BytesView, base_offset~ : Int64 = 0L) -> Int32? {
-  let len = raw.length()
-  if len < 22 {
-    return None
-  }
-  let max_back = 65557
-  let min_pos = if len > max_back { len - max_back } else { 0 }
-  let mut pos = len - 22
-  while pos >= min_pos {
-    if raw[pos] == b'\x50' &&
-      raw[pos + 1] == b'\x4b' &&
-      raw[pos + 2] == b'\x05' &&
-      raw[pos + 3] == b'\x06' {
-      let comment_len = raw[pos + 20].to_int() | (raw[pos + 21].to_int() << 8)
-      if pos + 22 + comment_len == len &&
-        eocd_candidate_plausible(raw, pos, base_offset) {
-        return Some(pos)
+fn find_eocd(r : BytesView, base_offset~ : Int64 = 0L) -> Int32? {
+  let l = r.length()
+  guard !(l < 22) else { return None }
+  let mb = 65557
+  let mp = if l > mb { l - mb } else { 0 }
+  let mut p = l - 22
+  while p >= mp {
+    if u32_at(r, p) == 0x06054b50U {
+      let cl = u16_at(r, p + 20)
+      if p + 22 + cl == l && eocd_candidate_plausible(r, p, base_offset) {
+        return Some(p)
       }
     }
-    if pos == 0 {
+    if p == 0 {
       break
     }
-    pos = pos - 1
+    p = p - 1
   }
   None
 }
 
 ///|
-/// Parses a PKWARE ZIP archive (including ZIP64 EOCD/extra fields) and validates
-/// Central Directory + Local File Header offsets and bounds.
+priv struct EocdInfo {
+  ec : Int64
+  cs : Int64
+  co : Int64
+  cub : Int64
+}
+
+///|
+fn parse_eocd_at(
+  r : BytesView,
+  bo : Int64,
+  er : Int32,
+) -> Result[EocdInfo, ZipError] {
+  let ea = bo + er.to_int64()
+  let dn = u16_at(r, er + 4)
+  let cdd = u16_at(r, er + 6)
+  let de = u16_at(r, er + 8).to_int64()
+  let eec = u16_at(r, er + 10).to_int64()
+  let ecs = u32_at(r, er + 12).to_uint64().reinterpret_as_int64()
+  let eco = u32_at(r, er + 16).to_uint64().reinterpret_as_int64()
+  let mut ec = eec
+  let mut cs = ecs
+  let mut co = eco
+  let hs = dn == 0xffff ||
+    cdd == 0xffff ||
+    de == 0xffffL ||
+    ec == 0xffffL ||
+    cs == 0xffffffffL ||
+    co == 0xffffffffL
+  if !hs {
+    guard !(dn != 0 || cdd != 0 || de != ec) else { return ia_r(errs[24]) }
+  }
+  let mut cub = ea
+  let mut uz = false
+  let lr = er - 20
+  let la = ea - 20L
+  let col = !hs && co + cs > la
+  if er >= 20 && (hs || !col) {
+    if u32_at(r, lr) == 0x07064b50U {
+      let zds = u32_at(r, lr + 4)
+      let zo = u64_at(r, lr + 8)
+      guard !(zo < 0L) else { return ia_r(errs[0]) }
+      let ztd = u32_at(r, lr + 16)
+      guard !(zds != 0U || ztd > 1U) else { return ia_r(errs[27]) }
+      guard !(zo > la - 56L) else { return ia_r(errs[13]) }
+      guard !(zo < bo) else {
+        return ia_r(
+          "ZIP64 EOCD record lies before fetched tail window; retry with larger tail_bytes",
+        )
+      }
+      let zr = (zo - bo).to_int()
+      guard !(u32_at(r, zr) != 0x06064b50U) else { return ia_r(errs[18]) }
+      let zrs = u64_at(r, zr + 4)
+      guard !(zrs < 0L) else { return ia_r(errs[0]) }
+      guard !(zrs < 44L || zrs != la - zo - 12L) else { return ia_r(errs[17]) }
+      let zd = u32_at(r, zr + 16)
+      let zcd = u32_at(r, zr + 20)
+      let zde = u64_at(r, zr + 24)
+      guard !(zde < 0L) else { return ia_r(errs[0]) }
+      let zec = u64_at(r, zr + 32)
+      guard !(zec < 0L) else { return ia_r(errs[0]) }
+      if zd != 0U || zcd != 0U || zde != zec {
+        return ia_r(errs[26])
+      }
+      let zcs = u64_at(r, zr + 40)
+      guard !(zcs < 0L) else { return ia_r(errs[0]) }
+      let zco = u64_at(r, zr + 48)
+      guard !(zco < 0L) else { return ia_r(errs[0]) }
+      if (dn != 0xffff && dn != 0) ||
+        (cdd != 0xffff && cdd != 0) ||
+        (de != 0xffffL && de != zde) ||
+        (eec != 0xffffL && eec != zec) ||
+        (ecs != 0xffffffffL && ecs != zcs) ||
+        (eco != 0xffffffffL && eco != zco) {
+        return ia_r(errs[4])
+      }
+      ec = zec
+      cs = zcs
+      co = zco
+      cub = zo
+      uz = true
+    }
+  }
+  if hs && !uz {
+    guard !(er < 20 && ea >= 20L) else {
+      return ia_r(
+        "ZIP64 EOCD locator lies before fetched tail window; retry with larger tail_bytes",
+      )
+    }
+    return ia_r(errs[3])
+  }
+  if ec < 0L || co < 0L || cs < 0L || co > cub || cs > cub - co {
+    return ia_r(errs[5])
+  }
+  Ok({ ec, cs, co, cub, })
+}
+
+///|
+priv struct CdfhParsed {
+  name : String
+  nl : Int32
+  gf : Int32
+  m : Int32
+  mt : UInt32
+  md : UInt32
+  crc : UInt32
+  cs : Int64
+  us : Int64
+  off : Int64
+  el : Int32
+  vt : Int32
+}
+
+///|
+fn parse_cdfh_at(
+  r : BytesView,
+  p : Int32,
+  ce : Int32,
+  rm : Bool,
+) -> Result[CdfhParsed, ZipError] {
+  guard !(ce - p < 46) else { return te_r(errs[33]) }
+  guard !(u32_at(r, p) != 0x02014b50U) else { return ia_r(errs[16]) }
+  let gf = u16_at(r, p + 8)
+  guard !((gf & 0x2041) != 0) else { return ia_r(errs[14]) }
+  let m = u16_at(r, p + 10)
+  guard !(rm && m != 0 && m != 8) else { return um_r(m) }
+  let mt = u16_at(r, p + 12).reinterpret_as_uint()
+  let md = u16_at(r, p + 14).reinterpret_as_uint()
+  let crc = u32_at(r, p + 16)
+  let cu = u32_at(r, p + 20)
+  let uu = u32_at(r, p + 24)
+  let nl = u16_at(r, p + 28)
+  let el = u16_at(r, p + 30)
+  let cl = u16_at(r, p + 32)
+  let ds = u16_at(r, p + 34)
+  guard !(ds != 0 && ds != 0xffff) else { return ia_r(errs[25]) }
+  let lu = u32_at(r, p + 42)
+  let vt = nl + el + cl
+  guard !(ce - (p + 46) < vt) else { return te_r(errs[34]) }
+  let ns = p + 46
+  let n = @utf8.decode(r[ns:ns + nl]) catch { _ => return ip_r(errs[9]) }
+  let mut cs = cu.to_uint64().reinterpret_as_int64()
+  let mut us = uu.to_uint64().reinterpret_as_int64()
+  let mut lo = lu.to_uint64().reinterpret_as_int64()
+  let xs = ns + nl
+  let xe = xs + el
+  let nz = uu == 0xffffffffU ||
+    cu == 0xffffffffU ||
+    lu == 0xffffffffU ||
+    ds == 0xffff
+  if nz {
+    let mut fz = false
+    let mut ep = xs
+    while xe - ep >= 4 {
+      let hi = u16_at(r, ep)
+      let fs = u16_at(r, ep + 2)
+      ep = ep + 4
+      guard !(xe - ep < fs) else { return ia_r(errs[35]) }
+      if hi == 0x0001 {
+        fz = true
+        let mut fp = ep
+        let fe = ep + fs
+        if uu == 0xffffffffU {
+          guard !(fe - fp < 8) else { return ia_r(errs[23]) }
+          us = u64_at(r, fp)
+          guard !(us < 0L) else { return ia_r(errs[0]) }
+          fp = fp + 8
+        }
+        if cu == 0xffffffffU {
+          guard !(fe - fp < 8) else { return ia_r(errs[20]) }
+          cs = u64_at(r, fp)
+          guard !(cs < 0L) else { return ia_r(errs[0]) }
+          fp = fp + 8
+        }
+        if lu == 0xffffffffU {
+          guard !(fe - fp < 8) else { return ia_r(errs[22]) }
+          lo = u64_at(r, fp)
+          guard !(lo < 0L) else { return ia_r(errs[0]) }
+          fp = fp + 8
+        }
+        if ds == 0xffff {
+          guard !(fe - fp < 4) else { return ia_r(errs[21]) }
+          guard !(u32_at(r, fp) != 0U) else { return ia_r(errs[28]) }
+        }
+        break
+      }
+      ep = ep + fs
+    }
+    guard fz else {
+      return ia_r("CDFH has ZIP64 sentinel without 0x0001 extra field: \{n}")
+    }
+  }
+  let ed = n.has_suffix("/") && m == 0 && cs == 0L && us == 0L
+  match validate_entry_path(n, allow_dir=ed) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
+  }
+  Ok({ name: n, nl, gf, m, mt, md, crc, cs, us, off: lo, el, vt, })
+}
+
+///|
+fn check_entry_overlaps(
+  spans : Array[(Int64, Int64)],
+) -> Result[Unit, ZipError] {
+  if spans.length() > 1 {
+    spans.sort_by(fn(a, b) { (a.0, a.1).compare((b.0, b.1)) })
+    for i in 1..<spans.length() {
+      let prev = spans[i - 1]
+      let cur = spans[i]
+      guard !(prev.1 > cur.0) else {
+        return ia_r(
+          "overlapping ZIP entries detected in Central Directory (\{prev.0.to_string()}..\{prev.1.to_string()} overlaps \{cur.0.to_string()}..\{cur.1.to_string()})",
+        )
+      }
+    }
+  }
+  Ok(())
+}
+
+///|
 pub fn ZipArchive::parse(raw : BytesView) -> Result[ZipArchive, ZipError] {
   let eocd_pos = match find_eocd(raw) {
     Some(p) => p
-    None =>
-      return Err(InvalidArchive("missing ZIP End of Central Directory (EOCD)"))
+    None => return ia_r(errs[2])
   }
-  let disk_num = match read_u16_le(raw, eocd_pos + 4) {
+  let info = match parse_eocd_at(raw, 0L, eocd_pos) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let cd_disk = match read_u16_le(raw, eocd_pos + 6) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  let disk_entries = match read_u16_le(raw, eocd_pos + 8) {
-    Ok(v) => v.to_int64()
-    Err(e) => return Err(e)
-  }
-  let eocd_entry_count = match read_u16_le(raw, eocd_pos + 10) {
-    Ok(v) => v.to_int64()
-    Err(e) => return Err(e)
-  }
-  let eocd_cd_size = match read_u32_le(raw, eocd_pos + 12) {
-    Ok(v) => v.to_uint64().reinterpret_as_int64()
-    Err(e) => return Err(e)
-  }
-  let eocd_cd_offset = match read_u32_le(raw, eocd_pos + 16) {
-    Ok(v) => v.to_uint64().reinterpret_as_int64()
-    Err(e) => return Err(e)
-  }
-  let mut entry_count = eocd_entry_count
-  let mut cd_size = eocd_cd_size
-  let mut cd_offset = eocd_cd_offset
-  let has_eocd_sentinel = disk_num == 0xffff ||
-    cd_disk == 0xffff ||
-    disk_entries == 0xffffL ||
-    entry_count == 0xffffL ||
-    cd_size == 0xffffffffL ||
-    cd_offset == 0xffffffffL
-  if !has_eocd_sentinel {
-    if disk_num != 0 || cd_disk != 0 || disk_entries != entry_count {
-      return Err(InvalidArchive("multi-disk ZIP archives are not supported"))
-    }
-  }
-
-  let mut cd_upper_bound = eocd_pos.to_int64()
-  let mut used_zip64 = false
-  // Optional ZIP64 EOCD Locator immediately before EOCD
-  if eocd_pos >= 20 {
-    let loc_pos = eocd_pos - 20
-    let cd_overlaps_locator = !has_eocd_sentinel &&
-      cd_offset + cd_size > loc_pos.to_int64()
-    if has_eocd_sentinel || !cd_overlaps_locator {
-      match read_u32_le(raw, loc_pos) {
-        Ok(0x07064b50U) => {
-          let z64_disk_start = match read_u32_le(raw, loc_pos + 4) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_off = match read_u64_le_i64(raw, loc_pos + 8) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_total_disks = match read_u32_le(raw, loc_pos + 16) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          if z64_disk_start != 0U || z64_total_disks > 1U {
-            return Err(
-              InvalidArchive("multi-disk ZIP64 archives are not supported"),
-            )
-          }
-          if z64_off < 0L || z64_off > loc_pos.to_int64() - 56L {
-            return Err(InvalidArchive("ZIP64 EOCD offset out of bounds"))
-          }
-          let z64_i = z64_off.to_int()
-          match read_u32_le(raw, z64_i) {
-            Ok(0x06064b50U) => ()
-            _ => return Err(InvalidArchive("invalid ZIP64 EOCD signature"))
-          }
-          let z64_rec_size = match read_u64_le_i64(raw, z64_i + 4) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          if z64_rec_size < 44L ||
-            z64_rec_size != loc_pos.to_int64() - z64_off - 12L {
-            return Err(InvalidArchive("invalid ZIP64 EOCD record size"))
-          }
-          let z64_disk = match read_u32_le(raw, z64_i + 16) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_cd_disk = match read_u32_le(raw, z64_i + 20) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_disk_entries = match read_u64_le_i64(raw, z64_i + 24) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_entry_count = match read_u64_le_i64(raw, z64_i + 32) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          if z64_disk != 0U ||
-            z64_cd_disk != 0U ||
-            z64_disk_entries != z64_entry_count {
-            return Err(
-              InvalidArchive("multi-disk ZIP64 Central Directory unsupported"),
-            )
-          }
-          let z64_cd_size = match read_u64_le_i64(raw, z64_i + 40) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          let z64_cd_offset = match read_u64_le_i64(raw, z64_i + 48) {
-            Ok(v) => v
-            Err(e) => return Err(e)
-          }
-          if (disk_num != 0xffff && disk_num != 0) ||
-            (cd_disk != 0xffff && cd_disk != 0) ||
-            (disk_entries != 0xffffL && disk_entries != z64_disk_entries) ||
-            (eocd_entry_count != 0xffffL && eocd_entry_count != z64_entry_count) ||
-            (eocd_cd_size != 0xffffffffL && eocd_cd_size != z64_cd_size) ||
-            (eocd_cd_offset != 0xffffffffL && eocd_cd_offset != z64_cd_offset) {
-            return Err(
-              InvalidArchive(
-                "EOCD non-sentinel fields disagree with ZIP64 EOCD",
-              ),
-            )
-          }
-          entry_count = z64_entry_count
-          cd_size = z64_cd_size
-          cd_offset = z64_cd_offset
-          cd_upper_bound = z64_off
-          used_zip64 = true
-        }
-        _ => ()
-      }
-    }
-  }
-  if has_eocd_sentinel && !used_zip64 {
-    return Err(
-      InvalidArchive("EOCD has ZIP64 sentinel without valid ZIP64 Locator"),
-    )
-  }
-
-  if cd_offset < 0L || cd_size < 0L || cd_size > cd_upper_bound - cd_offset {
-    return Err(InvalidArchive("ZIP Central Directory out of bounds"))
-  }
-  let cd_end = (cd_offset + cd_size).to_int()
-  let mut pos = cd_offset.to_int()
+  let cd_end = (info.co + info.cs).to_int()
+  let mut pos = info.co.to_int()
   let entries : Array[ZipEntryMeta] = []
   let entry_spans : Array[(Int64, Int64)] = []
   let seen : Map[String, Bool] = Map([])
-
   let mut idx = 0L
-  while idx < entry_count {
-    if cd_end - pos < 46 {
-      return Err(TruncatedEntry("truncated Central Directory File Header"))
-    }
-    match read_u32_le(raw, pos) {
-      Ok(0x02014b50U) => ()
-      _ => return Err(InvalidArchive("invalid Central Directory signature"))
-    }
-    let gp_flags = match read_u16_le(raw, pos + 8) {
+  while idx < info.ec {
+    let p = match parse_cdfh_at(raw, pos, cd_end, false) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
-    if (gp_flags & 0x2041) != 0 {
-      return Err(InvalidArchive("encrypted ZIP entry is not supported"))
+    guard !seen.contains(p.name) else {
+      return ip_r("duplicate ZIP entry name: \{p.name}")
     }
-    let compression_method = match read_u16_le(raw, pos + 10) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let mod_time = match read_u16_le(raw, pos + 12) {
-      Ok(v) => v.reinterpret_as_uint()
-      Err(e) => return Err(e)
-    }
-    let mod_date = match read_u16_le(raw, pos + 14) {
-      Ok(v) => v.reinterpret_as_uint()
-      Err(e) => return Err(e)
-    }
-    let crc = match read_u32_le(raw, pos + 16) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let comp_u32 = match read_u32_le(raw, pos + 20) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let uncomp_u32 = match read_u32_le(raw, pos + 24) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let name_len = match read_u16_le(raw, pos + 28) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let extra_len = match read_u16_le(raw, pos + 30) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let comment_len = match read_u16_le(raw, pos + 32) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let entry_disk_start = match read_u16_le(raw, pos + 34) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    if entry_disk_start != 0 && entry_disk_start != 0xffff {
-      return Err(InvalidArchive("multi-disk ZIP entry is not supported"))
-    }
-    let lfh_u32 = match read_u32_le(raw, pos + 42) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    let var_total = name_len + extra_len + comment_len
-    if cd_end - (pos + 46) < var_total {
-      return Err(TruncatedEntry("truncated Central Directory variable fields"))
-    }
-    let name_start = pos + 46
-    let name = @utf8.decode(raw[name_start:name_start + name_len]) catch {
-      _ => return Err(InvalidPath("ZIP entry filename is not valid UTF-8"))
-    }
-    let mut comp_size = comp_u32.to_uint64().reinterpret_as_int64()
-    let mut uncomp_size = uncomp_u32.to_uint64().reinterpret_as_int64()
-    let mut lfh_offset = lfh_u32.to_uint64().reinterpret_as_int64()
-
-    // Parse ZIP64 Extended Information Extra Field (0x0001) if any sentinel is present
-    let extra_start = name_start + name_len
-    let extra_end = extra_start + extra_len
-    let need_z64_extra = uncomp_u32 == 0xffffffffU ||
-      comp_u32 == 0xffffffffU ||
-      lfh_u32 == 0xffffffffU ||
-      entry_disk_start == 0xffff
-    if need_z64_extra {
-      let mut found_z64 = false
-      let mut ep = extra_start
-      while extra_end - ep >= 4 {
-        let header_id = match read_u16_le(raw, ep) {
-          Ok(v) => v
-          Err(e) => return Err(e)
-        }
-        let field_sz = match read_u16_le(raw, ep + 2) {
-          Ok(v) => v
-          Err(e) => return Err(e)
-        }
-        ep = ep + 4
-        if extra_end - ep < field_sz {
-          return Err(InvalidArchive("truncated ZIP extra field"))
-        }
-        if header_id == 0x0001 {
-          found_z64 = true
-          let mut fp = ep
-          let f_end = ep + field_sz
-          if uncomp_u32 == 0xffffffffU {
-            if f_end - fp < 8 {
-              return Err(InvalidArchive("missing ZIP64 uncompressed size"))
-            }
-            uncomp_size = match read_u64_le_i64(raw, fp) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            fp = fp + 8
-          }
-          if comp_u32 == 0xffffffffU {
-            if f_end - fp < 8 {
-              return Err(InvalidArchive("missing ZIP64 compressed size"))
-            }
-            comp_size = match read_u64_le_i64(raw, fp) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            fp = fp + 8
-          }
-          if lfh_u32 == 0xffffffffU {
-            if f_end - fp < 8 {
-              return Err(InvalidArchive("missing ZIP64 local header offset"))
-            }
-            lfh_offset = match read_u64_le_i64(raw, fp) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            fp = fp + 8
-          }
-          if entry_disk_start == 0xffff {
-            if f_end - fp < 4 {
-              return Err(InvalidArchive("missing ZIP64 disk start"))
-            }
-            let z64_d = match read_u32_le(raw, fp) {
-              Ok(v) => v
-              Err(e) => return Err(e)
-            }
-            if z64_d != 0U {
-              return Err(
-                InvalidArchive("multi-disk ZIP64 entry is not supported"),
-              )
-            }
-            fp = fp + 4
-          }
-          ignore(fp)
-          break
-        }
-        ep = ep + field_sz
-      }
-      if !found_z64 {
-        return Err(
-          InvalidArchive(
-            "CDFH has ZIP64 sentinel without 0x0001 extra field: \{name}",
-          ),
-        )
-      }
-    }
-
-    let is_empty_dir = name.has_suffix("/") &&
-      compression_method == 0 &&
-      comp_size == 0L &&
-      uncomp_size == 0L
-    match validate_entry_path(name, allow_dir=is_empty_dir) {
-      Ok(_) => ()
-      Err(e) => return Err(e)
-    }
-    if seen.contains(name) {
-      return Err(InvalidPath("duplicate ZIP entry name: \{name}"))
-    }
-    seen[name] = true
-    if compression_method == 0 && comp_size != uncomp_size {
-      return Err(
-        InvalidArchive(
-          "STORE ZIP entry compressed/uncompressed size mismatch: \{name}",
-        ),
+    seen[p.name] = true
+    guard !(p.m == 0 && p.cs != p.us) else {
+      return ia_r(
+        "STORE ZIP entry compressed/uncompressed size mismatch: \{p.name}",
       )
     }
-
-    // Verify Local File Header and cross-check CDFH vs LFH metadata via shared verify_lfh_at
-    if lfh_offset < 0L || lfh_offset > cd_offset - 30L {
-      return Err(
-        TruncatedEntry("ZIP local header offset out of bounds: \{name}"),
-      )
+    guard !(p.off < 0L || p.off > info.co - 30L) else {
+      return te_r("ZIP local header offset out of bounds: \{p.name}")
     }
-    let prelim_meta : ZipEntryMeta = {
-      name,
-      compression_method,
-      gp_flags,
-      crc32: crc,
-      compressed_size: comp_size,
-      uncompressed_size: uncomp_size,
-      local_header_offset: lfh_offset,
-      data_offset: -1L,
-      extra_field_length: extra_len,
-      mod_time,
-      mod_date,
-    }
-    let lfh_i = lfh_offset.to_int()
+    let prelim = meta_of(p, -1L, p.el)
     let (header_len, data_offset) = match
-      verify_lfh_at(prelim_meta, raw, lfh_i) {
+      verify_lfh_at(prelim, raw, p.off.to_int()) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
-    let lfh_extra_len = header_len - 30 - name_len
-    if comp_size < 0L ||
-      data_offset > cd_offset ||
-      comp_size > cd_offset - data_offset {
-      return Err(
-        TruncatedEntry("ZIP entry data exceeds archive bounds: \{name}"),
-      )
+    if p.cs < 0L || data_offset > info.co || p.cs > info.co - data_offset {
+      return te_r("ZIP entry data exceeds archive bounds: \{p.name}")
     }
-    entry_spans.push((lfh_offset, data_offset + comp_size))
+    entry_spans.push((p.off, data_offset + p.cs))
     entries.push({
-      name,
-      compression_method,
-      gp_flags,
-      crc32: crc,
-      compressed_size: comp_size,
-      uncompressed_size: uncomp_size,
-      local_header_offset: lfh_offset,
+      ..prelim,
       data_offset,
-      extra_field_length: lfh_extra_len,
-      mod_time,
-      mod_date,
+      extra_field_length: header_len - 30 - p.nl,
     })
-    pos = pos + 46 + var_total
+    pos = pos + 46 + p.vt
     idx = idx + 1L
   }
-  if pos != cd_end {
-    return Err(
-      InvalidArchive(
-        "ZIP Central Directory has trailing unparsed bytes (\{(cd_end - pos).to_string()} bytes)",
-      ),
+  guard !(pos != cd_end) else {
+    return ia_r(
+      "ZIP Central Directory has trailing unparsed bytes (\{(cd_end - pos).to_string()} bytes)",
     )
   }
-  if entry_spans.length() > 1 {
-    entry_spans.sort_by(fn(a, b) {
-      let c = a.0.compare(b.0)
-      if c != 0 {
-        c
-      } else {
-        a.1.compare(b.1)
-      }
-    })
-    for i in 1..<entry_spans.length() {
-      let prev = entry_spans[i - 1]
-      let cur = entry_spans[i]
-      if prev.1 > cur.0 {
-        return Err(
-          InvalidArchive(
-            "overlapping ZIP entries detected in Central Directory (\{prev.0.to_string()}..\{prev.1.to_string()} overlaps \{cur.0.to_string()}..\{cur.1.to_string()})",
-          ),
-        )
-      }
-    }
+  match check_entry_overlaps(entry_spans) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
   }
   Ok({ raw, entries, })
 }
 
 ///|
-/// Returns all parsed entry metadata descriptors in Central Directory order.
 pub fn ZipArchive::entries(self : ZipArchive) -> Array[ZipEntryMeta] {
   self.entries.copy()
 }
 
 ///|
-/// Looks up an entry by exact UTF-8 archive path.
 pub fn ZipArchive::find(self : ZipArchive, name : String) -> ZipEntryMeta? {
   for e in self.entries {
-    if e.name == name {
-      return Some(e)
-    }
+    guard !(e.name == name) else { return Some(e) }
   }
   None
+}
+
+///|
+fn decode_entry_payload(
+  meta : ZipEntryMeta,
+  slice : BytesView,
+  max_output_bytes : Int32,
+) -> Result[(Bytes?, BytesView), ZipError] {
+  let comp_len = slice.length()
+  let (owned, view) : (Bytes?, BytesView) = if meta.compression_method == 0 {
+    if max_output_bytes >= 0 &&
+      meta.compressed_size > max_output_bytes.to_int64() {
+      return de_r(
+        @gzip.LimitExceeded(
+          "ZIP STORE entry \{meta.name} (\{meta.compressed_size.to_string()} bytes) exceeds max_output_bytes limit (\{max_output_bytes.to_string()})",
+        ),
+      )
+    }
+    (None, slice)
+  } else if meta.compression_method == 8 {
+    match @gzip.inflate_raw(slice, start=0, max_output_bytes~) {
+      Ok((b, consumed)) => {
+        guard !(consumed != comp_len) else {
+          return ia_r(
+            "ZIP DEFLATE entry \{meta.name} has trailing bytes after stream end (\{consumed.to_string()} != \{comp_len.to_string()})",
+          )
+        }
+        (Some(b), b[:])
+      }
+      Err(e) => return de_r(e)
+    }
+  } else {
+    return um_r(meta.compression_method)
+  }
+  if view.length().to_int64() != meta.uncompressed_size {
+    return te_r(
+      "ZIP entry uncompressed size mismatch for \{meta.name}: expected \{meta.uncompressed_size.to_string()}, got \{view.length().to_string()}",
+    )
+  }
+  if @gzip.crc32(view) != meta.crc32 {
+    return cm_r("ZIP entry CRC-32 mismatch for \{meta.name}")
+  }
+  Ok((owned, view))
 }
 
 ///|
@@ -957,71 +750,23 @@ fn ZipArchive::extract_impl(
 ) -> Result[(Bytes?, BytesView), ZipError] {
   let meta = match self.find(name) {
     Some(m) => m
-    None => return Err(InvalidPath("ZIP entry not found: \{name}"))
+    None => return ip_r("ZIP entry not found: \{name}")
   }
   let start = meta.data_offset.to_int()
-  let comp_len = meta.compressed_size.to_int()
-  let slice = self.raw[start:start + comp_len]
-  let (owned, view) : (Bytes?, BytesView) = if meta.compression_method == 0 {
-    if max_output_bytes >= 0 &&
-      meta.compressed_size > max_output_bytes.to_int64() {
-      return Err(
-        DecompressError(
-          @gzip.LimitExceeded(
-            "ZIP STORE entry \{name} (\{meta.compressed_size.to_string()} bytes) exceeds max_output_bytes limit (\{max_output_bytes.to_string()})",
-          ),
-        ),
-      )
-    }
-    (None, slice)
-  } else if meta.compression_method == 8 {
-    match @gzip.inflate_raw(slice, start=0, max_output_bytes~) {
-      Ok((b, consumed)) => {
-        if consumed != comp_len {
-          return Err(
-            InvalidArchive(
-              "ZIP DEFLATE entry \{name} has trailing bytes after stream end (\{consumed.to_string()} != \{comp_len.to_string()})",
-            ),
-          )
-        }
-        (Some(b), b[:])
-      }
-      Err(e) => return Err(DecompressError(e))
-    }
-  } else {
-    return Err(UnsupportedMethod(meta.compression_method))
-  }
-  if view.length().to_int64() != meta.uncompressed_size {
-    return Err(
-      TruncatedEntry(
-        "ZIP entry uncompressed size mismatch for \{name}: expected \{meta.uncompressed_size.to_string()}, got \{view.length().to_string()}",
-      ),
-    )
-  }
-  let actual_crc = @gzip.crc32(view)
-  if actual_crc != meta.crc32 {
-    return Err(ChecksumMismatch("ZIP entry CRC-32 mismatch for \{name}"))
-  }
-  Ok((owned, view))
+  let slice = self.raw[start:start + meta.compressed_size.to_int()]
+  decode_entry_payload(meta, slice, max_output_bytes)
 }
 
 ///|
-/// Extracts and CRC-32 verifies an entry by path as a `BytesView`, supporting
-/// `STORE` (`method=0`, zero-copy slice into the archive) and `DEFLATE` (`method=8`).
 pub fn ZipArchive::extract_view(
   self : ZipArchive,
   name : String,
   max_output_bytes~ : Int32 = 67108864,
 ) -> Result[BytesView, ZipError] {
-  match self.extract_impl(name, max_output_bytes) {
-    Ok((_, view)) => Ok(view)
-    Err(e) => Err(e)
-  }
+  self.extract_impl(name, max_output_bytes).map(fn(r) { r.1 })
 }
 
 ///|
-/// Extracts and CRC-32 verifies an entry by path, supporting `STORE` (`method=0`)
-/// and `DEFLATE` (`method=8`).
 pub fn ZipArchive::extract(
   self : ZipArchive,
   name : String,
@@ -1035,9 +780,6 @@ pub fn ZipArchive::extract(
 }
 
 ///|
-/// Performs a zero-copy direct byte-range slice into an uncompressed `STORE` (`method=0`)
-/// entry, mirroring `wabac.js` / `ReplayWeb.page` HTTP `206` Range requests without copying
-/// or decompressing the ZIP.
 pub fn ZipArchive::read_range_view(
   self : ZipArchive,
   name : String,
@@ -1046,30 +788,24 @@ pub fn ZipArchive::read_range_view(
 ) -> Result[BytesView, ZipError] {
   let meta = match self.find(name) {
     Some(m) => m
-    None => return Err(InvalidPath("ZIP entry not found: \{name}"))
+    None => return ip_r("ZIP entry not found: \{name}")
   }
-  if meta.compression_method != 0 {
-    return Err(UnsupportedMethod(meta.compression_method))
+  guard !(meta.compression_method != 0) else {
+    return um_r(meta.compression_method)
   }
   if offset < 0L || length < 0L || length > meta.compressed_size - offset {
-    return Err(TruncatedEntry("ZIP range request out of bounds for \{name}"))
+    return te_r("ZIP range request out of bounds for \{name}")
   }
   let start = (meta.data_offset + offset).to_int()
-  let end = start + length.to_int()
-  Ok(self.raw[start:end])
+  Ok(self.raw[start:start + length.to_int()])
 }
 
 ///|
-/// Performs a direct byte-range slice into an uncompressed `STORE` (`method=0`) entry,
-/// mirroring `wabac.js` / `ReplayWeb.page` HTTP `206` Range requests without decompressing the ZIP.
 pub fn ZipArchive::read_range(
   self : ZipArchive,
   name : String,
   offset : Int64,
   length : Int64,
 ) -> Result[Bytes, ZipError] {
-  match self.read_range_view(name, offset, length) {
-    Ok(v) => Ok(v.to_owned())
-    Err(e) => Err(e)
-  }
+  self.read_range_view(name, offset, length).map(fn(v) { v.to_owned() })
 }
