@@ -21,11 +21,11 @@
 | 2 | `mooncakes.io` 正式发版且构建洁净 | [mooncakes.io](https://mooncakes.io/docs/XinOrigin/moon_warc) · [.moonignore](https://github.com/XinOrigin/moon-warc/blob/main/.moonignore) · CI `moon package --list` | `moon package --list` |
 | 3 | 语义化版本与完整变更日志 | [CHANGELOG.md](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)（20 个已发布版本 `0.1.0`–`0.8.6`；19 个 git tag `v0.2.0`–`v0.8.6`；`v0.8.7` 条目已准备） | `git tag --list \| wc -l; grep -c '^## \[' CHANGELOG.md` |
 | 4 | 严格静态检查、格式规范与 `.mbti` 契约 | [.github/workflows/ci.yml](https://github.com/XinOrigin/moon-warc/blob/main/.github/workflows/ci.yml)（`--warn-list '@a'`、`moon fmt --check`、`moon info`） | `moon check --warn-list '@a' --target all && moon fmt --check && moon info && git diff --exit-code -- '*.mbti'` |
-| 5 | 全目标自动化测试与可执行文档测试 | [README.mbt.md](https://github.com/XinOrigin/moon-warc/blob/main/README.mbt.md)（3 个 `moonbit check` 文档测试）· [EVIDENCE.md](EVIDENCE.md) | `moon test --warn-list '@a' --target all`（391 项（main `d43b4f3`）） |
-| 6 | 多平台自动化 CI 全绿 | [Actions](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml) · main `d43b4f3` [run 51549630534](https://github.com/XinOrigin/moon-warc/actions/runs/51549630534)（3 OS）· PR #27 [run 51547095487](https://github.com/XinOrigin/moon-warc/actions/runs/51547095487)（含 interop job） | `gh run list --workflow ci.yml --limit 5` |
+| 5 | 全目标自动化测试与可执行文档测试 | [README.mbt.md](https://github.com/XinOrigin/moon-warc/blob/main/README.mbt.md)（3 个 `moonbit check` 文档测试）· [EVIDENCE.md](EVIDENCE.md) | `moon test --warn-list '@a' --target all`（397 项，main `8c1a6f3`） |
+| 6 | 多平台自动化 CI 全绿 | [Actions](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml) · main `8c1a6f3` [run 51553627415](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415)（3 OS + interop）· PR #27 [run 51547095487](https://github.com/XinOrigin/moon-warc/actions/runs/51547095487) · PR #28 [run 51547607509](https://github.com/XinOrigin/moon-warc/actions/runs/51547607509) | `gh run list --workflow ci.yml --limit 5` |
 | 7 | 端到端示例、CLI 与跨语言差分预言机 | [cmd/moon-warc](https://github.com/XinOrigin/moon-warc/tree/main/cmd/moon-warc) · [examples/crawler_to_rag](https://github.com/XinOrigin/moon-warc/tree/main/examples/crawler_to_rag) · [scripts/verify_cli.sh](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_cli.sh) · [scripts/verify_oracle.py](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_oracle.py) · [scripts/verify_interop.py](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_interop.py) | `bash scripts/verify_cli.sh && python3 scripts/verify_oracle.py && python3 scripts/verify_interop.py` |
-| 8 | 量化性能基准与在线可交互演示 | [docs/BENCHMARKS.md](BENCHMARKS.md) · [moon_warc_bench_test.mbt](https://github.com/XinOrigin/moon-warc/blob/main/moon_warc_bench_test.mbt) · [在线演示](https://xinorigin.github.io/moon-warc/)（Pages run [51546300727](https://github.com/XinOrigin/moon-warc/actions/runs/51546300727)） | `moon bench --release --target native; python3 scripts/run_benchmarks.py` |
-| 9 | 完整工程文档与 AI 使用透明披露 | [README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [FAQ.md](FAQ.md) · [EVIDENCE.md](EVIDENCE.md) · [LIMITATIONS.md](LIMITATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [INTEROP.md](INTEROP.md) · [AI_USAGE.md](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) | `ls docs/; wc -c README.md docs/Q2_JUDGING_DOSSIER.md` |
+| 8 | 量化性能基准与在线可交互演示 | [docs/BENCHMARKS.md](BENCHMARKS.md) · [moon_warc_bench_test.mbt](https://github.com/XinOrigin/moon-warc/blob/main/moon_warc_bench_test.mbt) · [在线演示](https://xinorigin.github.io/moon-warc/)（Pages run [51553624956](https://github.com/XinOrigin/moon-warc/actions/runs/51553624956)） | `moon bench --release --target native; python3 scripts/run_benchmarks.py` |
+| 9 | 完整工程文档与 AI 使用透明披露 | [README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [FAQ.md](FAQ.md) · [EVIDENCE.md](EVIDENCE.md) · [LIMITATIONS.md](LIMITATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [INTEROP.md](INTEROP.md) · [CORPUS_EVAL.md](CORPUS_EVAL.md) · [AI_USAGE.md](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) | `ls docs/; wc -c README.md docs/Q2_JUDGING_DOSSIER.md` |
 
 ## 3 分钟在线演示（零安装）
 
@@ -43,11 +43,12 @@
 
 ## 性能与验证摘要
 
-- **测试**：391 项四端测试（main `d43b4f3` 391 项；`--warn-list '@a'`，0 告警）；3 个可执行文档测试；38 个诊断码。
-- **基准**：10/10 `moon bench --release --target native`；92.37 MiB 四端吞吐为 v0.5.0 CNB 16C32G 历史基线（native 76.26 / wasm-gc 68.42 / js 43.76 / wasm 31.74 MiB/s；CPython 184.19 MiB/s）；本地 rc3 实测与刷新见 [BENCHMARKS.md](BENCHMARKS.md)。
-- **压缩**：Dynamic Huffman 118,906 B（73.7%）vs CPython `gzip -6` 118,547 B（差 359 B）。
+- **测试**：397 项四端测试（main `8c1a6f3`；`--warn-list '@a'`，0 告警）；3 个可执行文档测试；38 个诊断码。
+- **基准（rc3，2026-12-24）**：10/10 `moon bench --release --target native`；92.37 MiB 四端吞吐 native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（steady 62.16/58.52/17.12/27.98；CPython raw 180.18）；v0.5.0 CNB 历史基线 76.26/68.42/43.76/31.74（CPython 184.19，是 C zlib+hashlib 而非 warcio）。真实 WARC（CC-MAIN-2025-38 31.57 MB 前缀，11,668 记录）：moon-warc inspect 1.066 s / validate 2.307 s / index 1.126 s；warcio check 1.071 s / scan 0.751 s；FastWARC scan 0.209 s / block-digest 0.299 s——真实 WARC 上 moon-warc 慢于 C 后端，卖点是纯 MoonBit 零 FFI 四端可移植。详见 [BENCHMARKS.md](BENCHMARKS.md)。
+- **压缩**：合成 240 条 L6 118,906 B vs CPython per-record 118,547 B（+0.30%）；真实 400 条子集 L6 376,424 B vs 372,531 B（+1.04%，vs L9 +1.73%）。
 - **浏览器产物**：WasmGC 326,162 B（GNU gzip 129,595 B / zlib 128,295 B）、Wasm 415,522 B（GNU 183,973 B / zlib 184,893 B）、JS 2,232,689 B（GNU 272,235 B / zlib 272,087 B）；`sample-timemachine.wacz` 56,112 B（GNU 54,565 B / zlib 54,505 B）；zlib wrapper 比 gzip wrapper 小 12 B。
-- **CI**：main `d43b4f3` 4/4 绿（3 OS + interop，run 51549630534）；PR #27 4/4 绿（run 51547095487）；PR #28 4/4 绿（run 51547607509）。
+- **CI**：main `8c1a6f3` 4/4 绿（3 OS + interop，run 51553627415）；PR #27 4/4 绿（run 51547095487）；PR #28 4/4 绿（run 51547607509）；PR #36（rc3 基准）4/4 绿（run 51556023913）。
+- **语料抽取对比**：300 页 WebMainBench 上 moon-warc F1 0.685 / 1.87 ms/页 vs trafilatura 2.4.0 F1 0.810 / 26.16 ms/页（14× 更快、recall 0.993、precision 0.582；非质量等价声明），详见 [CORPUS_EVAL.md](CORPUS_EVAL.md)。
 
 ## 飞书文案与链接
 

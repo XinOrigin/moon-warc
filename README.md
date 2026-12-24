@@ -9,7 +9,7 @@
 
 > English: zero-dependency pure-MoonBit WARC/WACZ/HTTP-206/corpus library with a real-file CLI. See [README.en.md].
 
-> 当前发布 `v0.8.6`；`v0.8.7`（见 [CHANGELOG]）新增真实文件 CLI、24 个互操作夹具与 strict/compat 双轨校验。工具链：`moonc v1.0.0-rc3+59b6157b9`（最低 rc3）。
+> 当前发布 `v0.8.6`；`v0.8.7`（见 [CHANGELOG]）新增真实文件 CLI、24 个互操作夹具与 strict/compat 双轨校验。工具链：`moonc v1.0.0-rc3+59b6157b9`。
 
 ## 为什么 MoonBit 需要它
 
@@ -34,21 +34,21 @@ moon run cmd/moon-warc --target native -- pack docs/sample-cli.warc.gz -o /tmp/s
 moon run cmd/moon-warc --target native -- verify /tmp/sample-cli.wacz
 ```
 
-其他子命令：`index`、`clean`、`--help`、`--version`；示例见 [docs/QUICKSTART.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md)。
+其他子命令：`index`、`clean`、`--help`、`--version`；见 [docs/QUICKSTART.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md)。
 
 ## 证据表（主张 → 命令 / CI / 夹具）
 
 | 主张 | 复现命令 | 证据 / 夹具 |
 | --- | --- | --- |
-| 四端测试通过（391 项，main `d43b4f3`） | `moon test --warn-list '@a' --target all` | CI `Check and Test`（3 OS）；[docs/EVIDENCE.md] |
+| 四端测试通过（397 项，main `8c1a6f3`） | `moon test --warn-list '@a' --target all` | CI `Check and Test`（3 OS）；[docs/EVIDENCE.md] |
 | 真实互操作 24 夹具 + 3 反向 | `python3 scripts/verify_interop.py` | `fixtures/interop/`、[docs/INTEROP.md] |
-| 真实文件 CLI（native & js） | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
+| 真实文件 CLI | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
 | 10 项原生微基准 | `moon bench --release --target native` | `moon_warc_bench_test.mbt`；机器/日期见 [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) |
-| 92.37 MiB 四端吞吐（v0.5.0 CNB 基线） | `python3 scripts/run_benchmarks.py` | native 76.26 / wasm-gc 68.42 / js 43.76 / wasm 31.74 MiB/s；rc3 刷新见 BENCHMARKS |
-| 差分预言机 | `python3 scripts/verify_oracle.py` | Python `hashlib`/`zlib`/`zipfile`/`json` 对照；native & js |
-| 浏览器三后端竞技场 | [在线演示](https://xinorigin.github.io/moon-warc/) Tab 8 | 零导入 WasmGC 326,162 B / Wasm 415,522 B / JS 2,232,689 B；7/7 `BIT_EXACT` |
+| 92.37 MiB 四端吞吐（rc3；CNB 历史基线） | `python3 scripts/run_benchmarks.py` | rc3: native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（CPython 180.18）；CNB 基线 76.26/68.42/43.76/31.74；详见 BENCHMARKS |
+| 差分预言机 | `python3 scripts/verify_oracle.py` | Python 标准库对照；native & js |
+| 浏览器三后端竞技场 | [在线演示](https://xinorigin.github.io/moon-warc/) Tab 8 | WasmGC 326,162 B / Wasm 415,522 B / JS 2,232,689 B；7/7 `BIT_EXACT` |
 | 远程 206 省流（fresh-session） | `moon run cmd/moon-warc --target native -- inspect docs/sample-timemachine.wacz --json` | 56,112 B 合成样本：HTML 单快照 88.3%–88.6%（不含 HTTP 头/TLS/静态资源；同会话 86.42%/84.62%；二进制约 2.1%） |
-| 合规与打包门禁 | `bash scripts/verify_all.sh` | `NOTICE`/`LICENSE` 逐字节、0 导入 Wasm、`moon package --list` 零泄漏 |
+| 合规与打包门禁 | `bash scripts/verify_all.sh` | `NOTICE`/`LICENSE` 逐字节、0 导入 Wasm、包零泄漏 |
 
 ## 可执行文档测试
 

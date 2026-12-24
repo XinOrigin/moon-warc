@@ -1,6 +1,6 @@
 # moon-warc Architecture Guide (`v0.8.7` preparation tree; current release `v0.8.6`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.6`; `v0.8.7` preparation tree adds the real-file CLI, 24 interop fixtures, and strict/compat validation; **391 tests** on main `d43b4f3`, across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`). Minimum toolchain: `moonc v1.0.0-rc3`.
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1)**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.6`; `v0.8.7` preparation tree adds the real-file CLI, 24 interop fixtures, and strict/compat validation; **397 tests** on main `8c1a6f3`, across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`). Minimum toolchain: `moonc v1.0.0-rc3`.
 
 ---
 
@@ -200,5 +200,7 @@ flowchart TD
 `validate/mode.mbt` adds `ValidationMode::{Strict,Compat}`, `ValidationOptions`, `validate_archive_with_options`, `validate_archive_compat`, `parse_archive_lenient`, and `parse_archive_gz_lenient` (`LenientParseResult { records, diagnostics, complete }`). `validate_archive` remains the strict default wrapper and relaxes nothing. Compat mode downgrades only `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` to a Warning; truncated archives return `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) with `complete = false` and are never silently treated as complete. Duplicate `WARC-Record-ID` diagnostics are summarized once per duplicated ID.
 
 ### 6.4 Boundaries and non-goals
+
+Performance note: on real WARC (CC-MAIN-2025-38 31.57 MB prefix) `moon-warc` is slower than C-backed `warcio` / `FastWARC`; the selling point is pure MoonBit, zero FFI, four-target portability (see [BENCHMARKS.md](BENCHMARKS.md)).
 
 See [LIMITATIONS.md](LIMITATIONS.md) for the explicit list: ISO 28500 WARC 1.0/1.1 only (no ARC or WARC/0.17), gzip/DEFLATE only (no Zstd/LZ4/Brotli), no WACZ publisher signature verification, no distributed processing or network I/O (Sans-IO), no full FineWeb reproduction, no legacy charset transcoding beyond UTF-8 / ISO-8859-1 / Windows-1252, and no partial-range decompression of `DEFLATE`-compressed WACZ entries.
