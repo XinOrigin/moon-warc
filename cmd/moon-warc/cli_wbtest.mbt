@@ -57,7 +57,9 @@ test "compat downgrades raw-chunked payload digest mismatch" {
   let strict = @warc.validate_archive(records)
   assert_false(strict.is_valid())
   assert_true(
-    strict.diagnostics.iter().any(d => d.code == "PAYLOAD_DIGEST_MISMATCH"),
+    strict.diagnostics
+    .iter()
+    .any(d => d.code == "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"),
   )
   let compat = apply_compat(records, strict, None, 0L)
   assert_true(compat.is_valid())
