@@ -1,0 +1,145 @@
+TAP version 13
+# Subtest: CLI timeout kills the process group and reports CLI_TIMEOUT
+ok 1 - CLI timeout kills the process group and reports CLI_TIMEOUT
+  ---
+  duration_ms: 516.349174
+  ...
+# Subtest: stdout limit reports OUTPUT_TOO_LARGE
+ok 2 - stdout limit reports OUTPUT_TOO_LARGE
+  ---
+  duration_ms: 207.280215
+  ...
+# Subtest: stderr limit reports OUTPUT_TOO_LARGE
+ok 3 - stderr limit reports OUTPUT_TOO_LARGE
+  ---
+  duration_ms: 188.110827
+  ...
+# Subtest: non-JSON stdout reports INVALID_CLI_OUTPUT
+ok 4 - non-JSON stdout reports INVALID_CLI_OUTPUT
+  ---
+  duration_ms: 204.96207
+  ...
+# Subtest: unexpected non-zero exit reports CLI_NONZERO_EXIT
+ok 5 - unexpected non-zero exit reports CLI_NONZERO_EXIT
+  ---
+  duration_ms: 140.52221
+  ...
+# Subtest: non-JSON wrapper noise before the JSON payload is tolerated with a warning
+ok 6 - non-JSON wrapper noise before the JSON payload is tolerated with a warning
+  ---
+  duration_ms: 173.329904
+  ...
+# Subtest: engine resolution failures report ENGINE_UNAVAILABLE
+ok 7 - engine resolution failures report ENGINE_UNAVAILABLE
+  ---
+  duration_ms: 426.805125
+  ...
+# Subtest: permission denied is reported as PERMISSION_DENIED when running as an unprivileged user
+ok 8 - permission denied is reported as PERMISSION_DENIED when running as an unprivileged user
+  ---
+  duration_ms: 602.295195
+  ...
+# Subtest: independent raw JSON-RPC host completes initialize, tools/list, inspect, validate, and errors
+ok 9 - independent raw JSON-RPC host completes initialize, tools/list, inspect, validate, and errors
+  ---
+  duration_ms: 198.561459
+  ...
+# Subtest: server writes nothing to stdout before a request and stays alive while stdin is open
+ok 10 - server writes nothing to stdout before a request and stays alive while stdin is open
+  ---
+  duration_ms: 315.321953
+  ...
+# Subtest: server exits cleanly with code 0 on SIGTERM and SIGINT
+ok 11 - server exits cleanly with code 0 on SIGTERM and SIGINT
+  ---
+  duration_ms: 352.297814
+  ...
+# Subtest: stdout stays protocol-only when tool calls fail
+ok 12 - stdout stays protocol-only when tool calls fail
+  ---
+  duration_ms: 143.018489
+  ...
+# Subtest: tools/list exposes strict input schemas and output schemas
+ok 13 - tools/list exposes strict input schemas and output schemas
+  ---
+  duration_ms: 190.290164
+  ...
+# Subtest: inspect_archive on the real WACZ sample returns summary and provenance
+ok 14 - inspect_archive on the real WACZ sample returns summary and provenance
+  ---
+  duration_ms: 19.947511
+  ...
+# Subtest: validate_archive on the real WACZ sample returns a valid verdict
+ok 15 - validate_archive on the real WACZ sample returns a valid verdict
+  ---
+  duration_ms: 9.196336
+  ...
+# Subtest: inspect_archive and validate_archive work on real WARC and WARC.GZ samples
+ok 16 - inspect_archive and validate_archive work on real WARC and WARC.GZ samples
+  ---
+  duration_ms: 18.48349
+  ...
+# Subtest: validate_archive strict vs compat on a truncated archive prefix
+ok 17 - validate_archive strict vs compat on a truncated archive prefix
+  ---
+  duration_ms: 8.749395
+  ...
+# Subtest: corrupt WARC: inspect reports CORRUPT_ARCHIVE error, validate reports invalid verdict
+ok 18 - corrupt WARC: inspect reports CORRUPT_ARCHIVE error, validate reports invalid verdict
+  ---
+  duration_ms: 12.0178
+  ...
+# Subtest: non-archive file reports NOT_AN_ARCHIVE for both tools
+ok 19 - non-archive file reports NOT_AN_ARCHIVE for both tools
+  ---
+  duration_ms: 11.278055
+  ...
+# Subtest: missing file reports FILE_NOT_FOUND without spawning the CLI
+ok 20 - missing file reports FILE_NOT_FOUND without spawning the CLI
+  ---
+  duration_ms: 2.700326
+  ...
+# Subtest: directory path reports IS_DIRECTORY
+ok 21 - directory path reports IS_DIRECTORY
+  ---
+  duration_ms: 1.98461
+  ...
+# Subtest: relative paths resolve against the server working directory
+ok 22 - relative paths resolve against the server working directory
+  ---
+  duration_ms: 5.675766
+  ...
+# Subtest: schema validation rejects unknown keys, wrong types, and invalid mode
+ok 23 - schema validation rejects unknown keys, wrong types, and invalid mode
+  ---
+  duration_ms: 3.796664
+  ...
+# Subtest: moon-run engine mode works and records the wrapper command
+ok 24 - moon-run engine mode works and records the wrapper command
+  ---
+  duration_ms: 212.323274
+  ...
+# Subtest: resolveArchivePath resolves relative paths and expands ~
+ok 25 - resolveArchivePath resolves relative paths and expands ~
+  ---
+  duration_ms: 0.551939
+  ...
+# Subtest: resolveArchivePath rejects empty paths and NUL bytes
+ok 26 - resolveArchivePath rejects empty paths and NUL bytes
+  ---
+  duration_ms: 0.369743
+  ...
+# Subtest: loadConfig derives defaults and validates env overrides
+ok 27 - loadConfig derives defaults and validates env overrides
+  ---
+  duration_ms: 0.753045
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6234.360276

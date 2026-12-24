@@ -1,0 +1,55 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"status\": \"error\",\n  \"tool\": \"inspect_archive\",\n  \"data\": null,\n  \"artifacts\": [\n    {\n      \"kind\": \"archive\",\n      \"path\": \"/nonexistent/moon-warc-missing.wacz\",\n      \"format\": null,\n      \"size_bytes\": null,\n      \"sha256\": null,\n      \"archive_id\": null\n    }\n  ],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"FILE_NOT_FOUND\",\n      \"message\": \"Archive file not found: /nonexistent/moon-warc-missing.wacz\",\n      \"hint\": \"Check the path; relative paths resolve against the MCP server working directory.\",\n      \"source\": \"mcp\"\n    }\n  ],\n  \"provenance\": {\n    \"engine\": \"moon-warc\",\n    \"engine_version\": null,\n    \"engine_mode\": \"unknown\",\n    \"command\": [],\n    \"cwd\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike\",\n    \"exit_code\": null,\n    \"signal\": null,\n    \"duration_ms\": 0,\n    \"cli_duration_ms\": null,\n    \"started_at\": \"2026-12-24T15:58:56.978Z\",\n    \"finished_at\": \"2026-12-24T15:58:56.979Z\",\n    \"archive_id\": null,\n    \"archive_path\": \"/nonexistent/moon-warc-missing.wacz\",\n    \"archive_sha256\": null,\n    \"archive_size_bytes\": null,\n    \"server_version\": \"0.1.0\",\n    \"client_name\": \"inspector-cli\",\n    \"client_version\": \"2.20.0\",\n    \"protocol_version\": \"2025-11-25\",\n    \"request_id\": \"2\"\n  }\n}"
+    }
+  ],
+  "structuredContent": {
+    "status": "error",
+    "tool": "inspect_archive",
+    "data": null,
+    "artifacts": [
+      {
+        "kind": "archive",
+        "path": "/nonexistent/moon-warc-missing.wacz",
+        "format": null,
+        "size_bytes": null,
+        "sha256": null,
+        "archive_id": null
+      }
+    ],
+    "warnings": [],
+    "errors": [
+      {
+        "code": "FILE_NOT_FOUND",
+        "message": "Archive file not found: /nonexistent/moon-warc-missing.wacz",
+        "hint": "Check the path; relative paths resolve against the MCP server working directory.",
+        "source": "mcp"
+      }
+    ],
+    "provenance": {
+      "engine": "moon-warc",
+      "engine_version": null,
+      "engine_mode": "unknown",
+      "command": [],
+      "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike",
+      "exit_code": null,
+      "signal": null,
+      "duration_ms": 0,
+      "cli_duration_ms": null,
+      "started_at": "2026-12-24T15:58:56.978Z",
+      "finished_at": "2026-12-24T15:58:56.979Z",
+      "archive_id": null,
+      "archive_path": "/nonexistent/moon-warc-missing.wacz",
+      "archive_sha256": null,
+      "archive_size_bytes": null,
+      "server_version": "0.1.0",
+      "client_name": "inspector-cli",
+      "client_version": "2.20.0",
+      "protocol_version": "2025-11-25",
+      "request_id": "2"
+    }
+  },
+  "isError": true
+}

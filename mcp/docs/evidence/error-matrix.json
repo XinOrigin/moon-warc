@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-12-24T15:59:01.259Z",
+  "host": "official-sdk-client",
+  "cases": [
+    {
+      "case": "missing file",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/missing.warc"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "FILE_NOT_FOUND",
+      "error_source": "mcp",
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "Archive file not found: /tmp/moon-warc-mcp-matrix-FJbUTJ/missing.warc"
+    },
+    {
+      "case": "missing file",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/missing.warc"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "FILE_NOT_FOUND",
+      "error_source": "mcp",
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "Archive file not found: /tmp/moon-warc-mcp-matrix-FJbUTJ/missing.warc"
+    },
+    {
+      "case": "non-archive file",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/plain.txt"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "NOT_AN_ARCHIVE",
+      "error_source": "cli",
+      "exit_code": 1,
+      "warning_codes": [],
+      "message": "error: unrecognized archive format for '/tmp/moon-warc-mcp-matrix-FJbUTJ/plain.txt' (expected .warc, .warc.gz, or .wacz)"
+    },
+    {
+      "case": "non-archive file",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/plain.txt"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "NOT_AN_ARCHIVE",
+      "error_source": "cli",
+      "exit_code": 1,
+      "warning_codes": [],
+      "message": "error: unrecognized archive format for '/tmp/moon-warc-mcp-matrix-FJbUTJ/plain.txt' (expected .warc, .warc.gz, or .wacz)"
+    },
+    {
+      "case": "corrupt WARC",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/fake.warc"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "CORRUPT_ARCHIVE",
+      "error_source": "cli",
+      "exit_code": 1,
+      "warning_codes": [],
+      "message": "error: WARC finish error: UnexpectedEof(\"trailing 15 bytes of incomplete WARC header at EOF\")"
+    },
+    {
+      "case": "corrupt WARC",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/fake.warc"
+      },
+      "isError": false,
+      "status": "invalid",
+      "error_code": "CORRUPT_ARCHIVE",
+      "error_source": "cli",
+      "exit_code": 1,
+      "warning_codes": [],
+      "message": "WARC finish error: UnexpectedEof(\"trailing 15 bytes of incomplete WARC header at EOF\")"
+    },
+    {
+      "case": "truncated archive prefix (strict)",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc"
+      },
+      "isError": false,
+      "status": "invalid",
+      "error_code": "CORRUPT_ARCHIVE",
+      "error_source": "cli",
+      "exit_code": 1,
+      "warning_codes": [],
+      "message": "WARC finish error: UnexpectedEof(\"trailing 135 bytes of incomplete WARC header at EOF\")"
+    },
+    {
+      "case": "truncated archive prefix (compat)",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc",
+        "mode": "compat"
+      },
+      "isError": false,
+      "status": "valid",
+      "error_code": null,
+      "error_source": null,
+      "exit_code": 0,
+      "warning_codes": [
+        "UNRESOLVED_CONCURRENT_TO",
+        "TRUNCATED_ARCHIVE"
+      ],
+      "message": "{\n  \"status\": \"valid\",\n  \"tool\": \"validate_archive\",\n  \"data\": {\n    \"file\": \"/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc\",\n    \"format\": \"warc\",\n    \"mode\": \"compat\",\n    \"valid\": true,\n    \"record_count\": 2,\n    \"error_count\": 0,\n    \"warning_count\": 2,\n    \"diagnostics\": [\n      {\n        \"severity\": \"warning\",\n        \"code\": \"UNRESOLVED_CONCURRENT_TO\",\n        \"record_index\": 1,\n        \"offset\": 329,\n        \"message\": \"WARC-Concurrent-To target not found in archive: <urn:uuid:cli-sample-0003>\"\n      },\n      {\n        \"severity\": \"warning\",\n        \"code\": \"TRUNCATED_ARCHIVE\",\n        \"record_index\": -1,\n        \"offset\": 765,\n        \"message\": \"archive ended early (WARC finish error: UnexpectedEof(\\\"trailing 135 bytes of incomplete WARC header at EOF\\\")); validated 2 parsed prefix record(s)\"\n      }\n    ]\n  },\n  \"artifacts\": [\n    {\n      \"kind\": \"archive\",\n      \"path\": \"/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc\",\n      \"format\": \"warc\",\n      \"size_bytes\": 900,\n      \"sha256\": \"9dba0bf8c93e5ce2805dcda7b2a09aa3a1334504330869d2f9c8a9cfcc4faad8\",\n      \"archive_id\": \"sha256:9dba0bf8c93e5ce2805dcda7b2a09aa3a1334504330869d2f9c8a9cfcc4faad8\"\n    }\n  ],\n  \"warnings\": [\n    {\n      \"code\": \"UNRESOLVED_CONCURRENT_TO\",\n      \"message\": \"WARC-Concurrent-To target not found in archive: <urn:uuid:cli-sample-0003>\",\n      \"source\": \"cli\",\n      \"record_index\": 1,\n      \"offset\": 329\n    },\n    {\n      \"code\": \"TRUNCATED_ARCHIVE\",\n      \"message\": \"archive ended early (WARC finish error: UnexpectedEof(\\\"trailing 135 bytes of incomplete WARC header at EOF\\\")); validated 2 parsed prefix record(s)\",\n      \"source\": \"cli\",\n      \"record_index\": -1,\n      \"offset\": 765\n    }\n  ],\n  \"errors\": [],\n  \"provenance\": {\n    \"engine\": \"moon-warc\",\n    \"engine_version\": \"0.8.7\",\n    \"engine_mode\": \"binary\",\n    \"command\": [\n      \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe\",\n      \"validate\",\n      \"/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc\",\n      \"--json\",\n      \"--compat\"\n    ],\n    \"cwd\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike\",\n    \"exit_code\": 0,\n    \"signal\": null,\n    \"duration_ms\": 9,\n    \"cli_duration_ms\": 4,\n    \"started_at\": \"2026-12-24T15:58:59.590Z\",\n    \"finished_at\": \"2026-12-24T15:58:59.599Z\",\n    \"archive_id\": \"sha256:9dba0bf8c93e5ce2805dcda7b2a09aa3a1334504330869d2f9c8a9cfcc4faad8\",\n    \"archive_path\": \"/tmp/moon-warc-mcp-matrix-FJbUTJ/trunc-prefix.warc\",\n    \"archive_sha256\": \"9dba0bf8c93e5ce2805dcda7b2a09aa3a1334504330869d2f9c8a9cfcc4faad8\",\n    \"archive_size_bytes\": 900,\n    \"server_version\": \"0.1.0\",\n    \"client_name\": \"moon-warc-test-host\",\n    \"client_version\": \"0.1.0\",\n    \"protocol_version\": \"2025-11-25\",\n    \"request_id\": \"1\"\n  }\n}"
+    },
+    {
+      "case": "directory path",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/tmp/moon-warc-mcp-matrix-FJbUTJ/subdir"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "IS_DIRECTORY",
+      "error_source": "mcp",
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "Path is a directory, not an archive file: /tmp/moon-warc-mcp-matrix-FJbUTJ/subdir"
+    },
+    {
+      "case": "schema: unknown key",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+        "extra": true
+      },
+      "isError": true,
+      "status": null,
+      "error_code": "SCHEMA_VALIDATION_ERROR",
+      "error_source": null,
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "MCP error -32602: Input validation error: Invalid arguments for tool inspect_archive: Unrecognized key(s) in object: 'extra'"
+    },
+    {
+      "case": "schema: invalid mode",
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+        "mode": "lenient"
+      },
+      "isError": true,
+      "status": null,
+      "error_code": "SCHEMA_VALIDATION_ERROR",
+      "error_source": null,
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "MCP error -32602: Input validation error: Invalid arguments for tool validate_archive: Invalid enum value. Expected 'strict' | 'compat', received 'lenient' at mode"
+    },
+    {
+      "case": "schema: missing path",
+      "tool": "inspect_archive",
+      "arguments": {},
+      "isError": true,
+      "status": null,
+      "error_code": "SCHEMA_VALIDATION_ERROR",
+      "error_source": null,
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "MCP error -32602: Input validation error: Invalid arguments for tool inspect_archive: Required at path"
+    },
+    {
+      "case": "CLI timeout",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "CLI_TIMEOUT",
+      "error_source": "mcp",
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "moon-warc inspect timed out after 300 ms."
+    },
+    {
+      "case": "CLI output too large",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "OUTPUT_TOO_LARGE",
+      "error_source": "mcp",
+      "exit_code": 0,
+      "warning_codes": [],
+      "message": "moon-warc CLI stdout exceeded the 100 byte limit (5001 bytes observed before termination)."
+    },
+    {
+      "case": "CLI invalid JSON output",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "INVALID_CLI_OUTPUT",
+      "error_source": "mcp",
+      "exit_code": 0,
+      "warning_codes": [],
+      "message": "moon-warc CLI exited with code 0 but stdout was not valid JSON: not json at all"
+    },
+    {
+      "case": "CLI non-zero exit",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "CLI_NONZERO_EXIT",
+      "error_source": "cli",
+      "exit_code": 3,
+      "warning_codes": [],
+      "message": "boom from fake engine"
+    },
+    {
+      "case": "engine unavailable",
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": true,
+      "status": "error",
+      "error_code": "ENGINE_UNAVAILABLE",
+      "error_source": "mcp",
+      "exit_code": null,
+      "warning_codes": [],
+      "message": "MOON_WARC_BIN is not an executable file: /tmp/moon-warc-mcp-matrix-FJbUTJ/no-such-engine"
+    }
+  ]
+}

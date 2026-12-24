@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-24T15:59:02.581Z",
+  "host": "raw-jsonrpc-stdio-client",
+  "scenarios": [
+    {
+      "scenario": "client closes stdin after one tool call",
+      "alive_before_close": true,
+      "exit_code": 0,
+      "exit_signal": null,
+      "stdout_lines": 2,
+      "stdout_all_jsonrpc": true,
+      "stdout_contains_log_prefix": false,
+      "stderr_has_startup_log": true,
+      "stderr_has_shutdown_log": true,
+      "tool_status": "ok"
+    },
+    {
+      "scenario": "client sends SIGTERM",
+      "exit_code": 0,
+      "exit_signal": null,
+      "stderr_has_shutdown_log": true
+    },
+    {
+      "scenario": "client sends SIGINT",
+      "exit_code": 0,
+      "exit_signal": null,
+      "stderr_has_shutdown_log": true
+    }
+  ]
+}

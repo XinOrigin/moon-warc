@@ -1,0 +1,50 @@
+{
+  "host": "official-sdk-client",
+  "server_user": "nobody (uid 65534 via setpriv --reuid=65534 --regid=65534 --clear-groups)",
+  "rows": [
+    {
+      "case": "readable file (mode 644)",
+      "tool": "inspect_archive",
+      "path": "/tmp/moon-warc-mcp-perm-DxttaD/data/readable.warc",
+      "isError": false,
+      "status": "ok",
+      "error_code": null,
+      "error_source": null,
+      "message": null,
+      "engine_version": "0.8.7"
+    },
+    {
+      "case": "file without read permission (mode 000)",
+      "tool": "inspect_archive",
+      "path": "/tmp/moon-warc-mcp-perm-DxttaD/data/noperm.warc",
+      "isError": true,
+      "status": "error",
+      "error_code": "PERMISSION_DENIED",
+      "error_source": "mcp",
+      "message": "Permission denied while accessing archive: /tmp/moon-warc-mcp-perm-DxttaD/data/noperm.warc",
+      "engine_version": "0.8.7"
+    },
+    {
+      "case": "file without read permission (mode 000)",
+      "tool": "validate_archive",
+      "path": "/tmp/moon-warc-mcp-perm-DxttaD/data/noperm.warc",
+      "isError": true,
+      "status": "error",
+      "error_code": "PERMISSION_DENIED",
+      "error_source": "mcp",
+      "message": "Permission denied while accessing archive: /tmp/moon-warc-mcp-perm-DxttaD/data/noperm.warc",
+      "engine_version": "0.8.7"
+    },
+    {
+      "case": "file inside directory without execute permission (mode 000)",
+      "tool": "inspect_archive",
+      "path": "/tmp/moon-warc-mcp-perm-DxttaD/data/locked/inside.warc",
+      "isError": true,
+      "status": "error",
+      "error_code": "PERMISSION_DENIED",
+      "error_source": "mcp",
+      "message": "Permission denied while accessing archive: /tmp/moon-warc-mcp-perm-DxttaD/data/locked/inside.warc",
+      "engine_version": "0.8.7"
+    }
+  ]
+}
