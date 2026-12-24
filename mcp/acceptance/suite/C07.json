@@ -1,0 +1,115 @@
+{
+  "id": "C07",
+  "workflow": "archive-to-corpus",
+  "title": "Keep policy",
+  "tool": "deduplicate_corpus",
+  "tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "input": {
+    "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+    "method": "hybrid",
+    "keep": "highest_quality"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "none",
+        "min_chars": 80
+      }
+    },
+    {
+      "tool": "deduplicate_corpus",
+      "save": "first",
+      "input": {
+        "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+        "method": "hybrid",
+        "keep": "first"
+      }
+    },
+    {
+      "tool": "deduplicate_corpus",
+      "save": "quality",
+      "input": {
+        "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+        "method": "hybrid",
+        "keep": "highest_quality"
+      }
+    }
+  ],
+  "expected": {
+    "survivor_differs": true,
+    "counts_consistent": true
+  },
+  "assertions": [
+    {
+      "step": "first",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "first",
+      "path": "result.documents_kept",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_kept",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "first",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "ne",
+      "value": "$quality.result.clusters.0.kept_document.record_id"
+    },
+    {
+      "step": "first",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "value": "dedup_report"
+    }
+  ]
+}

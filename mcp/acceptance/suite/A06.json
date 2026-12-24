@@ -1,0 +1,154 @@
+{
+  "id": "A06",
+  "workflow": "archive-audit",
+  "title": "Inspect a real-world multi-record WARC",
+  "tool": "inspect_archive",
+  "tools": [
+    "register_archive",
+    "inspect_archive"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
+        }
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "save": "inspect",
+      "input": {
+        "archive_id": "$archive.result.archive_id"
+      }
+    }
+  ],
+  "expected": {
+    "format": "warc.gz",
+    "size_bytes": 11823,
+    "records": 11,
+    "types": {
+      "warcinfo": 1,
+      "response": 4,
+      "request": 3,
+      "metadata": 3
+    },
+    "offsets": {
+      "first": 0,
+      "last": 9881,
+      "total_record_bytes": 11823,
+      "total_payload_bytes": 45754,
+      "min_record_length": 244,
+      "max_record_length": 6119
+    }
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 11823
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d"
+    },
+    {
+      "step": "inspect",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "inspect",
+      "path": "result.records",
+      "op": "eq",
+      "value": 11
+    },
+    {
+      "step": "inspect",
+      "path": "result.types",
+      "op": "eq",
+      "value": {
+        "warcinfo": 1,
+        "response": 4,
+        "request": 3,
+        "metadata": 3
+      }
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.first",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.last",
+      "op": "eq",
+      "value": 9881
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.total_record_bytes",
+      "op": "eq",
+      "value": 11823
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.total_payload_bytes",
+      "op": "eq",
+      "value": 45754
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.min_record_length",
+      "op": "eq",
+      "value": 244
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.max_record_length",
+      "op": "eq",
+      "value": 6119
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.first",
+      "op": "lte",
+      "value": "$inspect.result.offsets.last"
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.min_record_length",
+      "op": "lte",
+      "value": "$inspect.result.offsets.max_record_length"
+    },
+    {
+      "step": "inspect",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "inspect",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    }
+  ]
+}

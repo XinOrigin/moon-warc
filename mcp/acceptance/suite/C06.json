@@ -1,0 +1,116 @@
+{
+  "id": "C06",
+  "workflow": "archive-to-corpus",
+  "title": "Hybrid deduplication",
+  "tool": "deduplicate_corpus",
+  "tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "input": {
+    "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+    "method": "hybrid",
+    "keep": "first",
+    "preview_clusters": 20
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "none",
+        "min_chars": 80
+      }
+    },
+    {
+      "tool": "deduplicate_corpus",
+      "save": "dedup",
+      "input": {
+        "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+        "method": "hybrid",
+        "keep": "first",
+        "preview_clusters": 20
+      }
+    }
+  ],
+  "expected": {
+    "method": "hybrid",
+    "clusters_contain_near_duplicate_pair": true,
+    "two_artifacts": true,
+    "cluster_ids_deterministic": true
+  },
+  "assertions": [
+    {
+      "step": "dedup",
+      "path": "result.method",
+      "op": "eq",
+      "value": "hybrid"
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_kept",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_dropped",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.exact",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters_truncated",
+      "op": "type",
+      "value": "boolean"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "value": "dedup_report"
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 2
+    }
+  ]
+}

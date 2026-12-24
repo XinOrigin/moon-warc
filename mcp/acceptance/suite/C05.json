@@ -1,0 +1,100 @@
+{
+  "id": "C05",
+  "workflow": "archive-to-corpus",
+  "title": "Quality analysis on archive source",
+  "tool": "analyze_corpus_quality",
+  "tools": [
+    "register_archive",
+    "analyze_corpus_quality"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "filter": {
+      "mime": "text/html",
+      "status_min": 200,
+      "status_max": 299
+    },
+    "preview_examples": 5,
+    "store_report": true
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "analyze_corpus_quality",
+      "save": "quality",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "filter": {
+          "mime": "text/html",
+          "status_min": 200,
+          "status_max": 299
+        },
+        "preview_examples": 5,
+        "store_report": true
+      }
+    }
+  ],
+  "expected": {
+    "source_kind": "archive",
+    "extraction_populated": true,
+    "report_artifact": "corpus_quality_report"
+  },
+  "assertions": [
+    {
+      "step": "quality",
+      "path": "result.source.kind",
+      "op": "eq",
+      "value": "archive"
+    },
+    {
+      "step": "quality",
+      "path": "result.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction",
+      "op": "exists"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction.records_scanned",
+      "op": "gte",
+      "value": "$quality.result.extraction.html_candidates"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction.kept",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": "$quality.result.extraction.kept"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_quality_report"
+    },
+    {
+      "step": "quality",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "id": "C01",
+  "workflow": "archive-to-corpus",
+  "title": "Extract corpus from archive",
+  "tool": "extract_content",
+  "tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "filter": {
+      "mime": "text/html",
+      "status_min": 200,
+      "status_max": 299
+    },
+    "min_chars": 80,
+    "dedup": "none",
+    "preview_documents": 5
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "filter": {
+          "mime": "text/html",
+          "status_min": 200,
+          "status_max": 299
+        },
+        "min_chars": 80,
+        "dedup": "none",
+        "preview_documents": 5
+      }
+    }
+  ],
+  "expected": {
+    "artifact_kind": "corpus_jsonl",
+    "preview_max": 5,
+    "counts_consistent": true,
+    "artifact_sha256_verified": true
+  },
+  "assertions": [
+    {
+      "step": "extract",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.records_scanned",
+      "op": "gte",
+      "value": "$extract.result.summary.html_candidates"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_dropped",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview",
+      "op": "length_lte",
+      "value": 5
+    },
+    {
+      "step": "extract",
+      "path": "result.preview_truncated",
+      "op": "type",
+      "value": "boolean"
+    },
+    {
+      "step": "extract",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "extract",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "extract",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "historical-change-analysis",
+  "name": "Historical Change Analysis",
+  "workflow": "historical-change-analysis",
+  "description": "Search captures, fetch snapshots, and compare historical changes across same and different archives (H01-H10).",
+  "tasks": ["H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10"],
+  "tools": ["register_archive", "search_snapshots", "get_snapshot", "compare_snapshots"],
+  "fixtures": ["mcp/acceptance/fixtures/history.warc", "mcp/acceptance/fixtures/history-alt.warc", "generated:big.warc"],
+  "expected": { "gate": "G4", "tasks": 10, "status": "passed when H01-H10 pass" }
+}

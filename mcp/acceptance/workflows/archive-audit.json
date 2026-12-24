@@ -1,0 +1,10 @@
+{
+  "id": "archive-audit",
+  "name": "Archive Audit",
+  "workflow": "archive-audit",
+  "description": "Register, inspect, validate, and report on clean, WACZ, invalid, producer-quirk, truncated, duplicate, and large archives (A01-A10).",
+  "tasks": ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10"],
+  "tools": ["register_archive", "inspect_archive", "validate_archive", "get_job_status"],
+  "fixtures": ["docs/sample-cli.warc.gz", "docs/sample-timemachine.wacz", "docs/sample-cli.warc", "mcp/acceptance/fixtures/invalid.warc", "mcp/acceptance/fixtures/quirks.warc", "mcp/acceptance/fixtures/truncated.warc", "fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz", "generated:large.warc.gz"],
+  "expected": { "gate": "G4", "tasks": 10, "status": "passed when A01-A10 pass" }
+}

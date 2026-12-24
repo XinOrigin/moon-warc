@@ -1,0 +1,76 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000022>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 62
+
+software: moon-warc-acceptance
+format: WARC File Format 1.1
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000023>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://corpus.test/a
+Content-Type: application/http; msgtype=response
+Content-Length: 587
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000024>
+WARC-Date: 2026-01-02T00:00:00Z
+WARC-Target-URI: https://corpus.test/b
+Content-Type: application/http; msgtype=response
+Content-Length: 587
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000025>
+WARC-Date: 2026-01-03T00:00:00Z
+WARC-Target-URI: https://corpus.test/c
+Content-Type: application/http; msgtype=response
+Content-Length: 585
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and repeatable corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000026>
+WARC-Date: 2026-01-04T00:00:00Z
+WARC-Target-URI: https://corpus.test/d
+Content-Type: application/http; msgtype=response
+Content-Length: 791
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html><html><head><title>Corpus D</title></head><body><article><h1>Corpus D</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction.  Additional unique analysis and quality signals for dataset export.  Additional unique analysis and quality signals for dataset export.  Additional unique analysis and quality signals for dataset export. </p></article></body></html>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000027>
+WARC-Date: 2026-01-05T00:00:00Z
+WARC-Target-URI: https://corpus.test/missing
+Content-Type: application/http; msgtype=response
+Content-Length: 99
+
+HTTP/1.1 404 Not Found
+Content-Type: text/html; charset=utf-8
+
+<html><body>missing</body></html>
+

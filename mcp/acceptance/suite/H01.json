@@ -1,0 +1,151 @@
+{
+  "id": "H01",
+  "workflow": "historical-change-analysis",
+  "title": "Exact URL search",
+  "tool": "search_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "url": "https://history.test/page"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search2",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    }
+  ],
+  "expected": {
+    "items": 3,
+    "total_estimate": 3,
+    "timestamps": [
+      "20260101000000000",
+      "20260201000000000",
+      "20260301000000000"
+    ],
+    "deterministic_snapshot_ids": true
+  },
+  "assertions": [
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 3
+    },
+    {
+      "step": "search",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "search",
+      "path": "result.has_more",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "search",
+      "path": "result.next_cursor",
+      "op": "not_exists"
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "url",
+        "op": "eq",
+        "value": "https://history.test/page"
+      }
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "record_type",
+        "op": "eq",
+        "value": "response"
+      }
+    },
+    {
+      "step": "search",
+      "path": "result.items.0.timestamp",
+      "op": "eq",
+      "value": "20260101000000000"
+    },
+    {
+      "step": "search",
+      "path": "result.items.1.timestamp",
+      "op": "eq",
+      "value": "20260201000000000"
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.timestamp",
+      "op": "eq",
+      "value": "20260301000000000"
+    },
+    {
+      "step": "search2",
+      "path": "result.items.0.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.0.snapshot_id"
+    },
+    {
+      "step": "search2",
+      "path": "result.items.2.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.2.snapshot_id"
+    },
+    {
+      "step": "search2",
+      "path": "result.index.built_at",
+      "op": "eq",
+      "value": "$search.result.index.built_at"
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "search",
+      "path": "provenance.content_trust",
+      "op": "eq",
+      "value": "untrusted"
+    }
+  ]
+}

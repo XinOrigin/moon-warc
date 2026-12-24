@@ -1,0 +1,123 @@
+{
+  "id": "A03",
+  "workflow": "archive-audit",
+  "title": "Detect an invalid archive",
+  "tool": "validate_archive",
+  "tools": [
+    "register_archive",
+    "validate_archive"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "mode": "strict"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/invalid.warc"
+        }
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "mode": "strict"
+      }
+    }
+  ],
+  "expected": {
+    "format": "warc",
+    "size_bytes": 698,
+    "valid": false,
+    "error_count": 1,
+    "warning_count": 0,
+    "diagnostic_code": "PAYLOAD_DIGEST_MISMATCH"
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 698
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:40ccc5f013f97918fd0ab40e87b1b06ed9952c5bccb08a42afcf8161bc432faa"
+    },
+    {
+      "step": "validate",
+      "path": "ok",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "has_code",
+      "value": "PAYLOAD_DIGEST_MISMATCH",
+      "severity": "error"
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    }
+  ]
+}

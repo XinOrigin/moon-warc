@@ -1,0 +1,267 @@
+{
+  "id": "H10",
+  "workflow": "historical-change-analysis",
+  "title": "Unsupported content encoding and limit behavior",
+  "tool": "compare_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "get_snapshot",
+    "compare_snapshots"
+  ],
+  "input": {
+    "left": {
+      "archive_id": "$archive.result.archive_id",
+      "url": "https://history.test/br"
+    },
+    "right": {
+      "archive_id": "$archive.result.archive_id",
+      "url": "https://history.test/zstd"
+    },
+    "mode": "auto"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "get_snapshot",
+      "save": "br",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/br"
+      }
+    },
+    {
+      "tool": "get_snapshot",
+      "save": "zstd",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/zstd"
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "compare",
+      "input": {
+        "left": {
+          "archive_id": "$archive.result.archive_id",
+          "url": "https://history.test/br"
+        },
+        "right": {
+          "archive_id": "$archive.result.archive_id",
+          "url": "https://history.test/zstd"
+        },
+        "mode": "auto"
+      }
+    },
+    {
+      "tool": "register_archive",
+      "save": "big",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/big.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "bigsearch",
+      "input": {
+        "archive_id": "$big.result.archive_id",
+        "url": "https://big.test/page"
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "limit",
+      "input": {
+        "left": {
+          "archive_id": "$big.result.archive_id",
+          "snapshot_id": "$bigsearch.result.items.0.snapshot_id"
+        },
+        "right": {
+          "archive_id": "$big.result.archive_id",
+          "snapshot_id": "$bigsearch.result.items.0.snapshot_id"
+        },
+        "mode": "auto"
+      }
+    }
+  ],
+  "expected": {
+    "br_decoded": false,
+    "zstd_decoded": false,
+    "compare_fallback": "metadata",
+    "compare_limit": "E_LIMIT_EXCEEDED",
+    "limit_name": "MAX_COMPARE_BODY_BYTES"
+  },
+  "assertions": [
+    {
+      "step": "br",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "br",
+      "path": "result.body.content_encoding",
+      "op": "eq",
+      "value": "br"
+    },
+    {
+      "step": "br",
+      "path": "result.body.encoding",
+      "op": "in",
+      "value": [
+        "utf8",
+        "base64"
+      ]
+    },
+    {
+      "step": "br",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "br",
+      "path": "result.body.total_bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "br",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "br",
+      "path": "result.body.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.content_encoding",
+      "op": "eq",
+      "value": "zstd"
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.encoding",
+      "op": "in",
+      "value": [
+        "utf8",
+        "base64"
+      ]
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.total_bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "ok",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "metadata"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "not_exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "where": {
+        "path": "field",
+        "op": "eq",
+        "value": "content_encoding"
+      }
+    },
+    {
+      "step": "compare",
+      "path": "result.left.body_sha256",
+      "op": "ne",
+      "value": "$compare.result.right.body_sha256"
+    },
+    {
+      "step": "limit",
+      "path": "ok",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "limit",
+      "path": "error.code",
+      "op": "eq",
+      "value": "E_LIMIT_EXCEEDED"
+    },
+    {
+      "step": "limit",
+      "path": "error.retryable",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "limit",
+      "path": "error.details.limit",
+      "op": "eq",
+      "value": "MAX_COMPARE_BODY_BYTES"
+    },
+    {
+      "step": "limit",
+      "path": "error.details.max",
+      "op": "eq",
+      "value": 8388608
+    },
+    {
+      "step": "limit",
+      "path": "error.details.actual",
+      "op": "gt",
+      "value": 8388608
+    }
+  ]
+}

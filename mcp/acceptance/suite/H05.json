@@ -1,0 +1,97 @@
+{
+  "id": "H05",
+  "workflow": "historical-change-analysis",
+  "title": "Snapshot by URL, latest capture",
+  "tool": "get_snapshot",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "get_snapshot"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "url": "https://history.test/page"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "get_snapshot",
+      "save": "get",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    }
+  ],
+  "expected": {
+    "timestamp": "20260301000000000",
+    "snapshot_id_matches_latest": true
+  },
+  "assertions": [
+    {
+      "step": "get",
+      "path": "result.timestamp",
+      "op": "eq",
+      "value": "20260301000000000"
+    },
+    {
+      "step": "get",
+      "path": "result.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.2.snapshot_id"
+    },
+    {
+      "step": "get",
+      "path": "result.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "get",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "get",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$get.result.snapshot_id"
+    },
+    {
+      "step": "get",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "id": "A09",
+  "workflow": "archive-audit",
+  "title": "Store and verify a validation report artifact",
+  "tool": "validate_archive",
+  "tools": [
+    "register_archive",
+    "validate_archive",
+    "get_job_status"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "store_report": true,
+    "retention": "standard"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-timemachine.wacz"
+        }
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "store_report": true,
+        "retention": "standard"
+      }
+    },
+    {
+      "tool": "get_job_status",
+      "save": "job",
+      "input": {
+        "job_id": "$validate.provenance.job_id",
+        "include_result": false,
+        "include_artifacts": true
+      }
+    }
+  ],
+  "expected": {
+    "artifact_kind": "validation_report",
+    "artifact_sha256_matches_file": true,
+    "sidecar_provenance": true,
+    "job_lists_artifact": true
+  },
+  "assertions": [
+    {
+      "step": "validate",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "validation_report"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.retention_class",
+      "op": "eq",
+      "value": "standard"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$validate.result.artifact.artifact_id"
+    },
+    {
+      "step": "job",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$validate.provenance.job_id"
+    },
+    {
+      "step": "job",
+      "path": "result.state",
+      "op": "eq",
+      "value": "succeeded"
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.artifact_id",
+      "op": "eq",
+      "value": "$validate.result.artifact.artifact_id"
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.kind",
+      "op": "eq",
+      "value": "validation_report"
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.sha256",
+      "op": "eq",
+      "value": "$validate.result.artifact.sha256"
+    }
+  ]
+}

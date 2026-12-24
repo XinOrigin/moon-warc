@@ -1,0 +1,108 @@
+{
+  "id": "C09",
+  "workflow": "archive-to-corpus",
+  "title": "Split export",
+  "tool": "export_dataset",
+  "tools": [
+    "register_archive",
+    "extract_content",
+    "export_dataset"
+  ],
+  "input": {
+    "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+    "format": "jsonl",
+    "split_bytes": 1048576,
+    "name": "acceptance-split"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "none",
+        "min_chars": 80
+      }
+    },
+    {
+      "tool": "export_dataset",
+      "save": "export",
+      "input": {
+        "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+        "format": "jsonl",
+        "split_bytes": 1048576,
+        "name": "acceptance-split"
+      }
+    }
+  ],
+  "expected": {
+    "parts_le_split_bytes": true,
+    "total_documents_match": true,
+    "parts_le_64": true,
+    "manifest_lists_parts": true
+  },
+  "assertions": [
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "value": "jsonl"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_lte",
+      "value": 64
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "every",
+      "where": {
+        "path": "size_bytes",
+        "op": "lte",
+        "value": 1048576
+      }
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.length",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.length"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.documents"
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "value": 2
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "id": "H08",
+  "workflow": "historical-change-analysis",
+  "title": "Compare across two archives",
+  "tool": "compare_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "input": {
+    "left": {
+      "archive_id": "$hist.result.archive_id",
+      "snapshot_id": "$search1.result.items.1.snapshot_id"
+    },
+    "right": {
+      "archive_id": "$alt.result.archive_id",
+      "snapshot_id": "$search2.result.items.0.snapshot_id"
+    },
+    "mode": "text"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "hist",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "register_archive",
+      "save": "alt",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history-alt.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search1",
+      "input": {
+        "archive_id": "$hist.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search2",
+      "input": {
+        "archive_id": "$alt.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "compare",
+      "input": {
+        "left": {
+          "archive_id": "$hist.result.archive_id",
+          "snapshot_id": "$search1.result.items.1.snapshot_id"
+        },
+        "right": {
+          "archive_id": "$alt.result.archive_id",
+          "snapshot_id": "$search2.result.items.0.snapshot_id"
+        },
+        "mode": "text"
+      }
+    }
+  ],
+  "expected": {
+    "cross_archive": true,
+    "body_equal": false,
+    "both_snapshots_resolved": true,
+    "provenance_archive_id_omitted": true
+  },
+  "assertions": [
+    {
+      "step": "hist",
+      "path": "result.archive_id",
+      "op": "ne",
+      "value": "$alt.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.archive_id",
+      "op": "eq",
+      "value": "$hist.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.archive_id",
+      "op": "eq",
+      "value": "$alt.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search1.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search2.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.left.body_sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.body_sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "where": {
+        "path": "field",
+        "op": "eq",
+        "value": "body_sha256"
+      }
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "where": {
+        "path": "field",
+        "op": "eq",
+        "value": "timestamp"
+      }
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$compare.result.left.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.1",
+      "op": "eq",
+      "value": "$compare.result.right.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.archive_id",
+      "op": "not_exists"
+    }
+  ]
+}

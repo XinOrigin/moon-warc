@@ -1,0 +1,90 @@
+{
+  "id": "C02",
+  "workflow": "archive-to-corpus",
+  "title": "Filtered extraction",
+  "tool": "extract_content",
+  "tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "filter": {
+      "url_prefix": "https://corpus.test/",
+      "from": "20260101",
+      "to": "20260103",
+      "status_min": 200,
+      "status_max": 299
+    },
+    "min_chars": 80,
+    "dedup": "none"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "filter": {
+          "url_prefix": "https://corpus.test/",
+          "from": "20260101",
+          "to": "20260103",
+          "status_min": 200,
+          "status_max": 299
+        },
+        "min_chars": 80,
+        "dedup": "none"
+      }
+    }
+  ],
+  "expected": {
+    "only_matching_documents": true,
+    "counts_reflect_filter": true
+  },
+  "assertions": [
+    {
+      "step": "extract",
+      "path": "result.documents_preview",
+      "op": "every",
+      "where": {
+        "path": "url",
+        "op": "matches",
+        "value": "^https://corpus\\.test/"
+      }
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_dropped",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "extract",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ]
+}

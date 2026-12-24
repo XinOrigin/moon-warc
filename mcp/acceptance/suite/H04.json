@@ -1,0 +1,211 @@
+{
+  "id": "H04",
+  "workflow": "historical-change-analysis",
+  "title": "Snapshot by ID with body preview",
+  "tool": "get_snapshot",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "get_snapshot"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "snapshot_id": "$search.result.items.1.snapshot_id",
+    "max_body_bytes": 100
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "get_snapshot",
+      "save": "get1",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "snapshot_id": "$search.result.items.1.snapshot_id",
+        "max_body_bytes": 100
+      }
+    },
+    {
+      "tool": "get_snapshot",
+      "save": "get2",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "snapshot_id": "$search.result.items.1.snapshot_id",
+        "max_body_bytes": 262144
+      }
+    }
+  ],
+  "expected": {
+    "truncated_at_100": true,
+    "full_at_262144": false,
+    "headers_max": 64,
+    "metadata_matches_search": true
+  },
+  "assertions": [
+    {
+      "step": "get1",
+      "path": "result.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "get1",
+      "path": "result.url",
+      "op": "eq",
+      "value": "$search.result.items.1.url"
+    },
+    {
+      "step": "get1",
+      "path": "result.timestamp",
+      "op": "eq",
+      "value": "$search.result.items.1.timestamp"
+    },
+    {
+      "step": "get1",
+      "path": "result.offset",
+      "op": "eq",
+      "value": "$search.result.items.1.offset"
+    },
+    {
+      "step": "get1",
+      "path": "result.length",
+      "op": "eq",
+      "value": "$search.result.items.1.length"
+    },
+    {
+      "step": "get1",
+      "path": "result.record_type",
+      "op": "eq",
+      "value": "$search.result.items.1.record_type"
+    },
+    {
+      "step": "get1",
+      "path": "result.http_status",
+      "op": "eq",
+      "value": "$search.result.items.1.http_status"
+    },
+    {
+      "step": "get1",
+      "path": "result.mime",
+      "op": "eq",
+      "value": "$search.result.items.1.mime"
+    },
+    {
+      "step": "get1",
+      "path": "result.digest",
+      "op": "eq",
+      "value": "$search.result.items.1.digest"
+    },
+    {
+      "step": "get1",
+      "path": "result.headers",
+      "op": "length_lte",
+      "value": 64
+    },
+    {
+      "step": "get1",
+      "path": "result.body.encoding",
+      "op": "eq",
+      "value": "utf8"
+    },
+    {
+      "step": "get1",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get1",
+      "path": "result.body.bytes",
+      "op": "lte",
+      "value": 100
+    },
+    {
+      "step": "get1",
+      "path": "result.body.total_bytes",
+      "op": "gt",
+      "value": 100
+    },
+    {
+      "step": "get1",
+      "path": "result.body.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "get1",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get1",
+      "path": "result.body.content_encoding",
+      "op": "not_exists"
+    },
+    {
+      "step": "get1",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "get1",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$get1.result.snapshot_id"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "get2",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": "$get2.result.body.total_bytes"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.sha256",
+      "op": "eq",
+      "value": "$get1.result.body.sha256"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.data.length",
+      "op": "gt",
+      "value": 100
+    },
+    {
+      "step": "get2",
+      "path": "result.body.encoding",
+      "op": "eq",
+      "value": "utf8"
+    },
+    {
+      "step": "get2",
+      "path": "result.headers",
+      "op": "length_lte",
+      "value": 64
+    }
+  ]
+}

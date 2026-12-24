@@ -1,0 +1,49 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000015>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 62
+
+software: moon-warc-acceptance
+format: WARC File Format 1.1
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000016>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://quirks.test/chunked
+Content-Type: application/http; msgtype=response
+Content-Length: 99
+WARC-Block-Digest: sha1:GVCEZ5I2DCFMTHZM66MHL3QUWZ5BN3QL
+WARC-Payload-Digest: sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Transfer-Encoding: chunked
+
+5
+Hello
+6
+ World
+0
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000017>
+WARC-Date: 2026-01-02T00:00:00Z
+WARC-Target-URI: https://quirks.test/bad-digest
+Content-Type: application/http; msgtype=response
+Content-Length: 69
+WARC-Block-Digest: sha1:LRYKYE6JURFXLGHETF373AYPQNPBXBUU
+WARC-Payload-Digest: sha1:US2IVAONVMPBUXOTPED5NSC4UHDB3XD4
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 5
+
+hello
+

@@ -1,0 +1,10 @@
+{
+  "id": "archive-to-corpus",
+  "name": "Archive-to-Corpus",
+  "workflow": "archive-to-corpus",
+  "description": "Extract clean corpus documents, analyze quality, deduplicate, export datasets, and manage async jobs (C01-C10).",
+  "tasks": ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10"],
+  "tools": ["register_archive", "extract_content", "analyze_corpus_quality", "deduplicate_corpus", "export_dataset", "get_job_status", "cancel_job"],
+  "fixtures": ["mcp/acceptance/fixtures/corpus.warc"],
+  "expected": { "gate": "G4", "tasks": 10, "status": "passed when C01-C10 pass" }
+}

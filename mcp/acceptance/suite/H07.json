@@ -1,0 +1,137 @@
+{
+  "id": "H07",
+  "workflow": "historical-change-analysis",
+  "title": "Compare identical captures",
+  "tool": "compare_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "input": {
+    "left": {
+      "archive_id": "$archive.result.archive_id",
+      "snapshot_id": "$search.result.items.1.snapshot_id"
+    },
+    "right": {
+      "archive_id": "$archive.result.archive_id",
+      "snapshot_id": "$search.result.items.2.snapshot_id"
+    },
+    "mode": "text"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "compare",
+      "input": {
+        "left": {
+          "archive_id": "$archive.result.archive_id",
+          "snapshot_id": "$search.result.items.1.snapshot_id"
+        },
+        "right": {
+          "archive_id": "$archive.result.archive_id",
+          "snapshot_id": "$search.result.items.2.snapshot_id"
+        },
+        "mode": "text"
+      }
+    }
+  ],
+  "expected": {
+    "body_equal": true,
+    "similarity": 1,
+    "lines_added": 0,
+    "lines_removed": 0,
+    "diff": null
+  },
+  "assertions": [
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.2.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff",
+      "op": "not_exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.left_sha256",
+      "op": "eq",
+      "value": "$compare.result.body.right_sha256"
+    },
+    {
+      "step": "compare",
+      "path": "result.summary.length",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    }
+  ]
+}

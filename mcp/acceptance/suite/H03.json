@@ -1,0 +1,149 @@
+{
+  "id": "H03",
+  "workflow": "historical-change-analysis",
+  "title": "SURT prefix + MIME/status filter",
+  "tool": "search_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "surt_prefix": "test,history)/page",
+    "mime": "text/*",
+    "status": 200
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "surt_prefix": "test,history)/page",
+        "mime": "text/*",
+        "status": 200
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "plain",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "mime": "text/plain",
+        "status": 200
+      }
+    }
+  ],
+  "expected": {
+    "items": 4,
+    "plain_items": 1,
+    "mime_prefix": "text/*",
+    "status": 200
+  },
+  "assertions": [
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 4
+    },
+    {
+      "step": "search",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "url",
+        "op": "matches",
+        "value": "^https://history\\.test/page"
+      }
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "mime",
+        "op": "matches",
+        "value": "^text/"
+      }
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "http_status",
+        "op": "eq",
+        "value": 200
+      }
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "where": {
+        "path": "record_type",
+        "op": "eq",
+        "value": "response"
+      }
+    },
+    {
+      "step": "plain",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "plain",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.url",
+      "op": "eq",
+      "value": "https://history.test/other"
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.mime",
+      "op": "eq",
+      "value": "text/plain"
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    }
+  ]
+}

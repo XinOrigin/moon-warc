@@ -1,0 +1,213 @@
+{
+  "id": "A02",
+  "workflow": "archive-audit",
+  "title": "Audit a WACZ 1.1.1 archive",
+  "tool": "inspect_archive",
+  "tools": [
+    "register_archive",
+    "inspect_archive",
+    "validate_archive"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-timemachine.wacz"
+        }
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "save": "inspect",
+      "input": {
+        "archive_id": "$archive.result.archive_id"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "mode": "strict"
+      }
+    }
+  ],
+  "expected": {
+    "format": "wacz",
+    "size_bytes": 56113,
+    "wacz_version": "1.1.1",
+    "wacz_verified": true,
+    "entry_count": 5,
+    "resource_count": 3,
+    "page_count": 3,
+    "cdxj_entry_count": 4,
+    "records": 5
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "wacz"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 56113
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e"
+    },
+    {
+      "step": "inspect",
+      "path": "result.format",
+      "op": "eq",
+      "value": "wacz"
+    },
+    {
+      "step": "inspect",
+      "path": "result.records",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "inspect",
+      "path": "result.types",
+      "op": "eq",
+      "value": {
+        "warcinfo": 1,
+        "response": 3,
+        "resource": 1
+      }
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.wacz_version",
+      "op": "eq",
+      "value": "1.1.1"
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.entry_count",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.resource_count",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.page_count",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.cdxj_entry_count",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.range_verified_records",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.lists_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.archive_paths",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.archive_paths",
+      "op": "contains",
+      "value": "archive/timemachine-2026.warc.gz"
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz.index_paths",
+      "op": "contains",
+      "value": "indexes/index.cdx"
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.first",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.last",
+      "op": "eq",
+      "value": 3562
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.wacz_verified",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.wacz_version",
+      "op": "eq",
+      "value": "1.1.1"
+    },
+    {
+      "step": "validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact",
+      "op": "not_exists"
+    }
+  ]
+}
