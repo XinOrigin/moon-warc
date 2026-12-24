@@ -342,7 +342,7 @@ Every artifact directory contains `provenance.json` with the same `Provenance` o
   "tool_version": "0.9.0",
   "contract_version": "moon-warc.mcp/1",
   "engine_version": "0.9.0",
-  "moon_warc_version": "0.8.7",
+  "moon_warc_version": "0.8.8",
   "adapter": "cli",
   "request_id": "req_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
   "tenant_id": "local",

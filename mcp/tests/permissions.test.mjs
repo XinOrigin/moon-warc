@@ -13,7 +13,7 @@ test(
     assert.ok(readable);
     assert.equal(readable.isError, false);
     assert.equal(readable.status, "ok");
-    assert.equal(readable.engine_version, "0.8.7");
+    assert.equal(readable.engine_version, "0.8.8");
 
     const deniedInspect = byCase.get("inspect_archive:file without read permission (mode 000)");
     assert.ok(deniedInspect);

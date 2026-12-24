@@ -2,7 +2,7 @@
 
 Status: **Architecture Freeze — Week 1 deliverable (2026-12-24)**  
 Scope: `XinOrigin/moon-warc` v0.9–v1.0, AI-native Web Archive & Data Infrastructure, MCP-first.  
-Baseline: v0.8.7 (`4828466`) stable library + CLI; `main` after the MOON-46 compile fix.  
+Baseline: v0.8.8 (`309858d`) stable library + CLI; `main` after the MOON-46 compile fix.  
 Contract version: `moon-warc.mcp/1` · API version: `moon-warc.api/1` · Provenance schema: `moon-warc.provenance/1`.
 
 This directory is the normative architecture freeze for the MCP product line. It contains no code changes; implementation workstreams consume these contracts. Every relative link in this directory resolves to an existing file in the repository.
@@ -85,7 +85,7 @@ The three end-to-end workflows are:
 - **Jobs and artifacts are first-class.** Long operations return a `job_id`; results and derived files are immutable artifacts with SHA-256, provenance, retention class, and tenant/agent ownership.
 - **SQLite is the only metadata store in v0.9.** WAL mode, versioned migrations, no external database or queue service.
 - **Security is a release gate, not a follow-up.** Path jail, SSRF guard, resource budgets, tenant/agent isolation, idempotency, prompt-injection labeling, bearer auth, and DNS-rebinding defenses are specified in [threat-model.md](threat-model.md) and measured in [acceptance-metrics.md](acceptance-metrics.md).
-- **No overclaiming.** The MCP layer is new in v0.9; v0.8.7 remains the stable library/CLI baseline. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
+- **No overclaiming.** The MCP layer is new in v0.9; v0.8.8 remains the stable library/CLI baseline. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
 
 ## 5. Reading order
 

@@ -402,7 +402,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
     "tool_version": "0.9.0",
     "contract_version": "moon-warc.mcp/1",
     "engine_version": "0.9.0",
-    "moon_warc_version": "0.8.7",
+    "moon_warc_version": "0.8.8",
     "adapter": "cli",
     "request_id": "req_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
     "tenant_id": "local",
@@ -532,7 +532,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc inspect <path> --json` (v0.8.7).
+**CLI adapter mapping.** `moon-warc inspect <path> --json` (v0.8.8).
 
 ## 5. Tool 3 — `validate_archive`
 
@@ -647,7 +647,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc validate <path> --strict|--compat --json` (v0.8.7). Exit `0` → valid; exit `1` with report → invalid; exit `1` with `{valid:false,error}` → invalid with synthetic `PARSE_ERROR`/`TRUNCATED_ARCHIVE` diagnostic; exit `2` → `E_ADAPTER_ERROR`.
+**CLI adapter mapping.** `moon-warc validate <path> --strict|--compat --json` (v0.8.8). Exit `0` → valid; exit `1` with report → invalid; exit `1` with `{valid:false,error}` → invalid with synthetic `PARSE_ERROR`/`TRUNCATED_ARCHIVE` diagnostic; exit `2` → `E_ADAPTER_ERROR`.
 
 ## 6. Tool 4 — `search_snapshots`
 
@@ -783,7 +783,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc index <path> --format cdxj -o <tmp>` (v0.8.7); Engine parses CDXJ lines into SQLite `snapshots`.
+**CLI adapter mapping.** `moon-warc index <path> --format cdxj -o <tmp>` (v0.8.8); Engine parses CDXJ lines into SQLite `snapshots`.
 
 ## 7. Tool 5 — `get_snapshot`
 
@@ -1239,7 +1239,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc clean <path> -o <out.jsonl> --json` (v0.8.7) with v0.9 flags `--dedup`, `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format`.
+**CLI adapter mapping.** `moon-warc clean <path> -o <out.jsonl> --json` (v0.8.8) with v0.9 flags `--dedup`, `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format`.
 
 ## 10. Tool 8 — `analyze_corpus_quality`
 

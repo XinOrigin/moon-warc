@@ -31,7 +31,7 @@ flowchart LR
 ## Requirements
 
 - Node.js >= 20 (verified on Node 22.12.0; `npm` required for install/build).
-- Moon-Warc CLI at v0.8.7 (`4828466`) or compatible:
+- Moon-Warc CLI at v0.8.8 (`309858d`) or compatible:
   - recommended: `moon build cmd/moon-warc --target native --release` from the repository root, or
   - `moon` on `PATH` for `moon-run` mode.
 
@@ -131,9 +131,9 @@ Both tools declare the same `outputSchema` and return it as `structuredContent` 
       "kind": "archive",
       "path": "/abs/path/archive.wacz",
       "format": "wacz",
-      "size_bytes": 56115,
-      "sha256": "9f37ee…",
-      "archive_id": "sha256:9f37ee…"
+      "size_bytes": 56113,
+      "sha256": "94ae42…",
+      "archive_id": "sha256:94ae42…"
     }
   ],
   "warnings": [
@@ -144,7 +144,7 @@ Both tools declare the same `outputSchema` and return it as `structuredContent` 
   ],
   "provenance": {
     "engine": "moon-warc",
-    "engine_version": "0.8.7",
+    "engine_version": "0.8.8",
     "engine_mode": "binary" | "moon-run" | "unknown",
     "command": ["/abs/…/moon-warc.exe", "inspect", "/abs/…/archive.wacz", "--json"],
     "cwd": "/abs/repo-root",
@@ -154,10 +154,10 @@ Both tools declare the same `outputSchema` and return it as `structuredContent` 
     "cli_duration_ms": 4,
     "started_at": "2026-12-24T15:56:26.017Z",
     "finished_at": "2026-12-24T15:56:26.028Z",
-    "archive_id": "sha256:9f37ee…",
+    "archive_id": "sha256:94ae42…",
     "archive_path": "/abs/…/archive.wacz",
-    "archive_sha256": "9f37ee…",
-    "archive_size_bytes": 56115,
+    "archive_sha256": "94ae42…",
+    "archive_size_bytes": 56113,
     "server_version": "0.1.0",
     "client_name": "moon-warc-demo-agent",
     "client_version": "0.1.0",
@@ -245,7 +245,7 @@ Hosts verified in this spike:
 2. **Official SDK client** (`@modelcontextprotocol/sdk` 1.32.3 `Client` + `StdioClientTransport`) — session in `docs/evidence/sdk-host-session.json`.
 3. **Independent raw JSON-RPC stdio client** (no SDK, hand-written JSON-RPC 2.0) — session in `docs/evidence/raw-host-session.json`.
 
-Evidence captured in this worktree lives under [`docs/evidence/`](docs/evidence/):
+Evidence captured in this worktree lives under [`docs/evidence/`](docs/evidence/). The committed evidence snapshots were captured against the v0.8.7 baseline (`4828466`, 56,115 B sample); the tests and examples above are updated for v0.8.8 (`309858d`, 56,113 B sample) — re-run the evidence scripts to refresh the snapshots:
 
 | File | Content |
 |------|---------|

@@ -41,7 +41,7 @@ HARD_ANCHORS: Dict[str, List[str]] = {
         "AwaitTail",
         "AwaitCd",
         "AwaitManifests",
-        "FailedState",
+        "Failed(PipelineError)",
         "NeedRanges",
         "IndexReady",
     ],
@@ -111,21 +111,21 @@ HARD_ANCHORS: Dict[str, List[str]] = {
         "async fn stream_file",
         "async fn read_file_bytes",
         "async fn write_file_bytes",
-        "async fn path_kind",
+        "async fn pkind",
         "async fn list_dir",
     ],
     "cmd/moon-warc/io_js.mbt": [
         "async fn stream_file",
         "async fn read_file_bytes",
         "async fn write_file_bytes",
-        "async fn path_kind",
+        "async fn pkind",
         "async fn list_dir",
         "@async.pause",
     ],
     "cmd/moon-warc/main.mbt": [
         "async fn run_cli",
         "async fn main",
-        "dispatch_replay",
+        "cmd_replay",
     ],
 }
 

@@ -127,7 +127,7 @@ test("independent raw JSON-RPC host completes initialize, tools/list, inspect, v
     assert.equal(inspectSc.status, "ok");
     assert.equal(inspectSc.data.format, "wacz");
     assert.equal(inspectSc.data.records, 5);
-    assert.equal(inspectSc.provenance.engine_version, "0.8.7");
+    assert.equal(inspectSc.provenance.engine_version, "0.8.8");
     assert.equal(inspectSc.provenance.client_name, "raw-jsonrpc-host");
     assert.equal(inspectSc.provenance.client_version, "0.1.0");
     assert.equal(inspectSc.provenance.protocol_version, "2025-06-18");
