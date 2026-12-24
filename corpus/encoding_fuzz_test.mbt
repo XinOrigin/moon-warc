@@ -1,8 +1,7 @@
 ///|
 fn b14_cfg() -> @corpus.CorpusConfig {
-  let base = @corpus.CorpusConfig::default()
   {
-    ..base,
+    ..@corpus.CorpusConfig::default(),
     min_chars: 0,
     max_chars: 0,
     min_alpha_ratio: 0.0,

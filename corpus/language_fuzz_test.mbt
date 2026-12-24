@@ -1,8 +1,7 @@
 ///|
 fn b15_cfg() -> @corpus.CorpusConfig {
-  let base = @corpus.CorpusConfig::default()
   {
-    ..base,
+    ..@corpus.CorpusConfig::default(),
     min_chars: 0,
     max_chars: 0,
     min_alpha_ratio: 0.0,
@@ -19,13 +18,13 @@ fn b15_doc(
   id : String,
   html : String,
 ) -> @corpus.CorpusDocument raise {
-  match
-    pnew(config=relaxed).feed_record(
+  guard pnew(config=relaxed).feed_record(
       hrec(id, "https://lang.example.org/" + id, html),
-    ) {
-    @corpus.Kept(doc) => doc
-    _ => fail("expected Kept for " + id)
+    )
+    is @corpus.Kept(doc) else {
+    fail("expected Kept for " + id)
   }
+  doc
 }
 
 ///|

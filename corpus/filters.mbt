@@ -46,14 +46,11 @@ pub(all) struct C4FilterResult {
 
 ///|
 fn split_nonempty_lines(text : String) -> Array[String] {
-  let lines : Array[String] = []
-  for raw in text.split("\n") {
-    let l = raw.trim().to_owned()
-    if !l.is_empty() {
-      lines.push(l)
-    }
-  }
-  lines
+  text
+  .split("\n")
+  .map(fn(raw) { raw.trim().to_owned() })
+  .filter(fn(l) { !l.is_empty() })
+  .to_array()
 }
 
 ///|
@@ -89,9 +86,8 @@ fn duplicate_stats(elements : Array[String]) -> (Int32, Int32) {
     if seen.contains(el) {
       dc = dc + 1
       dch = dch + el.char_length()
-    } else {
-      seen[el] = true
     }
+    seen[el] = true
   }
   (dc, dch)
 }
@@ -119,9 +115,7 @@ fn top_n_gram_chars(tokens : Array[String], n : Int32) -> Int32 {
     let c = counts.get(key).unwrap_or(0) + 1
     counts[key] = c
     let chars = key.char_length() * c
-    if chars > best {
-      best = chars
-    }
+    best = if chars > best { chars } else { best }
   }
   best
 }
@@ -150,11 +144,7 @@ fn duplicate_n_gram_chars(tokens : Array[String], n : Int32) -> Int32 {
 
 ///|
 fn count_char_occurrences(text : String, target : Char) -> Int32 {
-  let mut c = 0
-  for ch in text {
-    c += if ch == target { 1 } else { 0 }
-  }
-  c
+  text.to_array().iter().filter(fn(ch) { ch == target }).count()
 }
 
 ///|
@@ -162,24 +152,16 @@ fn count_substring_occurrences(text : String, needle : String) -> Int32 {
   if needle.is_empty() {
     return 0
   }
-  let mut parts = 0
-  for _ in text.split(needle) {
-    parts = parts + 1
-  }
+  let parts = text.split(needle).to_array().length()
   if parts > 1 {
-    parts - 1
-  } else {
-    0
+    return parts - 1
   }
+  0
 }
 
 ///|
 fn count_non_newline_chars(text : String) -> Int32 {
-  let mut c = 0
-  for ch in text {
-    c += if ch != '\n' { 1 } else { 0 }
-  }
-  c
+  text.to_array().iter().filter(fn(ch) { ch != '\n' }).count()
 }
 
 ///|
@@ -210,12 +192,7 @@ fn is_fineweb_terminal_char(ch : Char) -> Bool {
 
 ///|
 fn all_ascii_digits(s : String) -> Bool {
-  for ch in s {
-    if !ch.is_ascii_digit() {
-      return false
-    }
-  }
-  true
+  s.to_array().iter().all(fn(ch) { ch.is_ascii_digit() })
 }
 
 ///|
@@ -277,19 +254,14 @@ fn count_c4_sentences(line : String) -> Int32 {
 
 ///|
 fn contains_policy_phrase(lower : String) -> Bool {
-  lower.contains("terms of use") ||
-  lower.contains("privacy policy") ||
-  lower.contains("cookie policy") ||
-  lower.contains("uses cookies") ||
-  lower.contains("use of cookies") ||
-  lower.contains("use cookies")
+  [
+    "terms of use", "privacy policy", "cookie policy", "uses cookies", "use of cookies",
+    "use cookies",
+  ].any(fn(p) { lower.contains(p) })
 }
 
 ///|
 pub fn gopher_repetition_verdict(text : String) -> FilterVerdict {
-  if text.is_empty() {
-    return filter_fail("empty")
-  }
   let tc = text.char_length()
   if tc == 0 {
     return filter_fail("empty")
@@ -348,10 +320,7 @@ pub fn gopher_quality_verdict(
   let lang = detect_script_language(text)
   let cjk = lang == "zh" || lang == "ja" || lang == "ko"
   if !cjk {
-    let mut tl = 0
-    for tok in tokens {
-      tl = tl + tok.char_length()
-    }
+    let tl = tokens.iter().fold(init=0, (a, t) => a + t.char_length())
     let avg = tl.to_double() / nw.to_double()
     if avg < 3.0 {
       return filter_fail("gopher_below_avg_threshold")
@@ -370,37 +339,24 @@ pub fn gopher_quality_verdict(
     return filter_fail("gopher_too_many_ellipsis")
   }
   let lines = split_nonempty_lines(text)
-  if !lines.is_empty() {
-    let bl = lines
-      .iter()
-      .filter(fn(line) { line.has_prefix("•") || line.has_prefix("-") })
-      .to_array()
-      .length()
-    let el = lines
-      .iter()
-      .filter(fn(line) { line.has_suffix("...") || line.has_suffix("…") })
-      .to_array()
-      .length()
-    if bl.to_double() / lines.length().to_double() > 0.9 {
-      return filter_fail("gopher_too_many_bullets")
-    }
-    if el.to_double() / lines.length().to_double() > 0.3 {
-      return filter_fail("gopher_too_many_end_ellipsis")
-    }
+  let bl = lines
+    .iter()
+    .filter(fn(line) { line.has_prefix("•") || line.has_prefix("-") })
+    .count()
+  let el = lines
+    .iter()
+    .filter(fn(line) { line.has_suffix("...") || line.has_suffix("…") })
+    .count()
+  if bl.to_double() / lines.length().to_double() > 0.9 {
+    return filter_fail("gopher_too_many_bullets")
   }
-  let mut aw = 0
-  for tok in tokens {
-    let mut ha = false
-    for ch in tok {
-      if is_unified_letter_code(ch.to_int()) {
-        ha = true
-        break
-      }
-    }
-    if ha {
-      aw = aw + 1
-    }
+  if el.to_double() / lines.length().to_double() > 0.3 {
+    return filter_fail("gopher_too_many_end_ellipsis")
   }
+  let aw = tokens
+    .iter()
+    .filter(fn(tok) { tok.any(fn(ch) { is_unified_letter_code(ch.to_int()) }) })
+    .count()
   if aw.to_double() / nw.to_double() < 0.8 {
     return filter_fail("gopher_below_alpha_threshold")
   }
@@ -409,11 +365,10 @@ pub fn gopher_quality_verdict(
       "the", "be", "to", "of", "and", "that", "have", "with",
     ]
     let seen : Map[String, Bool] = Map([])
-    for tok in tokens {
-      if sw.contains(tok) {
-        seen[tok] = true
-      }
-    }
+    tokens
+    .iter()
+    .filter(fn(tok) { sw.contains(tok) })
+    .each(fn(tok) { seen[tok] = true })
     if seen.length() < min_stop_words {
       return filter_fail("gopher_enough_stop_words")
     }
@@ -423,25 +378,18 @@ pub fn gopher_quality_verdict(
 
 ///|
 pub fn fineweb_quality_verdict(text : String) -> FilterVerdict {
-  if text.is_empty() {
-    return filter_fail("empty")
-  }
   let lines = split_nonempty_lines(text)
   if lines.is_empty() {
     return filter_fail("empty")
   }
   let nl = lines.length()
-  let mut pl = 0
-  let mut sl = 0
-  for line in lines {
-    match last_char(line) {
-      Some(ch) => if is_fineweb_terminal_char(ch) { pl = pl + 1 }
-      None => ()
-    }
-    if line.char_length() <= 30 {
-      sl = sl + 1
-    }
-  }
+  let pl = lines
+    .iter()
+    .filter(fn(line) {
+      last_char(line).map(is_fineweb_terminal_char).unwrap_or(false)
+    })
+    .count()
+  let sl = lines.iter().filter(fn(line) { line.char_length() <= 30 }).count()
   if pl.to_double() / nl.to_double() < 0.12 {
     return filter_fail("line_punct_ratio")
   }
@@ -467,16 +415,6 @@ pub fn fineweb_quality_verdict(text : String) -> FilterVerdict {
 
 ///|
 pub fn c4_filter_text(text : String) -> C4FilterResult {
-  if text.is_empty() {
-    return {
-      text: "",
-      passed: false,
-      reason: "empty",
-      kept_lines: 0,
-      dropped_lines: 0,
-      sentence_count: 0,
-    }
-  }
   let kept : Array[String] = []
   let mut dropped = 0
   let mut sentences = 0
@@ -490,6 +428,9 @@ pub fn c4_filter_text(text : String) -> C4FilterResult {
       sentence_count: sentences,
     }
   }
+  if text.is_empty() {
+    return mk(false, "empty", "")
+  }
   let fail = fn(r : String) { mk(false, r, kept.join("\n")) }
   for raw in text.split("\n") {
     let trimmed = raw.trim().to_owned()
@@ -498,12 +439,7 @@ pub fn c4_filter_text(text : String) -> C4FilterResult {
     }
     let line = strip_c4_citations(trimmed)
     let words = tokenize_words_internal(line)
-    let too_long = words
-      .iter()
-      .filter(fn(w) { w.char_length() > 1000 })
-      .to_array()
-      .length() >
-      0
+    let too_long = words.iter().any(fn(w) { w.char_length() > 1000 })
     if too_long ||
       line.is_empty() ||
       !is_c4_terminal_line(line) ||
@@ -540,10 +476,7 @@ pub fn c4_filter_text(text : String) -> C4FilterResult {
 
 ///|
 fn is_c4_terminal_line(line : String) -> Bool {
-  match last_char(line) {
-    Some(ch) => is_c4_terminal_char(ch)
-    None => false
-  }
+  last_char(line).map(is_c4_terminal_char).unwrap_or(false)
 }
 
 ///|

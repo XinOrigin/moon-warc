@@ -168,20 +168,16 @@ pub fn detect_script_language(text : String) -> String {
   let ck = ka + cj
   if (n[1] > 0L && n[0] == 0L && ka * 10L >= t * 6L) ||
     (n[1] >= 3L && ka * 20L >= ck && ck * 10L >= t * 6L) {
-    "ja"
-  } else if cj * 10L >= t * 6L {
-    "zh"
-  } else if n[2] * 10L >= t * 6L {
-    "ko"
-  } else if n[3] * 10L >= t * 6L {
-    "en"
-  } else if n[4] * 10L >= t * 6L {
-    "ru"
-  } else if n[5] * 10L >= t * 6L {
-    "ar"
-  } else {
-    "mixed"
+    return "ja"
   }
+  let langs = ["zh", "ko", "en", "ru", "ar"]
+  let counts = [n[0], n[2], n[3], n[4], n[5]]
+  for i in 0..<5 {
+    if counts[i] * 10L >= t * 6L {
+      return langs[i]
+    }
+  }
+  "mixed"
 }
 
 ///|
@@ -279,9 +275,7 @@ fn decompress_gzip_prefix(
       }
       mp = 0
       if allow_truncate && out.length() >= lim {
-        if p < n {
-          tr = true
-        }
+        tr = p < n
         break
       }
     } else if s.status is OutputFull {
@@ -289,7 +283,8 @@ fn decompress_gzip_prefix(
         if allow_truncate {
           tr = true
           break
-        } else if rem <= 0 {
+        }
+        if rem <= 0 {
           return Err("gzip content-encoding exceeds maximum output size")
         }
       }
@@ -330,11 +325,13 @@ fn inflate_raw_prefix(
   max_scan : Int32,
 ) -> Result[(Bytes, Int32, Bool), DeflateErr] {
   let n = src.length()
+  let ce = "failed to decompress deflate content-encoding"
+  let be = "deflate content-encoding exceeds maximum compressed size"
   if start < 0 || start >= n {
-    return Err(InflateCorrupt("failed to decompress deflate content-encoding"))
+    return Err(InflateCorrupt(ce))
   }
   let sc = max_scan.to_int64() * 4L
-  let mc = if sc < 65536L { 65536L } else { sc }
+  let mc = sc.max(65536L)
   let st = @gzip.InflateStream::new(max_output_bytes=-1L)
   let ck = if max_scan < 16384 { max_scan } else { 16384 }
   let dst = FixedArray::make(ck, b'\x00')
@@ -354,9 +351,7 @@ fn inflate_raw_prefix(
     let s = st.step(src[p:e], dst, 0, want)
     p += s.consumed
     if (p - start).to_int64() > mc {
-      return Err(
-        InflateBomb("deflate content-encoding exceeds maximum compressed size"),
-      )
+      return Err(InflateBomb(be))
     }
     if s.produced > 0 {
       let take = if s.produced < rem { s.produced } else { rem }
@@ -369,9 +364,7 @@ fn inflate_raw_prefix(
       }
     }
     if s.status is Failed(_) {
-      return Err(
-        InflateCorrupt("failed to decompress deflate content-encoding"),
-      )
+      return Err(InflateCorrupt(ce))
     } else if s.status is StreamEnd {
       re = true
     } else if s.status is OutputFull {
@@ -380,9 +373,7 @@ fn inflate_raw_prefix(
         break
       }
     } else if p >= n || (s.consumed == 0 && s.produced == 0) {
-      return Err(
-        InflateCorrupt("failed to decompress deflate content-encoding"),
-      )
+      return Err(InflateCorrupt(ce))
     }
   }
   let mut ep = p
@@ -392,13 +383,10 @@ fn inflate_raw_prefix(
   }
   let raw = Bytes::from_array(out[:])
   let cut = if tr { align_utf8_cut(raw[:], raw.length()) } else { raw.length() }
-  Ok(
-    if cut < raw.length() {
-      (raw[0:cut].to_owned(), ep, true)
-    } else {
-      (raw, ep, tr)
-    },
-  )
+  if cut < raw.length() {
+    return Ok((raw[0:cut].to_owned(), ep, true))
+  }
+  Ok((raw, ep, tr))
 }
 
 ///|
@@ -457,8 +445,7 @@ fn decode_http_content_encoding(
   max_output_bytes : Int32,
 ) -> Result[Bytes, ContentEncodingErr] {
   let encs : Array[String] = []
-  for pair in headers {
-    let (k, v) = pair
+  for (k, v) in headers {
     if k.trim().to_owned().to_lower() == "content-encoding" {
       for part in v.split(",") {
         let t = part.trim().to_owned().to_lower()
@@ -503,25 +490,19 @@ fn decode_http_content_encoding(
 
 ///|
 fn extract_content_type_charset(headers : Array[(String, String)]) -> String? {
-  let ct = match @http_payload.header_value(headers, "content-type") {
-    None => return None
-    Some(v) => v
-  }
+  let ct = @http_payload.header_value(headers, "content-type").unwrap_or("")
   for part in ct.split(";") {
-    match part.split_once("=") {
-      Some((k, v)) =>
-        if k.trim().to_owned().to_lower() == "charset" {
-          let raw = v.trim().to_owned()
-          let n = raw.length()
-          let q = (raw.has_prefix("\"") && raw.has_suffix("\"")) ||
-            (raw.has_prefix("'") && raw.has_suffix("'"))
-          let unq = if n >= 2 && q { raw[1:n - 1].to_owned() } else { raw }
-          let lo = unq.trim().to_owned().to_lower()
-          if !lo.is_empty() {
-            return Some(lo)
-          }
-        }
-      None => ()
+    if part.split_once("=") is Some((k, v)) &&
+      k.trim().to_owned().to_lower() == "charset" {
+      let raw = v.trim().to_owned()
+      let n = raw.length()
+      let q = (raw.has_prefix("\"") && raw.has_suffix("\"")) ||
+        (raw.has_prefix("'") && raw.has_suffix("'"))
+      let unq = if n >= 2 && q { raw[1:n - 1].to_owned() } else { raw }
+      let lo = unq.trim().to_owned().to_lower()
+      if !lo.is_empty() {
+        return Some(lo)
+      }
     }
   }
   None
@@ -538,10 +519,9 @@ fn compute_alpha_ratio(text : String) -> Double {
     }
   }
   if n == 0 {
-    0.0
-  } else {
-    l.to_double() / n.to_double()
+    return 0.0
   }
+  l.to_double() / n.to_double()
 }
 
 ///|
@@ -555,17 +535,13 @@ fn compute_duplicate_line_ratio(text : String) -> Double {
       continue
     }
     tot += 1
-    if seen.contains(nm) {
-      dup += 1
-    } else {
-      seen[nm] = true
-    }
+    dup += if seen.contains(nm) { 1 } else { 0 }
+    seen[nm] = true
   }
   if tot == 0 {
-    0.0
-  } else {
-    dup.to_double() / tot.to_double()
+    return 0.0
   }
+  dup.to_double() / tot.to_double()
 }
 
 ///|
@@ -583,20 +559,16 @@ fn count_unique_tokens(
     let seen : Map[(String, String), Bool] = Map([])
     for k in s..<(e - 1) {
       let p = (tokens[k], tokens[k + 1])
-      if !seen.contains(p) {
-        seen[p] = true
-        ut += 1
-      }
+      ut += if seen.contains(p) { 0 } else { 1 }
+      seen[p] = true
     }
     return (ut, e - s - 1)
   }
   let seen : Map[String, Bool] = Map([])
   for k in s..<e {
     let t = tokens[k]
-    if !seen.contains(t) {
-      seen[t] = true
-      ut += 1
-    }
+    ut += if seen.contains(t) { 0 } else { 1 }
+    seen[t] = true
   }
   (ut, e - s)
 }
@@ -625,10 +597,9 @@ fn compute_token_stats_from_tokens(
     s = e
   }
   if it == 0 {
-    (tot, 1.0)
-  } else {
-    (tot, ut.to_double() / it.to_double())
+    return (tot, 1.0)
   }
+  (tot, ut.to_double() / it.to_double())
 }
 
 ///|
@@ -638,48 +609,28 @@ fn compute_quality_score(
   duplicate_line_ratio : Double,
   unique_token_ratio : Double,
 ) -> Double {
-  let ls = if char_count >= 400 {
-    1.0
-  } else if char_count <= 0 {
-    0.0
-  } else {
-    char_count.to_double() / 400.0
-  }
+  let ls = (char_count.to_double() / 400.0).max(0.0).min(1.0)
   let s = 0.40 * alpha_ratio +
     0.25 * (1.0 - duplicate_line_ratio) +
     0.20 * unique_token_ratio +
     0.15 * ls
-  if s < 0.0 {
-    0.0
-  } else if s > 1.0 {
-    1.0
-  } else {
-    s
+  if s.is_nan() {
+    return s
   }
+  s.max(0.0).min(1.0)
 }
 
 ///|
 fn sanitize_ratio(v : Double, fallback : Double) -> Double {
   if v.is_nan() {
-    fallback
-  } else if v < 0.0 {
-    0.0
-  } else if v > 1.0 {
-    1.0
-  } else {
-    v
+    return fallback
   }
+  v.max(0.0).min(1.0)
 }
 
 ///|
 fn sanitize_hamming(k : Int32) -> Int32 {
-  if k < 0 {
-    0
-  } else if k > 64 {
-    64
-  } else {
-    k
-  }
+  k.max(0).min(64)
 }
 
 ///|
@@ -691,11 +642,8 @@ pub fn CorpusPipeline::new(
   let ma = sanitize_ratio(config.min_alpha_ratio, 0.50)
   let md = sanitize_ratio(config.max_duplicate_line_ratio, 0.40)
   let mu = sanitize_ratio(config.min_unique_token_ratio, 0.25)
-  let ms = if config.max_html_scan_bytes <= 0 {
-    1048576
-  } else {
-    config.max_html_scan_bytes
-  }
+  let m0 = config.max_html_scan_bytes
+  let ms = if m0 <= 0 { 1048576 } else { m0 }
   let (sk, mt, mode) = match config.dedup_mode {
     ExactOnly => (3, 0.80, ExactOnly)
     SimHash(k) => {
@@ -750,11 +698,8 @@ pub fn CorpusPipeline::feed_record(
   rec : @codec.WarcRecord,
 ) -> CorpusDecision {
   self.total_records += 1
-  let rb = if rec.record_length > 0L {
-    rec.record_length
-  } else {
-    rec.payload.length().to_int64()
-  }
+  let rl = rec.record_length
+  let rb = if rl > 0L { rl } else { rec.payload.length().to_int64() }
   self.total_input_bytes += rb
   let low = fn(m : String) -> CorpusDecision {
     self.dropped_low_quality += 1
@@ -784,28 +729,18 @@ pub fn CorpusPipeline::feed_record(
     Ok(e) => e
     Err(_) => return low("invalid http entity body")
   }
-  let hb = match
-    decode_http_content_encoding(
-      resp.headers,
-      ent,
-      self.config.max_html_scan_bytes,
-    ) {
+  let ms = self.config.max_html_scan_bytes
+  let hb = match decode_http_content_encoding(resp.headers, ent, ms) {
     Ok(d) => d
     Err(UnsupportedEncoding(e)) => {
-      self.unsupported_encodings[e] = self.unsupported_encodings
-        .get(e)
-        .unwrap_or(0) +
-        1
+      let n = self.unsupported_encodings.get(e).unwrap_or(0)
+      self.unsupported_encodings[e] = n + 1
       return low("unsupported content-encoding: " + e)
     }
     Err(DecodeFailed(m)) => return low(m)
   }
   let cs = extract_content_type_charset(resp.headers)
-  let ex = extract_html_text_with_charset(
-    hb,
-    cs,
-    max_scan_bytes=self.config.max_html_scan_bytes,
-  )
+  let ex = extract_html_text_with_charset(hb, cs, max_scan_bytes=ms)
   let mut text = ex.text
   let mut cc = ex.text_length
   if cc < self.config.min_chars {
@@ -961,9 +896,7 @@ pub fn build_corpus(
   config~ : CorpusConfig = CorpusConfig::default(),
 ) -> CorpusResult {
   let pipe = CorpusPipeline::new(config~)
-  for rec in records {
-    ignore(pipe.feed_record(rec))
-  }
+  records.each(fn(rec) { ignore(pipe.feed_record(rec)) })
   pipe.finish()
 }
 
