@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+RUN_INTEROP=0
+for arg in "$@"; do
+  case "$arg" in
+    --interop) RUN_INTEROP=1 ;;
+    *) echo "ERROR: unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
 PYTHON_BIN=""
 for py_cand in "${PYTHON:-}" python3 python; do
   if [ -n "${py_cand}" ] && command -v "${py_cand}" >/dev/null 2>&1 \
@@ -43,7 +51,7 @@ moon check --warn-list '@a' --target all
 echo "=== Strict Tests (--warn-list '@a' --target all: wasm, wasm-gc, js, native) ==="
 moon test --warn-list '@a' --target all
 
-for req in cmd/main/main.mbt cmd/moon-warc/main.mbt examples/crawler_to_rag/main.mbt scripts/verify_oracle.py scripts/verify_cli.sh docs/sample-timemachine.wacz docs/sample-cli.warc docs/sample-cli.warc.gz; do
+for req in cmd/main/main.mbt cmd/moon-warc/main.mbt examples/crawler_to_rag/main.mbt scripts/verify_oracle.py scripts/verify_cli.sh scripts/verify_interop.py fixtures/interop/MANIFEST.json docs/INTEROP.md docs/sample-timemachine.wacz docs/sample-cli.warc docs/sample-cli.warc.gz; do
   if [ ! -f "$req" ]; then
     echo "ERROR: required verification file missing: $req" >&2
     exit 1
@@ -67,6 +75,11 @@ if [ -z "${PYTHON_BIN}" ]; then
   exit 1
 fi
 "${PYTHON_BIN}" scripts/verify_oracle.py
+
+if [ "${RUN_INTEROP}" -eq 1 ]; then
+  echo "=== Real-World Interop Matrix (Python) ==="
+  "${PYTHON_BIN}" scripts/verify_interop.py
+fi
 
 echo "=== Apache-2.0 4(d) Verbatim Notice & 0-Import Wasm Check ==="
 "${PYTHON_BIN}" -c '
@@ -102,7 +115,7 @@ PKG_LIST="$(mktemp)"
 trap 'rm -f "$PKG_LIST"' EXIT
 moon package --list 2>&1 | tr '\\' '/' | tr -d '\r' | sed 's|^\./||' >"$PKG_LIST"
 cat "$PKG_LIST"
-if grep -E '^(scripts/|web_demo/|_build/|target/|\.github/|docs/|PROJECT_PROPOSAL\.md|AI_USAGE\.md|SUBMISSION_CHECKLIST\.md|pkg-list\.txt$)|(\.DS_Store|\.tmp)$' "$PKG_LIST"; then
+if grep -E '^(scripts/|fixtures/|_interop_probe_tmp/|web_demo/|_build/|target/|\.github/|docs/|PROJECT_PROPOSAL\.md|AI_USAGE\.md|SUBMISSION_CHECKLIST\.md|pkg-list\.txt$)|(\.DS_Store|\.tmp)$' "$PKG_LIST"; then
   echo "ERROR: non-package files leaked into moon package"
   exit 1
 fi

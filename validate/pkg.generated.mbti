@@ -7,9 +7,17 @@ import {
 }
 
 // Values
+pub fn parse_archive_gz_lenient(BytesView, limits? : @codec.ReaderLimits) -> LenientParseResult
+
+pub fn parse_archive_lenient(BytesView, limits? : @codec.ReaderLimits) -> LenientParseResult
+
 pub fn resolve_revisits(Array[@codec.WarcRecord]) -> Array[ResolvedRevisit]
 
 pub fn validate_archive(Array[@codec.WarcRecord]) -> ValidationReport
+
+pub fn validate_archive_compat(Array[@codec.WarcRecord]) -> ValidationReport
+
+pub fn validate_archive_with_options(Array[@codec.WarcRecord], ValidationOptions) -> ValidationReport
 
 // Errors
 
@@ -21,6 +29,13 @@ pub(all) struct Diagnostic {
   record_index : Int32
   offset : Int64
   message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LenientParseResult {
+  records : Array[@codec.WarcRecord]
+  diagnostics : Array[Diagnostic]
+  complete : Bool
 }
 
 #derive(Eq, @debug.Debug)
@@ -46,6 +61,20 @@ pub(all) enum Severity {
   Error
   Warning
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ValidationMode {
+  Strict
+  Compat
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ValidationOptions {
+  mode : ValidationMode
+}
+pub fn ValidationOptions::compat() -> Self
+pub fn ValidationOptions::default() -> Self
+pub fn ValidationOptions::strict() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ValidationReport {

@@ -269,6 +269,59 @@ fn has_concurrent_body_carrying_request(
 }
 
 ///|
+fn report_raw_chunked_digest(
+  diags : Array[Diagnostic],
+  mode : ValidationMode,
+  idx : Int32,
+  off : Int64,
+  pd : String,
+) -> Unit {
+  match mode {
+    Strict =>
+      push_diag(
+        diags,
+        Error,
+        "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+        idx,
+        off,
+        "WARC-Payload-Digest \{pd} matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)",
+      )
+    Compat =>
+      push_diag(
+        diags,
+        Warning,
+        "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+        idx,
+        off,
+        "WARC-Payload-Digest \{pd} matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; compat mode downgrades this producer quirk to a warning",
+      )
+  }
+}
+
+///|
+fn report_payload_digest_verification(
+  diags : Array[Diagnostic],
+  mode : ValidationMode,
+  idx : Int32,
+  off : Int64,
+  pd : String,
+  entity_res : Result[Bool, @digest.DigestError],
+  is_chunked : Bool,
+  raw_body : Bytes,
+) -> Unit {
+  match entity_res {
+    Ok(false) if is_chunked &&
+      @digest.verify_warc_digest(pd, raw_body) is Ok(true) =>
+      report_raw_chunked_digest(diags, mode, idx, off, pd)
+    _ =>
+      report_digest_verification(
+        diags, idx, off, "WARC-Payload-Digest", "INVALID_PAYLOAD_DIGEST", "PAYLOAD_DIGEST_MISMATCH",
+        pd, entity_res,
+      )
+  }
+}
+
+///|
 fn verify_payload_digest_against(
   diags : Array[Diagnostic],
   idx : Int32,
@@ -281,6 +334,7 @@ fn verify_payload_digest_against(
   head_response_ids : Map[String, Bool],
   connect_response_ids : Map[String, Bool],
   body_carrying_response_ids : Map[String, Bool],
+  mode : ValidationMode,
 ) -> Unit {
   match wt_opt {
     Some(@header.Response) if is_http_media_type(hdr, default_when_absent=true) =>
@@ -348,15 +402,15 @@ fn verify_payload_digest_against(
                 )
               }
             Ok(entity) =>
-              report_digest_verification(
+              report_payload_digest_verification(
                 diags,
+                mode,
                 idx,
                 off,
-                "WARC-Payload-Digest",
-                "INVALID_PAYLOAD_DIGEST",
-                "PAYLOAD_DIGEST_MISMATCH",
                 pd,
                 @digest.verify_warc_digest(pd, entity),
+                resp.is_chunked(),
+                resp.body,
               )
           }
         }
@@ -393,15 +447,15 @@ fn verify_payload_digest_against(
                 "failed to decode chunked HTTP request body for WARC-Payload-Digest verification",
               )
             Ok(entity) =>
-              report_digest_verification(
+              report_payload_digest_verification(
                 diags,
+                mode,
                 idx,
                 off,
-                "WARC-Payload-Digest",
-                "INVALID_PAYLOAD_DIGEST",
-                "PAYLOAD_DIGEST_MISMATCH",
                 pd,
                 @digest.verify_warc_digest(pd, entity),
+                req.is_chunked(),
+                req.body,
               )
           }
       }
@@ -563,13 +617,43 @@ fn check_revisit_digest_by_uri(
 }
 
 ///|
+/// Validates an array of parsed `WarcRecord`s against ISO 28500 conformance rules
+/// using the default strict profile.
+pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport {
+  validate_archive_with_mode(records, Strict)
+}
+
+///|
+/// Validates an array of parsed `WarcRecord`s with explicit strict/compat options.
+pub fn validate_archive_with_options(
+  records : Array[@codec.WarcRecord],
+  options : ValidationOptions,
+) -> ValidationReport {
+  validate_archive_with_mode(records, options.mode)
+}
+
+///|
+/// Validates an array of parsed `WarcRecord`s using the compatibility profile:
+/// known producer quirks are reported as explicit warnings, while structural
+/// corruption remains an error.
+pub fn validate_archive_compat(
+  records : Array[@codec.WarcRecord],
+) -> ValidationReport {
+  validate_archive_with_mode(records, Compat)
+}
+
+///|
 /// Validates an array of parsed `WarcRecord`s against ISO 28500 conformance rules:
 /// mandatory headers, date & ID syntax, `Content-Length`, SHA-1/SHA-256 block & payload
 /// digests (including HTTP response/request de-chunking, non-HTTP responses, and truncated
 /// records), duplicate IDs, cross-record references, and §9 segmentation completeness.
-pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport {
+fn validate_archive_with_mode(
+  records : Array[@codec.WarcRecord],
+  mode : ValidationMode,
+) -> ValidationReport {
   let diags : Array[Diagnostic] = []
   let id_counts : Map[String, Int32] = Map([])
+  let id_indices : Map[String, Array[Int32]] = Map([])
   let record_by_id : Map[String, @codec.WarcRecord] = Map([])
   let origin_index_by_id : Map[String, Int32] = Map([])
   let head_response_ids : Map[String, Bool] = Map([])
@@ -589,6 +673,10 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
           None => 0
         }
         id_counts[id] = prev + 1
+        match id_indices.get(id) {
+          Some(arr) => arr.push(idx)
+          None => id_indices[id] = [idx]
+        }
         if !record_by_id.contains(id) {
           record_by_id[id] = rec
           origin_index_by_id[id] = idx
@@ -683,19 +771,22 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             "WARC-Record-ID must be enclosed in <...>: \{id}",
           )
         }
-        match id_counts.get(id) {
-          Some(cnt) =>
-            if cnt > 1 {
-              push_diag(
-                diags,
-                Error,
-                "DUPLICATE_RECORD_ID",
-                idx,
-                off,
-                "duplicate WARC-Record-ID: \{id}",
-              )
+        match id_indices.get(id) {
+          Some(indices) if indices.length() > 1 && indices[0] == idx => {
+            let parts : Array[String] = []
+            for i in indices {
+              parts.push("#" + i.to_string())
             }
-          None => ()
+            push_diag(
+              diags,
+              Error,
+              "DUPLICATE_RECORD_ID",
+              idx,
+              off,
+              "duplicate WARC-Record-ID \{id} appears \{indices.length().to_string()} times (records \{parts.join(", ")})",
+            )
+          }
+          _ => ()
         }
       }
     }
@@ -1024,6 +1115,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
             head_response_ids,
             connect_response_ids,
             body_carrying_response_ids,
+            mode,
           )
         }
       }
@@ -1438,6 +1530,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                     head_response_ids,
                     connect_response_ids,
                     body_carrying_response_ids,
+                    mode,
                   )
                 _ => ()
               }
@@ -1465,6 +1558,7 @@ pub fn validate_archive(records : Array[@codec.WarcRecord]) -> ValidationReport 
                       head_response_ids,
                       connect_response_ids,
                       body_carrying_response_ids,
+                      mode,
                     )
                   _ => ()
                 }

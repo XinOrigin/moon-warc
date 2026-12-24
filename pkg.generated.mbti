@@ -75,6 +75,10 @@ pub fn parse_archive(BytesView, limits? : @codec.ReaderLimits) -> Result[Array[@
 
 pub fn parse_archive_gz(BytesView, limits? : @codec.ReaderLimits) -> Result[Array[@codec.WarcRecord], @codec.CodecError]
 
+pub fn parse_archive_gz_lenient(BytesView, limits? : @codec.ReaderLimits) -> @validate.LenientParseResult
+
+pub fn parse_archive_lenient(BytesView, limits? : @codec.ReaderLimits) -> @validate.LenientParseResult
+
 pub fn reassemble_segments(Array[@codec.WarcRecord]) -> Result[Array[@codec.WarcRecord], @pipeline.PipelineError]
 
 pub fn record_http_exchange(request_id~ : String, response_id~ : String, metadata_id? : String, date~ : String, target_uri~ : String, request_bytes~ : Bytes, response_bytes~ : Bytes, metadata_bytes? : Bytes, version? : @header.WarcVersion) -> Array[@codec.WarcRecord]
@@ -104,6 +108,10 @@ pub fn simulate_remote_wacz_replay(BytesView, String, String, tail_bytes? : Int6
 pub fn tokenize_shingles(String, shingle_size? : Int32) -> Array[String]
 
 pub fn validate_archive(Array[@codec.WarcRecord]) -> @validate.ValidationReport
+
+pub fn validate_archive_compat(Array[@codec.WarcRecord]) -> @validate.ValidationReport
+
+pub fn validate_archive_with_options(Array[@codec.WarcRecord], @validate.ValidationOptions) -> @validate.ValidationReport
 
 pub fn verify_wacz(BytesView) -> Result[@pipeline.WaczInspection, @pipeline.PipelineError]
 

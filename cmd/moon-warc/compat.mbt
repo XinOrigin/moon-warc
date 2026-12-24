@@ -3,7 +3,8 @@ fn is_raw_chunked_quirk(
   records : Array[@codec.WarcRecord],
   diag : @validate.Diagnostic,
 ) -> Bool {
-  if diag.code != "PAYLOAD_DIGEST_MISMATCH" {
+  if diag.code != "PAYLOAD_DIGEST_MISMATCH" &&
+    diag.code != "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED" {
     return false
   }
   if diag.record_index < 0 || diag.record_index >= records.length() {

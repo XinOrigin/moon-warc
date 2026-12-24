@@ -4,3 +4,4 @@ target/
 __pycache__/
 *.tmp
 pkg-list.txt
+_interop_probe_tmp/

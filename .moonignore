@@ -1,4 +1,6 @@
 scripts/
+fixtures/
+_interop_probe_tmp/
 .github/
 docs/
 PROJECT_PROPOSAL.md
