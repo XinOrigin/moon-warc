@@ -97,6 +97,27 @@ fn is_framing_header_name(name : String) -> Bool {
 }
 
 ///|
+fn is_valid_http_field_value(s : String) -> Bool {
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if (c < 32 && c != 9) || c == 127 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_http_version_token(s : String) -> Bool {
+  if s.length() != 8 || !s.has_prefix("HTTP/") || s[6].to_int() != 46 {
+    return false
+  }
+  let major = s[5].to_int()
+  let minor = s[7].to_int()
+  major >= 48 && major <= 57 && minor >= 48 && minor <= 57
+}
+
+///|
 fn parse_header_lines(
   lines : Array[String],
 ) -> Result[Array[(String, String)], HttpError] {
@@ -116,6 +137,9 @@ fn parse_header_lines(
       let last_idx = out.length() - 1
       let (prev_k, prev_v) = out[last_idx]
       let folded = line.trim().to_owned()
+      if !is_valid_http_field_value(folded) {
+        return Err(InvalidHeaderLine(line))
+      }
       out[last_idx] = if folded.is_empty() {
         (prev_k, prev_v)
       } else if prev_v.is_empty() {
@@ -139,7 +163,11 @@ fn parse_header_lines(
         if !is_valid_http_field_name(name) {
           return Err(InvalidHeaderLine(line))
         }
-        out.push((name, v.trim().to_owned()))
+        let value = v.trim().to_owned()
+        if !is_valid_http_field_value(value) {
+          return Err(InvalidHeaderLine(line))
+        }
+        out.push((name, value))
       }
     }
   }
@@ -211,12 +239,15 @@ fn parse_single_http_response(
     Some((v, r)) => (v.to_owned(), r.trim_start().to_owned())
     None => return Err(InvalidStartLine(start))
   }
-  if !version.has_prefix("HTTP/") {
+  if !is_http_version_token(version) {
     return Err(InvalidStartLine(start))
   }
   let (code_str, reason) = match rest1.split_once(" ") {
     Some((c, r)) => (c.to_owned(), r.trim().to_owned())
     None => (rest1, "")
+  }
+  if !is_valid_http_field_value(reason) {
+    return Err(InvalidStartLine(start))
   }
   if code_str.length() != 3 {
     return Err(InvalidStartLine(start))
@@ -300,7 +331,10 @@ pub fn parse_http_request(raw : BytesView) -> Result[HttpRequest, HttpError] {
     Some((t, v)) => (t.to_owned(), v.trim().to_owned())
     None => return Err(InvalidStartLine(start))
   }
-  if method_name.is_empty() || target.is_empty() || !version.has_prefix("HTTP/") {
+  if !is_valid_http_field_name(method_name) ||
+    target.is_empty() ||
+    !is_valid_http_field_value(target) ||
+    !is_http_version_token(version) {
     return Err(InvalidStartLine(start))
   }
   let headers = match parse_header_lines(lines) {
@@ -548,8 +582,9 @@ pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
             let trailer_line = @utf8.decode_lossy(line_bytes)
             match trailer_line.split_once(":") {
               None => return Err(InvalidHeaderLine(trailer_line))
-              Some((k, _)) =>
-                if !is_valid_http_field_name(k.to_owned()) {
+              Some((k, v)) =>
+                if !is_valid_http_field_name(k.to_owned()) ||
+                  !is_valid_http_field_value(v.trim().to_owned()) {
                   return Err(InvalidHeaderLine(trailer_line))
                 }
             }

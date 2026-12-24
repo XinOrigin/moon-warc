@@ -13,6 +13,16 @@ pub fn JsonlOptions::default() -> JsonlOptions {
 }
 
 ///|
+fn hex_upper_nibble(n : Int32) -> Char {
+  let v = n & 0x0f
+  if v < 10 {
+    (48 + v).to_char().unwrap()
+  } else {
+    (55 + v).to_char().unwrap()
+  }
+}
+
+///|
 fn sanitize_cdx_field(s : String) -> String {
   if s.is_empty() {
     return "-"
@@ -20,7 +30,7 @@ fn sanitize_cdx_field(s : String) -> String {
   let mut needs_escape = false
   for i in 0..<s.length() {
     let c = s[i].to_int()
-    if c == 32 || c == 9 || c == 13 || c == 10 {
+    if c <= 32 || c == 127 {
       needs_escape = true
       break
     }
@@ -30,14 +40,11 @@ fn sanitize_cdx_field(s : String) -> String {
   }
   let sb = StringBuilder()
   for ch in s {
-    if ch == ' ' {
-      sb.write_string("%20")
-    } else if ch == '\t' {
-      sb.write_string("%09")
-    } else if ch == '\r' {
-      sb.write_string("%0D")
-    } else if ch == '\n' {
-      sb.write_string("%0A")
+    let c = ch.to_int()
+    if c <= 32 || c == 127 {
+      sb.write_char('%')
+      sb.write_char(hex_upper_nibble((c >> 4) & 0x0f))
+      sb.write_char(hex_upper_nibble(c & 0x0f))
     } else {
       sb.write_char(ch)
     }

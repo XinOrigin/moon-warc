@@ -464,3 +464,47 @@ test "from_record omits block digest fallback for response and revisit but keeps
   assert_eq(conv_entry.digest, Some(block_digest))
   assert_eq(conv_entry.surt, "dns:example.org")
 }
+
+///|
+test "cdxj parse_line rejects control characters in surt and invalid timestamps" {
+  assert_true(
+    @cdxj.parse_line(
+      "a\tb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Err(@cdxj.InvalidLineFormat(_)),
+  )
+  assert_true(
+    @cdxj.parse_line(
+      "a\nb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Err(@cdxj.InvalidLineFormat(_)),
+  )
+  assert_true(
+    @cdxj.parse_line("a b {\"url\":\"u\",\"length\":1,\"offset\":0}")
+    is Err(@cdxj.InvalidLineFormat(_)),
+  )
+  assert_true(
+    @cdxj.parse_line(
+      "a 2026010100000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Err(@cdxj.InvalidLineFormat(_)),
+  )
+  assert_true(
+    @cdxj.parse_line(
+      "a 20260230000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Err(@cdxj.InvalidLineFormat(_)),
+  )
+  assert_true(
+    @cdxj.parse_line(
+      "a 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Ok(_),
+  )
+  assert_true(
+    @cdxj.parse_line(
+      "a 20260101000000123 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    )
+    is Ok(_),
+  )
+}

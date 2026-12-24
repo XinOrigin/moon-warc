@@ -350,6 +350,34 @@ fn json_get_optional_status(
 }
 
 ///|
+fn is_safe_cdxj_token(s : String) -> Bool {
+  if s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if c <= 32 || c == 127 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_valid_cdxj_timestamp(ts : String) -> Bool {
+  if ts.length() < 14 || ts.length() > 17 {
+    return false
+  }
+  for i in 0..<ts.length() {
+    let c = ts[i].to_int()
+    if c < 48 || c > 57 {
+      return false
+    }
+  }
+  @header.WarcDate::parse_cdxj_timestamp(ts[0:14]) is Ok(_)
+}
+
+///|
 /// Parses a single CDXJ line (`<surt> <timestamp> <json>`).
 pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
   let line = line_view.trim().to_owned()
@@ -363,7 +391,9 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
   }
   let surt_key = surt_v.to_owned()
   let timestamp = ts_v.to_owned()
-  if surt_key.is_empty() || timestamp.is_empty() || timestamp.has_prefix("{") {
+  if !is_safe_cdxj_token(surt_key) ||
+    timestamp.is_empty() ||
+    timestamp.has_prefix("{") {
     return Err(InvalidLineFormat(line))
   }
   let json_raw = json_v.trim().to_owned()
@@ -402,6 +432,9 @@ pub fn parse_line(line_view : StringView) -> Result[CdxjEntry, CdxjError] {
         Some(m) if m.trim().to_owned().to_lower() == "warc/revisit" => "revisit"
         _ => "response"
       }
+  }
+  if !is_valid_cdxj_timestamp(timestamp) {
+    return Err(InvalidLineFormat(line))
   }
   Ok({
     surt: surt_key,

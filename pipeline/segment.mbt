@@ -106,17 +106,11 @@ fn compute_logical_payload_digest(record : @codec.WarcRecord) -> String? {
             default_when_absent=true,
           ) =>
           match @http_payload.parse_http_response(record.payload) {
-            Ok(resp) => {
-              let entity_res = if resp.body.is_empty() && resp.is_chunked() {
-                Ok(b"")
-              } else {
-                @http_payload.extract_entity_body(resp)
-              }
-              match entity_res {
+            Ok(resp) =>
+              match @http_payload.extract_entity_body(resp) {
                 Ok(entity) => Some(@digest.format_warc_digest_sha256(entity))
                 Err(_) => None
               }
-            }
             Err(_) => None
           }
         Some(@header.Request) if is_http_media_type(
@@ -511,23 +505,6 @@ pub fn reassemble_segments(
         }
       _ => ()
     }
-    if hdr.warc_type() == Some(@header.Request) {
-      match @http_payload.parse_http_request(rec.payload) {
-        Ok(req) => {
-          let m = req.method_name.to_upper()
-          for cid in hdr.concurrent_to() {
-            if m == "HEAD" {
-              head_response_ids[cid] = true
-            } else if m == "CONNECT" {
-              connect_response_ids[cid] = true
-            } else {
-              body_req_response_ids[cid] = true
-            }
-          }
-        }
-        _ => ()
-      }
-    }
     match hdr.warc_type() {
       Some(@header.Continuation) => {
         let origin_id = match hdr.segment_origin_id() {
@@ -676,6 +653,56 @@ pub fn reassemble_segments(
     return Err(
       OutOfOrderSegment("continuation record appeared before origin \{oid}"),
     )
+  }
+  let request_full_payloads : Map[String, Bytes] = Map([])
+  for oid, arr in cont_by_origin {
+    match record_by_id.get(oid) {
+      Some(origin) if origin.header.warc_type() == Some(@header.Request) &&
+        origin.header.segment_number() == Some(1) => {
+        let sorted = arr.copy()
+        sorted.sort_by(fn(a, b) { a.0.compare(b.0) })
+        let buf = @buffer.Buffer()
+        buf.write_bytesview(origin.payload[:])
+        for pair in sorted {
+          buf.write_bytesview(pair.1.payload[:])
+        }
+        let full = buf.to_bytes()
+        request_full_payloads[oid] = full
+        record_by_id[oid] = { ..origin, payload: full, }
+      }
+      _ => ()
+    }
+  }
+  for rec in records {
+    if rec.header.warc_type() == Some(@header.Request) {
+      let payload = match rec.header.segment_number() {
+        Some(1) =>
+          match rec.header.record_id() {
+            Some(rid) =>
+              match request_full_payloads.get(rid) {
+                Some(full) => full
+                None => rec.payload
+              }
+            None => rec.payload
+          }
+        _ => rec.payload
+      }
+      match @http_payload.parse_http_request(payload) {
+        Ok(req) => {
+          let m = req.method_name.to_upper()
+          for cid in rec.header.concurrent_to() {
+            if m == "HEAD" {
+              head_response_ids[cid] = true
+            } else if m == "CONNECT" {
+              connect_response_ids[cid] = true
+            } else {
+              body_req_response_ids[cid] = true
+            }
+          }
+        }
+        _ => ()
+      }
+    }
   }
   let out : Array[@codec.WarcRecord] = []
   for rec in records {
