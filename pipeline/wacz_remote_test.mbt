@@ -1,8 +1,8 @@
 ///|
-type S = @pipeline.WaczRemoteSession
+type WS = @pipeline.WaczRemoteSession
 
 ///|
-type R = @pipeline.RemoteSessionLimits
+type WR = @pipeline.RemoteSessionLimits
 
 ///|
 type E = @pipeline.PipelineError
@@ -47,7 +47,7 @@ fn gzc(b : BytesView) -> Bytes {
 }
 
 ///|
-fn rj(n : String, p : String, d : BytesView) -> String {
+fn wrj(n : String, p : String, d : BytesView) -> String {
   "{\"name\":\"\{n}\",\"path\":\"\{p}\",\"hash\":\"\{sha(d)}\",\"bytes\":\{d.length().to_string()}}"
 }
 
@@ -61,7 +61,7 @@ fn dj(rs : Array[String]) -> String {
 ///|
 fn zp(
   es : Array[(String, Bytes)],
-  rd : Array[String],
+  wrd : Array[String],
   lfh_extras~ : Map[String, Bytes] = Map([]),
   cd_extras~ : Map[String, Bytes] = Map([]),
   z64_extra~ : Bytes? = None,
@@ -73,7 +73,7 @@ fn zp(
   let (z64, ex0) = (z64_extra is Some(_), z64_extra.unwrap_or(b""))
   for idx in 0..<es.length() {
     let (name, plain) = es[idx]
-    let deflate = rd.contains(name)
+    let deflate = wrd.contains(name)
     let mode = if deflate { 8 } else { 0 }
     let comp = if deflate { @gzip.deflate_raw(plain, level=6) } else { plain }
     let (nb, crc) = (@utf8.encode(name), @gzip.crc32(plain))
@@ -167,7 +167,7 @@ fn sl(raw : Bytes, r : @zip.ByteRange) -> BytesView {
 }
 
 ///|
-fn dr(s : S, w : Bytes) -> Result[@pipeline.WaczRemoteIndex, E] {
+fn wdr(s : WS, w : Bytes) -> Result[@pipeline.WaczRemoteIndex, E] {
   let mut n = 0
   while n < 16 {
     n += 1
@@ -207,7 +207,7 @@ fn sme(
   u : String,
   ts : String,
   needle : String,
-  limits~ : R = R::default(),
+  limits~ : WR = WR::default(),
 ) -> Unit raise {
   let r = @pipeline.simulate_remote_wacz_replay(w, u, ts, limits~)
   guard r is Err(@pipeline.WaczError(m)) else { fail("expected WaczError") }
@@ -220,7 +220,7 @@ fn sm(
   u : String,
   ts : String,
   tail_bytes~ : Int64 = 65664L,
-  limits~ : R = R::default(),
+  limits~ : WR = WR::default(),
 ) -> (
   @pipeline.WaczRemoteIndex,
   @pipeline.WaczRemoteReplay,
@@ -230,25 +230,29 @@ fn sm(
 }
 
 ///|
-fn rd(w : Bytes, tail_bytes~ : Int64 = 65664L, limits~ : R = R::default()) -> S {
-  let s = S::new(w.length().to_int64(), tail_bytes~, limits~).unwrap()
-  ignore(dr(s, w).unwrap())
+fn wrd(
+  w : Bytes,
+  tail_bytes~ : Int64 = 65664L,
+  limits~ : WR = WR::default(),
+) -> WS {
+  let s = WS::new(w.length().to_int64(), tail_bytes~, limits~).unwrap()
+  ignore(wdr(s, w).unwrap())
   s
 }
 
 ///|
-fn ri(w : Bytes) -> (S, @pipeline.WaczRemoteIndex) {
-  let s = S::new(w.length().to_int64()).unwrap()
-  (s, dr(s, w).unwrap())
+fn ri(w : Bytes) -> (WS, @pipeline.WaczRemoteIndex) {
+  let s = WS::new(w.length().to_int64()).unwrap()
+  (s, wdr(s, w).unwrap())
 }
 
 ///|
-fn ld(w : Bytes, lim : R) -> Result[@pipeline.WaczRemoteIndex, E] {
-  S::new(w.length().to_int64(), limits=lim).bind(s => dr(s, w))
+fn ld(w : Bytes, lim : WR) -> Result[@pipeline.WaczRemoteIndex, E] {
+  WS::new(w.length().to_int64(), limits=lim).bind(s => wdr(s, w))
 }
 
 ///|
-fn le(w : Bytes, lim : R, needles : Array[String]) -> Unit raise {
+fn wle(w : Bytes, lim : WR, needles : Array[String]) -> Unit raise {
   let r = ld(w, lim)
   guard r is Err(@pipeline.WaczError(m)) else { fail("expected WaczError") }
   assert_true(needles.any(n => m.contains(n)))
@@ -259,10 +263,10 @@ fn rl(
   w : Bytes,
   u : String,
   ts : String,
-  lim : R,
+  lim : WR,
 ) -> Result[@pipeline.WaczRemoteReplay, E] {
-  let s = S::new(w.length().to_int64(), limits=lim).unwrap()
-  ignore(dr(s, w).unwrap())
+  let s = WS::new(w.length().to_int64(), limits=lim).unwrap()
+  ignore(wdr(s, w).unwrap())
   s.request_replay(u, ts).bind(q => s.supply_replay_range(sl(w, q.range)))
 }
 
@@ -353,9 +357,9 @@ fn pk(
 ) -> Bytes {
   let (cb, pb) = (@utf8.encode(cdx), @utf8.encode(pages_text))
   let rs = [
-      rj("data.warc", ap, ab),
-      rj("index.cdx", "indexes/index.cdx", cb),
-      rj("pages.jsonl", "pages/pages.jsonl", pb),
+      wrj("data.warc", ap, ab),
+      wrj("index.cdx", "indexes/index.cdx", cb),
+      wrj("pages.jsonl", "pages/pages.jsonl", pb),
     ] +
     extra_resources
   let es = [(ap, ab), ("indexes/index.cdx", cb), ("pages/pages.jsonl", pb)] +
@@ -376,7 +380,7 @@ fn po(fs : Array[(String, String)], k : String, v : String?) -> Unit {
 }
 
 ///|
-fn rc(
+fn wrc(
   d : String,
   u : String,
   b : Bytes,
@@ -405,7 +409,7 @@ fn rc(
 }
 
 ///|
-fn hh(
+fn whh(
   d : String,
   u : String,
   b : Bytes,
@@ -413,7 +417,7 @@ fn hh(
   pd : String?,
   tr : Bool,
 ) -> @codec.WarcRecord {
-  rc(d, u, b, bd~, pd~, tr~)
+  wrc(d, u, b, bd~, pd~, tr~)
 }
 
 ///|
@@ -426,7 +430,7 @@ fn rv(
   tr : Bool,
 ) -> @codec.WarcRecord {
   let prof = "http://netpreserve.org/warc/1.1/revisit/identical-payload-digest"
-  rc(d, u, b, wt="revisit", prof=Some(prof), bd~, pd~, tr~)
+  wrc(d, u, b, wt="revisit", prof=Some(prof), bd~, pd~, tr~)
 }
 
 ///|
@@ -438,7 +442,7 @@ fn rr(
   bd : String?,
   pd : String?,
 ) -> @codec.WarcRecord {
-  rc(d, u, b, wt="resource", ct=Some(ct), bd~, pd~)
+  wrc(d, u, b, wt="resource", ct=Some(ct), bd~, pd~)
 }
 
 ///|
@@ -449,7 +453,7 @@ fn mr(
   bd : String?,
   pd : String?,
 ) -> @codec.WarcRecord {
-  rc(d, u, b, wt="metadata", ct=Some("application/warc-fields"), bd~, pd~)
+  wrc(d, u, b, wt="metadata", ct=Some("application/warc-fields"), bd~, pd~)
 }
 
 ///|
@@ -509,13 +513,13 @@ fn so(
 }
 
 ///|
-fn sp(s : S, gz : Bytes, len : Int32, needle : String) -> Unit raise {
+fn sp(s : WS, gz : Bytes, len : Int32, needle : String) -> Unit raise {
   er(s.supply_replay_range(pgz(gz, len)[:]), needle)
 }
 
 ///|
 fn rpl(
-  s : S,
+  s : WS,
   u : String,
   ts : String,
   gz : Bytes,
@@ -527,7 +531,7 @@ fn rpl(
 }
 
 ///|
-fn tf(s : S, w : Bytes, needle : String) -> Unit raise {
+fn tf(s : WS, w : Bytes, needle : String) -> Unit raise {
   let m = "expected initial tail NeedRanges"
   guard s.next_step() is @pipeline.NeedRanges(rs) else { fail(m) }
   assert_eq((rs.length(), rs[0].tag), (1, "tail"))
@@ -537,7 +541,7 @@ fn tf(s : S, w : Bytes, needle : String) -> Unit raise {
 
 ///|
 fn ms(w : Bytes) -> (Int64, Int64, Int32) raise {
-  let (s, m) = (S::new(w.length().to_int64()).unwrap(), "expected tail probe")
+  let (s, m) = (WS::new(w.length().to_int64()).unwrap(), "expected tail probe")
   guard s.next_step() is @pipeline.NeedRanges(rs) else { fail(m) }
   ignore(s.supply_range("tail", rs[0].range.start, sl(w, rs[0].range)).unwrap())
   let mut tot = 0L
@@ -555,8 +559,13 @@ fn ms(w : Bytes) -> (Int64, Int64, Int32) raise {
 }
 
 ///|
-fn rf(w : Bytes, lim : R, tag : String, needles : Array[String]) -> Unit raise {
-  let s = S::new(w.length().to_int64(), limits=lim).unwrap()
+fn wrf(
+  w : Bytes,
+  lim : WR,
+  tag : String,
+  needles : Array[String],
+) -> Unit raise {
+  let s = WS::new(w.length().to_int64(), limits=lim).unwrap()
   let m = "expected tail NeedRanges"
   guard s.next_step() is @pipeline.NeedRanges(rs) else { fail(m) }
   ignore(s.supply_range("tail", rs[0].range.start, sl(w, rs[0].range)).unwrap())
@@ -610,9 +619,9 @@ fn rj3(
   pb : BytesView,
 ) -> Array[String] {
   [
-    rj("data.warc.gz", ap, ab),
-    rj("index.cdx", "indexes/index.cdx", cb),
-    rj("pages.jsonl", "pages/pages.jsonl", pb),
+    wrj("data.warc.gz", ap, ab),
+    wrj("index.cdx", "indexes/index.cdx", cb),
+    wrj("pages.jsonl", "pages/pages.jsonl", pb),
   ]
 }
 
@@ -699,8 +708,8 @@ test "remote WACZ rejects tampered datapackage-digest.json during AwaitManifests
     ],
     [],
   )
-  let s = S::new(w.length().to_int64()).unwrap()
-  er(dr(s, w), "SHA-256 mismatch")
+  let s = WS::new(w.length().to_int64()).unwrap()
+  er(wdr(s, w), "SHA-256 mismatch")
   assert_true(s.next_step() is @pipeline.Failed(@pipeline.WaczError(_)))
 }
 
@@ -718,9 +727,9 @@ test "remote WACZ with DEFLATE archive reaches IndexReady cleanly but rejects re
       ("pages/pages.jsonl", pb),
     ],
     [
-      rj("data.warc.gz", "archive/data.warc.gz", gz0),
-      rj("index.cdx.gz", "indexes/index.cdx.gz", cg),
-      rj("pages.jsonl", "pages/pages.jsonl", pb),
+      wrj("data.warc.gz", "archive/data.warc.gz", gz0),
+      wrj("index.cdx.gz", "indexes/index.cdx.gz", cg),
+      wrj("pages.jsonl", "pages/pages.jsonl", pb),
     ],
     raw_deflate=[
       "archive/data.warc.gz", "indexes/index.cdx.gz", "pages/pages.jsonl", "datapackage.json",
@@ -767,7 +776,7 @@ test "remote WACZ supply_replay_range rejects wrong-size and corrupted gzip slic
   let h = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>good</body></html>"
   let r = rp("2026-12-04T04:00:00Z", u, h)
   let (_, pkg) = p1(r)
-  let s = rd(pkg.bytes)
+  let s = wrd(pkg.bytes)
   assert_true(s.request_replay(u, ts).unwrap().range.length() > 5L)
   er(s.supply_replay_range(b"short"[:]), "byte length mismatch")
   let n = s.request_replay(u, ts).unwrap().range.length().to_int()
@@ -822,7 +831,7 @@ test "P0-01: supply_replay_range rejects forged HTML, wrong URL, wrong timestamp
   let r0 = rp(d, u, u8(oh))
   let gz0 = gz(r0, level=0)
   let (_, pkg) = pg(gz0)
-  let s = rd(pkg.bytes)
+  let s = wrd(pkg.bytes)
   let q = s.request_replay(u, ts).unwrap()
   let (tl, fr) = (q.range.length().to_int(), rp(d, u, u8(fh)))
   sp(s, gz(fr), tl, "cryptographic digest mismatch")
@@ -869,7 +878,7 @@ test "P0-02: 2-member gzip bomb rejected and RemoteSessionLimits reject oversize
   let r = rp("2026-12-04T08:00:00Z", u, h)
   let gz0 = gz(r, level=0)
   let (_, pkg) = pg(gz0)
-  let (total, s0) = (pkg.bytes.length().to_int64(), rd(pkg.bytes))
+  let (total, s0) = (pkg.bytes.length().to_int64(), wrd(pkg.bytes))
   let q = s0.request_replay(u, ts).unwrap()
   let (n, m1) = (q.range.length().to_int(), gz(r))
   let m2 = gzc(b"second-gzip-member-bomb"[:])
@@ -879,17 +888,17 @@ test "P0-02: 2-member gzip bomb rejected and RemoteSessionLimits reject oversize
   let two = bb.to_bytes()
   assert_eq(two.length(), n)
   er(s0.supply_replay_range(two[:]), "multiple gzip members")
-  let cl : R = { ..R::default(), max_cd_bytes: 16L, }
+  let cl : WR = { ..WR::default(), max_cd_bytes: 16L, }
   tf(
-    S::new(total, tail_bytes=64L, limits=cl).unwrap(),
+    WS::new(total, tail_bytes=64L, limits=cl).unwrap(),
     pkg.bytes,
     "max_cd_bytes",
   )
-  let ml : R = { ..R::default(), max_manifest_bytes: 32L, }
-  tf(S::new(total, limits=ml).unwrap(), pkg.bytes, "max_manifest_bytes")
-  let rl0 : R = { ..R::default(), max_replay_compressed_bytes: 64L, }
+  let ml : WR = { ..WR::default(), max_manifest_bytes: 32L, }
+  tf(WS::new(total, limits=ml).unwrap(), pkg.bytes, "max_manifest_bytes")
+  let rl0 : WR = { ..WR::default(), max_replay_compressed_bytes: 64L, }
   er(
-    rd(pkg.bytes, limits=rl0).request_replay(u, ts),
+    wrd(pkg.bytes, limits=rl0).request_replay(u, ts),
     "max_replay_compressed_bytes",
   )
 }
@@ -933,11 +942,11 @@ test "P2-10: py-wacz indexes/index.idx interop and automatic retry for 512-byte 
     ("pages/extraPages.jsonl", eb),
   ]
   let rs0 : Array[String] = [
-    rj("data.warc.gz", "archive/data.warc.gz", gz0),
-    rj("index.cdx.gz", "indexes/index.cdx.gz", cg),
-    rj("index.idx", "indexes/index.idx", ib),
-    rj("pages.jsonl", "pages/pages.jsonl", pb),
-    rj("extraPages.jsonl", "pages/extraPages.jsonl", eb),
+    wrj("data.warc.gz", "archive/data.warc.gz", gz0),
+    wrj("index.cdx.gz", "indexes/index.cdx.gz", cg),
+    wrj("index.idx", "indexes/index.idx", ib),
+    wrj("pages.jsonl", "pages/pages.jsonl", pb),
+    wrj("extraPages.jsonl", "pages/extraPages.jsonl", eb),
   ]
   let (idx, x, log) = sm(pe(es, rs0), u, ts)
   assert_eq(idx.index_paths, ["indexes/index.cdx.gz", "indexes/index.idx"])
@@ -975,7 +984,14 @@ test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without wa
   let th = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n20\r\npartial"
   let s512 = "sha512:z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=="
   let tu = "https://example.org/cut.txt"
-  let tr = hh("2026-12-04T11:05:00Z", tu, th, Some(d2(th[:])), Some(s512), true)
+  let tr = whh(
+    "2026-12-04T11:05:00Z",
+    tu,
+    th,
+    Some(d2(th[:])),
+    Some(s512),
+    true,
+  )
   let tg = gz(tr, auto_digest=false)
   let surt2 = "org,example)/cut.txt"
   let (ts2, fl2) = ("20261204110500", "cut.warc.gz")
@@ -988,7 +1004,7 @@ test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without wa
     "cryptographic digest mismatch",
   )
   let bh = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n"
-  let br = hh(
+  let br = whh(
     "2026-12-04T11:06:00Z",
     "https://example.org/empty-b64.txt",
     bh,
@@ -1005,7 +1021,7 @@ test "v0.8.3: WaczRemoteSession replays py-wacz cdxj-indexer resource without wa
 test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra field" {
   let hb = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nhi"
   let (u, ts) = ("https://example.org/hi", "20261204120000")
-  let r = hh("2026-12-04T12:00:00Z", u, hb, None, None, false)
+  let r = whh("2026-12-04T12:00:00Z", u, hb, None, None, false)
   let gz0 = gz(r)
   let pb = u8(
     "{\"format\":\"json-pages-1.0\"}\n{\"url\":\"https://example.org/hi\",\"ts\":\"20261204120000\"}\n",
@@ -1021,9 +1037,9 @@ test "Z-OVL2 remote WACZ rejects ZIP entry overlap caused by inflated LFH extra 
     ),
   )
   let (dp, d) = dd([
-    rj("data.warc.gz", "archive/data.warc.gz", gz0),
-    rj("index.cdx", "indexes/index.cdx", cb),
-    rj("pages.jsonl", "pages/pages.jsonl", pb),
+    wrj("data.warc.gz", "archive/data.warc.gz", gz0),
+    wrj("index.cdx", "indexes/index.cdx", cb),
+    wrj("pages.jsonl", "pages/pages.jsonl", pb),
   ])
   let ex : Map[String, Bytes] = Map([])
   ex["archive/data.warc.gz"] = Bytes::make(64, b'\x00')
@@ -1048,11 +1064,11 @@ test "WaczRemoteSession verifies sha512 cryptographically and rejects unknown di
   let pd = "sha512:" + @digest.hex_encode(@digest.sha512(b"verified-512"))
   let bd = @digest.format_warc_digest_sha512(b[:])
   let (d, u) = ("2026-12-07T12:00:00Z", "https://example.org/s512")
-  let r0 = hh(d, u, b, Some(bd), Some(pd), false)
+  let r0 = whh(d, u, b, Some(bd), Some(pd), false)
   assert_eq(so(r0, Some(pd)).body_text, "verified-512")
-  let r1 = hh(d, u, b, Some("sha999:deadbeef"), Some(pd), false)
+  let r1 = whh(d, u, b, Some("sha999:deadbeef"), Some(pd), false)
   se(r1, Some(pd), "unsupported WARC-Block-Digest algorithm")
-  let r2 = hh(d, u, b, Some(bd), Some("sha999:deadbeef"), false)
+  let r2 = whh(d, u, b, Some(bd), Some("sha999:deadbeef"), false)
   se(r2, Some("sha999:deadbeef"), "unsupported WARC-Payload-Digest algorithm")
 }
 
@@ -1061,13 +1077,13 @@ test "W5 P0-01: supply_replay_range rejects WARC-Segment-Number, truncated witho
   let pd = d2(b"trusted-original-entity"[:])
   let sh = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>FORGED-SEGMENT</html>"
   let (d, u) = ("2026-12-07T15:00:00Z", "https://example.org/seg")
-  let sr = rc(d, u, sh, bd=Some(d2(sh[:])), pd=Some(pd), ex=[
+  let sr = wrc(d, u, sh, bd=Some(d2(sh[:])), pd=Some(pd), ex=[
     ("WARC-Segment-Number", "1"),
   ])
   se(sr, Some(pd), "WARC-Segment-Number")
   let th = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>FORGED-TRUNCATED</html>"
   let (d, u) = ("2026-12-07T15:01:00Z", "https://example.org/trunc")
-  se(hh(d, u, th, None, Some(pd), true), Some(pd), "WARC-Block-Digest")
+  se(whh(d, u, th, None, Some(pd), true), Some(pd), "WARC-Block-Digest")
   let re = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<script>alert('xss')</script>"
   let (d, u) = ("2026-12-07T15:02:00Z", "https://example.org/rev")
   se(rv(d, u, re, None, Some(pd), false), Some(pd), "revisit body injection")
@@ -1080,14 +1096,14 @@ test "W5 P0-01: supply_replay_range rejects WARC-Segment-Number, truncated witho
   let x = so(ro, Some(pd))
   assert_eq((x.http_status, x.body_bytes), (Some(200), b""))
   let (d, u) = ("2026-12-07T15:04:00Z", "https://example.org/s999t")
-  let st = hh(d, u, th, Some(d2(th[:])), Some("sha999:deadbeef"), true)
+  let st = whh(d, u, th, Some(d2(th[:])), Some("sha999:deadbeef"), true)
   se(st, Some("sha999:deadbeef"), "unsupported WARC-Payload-Digest algorithm")
   let (d, u) = ("2026-12-07T15:05:00Z", "https://example.org/s999r")
   let sv = rv(d, u, rh, Some(d2(rh[:])), Some("sha999:deadbeef"), false)
   se(sv, Some("sha999:deadbeef"), "unsupported WARC-Payload-Digest algorithm")
   let nh = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nunverified-body"
   let (d, u) = ("2026-12-07T15:06:00Z", "https://example.org/nodigest")
-  let nr = hh(d, u, nh, None, None, false)
+  let nr = whh(d, u, nh, None, None, false)
   se(nr, None, "cryptographic digest missing")
   let mp = b"outlink: https://example.org/linked\r\n"
   let ms0 = d1(mp[:])
@@ -1109,9 +1125,9 @@ test "W5 P0-02: ZIP64 LFH 0xffffffffU sentinel triggers lfh: retry and rejects m
     "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
   )
   let (dp, d) = dd([
-    rj("data.warc.gz", "archive/data.warc.gz", gz0),
-    rj("index.cdx", "indexes/index.cdx", cb),
-    rj("pages.jsonl", "pages/pages.jsonl", pb),
+    wrj("data.warc.gz", "archive/data.warc.gz", gz0),
+    wrj("index.cdx", "indexes/index.cdx", cb),
+    wrj("pages.jsonl", "pages/pages.jsonl", pb),
   ])
   let okb = @buffer.Buffer()
   u16(okb, 0x0001)
@@ -1151,7 +1167,7 @@ test "W5 P0-03: WaczRemoteSession enforces cumulative total_manifest_bytes cap a
   for i in 0..<6 {
     let nm = "aux\{i.to_string()}.bin"
     let fp = "extra/" + nm
-    ers.push(rj(nm, fp, aux[:]))
+    ers.push(wrj(nm, fp, aux[:]))
     ees.push((fp, aux))
   }
   let w = pk(
@@ -1161,9 +1177,9 @@ test "W5 P0-03: WaczRemoteSession enforces cumulative total_manifest_bytes cap a
     extra_entries=ees,
     extra_resources=ers,
   )
-  let lim : R = { ..R::default(), max_manifest_bytes: 2000L, }
+  let lim : WR = { ..WR::default(), max_manifest_bytes: 2000L, }
   tf(
-    S::new(w.length().to_int64(), limits=lim).unwrap(),
+    WS::new(w.length().to_int64(), limits=lim).unwrap(),
     w,
     "total_manifest_bytes",
   )
@@ -1180,11 +1196,11 @@ test "A09-P0-01: WARC-Truncated header-match cryptographic bypass rejected acros
   let r = rp(d, u, u8(oh))
   let gz0 = gz(r, level=0)
   let (_, pkg) = pg(gz0)
-  let s = rd(pkg.bytes)
+  let s = wrd(pkg.bytes)
   let cd = s.lookup_closest(u, ts).unwrap().digest.unwrap()
   let tl = s.request_replay(u, ts).unwrap().range.length().to_int()
   let fh = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><script>alert('pwn')</script></html>"
-  let fr = hh(d, u, fh, Some(d2(fh[:])), Some(cd), true)
+  let fr = whh(d, u, fh, Some(d2(fh[:])), Some(cd), true)
   sp(s, gz(fr, auto_digest=false), tl, "cryptographic digest mismatch")
   let ro = u8("{\"trusted\":true,\"pad\":\"" + pa + "\"}")
   let (rd0, ru) = (d2(ro[:]), "https://vault.example.org/data.json")
@@ -1194,7 +1210,7 @@ test "A09-P0-01: WARC-Truncated header-match cryptographic bypass rejected acros
   let surt = "org,example,vault)/data.json"
   let (ts2, wt) = ("20261208010100", Some("resource"))
   let c = cx(surt, ts2, ru, Some(rd0), rg.length(), mime~, st=None, wt~)
-  let rs0 = rd(pk("archive/data.warc.gz", rg, c))
+  let rs0 = wrd(pk("archive/data.warc.gz", rg, c))
   let rl = rs0.request_replay(ru, ts2).unwrap().range.length().to_int()
   let fb = b"{\"trusted\":false,\"evil\":true}"
   let fr2 = rr(d1, ru, mime, fb, Some(sha(fb[:])), Some(rd0))
@@ -1216,7 +1232,7 @@ test "A09-P0-01: WARC-Truncated header-match cryptographic bypass rejected acros
     wt=Some("metadata"),
   )
   let mw = pk("archive/data.warc.gz", mg, c2)
-  let ms0 = rd(mw)
+  let ms0 = wrd(mw)
   let ml = ms0.request_replay(mu, ts3).unwrap().range.length().to_int()
   let fmb = b"outlink: https://evil.invalid/hijack\r\n"
   let fmr = mr(d2, mu, fmb, Some(sha(fmb[:])), Some(md))
@@ -1229,7 +1245,7 @@ test "A09-P1-01: unanchored CDXJ digest=None, HTTP status/MIME forgery, and Revi
   let hb = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\ntrusted-entity"
   let (hbd, d) = (d2(hb[:]), "2026-12-08T02:00:00Z")
   let u = "https://auth.example.org/resp"
-  let r = hh(d, u, hb, Some(hbd), Some(pd), false)
+  let r = whh(d, u, hb, Some(hbd), Some(pd), false)
   se(r, None, "cryptographic digest missing")
   let (d, u) = ("2026-12-08T02:00:10Z", "https://auth.example.org/res")
   let r = rr(d, u, "text/plain", b"trusted-entity", Some(pd), Some(pd))
@@ -1248,7 +1264,7 @@ test "A09-P1-01: unanchored CDXJ digest=None, HTTP status/MIME forgery, and Revi
   let bts = "20261208020500"
   let ah = u8("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n" + ab)
   let (_, apkg) = pg(gz(rp("2026-12-08T02:05:00Z", bu, ah), level=0))
-  let asx = rd(apkg.bytes)
+  let asx = wrd(apkg.bytes)
   let tl = asx.request_replay(bu, bts).unwrap().range.length().to_int()
   let h3 = "HTTP/1.1 302 Found\r\nLocation: https://evil.invalid/\r\nContent-Type: text/plain\r\n\r\n"
   let (f3, d) = (u8(h3 + ab), "2026-12-08T02:05:00Z")
@@ -1259,9 +1275,9 @@ test "A09-P1-01: unanchored CDXJ digest=None, HTTP status/MIME forgery, and Revi
   rpl(asx, bu, bts, gz(r), tl, "MIME mismatch")
   let (sh, abb) = (u8("HTTP/1.1 200 OK\r\n\r\n" + ab), u8(ab))
   let abd = d2(abb[:])
-  let sr = rc(d, bu, sh, ct=None, bd=Some(d2(sh[:])), pd=Some(abd))
+  let sr = wrc(d, bu, sh, ct=None, bd=Some(d2(sh[:])), pd=Some(abd))
   rpl(asx, bu, bts, gz(sr, auto_digest=false), tl, "MIME mismatch")
-  let nr = rc(d, bu, abb, ct=Some("text/plain"), bd=Some(abd), pd=Some(abd))
+  let nr = wrc(d, bu, abb, ct=Some("text/plain"), bd=Some(abd), pd=Some(abd))
   rpl(asx, bu, bts, gz(nr, auto_digest=false), tl, "HTTP status mismatch")
   let (d, u) = ("2026-12-08T02:10:00Z", "https://auth.example.org/rev-nobd")
   let r = rv(d, u, rh, None, Some(pd), false)
@@ -1271,7 +1287,7 @@ test "A09-P1-01: unanchored CDXJ digest=None, HTTP status/MIME forgery, and Revi
   let r = rv(d, u, h3b, Some(sha(h3b[:])), Some(pd), false)
   se(r, Some(pd), "HTTP status mismatch")
   let (d, u) = ("2026-12-08T02:12:00Z", "https://auth.example.org/rev-noprof")
-  let r = rc(d, u, rh, wt="revisit", bd=Some(rbd), pd=Some(pd))
+  let r = wrc(d, u, rh, wt="revisit", bd=Some(rbd), pd=Some(pd))
   se(r, Some(pd), "WARC-Profile")
   let (d, u) = ("2026-12-08T02:13:00Z", "https://auth.example.org/rev-trunc")
   let r = rv(d, u, rh, Some(rbd), Some(pd), true)
@@ -1298,19 +1314,19 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
   ma.push(("indexes/index.cdx", cb))
   ma.push(("pages/pages.jsonl", pb))
   let mr0 : Array[String] = []
-  mr0.push(rj("index.cdx", "indexes/index.cdx", cb))
-  mr0.push(rj("pages.jsonl", "pages/pages.jsonl", pb))
+  mr0.push(wrj("index.cdx", "indexes/index.cdx", cb))
+  mr0.push(wrj("pages.jsonl", "pages/pages.jsonl", pb))
   for i in 0..<25 {
     let nm = "seg_\{i.to_string()}_" + rep("a", 120) + ".warc.gz"
     let fp = "archive/" + nm
     ma.push((fp, gz0))
     if i == 0 {
-      mr0.push(rj(nm, fp, gz0))
+      mr0.push(wrj(nm, fp, gz0))
     }
   }
   let mw = pe(ma, mr0)
-  let ml : R = { ..R::default(), max_manifest_bytes: 1024L, }
-  let s = S::new(mw.length().to_int64(), limits=ml).unwrap()
+  let ml : WR = { ..WR::default(), max_manifest_bytes: 1024L, }
+  let s = WS::new(mw.length().to_int64(), limits=ml).unwrap()
   tf(s, mw, "total_manifest_bytes")
   let bt = @buffer.Buffer(capacity=1204)
   u16(bt, 0x9999)
@@ -1328,13 +1344,13 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
     lfh_extras=il,
     cd_extras=ic,
   )
-  let ilim : R = { ..R::default(), max_manifest_bytes: 1024L, }
-  let s = S::new(iw.length().to_int64(), limits=ilim).unwrap()
+  let ilim : WR = { ..WR::default(), max_manifest_bytes: 1024L, }
+  let s = WS::new(iw.length().to_int64(), limits=ilim).unwrap()
   tf(s, iw, "max_manifest_bytes")
   let pblob = Bytes::make(480, b'P')
   let frs = rj3("archive/data.warc.gz", gz0, cb, pb)
-  frs.push(rj("pad0.bin", "extra/pad0.bin", pblob[:]))
-  frs.push(rj("pad1.bin", "extra/pad1.bin", pblob[:]))
+  frs.push(wrj("pad0.bin", "extra/pad0.bin", pblob[:]))
+  frs.push(wrj("pad1.bin", "extra/pad1.bin", pblob[:]))
   let (fdp, fdd) = dd(frs)
   let fex : Map[String, Bytes] = Map([
     ("pages/pages.jsonl", Bytes::make(512, b'\x00')),
@@ -1354,8 +1370,8 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
   )
   let (fiw, fms, _) = ms(fw)
   let flim = if fms > (fiw + 3L) / 4L { fms } else { (fiw + 3L) / 4L }
-  let fl : R = { ..R::default(), max_manifest_bytes: flim, }
-  rf(fw, fl, "file:pages/pages.jsonl", ["with retry", "total_manifest_bytes"])
+  let fl : WR = { ..WR::default(), max_manifest_bytes: flim, }
+  wrf(fw, fl, "file:pages/pages.jsonl", ["with retry", "total_manifest_bytes"])
   let ze = @buffer.Buffer(capacity=540)
   u16(ze, 0x0001)
   u16(ze, 16)
@@ -1369,17 +1385,17 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
   let lees : Array[(String, Bytes)] = []
   for i in 0..<4 {
     let nm = "lpad" + i.to_string() + ".bin"
-    lrs.push(rj(nm, "extra/" + nm, lp[:]))
+    lrs.push(wrj(nm, "extra/" + nm, lp[:]))
     lees.push(("extra/" + nm, lp))
   }
   let (ldp, ldd) = dd(lrs)
   let lw = z64(gz0, cb, pb, ldp, ldd, ze.to_bytes(), extra_entries=lees)
   let (liw, lms, lrc) = ms(lw)
   let llim = if lms > (liw + 3L) / 4L { lms } else { (liw + 3L) / 4L }
-  let ll : R = { ..R::default(), max_manifest_bytes: llim, }
-  rf(lw, ll, "lfh:archive/data.warc.gz", ["with retry", "total_manifest_bytes"])
-  let rcl : R = { ..R::default(), max_manifest_requests: lrc, }
-  rf(lw, rcl, "lfh:archive/data.warc.gz", [
+  let ll : WR = { ..WR::default(), max_manifest_bytes: llim, }
+  wrf(lw, ll, "lfh:archive/data.warc.gz", ["with retry", "total_manifest_bytes"])
+  let rcl : WR = { ..WR::default(), max_manifest_requests: lrc, }
+  wrf(lw, rcl, "lfh:archive/data.warc.gz", [
     "with retry", "max_manifest_requests",
   ])
   let brs = rj3("archive/data.warc.gz", gz0, cb, pb)
@@ -1389,7 +1405,7 @@ test "A09-P1-04: WaczRemoteSession enforces wire-byte caps across LFH probes, ex
   bes.push(("pages/pages.jsonl", pb))
   let (tw, dpn) = (pe(bes, brs), u8("datapackage.json").length().to_int64())
   let tlim = 30L + dpn + bdp.length().to_int64() + 16L
-  let tl : R = { ..R::default(), max_manifest_bytes: tlim, }
+  let tl : WR = { ..WR::default(), max_manifest_bytes: tlim, }
   let (_, trp, tlog) = sm(tw, u, ts, limits=tl)
   assert_eq(trp.body_text, "ok-wire")
   let mut sum = 0L

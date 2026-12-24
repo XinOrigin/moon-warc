@@ -249,8 +249,8 @@ test "remote property: random multi-capture WACZ closest/prefix/replay parity" {
     let (wacz, caps) = qb(st)
     let total = wacz.length().to_int64()
     let tb = if ci % 2 == 0 { 64L } else { 65664L }
-    let s = S::new(total, tail_bytes=tb).unwrap()
-    let idx = dr(s, wacz).unwrap()
+    let s = WS::new(total, tail_bytes=tb).unwrap()
+    let idx = wdr(s, wacz).unwrap()
     assert_eq((idx.entry_count, idx.cdxj_entries.length()), (5, caps.length()))
     assert_eq((idx.archive_paths.length(), idx.index_paths.length()), (1, 1))
     let init = s.stats()
@@ -414,7 +414,7 @@ fn qy() -> (Bytes, Array[QC], String) {
 
 ///|
 fn qm(w : Bytes) -> Array[@pipeline.RemoteRangeRequest] raise {
-  let s = S::new(w.length().to_int64()).unwrap()
+  let s = WS::new(w.length().to_int64()).unwrap()
   let out : Array[@pipeline.RemoteRangeRequest] = []
   let mut n = 0
   while n < 16 {
@@ -444,7 +444,7 @@ fn qul(x : BytesView) -> Int32 raise {
 ///|
 test "remote property: session limits exact and one-less boundaries" {
   let (wacz, caps, cdx_text) = qy()
-  let (total, base) = (wacz.length().to_int64(), R::default())
+  let (total, base) = (wacz.length().to_int64(), WR::default())
   let plan = @zip.parse_remote_eocd(total, 0L, wacz[:]).unwrap()
   let (cd_size, mreqs) = (plan.cd_size, qm(wacz))
   assert_true(mreqs.length() >= 4)
@@ -453,7 +453,7 @@ test "remote property: session limits exact and one-less boundaries" {
   let cq = (lens.fold(init=0L, (a, b) => a + b) + 3L) / 4L
   let exact_mr = mreqs.length()
   assert_true(ld(wacz, { ..base, max_cd_bytes: cd_size, }) is Ok(_))
-  le(wacz, { ..base, max_cd_bytes: cd_size - 1L, }, ["max_cd_bytes"])
+  wle(wacz, { ..base, max_cd_bytes: cd_size - 1L, }, ["max_cd_bytes"])
   let mut lo = 0L
   let mut hi = if max_mr > cq { max_mr } else { cq }
   while lo < hi {
@@ -464,11 +464,11 @@ test "remote property: session limits exact and one-less boundaries" {
   let min_mb = lo
   assert_true(min_mb > 0L)
   assert_true(ld(wacz, { ..base, max_manifest_bytes: min_mb, }) is Ok(_))
-  le(wacz, { ..base, max_manifest_bytes: min_mb - 1L, }, [
+  wle(wacz, { ..base, max_manifest_bytes: min_mb - 1L, }, [
     "max_manifest_bytes", "total_manifest_bytes",
   ])
   assert_true(ld(wacz, { ..base, max_manifest_requests: exact_mr, }) is Ok(_))
-  le(wacz, { ..base, max_manifest_requests: exact_mr - 1, }, [
+  wle(wacz, { ..base, max_manifest_requests: exact_mr - 1, }, [
     "max_manifest_requests",
   ])
   let cd_sl = sl(wacz, plan.cd_range)
@@ -480,11 +480,11 @@ test "remote property: session limits exact and one-less boundaries" {
   let cdx_len = @utf8.encode(cdx_text).length()
   let exact_idx0 = if cdx_len > max_mu { cdx_len } else { max_mu }
   assert_true(ld(wacz, { ..base, max_total_index_bytes: exact_idx0, }) is Ok(_))
-  le(wacz, { ..base, max_total_index_bytes: exact_idx0 - 1, }, [
+  wle(wacz, { ..base, max_total_index_bytes: exact_idx0 - 1, }, [
     "max_total_index_bytes", "total_manifest_bytes",
   ])
-  let bs = S::new(total).unwrap()
-  ignore(dr(bs, wacz).unwrap())
+  let bs = WS::new(total).unwrap()
+  ignore(wdr(bs, wacz).unwrap())
   for cap in caps {
     let ul = qul(sl(wacz, bs.request_replay(cap.url, cap.ts).unwrap().range))
     bs.cancel_pending_replay()
@@ -524,7 +524,7 @@ test "remote property: session limits exact and one-less boundaries" {
     fail("expected max_http_gzip_bytes failure")
   }
   assert_true(m.contains("Content-Encoding: gzip"))
-  let all_exact : R = {
+  let all_exact : WR = {
     max_cd_bytes: cd_size,
     max_manifest_bytes: min_mb,
     max_manifest_requests: exact_mr,
@@ -560,7 +560,7 @@ fn qss(raw : Bytes, r : @zip.ByteRange) -> BytesView? {
 }
 
 ///|
-fn qdt(s : S, w : Bytes) -> Result[@pipeline.WaczRemoteIndex, E] {
+fn qdt(s : WS, w : Bytes) -> Result[@pipeline.WaczRemoteIndex, E] {
   let mut n = 0
   while n < 16 {
     n += 1
@@ -585,7 +585,7 @@ fn qdt(s : S, w : Bytes) -> Result[@pipeline.WaczRemoteIndex, E] {
 }
 
 ///|
-fn qreq(s : S, w : Bytes, want : String) -> @pipeline.RemoteRangeRequest raise {
+fn qreq(s : WS, w : Bytes, want : String) -> @pipeline.RemoteRangeRequest raise {
   let mut n = 0
   while n < 8 {
     n += 1
@@ -605,14 +605,14 @@ fn qreq(s : S, w : Bytes, want : String) -> @pipeline.RemoteRangeRequest raise {
 }
 
 ///|
-fn qbs(s : S, w : Bytes, r : @pipeline.RemoteRangeRequest) -> Unit raise {
+fn qbs(s : WS, w : Bytes, r : @pipeline.RemoteRangeRequest) -> Unit raise {
   let x = sl(w, r.range)
   qerr(s.supply_range(r.tag, r.range.start + 1L, x))
   assert_true(s.next_step() is @pipeline.Failed(_))
 }
 
 ///|
-fn qsh(s : S, w : Bytes, r : @pipeline.RemoteRangeRequest) -> Unit raise {
+fn qsh(s : WS, w : Bytes, r : @pipeline.RemoteRangeRequest) -> Unit raise {
   let x = sl(w, r.range)
   qerr(s.supply_range(r.tag, r.range.start, x[0:x.length() - 1]))
   assert_true(s.next_step() is @pipeline.Failed(_))
@@ -625,7 +625,7 @@ test "remote property: random range supply and replay slice mutations fail close
   let st : Array[UInt64] = [0xdeadbeef12345678UL]
   for ci in 0..<20 {
     let tb = if qp(st, 2) == 0 { 64L } else { 65664L }
-    let s = S::new(total, tail_bytes=tb).unwrap()
+    let s = WS::new(total, tail_bytes=tb).unwrap()
     let mut n = 0
     while n < 16 {
       n += 1
@@ -670,17 +670,17 @@ test "remote property: random range supply and replay slice mutations fail close
       cap.body,
     )
   }
-  let s1 = S::new(total).unwrap()
+  let s1 = WS::new(total).unwrap()
   qbs(s1, wacz, qreq(s1, wacz, "tail"))
-  let s2 = S::new(total).unwrap()
+  let s2 = WS::new(total).unwrap()
   qsh(s2, wacz, qreq(s2, wacz, "tail"))
-  let s3 = S::new(total, tail_bytes=64L).unwrap()
+  let s3 = WS::new(total, tail_bytes=64L).unwrap()
   qbs(s3, wacz, qreq(s3, wacz, "cd"))
-  let s4 = S::new(total, tail_bytes=64L).unwrap()
+  let s4 = WS::new(total, tail_bytes=64L).unwrap()
   qsh(s4, wacz, qreq(s4, wacz, "cd"))
-  let s5 = S::new(total).unwrap()
+  let s5 = WS::new(total).unwrap()
   qbs(s5, wacz, qreq(s5, wacz, "manifest"))
-  let s6 = S::new(total).unwrap()
+  let s6 = WS::new(total).unwrap()
   qsh(s6, wacz, qreq(s6, wacz, "manifest"))
 }
 
@@ -727,7 +727,7 @@ test "remote property: random WACZ byte mutations never panic and preserve invar
     for delta in [-1L, 1L, 100L, -100L] {
       let total = mutd.length().to_int64() + delta
       if total >= 0L {
-        if S::new(total) is Ok(s) {
+        if WS::new(total) is Ok(s) {
           ignore(qdt(s, mutd))
         }
       }
