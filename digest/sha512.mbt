@@ -173,8 +173,8 @@ fn Sha512Core::finalize_words(self : Sha512Core, word_count : Int32) -> Bytes {
 
 ///|
 /// Incremental FIPS 180-4 SHA-384 hasher.
-pub struct Sha384Hasher {
-  priv core : Sha512Core
+struct Sha384Hasher {
+  core : Sha512Core
 }
 
 ///|
@@ -210,8 +210,8 @@ pub fn sha384(data : BytesView) -> Bytes {
 
 ///|
 /// Incremental FIPS 180-4 SHA-512 hasher.
-pub struct Sha512Hasher {
-  priv core : Sha512Core
+struct Sha512Hasher {
+  core : Sha512Core
 }
 
 ///|

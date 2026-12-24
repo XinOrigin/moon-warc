@@ -21,16 +21,16 @@ fn write_u32_be(buf : @buffer.Buffer, v : UInt32) -> Unit {
 
 ///|
 /// Incremental FIPS 180-4 SHA-1 hasher.
-pub struct Sha1Hasher {
-  priv mut h0 : UInt32
-  priv mut h1 : UInt32
-  priv mut h2 : UInt32
-  priv mut h3 : UInt32
-  priv mut h4 : UInt32
-  priv block : FixedArray[Byte]
-  priv w : FixedArray[UInt32]
-  priv mut block_len : Int32
-  priv mut total_bytes : UInt64
+struct Sha1Hasher {
+  mut h0 : UInt32
+  mut h1 : UInt32
+  mut h2 : UInt32
+  mut h3 : UInt32
+  mut h4 : UInt32
+  block : FixedArray[Byte]
+  w : FixedArray[UInt32]
+  mut block_len : Int32
+  mut total_bytes : UInt64
 }
 
 ///|

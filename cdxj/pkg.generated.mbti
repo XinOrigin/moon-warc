@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "XinOrigin/moon_warc/cdxj"
 
 import {
@@ -38,9 +38,7 @@ pub(all) enum CdxjError {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct CdxjIndex {
-  // private fields
-}
+type CdxjIndex
 pub fn CdxjIndex::build(Array[@codec.WarcRecord], filename? : String) -> Self
 pub fn CdxjIndex::entries(Self) -> Array[CdxjEntry]
 pub fn CdxjIndex::format_all(Self) -> String

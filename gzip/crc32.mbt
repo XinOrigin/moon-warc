@@ -20,8 +20,8 @@ let crc32_table : FixedArray[UInt32] = make_crc32_table()
 
 ///|
 /// Incremental IEEE 802.3 CRC-32 checksum calculator for RFC 1952 Gzip streams.
-pub struct Crc32Hasher {
-  priv mut state : UInt32
+struct Crc32Hasher {
+  mut state : UInt32
 }
 
 ///|

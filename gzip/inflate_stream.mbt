@@ -38,38 +38,38 @@ priv enum InflatePhase {
 ///|
 /// Resumable, constant-memory RFC 1951 DEFLATE streaming decompressor using a
 /// 64-bit bit accumulator (`UInt64`) and a fixed 32 KiB sliding ring window.
-pub struct InflateStream {
-  priv mut bit_buf : UInt64
-  priv mut bit_cnt : Int32
-  priv window : FixedArray[Byte]
-  priv mut win_pos : Int32
-  priv mut win_filled : Int32
-  priv mut total_out : Int64
-  priv mut max_output_bytes : Int64
-  priv mut is_final : Bool
-  priv mut use_fixed : Bool
-  priv mut phase : InflatePhase
-  priv cl_tbl : HuffmanTable
-  priv lit_tbl : HuffmanTable
-  priv dist_tbl : HuffmanTable
-  priv offsets : FixedArray[Int32]
-  priv bl_code : FixedArray[Int32]
-  priv cl_lens : FixedArray[Int32]
-  priv all_lens : FixedArray[Int32]
-  priv stored_hdr : FixedArray[Byte]
-  priv mut stored_hdr_got : Int32
-  priv mut stored_rem : Int32
-  priv mut dyn_hlit : Int32
-  priv mut dyn_hdist : Int32
-  priv mut dyn_hclen : Int32
-  priv mut dyn_idx : Int32
-  priv mut dyn_rep_sym : Int32
-  priv mut cur_len_idx : Int32
-  priv mut cur_match_len : Int32
-  priv mut cur_dist_sym : Int32
-  priv mut cur_copy_rem : Int32
-  priv mut cur_copy_dist : Int32
-  priv mut failed_err : GzipError?
+struct InflateStream {
+  mut bit_buf : UInt64
+  mut bit_cnt : Int32
+  window : FixedArray[Byte]
+  mut win_pos : Int32
+  mut win_filled : Int32
+  mut total_out : Int64
+  mut max_output_bytes : Int64
+  mut is_final : Bool
+  mut use_fixed : Bool
+  mut phase : InflatePhase
+  cl_tbl : HuffmanTable
+  lit_tbl : HuffmanTable
+  dist_tbl : HuffmanTable
+  offsets : FixedArray[Int32]
+  bl_code : FixedArray[Int32]
+  cl_lens : FixedArray[Int32]
+  all_lens : FixedArray[Int32]
+  stored_hdr : FixedArray[Byte]
+  mut stored_hdr_got : Int32
+  mut stored_rem : Int32
+  mut dyn_hlit : Int32
+  mut dyn_hdist : Int32
+  mut dyn_hclen : Int32
+  mut dyn_idx : Int32
+  mut dyn_rep_sym : Int32
+  mut cur_len_idx : Int32
+  mut cur_match_len : Int32
+  mut cur_dist_sym : Int32
+  mut cur_copy_rem : Int32
+  mut cur_copy_dist : Int32
+  mut failed_err : GzipError?
 }
 
 ///|

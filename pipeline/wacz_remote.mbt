@@ -115,36 +115,36 @@ priv struct PendingReplay {
 ///|
 /// Sans-IO HTTP `206 Partial Content` state machine for inspecting and replaying
 /// remote WebRecorder `.wacz` archives without downloading `.warc.gz` payloads upfront.
-pub struct WaczRemoteSession {
-  priv total_size : Int64
-  priv limits : RemoteSessionLimits
-  priv mut phase : RemotePhase
-  priv tail_range : @zip.ByteRange
-  priv mut dir_plan : @zip.ZipRemoteDirPlan?
-  priv mut entries : Array[@zip.ZipEntryMeta]
-  priv entries_by_name : Map[String, @zip.ZipEntryMeta]
-  priv mut pending_manifest_reqs : Array[RemoteRangeRequest]
-  priv pending_manifest_tags : Map[String, RemoteRangeRequest]
-  priv received_manifest_tags : Map[String, Bool]
-  priv retried_manifest_tags : Map[String, Bool]
-  priv mut manifest_retry_round_counted : Bool
-  priv mut remaining_manifests : Int32
-  priv mut planned_manifest_compressed_bytes : Int64
-  priv mut planned_manifest_uncompressed_bytes : Int64
-  priv mut planned_manifest_wire_bytes : Int64
-  priv mut fetched_manifest_bytes : Int64
-  priv mut fetched_manifest_wire_bytes : Int64
-  priv mut planned_manifest_request_count : Int32
-  priv fetched_files : Map[String, Bytes]
-  priv verified_entry_data_offsets : Map[String, Int64]
-  priv verified_archive_data_offsets : Map[String, Int64]
-  priv verified_archive_sizes : Map[String, Int64]
-  priv mut ready_index : WaczRemoteIndex?
-  priv mut cdxj_index : @cdxj.CdxjIndex?
-  priv mut pending_replay : PendingReplay?
-  priv mut fetched_bytes : Int64
-  priv mut request_count : Int32
-  priv mut round_trips : Int32
+struct WaczRemoteSession {
+  total_size : Int64
+  limits : RemoteSessionLimits
+  mut phase : RemotePhase
+  tail_range : @zip.ByteRange
+  mut dir_plan : @zip.ZipRemoteDirPlan?
+  mut entries : Array[@zip.ZipEntryMeta]
+  entries_by_name : Map[String, @zip.ZipEntryMeta]
+  mut pending_manifest_reqs : Array[RemoteRangeRequest]
+  pending_manifest_tags : Map[String, RemoteRangeRequest]
+  received_manifest_tags : Map[String, Bool]
+  retried_manifest_tags : Map[String, Bool]
+  mut manifest_retry_round_counted : Bool
+  mut remaining_manifests : Int32
+  mut planned_manifest_compressed_bytes : Int64
+  mut planned_manifest_uncompressed_bytes : Int64
+  mut planned_manifest_wire_bytes : Int64
+  mut fetched_manifest_bytes : Int64
+  mut fetched_manifest_wire_bytes : Int64
+  mut planned_manifest_request_count : Int32
+  fetched_files : Map[String, Bytes]
+  verified_entry_data_offsets : Map[String, Int64]
+  verified_archive_data_offsets : Map[String, Int64]
+  verified_archive_sizes : Map[String, Int64]
+  mut ready_index : WaczRemoteIndex?
+  mut cdxj_index : @cdxj.CdxjIndex?
+  mut pending_replay : PendingReplay?
+  mut fetched_bytes : Int64
+  mut request_count : Int32
+  mut round_trips : Int32
 }
 
 ///|
