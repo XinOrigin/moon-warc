@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""External baseline benchmarks for XinOrigin/moon_warc on a real .warc.gz file.
-
-Compares moon-warc (native CLI + a temporary MoonBit probe), warcio 1.8.2, and
-FastWARC 2.1.0 on the same file, measuring wall time, CPU time, and peak RSS
-(Linux os.wait4 rusage). Also measures compression ratio (moon-warc vs CPython
-gzip) and per-package microbenchmarks (gzip/digest/corpus).
-
-Usage:
-    python3 scripts/bench_external.py --warc /path/to/segment.warc.gz
-    python3 scripts/bench_external.py --warc segment.warc.gz --repeats 3 --json-out out.json
-    python3 scripts/bench_external.py --warc segment.warc.gz --memory-scale
-    python3 scripts/bench_external.py --warc segment.warc.gz --skip-micro
-
-The real WARC used for the v0.8.7 report is a 31,570,000-byte prefix of the
-Common Crawl segment
-CC-MAIN-20250911014741-20250911044741-00156.warc.gz
-(SHA-256 fee4856d4ac4ecfaa781d9659e6e7f18674045fd88deb3eb43d9e7ab2f15d106,
-11,668 records, 140,436,981 payload bytes).
-
-Optional dependencies: warcio==1.8.2 and fastwarc==2.1.0 (pip install --user).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -87,74 +65,30 @@ err_fd = os.open(err_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
 fa = [(os.POSIX_SPAWN_DUP2, out_fd, 1), (os.POSIX_SPAWN_DUP2, err_fd, 2)]
 t0 = time.perf_counter()
 pid = os.posix_spawnp(cmd[0], cmd, os.environ, file_actions=fa)
-os.close(out_fd)
-os.close(err_fd)
+os.close(out_fd); os.close(err_fd)
 _, status, ru = os.wait4(pid, 0)
-print(json.dumps({
-    "wall_s": time.perf_counter() - t0,
-    "cpu_s": ru.ru_utime + ru.ru_stime,
-    "user_s": ru.ru_utime,
-    "sys_s": ru.ru_stime,
-    "maxrss_kb": ru.ru_maxrss,
-    "exit_code": os.waitstatus_to_exitcode(status),
-}))
+print(json.dumps({"wall_s": time.perf_counter() - t0, "cpu_s": ru.ru_utime + ru.ru_stime, "user_s": ru.ru_utime, "sys_s": ru.ru_stime, "maxrss_kb": ru.ru_maxrss, "exit_code": os.waitstatus_to_exitcode(status)}))
 """
 
 
 def run_measured(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> dict:
-    """Run one command via a tiny helper process so peak RSS is not floored by this Python process."""
     with tempfile.TemporaryDirectory() as td:
-        out_path = os.path.join(td, "out")
-        err_path = os.path.join(td, "err")
-        helper = os.path.join(td, "rss_helper.py")
+        out_path, err_path, helper = os.path.join(td, "out"), os.path.join(td, "err"), os.path.join(td, "rss_helper.py")
         Path(helper).write_text(RSS_HELPER, encoding="utf-8")
-        proc = subprocess.run(
-            [sys.executable, "-S", helper, out_path, err_path, *cmd],
-            cwd=str(cwd) if cwd else None,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = subprocess.run([sys.executable, "-S", helper, out_path, err_path, *cmd], cwd=str(cwd) if cwd else None, env=env, capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"rss helper failed: {proc.stderr[-400:]}")
         stats = json.loads(proc.stdout.strip().splitlines()[-1])
         out = Path(out_path).read_text(encoding="utf-8", errors="replace") if os.path.exists(out_path) else ""
         err = Path(err_path).read_text(encoding="utf-8", errors="replace") if os.path.exists(err_path) else ""
-    return {
-        "cmd": cmd,
-        "wall_s": stats["wall_s"],
-        "cpu_s": stats["cpu_s"],
-        "user_s": stats["user_s"],
-        "sys_s": stats["sys_s"],
-        "maxrss_kb": stats["maxrss_kb"],
-        "exit_code": stats["exit_code"],
-        "stdout": out,
-        "stderr": err,
-    }
+    return {"cmd": cmd, "wall_s": stats["wall_s"], "cpu_s": stats["cpu_s"], "user_s": stats["user_s"], "sys_s": stats["sys_s"], "maxrss_kb": stats["maxrss_kb"], "exit_code": stats["exit_code"], "stdout": out, "stderr": err}
 
 
 def summarize(runs: list[dict]) -> dict:
     ok_runs = [r for r in runs if r["exit_code"] == 0]
     if not ok_runs:
-        return {
-            "runs": len(runs),
-            "exit_code": runs[-1]["exit_code"],
-            "wall_min_s": None,
-            "wall_median_s": None,
-            "cpu_min_s": None,
-            "maxrss_kb": max(r["maxrss_kb"] for r in runs),
-            "stderr_tail": runs[-1]["stderr"][-400:],
-        }
-    return {
-        "runs": len(runs),
-        "exit_code": 0,
-        "wall_min_s": min(r["wall_s"] for r in ok_runs),
-        "wall_median_s": statistics.median(r["wall_s"] for r in ok_runs),
-        "cpu_min_s": min(r["cpu_s"] for r in ok_runs),
-        "maxrss_kb": max(r["maxrss_kb"] for r in ok_runs),
-        "stdout_tail": ok_runs[-1]["stdout"][-400:],
-    }
+        return {"runs": len(runs), "exit_code": runs[-1]["exit_code"], "wall_min_s": None, "wall_median_s": None, "cpu_min_s": None, "maxrss_kb": max(r["maxrss_kb"] for r in runs), "stderr_tail": runs[-1]["stderr"][-400:]}
+    return {"runs": len(runs), "exit_code": 0, "wall_min_s": min(r["wall_s"] for r in ok_runs), "wall_median_s": statistics.median(r["wall_s"] for r in ok_runs), "cpu_min_s": min(r["cpu_s"] for r in ok_runs), "maxrss_kb": max(r["maxrss_kb"] for r in ok_runs), "stdout_tail": ok_runs[-1]["stdout"][-400:]}
 
 
 def measure_repeated(cmd: list[str], repeats: int, cwd: Path | None = None, env: dict[str, str] | None = None) -> dict:
@@ -165,111 +99,48 @@ def measure_repeated(cmd: list[str], repeats: int, cwd: Path | None = None, env:
     return summary
 
 
+def ensure_bin(env: dict[str, str], pkg: str, label: str, exe_rel: str) -> Path:
+    build = subprocess.run(["moon", "build", pkg, "--target", "native", "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, check=False)
+    if build.returncode != 0:
+        raise SystemExit(f"{label} build failed:\n{build.stdout}\n{build.stderr}")
+    exe = REPO_ROOT / exe_rel
+    if not exe.exists():
+        raise SystemExit(f"{label} binary not found at {exe}")
+    return exe
+
+
 def ensure_probe(env: dict[str, str]) -> Path:
     materialize(PROBE_PKG, PROBE_FILES)
-    build = subprocess.run(
-        ["moon", "build", PROBE_PKG, "--target", "native", "--release"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if build.returncode != 0:
-        raise SystemExit(f"probe build failed:\n{build.stdout}\n{build.stderr}")
-    exe = REPO_ROOT / "_build/native/release/build" / PROBE_PKG / f"{PROBE_PKG}.exe"
-    if not exe.exists():
-        raise SystemExit(f"probe binary not found at {exe}")
-    return exe
+    return ensure_bin(env, PROBE_PKG, "probe", f"_build/native/release/build/{PROBE_PKG}/{PROBE_PKG}.exe")
 
 
 def ensure_cli(env: dict[str, str]) -> Path:
-    build = subprocess.run(
-        ["moon", "build", "cmd/moon-warc", "--target", "native", "--release"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if build.returncode != 0:
-        raise SystemExit(f"CLI build failed:\n{build.stdout}\n{build.stderr}")
-    exe = REPO_ROOT / "_build/native/release/build/cmd/moon-warc/moon-warc.exe"
-    if not exe.exists():
-        raise SystemExit(f"CLI binary not found at {exe}")
-    return exe
+    return ensure_bin(env, "cmd/moon-warc", "CLI", "_build/native/release/build/cmd/moon-warc/moon-warc.exe")
 
 
 def warcio_cmd() -> list[str]:
     exe = shutil.which("warcio")
-    if exe:
-        return [exe]
-    return [sys.executable, "-c", "from warcio.cli import main; main()"]
+    return [exe] if exe else [sys.executable, "-c", "from warcio.cli import main; main()"]
 
 
 def fastwarc_script(mode: str) -> str:
-    if mode == "scan":
-        return (
-            "import sys\n"
-            "from fastwarc.warc import ArchiveIterator\n"
-            "n = 0\n"
-            "with open(sys.argv[1], 'rb') as f:\n"
-            "    for rec in ArchiveIterator(f, parse_http=False):\n"
-            "        n += 1\n"
-            "        rec.reader.read()\n"
-            "print('FASTWARC_RECORDS', n)\n"
-        )
-    if mode == "digest":
-        return (
-            "import sys\n"
-            "from fastwarc.warc import ArchiveIterator\n"
-            "n = 0\n"
-            "with open(sys.argv[1], 'rb') as f:\n"
-            "    for rec in ArchiveIterator(f, parse_http=False, verify_digests=True):\n"
-            "        n += 1\n"
-            "        rec.reader.read()\n"
-            "print('FASTWARC_DIGEST_OK', n)\n"
-        )
-    if mode == "payload_digest":
-        return (
-            "import sys\n"
-            "from fastwarc.warc import ArchiveIterator, has_valid_payload_digest\n"
-            "n = 0\n"
-            "with open(sys.argv[1], 'rb') as f:\n"
-            "    for rec in ArchiveIterator(f, parse_http=True, func_filter=has_valid_payload_digest):\n"
-            "        n += 1\n"
-            "        rec.reader.read()\n"
-            "print('FASTWARC_PAYLOAD_DIGEST_OK', n)\n"
-        )
-    if mode == "http":
-        return (
-            "import sys\n"
-            "from fastwarc.warc import ArchiveIterator\n"
-            "n = 0\n"
-            "with open(sys.argv[1], 'rb') as f:\n"
-            "    for rec in ArchiveIterator(f, parse_http=True):\n"
-            "        n += 1\n"
-            "        rec.reader.read()\n"
-            "print('FASTWARC_HTTP_RECORDS', n)\n"
-        )
-    raise ValueError(mode)
+    specs = {
+        "scan": ("ArchiveIterator", "parse_http=False", "FASTWARC_RECORDS"),
+        "digest": ("ArchiveIterator", "parse_http=False, verify_digests=True", "FASTWARC_DIGEST_OK"),
+        "payload_digest": ("ArchiveIterator, has_valid_payload_digest", "parse_http=True, func_filter=has_valid_payload_digest", "FASTWARC_PAYLOAD_DIGEST_OK"),
+        "http": ("ArchiveIterator", "parse_http=True", "FASTWARC_HTTP_RECORDS"),
+    }
+    if mode not in specs:
+        raise ValueError(mode)
+    imp, args, label = specs[mode]
+    return f"import sys\nfrom fastwarc.warc import {imp}\nn = 0\nwith open(sys.argv[1], 'rb') as f:\n    for rec in ArchiveIterator(f, {args}):\n        n += 1\n        rec.reader.read()\nprint('{label}', n)\n"
 
 
 def warcio_scan_script() -> str:
-    return (
-        "import sys\n"
-        "from warcio.archiveiterator import ArchiveIterator\n"
-        "n = 0\n"
-        "with open(sys.argv[1], 'rb') as f:\n"
-        "    for rec in ArchiveIterator(f):\n"
-        "        n += 1\n"
-        "        rec.content_stream().read()\n"
-        "print('WARCIO_RECORDS', n)\n"
-    )
+    return "import sys\nfrom warcio.archiveiterator import ArchiveIterator\nn = 0\nwith open(sys.argv[1], 'rb') as f:\n    for rec in ArchiveIterator(f):\n        n += 1\n        rec.content_stream().read()\nprint('WARCIO_RECORDS', n)\n"
 
 
 def split_plain_warc(plain: bytes) -> list[bytes]:
-    """Split a plain WARC/1.1 byte stream into per-record byte slices."""
     out = []
     pos = 0
     n = len(plain)
@@ -277,9 +148,8 @@ def split_plain_warc(plain: bytes) -> list[bytes]:
         hend = plain.find(b"\r\n\r\n", pos)
         if hend < 0:
             break
-        hdr = plain[pos:hend]
         clen = 0
-        for line in hdr.split(b"\r\n")[1:]:
+        for line in plain[pos:hend].split(b"\r\n")[1:]:
             if line.lower().startswith(b"content-length:"):
                 clen = int(line.split(b":", 1)[1].strip())
                 break
@@ -290,28 +160,13 @@ def split_plain_warc(plain: bytes) -> list[bytes]:
 
 
 def make_synthetic_corpus() -> bytes:
-    """Reproduce the 240-record digest-bearing corpus from scripts/run_benchmarks.py."""
-    body_txt = (
-        "<!doctype html><html><body><h1>Benchmark Archive Record</h1>"
-        "<p>ISO 28500 WARC & multi-member .warc.gz streaming throughput corpus for "
-        "MoonBit across native, js, wasm, and wasm-gc targets.</p></body></html>\n"
-    )
+    body_txt = "<!doctype html><html><body><h1>Benchmark Archive Record</h1><p>ISO 28500 WARC & multi-member .warc.gz streaming throughput corpus for MoonBit across native, js, wasm, and wasm-gc targets.</p></body></html>\n"
     raw_http = f"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{body_txt}".encode("utf-8")
     entity_dig = "sha256:" + base64.b32encode(hashlib.sha256(raw_http.split(b"\r\n\r\n", 1)[1]).digest()).decode("ascii")
     block_dig = "sha256:" + base64.b32encode(hashlib.sha256(raw_http).digest()).decode("ascii")
     parts = []
     for i in range(240):
-        hdr = (
-            "WARC/1.1\r\n"
-            "WARC-Type: response\r\n"
-            f"WARC-Record-ID: <urn:uuid:bench-{i}>\r\n"
-            "WARC-Date: 2026-11-26T12:00:00Z\r\n"
-            f"WARC-Target-URI: https://bench{i % 20}.example.org/page/{i}.html\r\n"
-            "Content-Type: application/http; msgtype=response\r\n"
-            f"Content-Length: {len(raw_http)}\r\n"
-            f"WARC-Block-Digest: {block_dig}\r\n"
-            f"WARC-Payload-Digest: {entity_dig}\r\n\r\n"
-        ).encode("utf-8")
+        hdr = ("WARC/1.1\r\nWARC-Type: response\r\n" f"WARC-Record-ID: <urn:uuid:bench-{i}>\r\n" "WARC-Date: 2026-11-26T12:00:00Z\r\n" f"WARC-Target-URI: https://bench{i % 20}.example.org/page/{i}.html\r\n" "Content-Type: application/http; msgtype=response\r\n" f"Content-Length: {len(raw_http)}\r\n" f"WARC-Block-Digest: {block_dig}\r\n" f"WARC-Payload-Digest: {entity_dig}\r\n\r\n").encode("utf-8")
         parts.append(hdr + raw_http + b"\r\n\r\n")
     return b"".join(parts)
 
@@ -322,9 +177,8 @@ def parse_encode_lines(stdout: str) -> tuple[dict[int, int], dict[int, float]]:
     for line in stdout.splitlines():
         if line.startswith("ENCODE_GZ|"):
             kv = dict(item.split("=", 1) for item in line.split("|")[1:])
-            level = int(kv["level"])
-            sizes[level] = int(kv["gz_bytes"])
-            times[level] = float(kv["us"])
+            sizes[int(kv["level"])] = int(kv["gz_bytes"])
+            times[int(kv["level"])] = float(kv["us"])
     return sizes, times
 
 
@@ -333,40 +187,25 @@ def compression_report(probe: Path, env: dict[str, str], warc: Path, tmp: Path) 
     syn_plain = make_synthetic_corpus()
     syn_path = tmp / "synthetic_240.warc"
     syn_path.write_bytes(syn_plain)
-    enc = run_measured([str(probe), "encode", str(syn_path)], cwd=REPO_ROOT, env=env)
-    syn_moon, syn_us = parse_encode_lines(enc["stdout"])
+    syn_moon, syn_us = parse_encode_lines(run_measured([str(probe), "encode", str(syn_path)], cwd=REPO_ROOT, env=env)["stdout"])
     syn_recs = split_plain_warc(syn_plain)
     syn_py = {level: sum(len(gzip.compress(r, compresslevel=level, mtime=0)) for r in syn_recs) for level in (1, 6, 9)}
-    result["synthetic_240"] = {
-        "plain_bytes": len(syn_plain),
-        "records": len(syn_recs),
-        "moon_warc_gz_bytes": syn_moon,
-        "moon_warc_encode_us": syn_us,
-        "cpython_gzip_bytes": syn_py,
-    }
-
+    result["synthetic_240"] = {"plain_bytes": len(syn_plain), "records": len(syn_recs), "moon_warc_gz_bytes": syn_moon, "moon_warc_encode_us": syn_us, "cpython_gzip_bytes": syn_py}
     real_plain_path = tmp / "real_subset_400.warc"
-    ext = run_measured(
-        [str(probe), "extract", str(warc), str(real_plain_path), "400"],
-        cwd=REPO_ROOT,
-        env=env,
-    )
+    ext = run_measured([str(probe), "extract", str(warc), str(real_plain_path), "400"], cwd=REPO_ROOT, env=env)
     if ext["exit_code"] != 0 or not real_plain_path.exists():
         result["real_subset"] = {"error": ext["stderr"][-400:]}
         return result
     real_plain = real_plain_path.read_bytes()
-    enc = run_measured([str(probe), "encode", str(real_plain_path)], cwd=REPO_ROOT, env=env)
-    real_moon, real_us = parse_encode_lines(enc["stdout"])
+    real_moon, real_us = parse_encode_lines(run_measured([str(probe), "encode", str(real_plain_path)], cwd=REPO_ROOT, env=env)["stdout"])
     real_recs = split_plain_warc(real_plain)
-    real_py = {level: sum(len(gzip.compress(r, compresslevel=level, mtime=0)) for r in real_recs) for level in (1, 6, 9)}
-    real_py_single = {level: len(gzip.compress(real_plain, compresslevel=level, mtime=0)) for level in (1, 6, 9)}
     result["real_subset"] = {
         "records": len(real_recs),
         "plain_bytes": len(real_plain),
         "moon_warc_gz_bytes": real_moon,
         "moon_warc_encode_us": real_us,
-        "cpython_gzip_per_record_bytes": real_py,
-        "cpython_gzip_single_member_bytes": real_py_single,
+        "cpython_gzip_per_record_bytes": {level: sum(len(gzip.compress(r, compresslevel=level, mtime=0)) for r in real_recs) for level in (1, 6, 9)},
+        "cpython_gzip_single_member_bytes": {level: len(gzip.compress(real_plain, compresslevel=level, mtime=0)) for level in (1, 6, 9)},
     }
     return result
 
@@ -381,18 +220,13 @@ def stage_report(probe: Path, env: dict[str, str], warc: Path, repeats: int) -> 
         for line in run["stdout"].splitlines():
             if line.startswith("STAGE|"):
                 parts = line.split("|")
-                name = parts[1]
                 kv = dict(item.split("=", 1) for item in parts[2:])
-                stages.setdefault(name, []).append(float(kv["us"]))
-                meta[name + "_bytes"] = kv.get("bytes", "")
+                stages.setdefault(parts[1], []).append(float(kv["us"]))
+                meta[parts[1] + "_bytes"] = kv.get("bytes", "")
             elif "|" in line:
                 k, v = line.split("|", 1)
                 meta[k] = v
-    return {
-        "stages_us_min": {k: min(v) for k, v in stages.items()},
-        "stages_us_all": stages,
-        "meta": meta,
-    }
+    return {"stages_us_min": {k: min(v) for k, v in stages.items()}, "stages_us_all": stages, "meta": meta}
 
 
 def memory_scale_report(cli: Path, probe: Path, env: dict[str, str], warc: Path, tmp: Path, repeats: int) -> dict:
@@ -402,21 +236,13 @@ def memory_scale_report(cli: Path, probe: Path, env: dict[str, str], warc: Path,
         for _ in range(4):
             f.write(data)
     out: dict = {"x4_bytes": x4.stat().st_size, "tools": {}}
-    out["tools"]["moon_warc_inspect"] = measure_repeated(
-        [str(cli), "inspect", str(x4), "--json"], repeats, cwd=REPO_ROOT, env=env
-    )
-    out["tools"]["moon_warc_validate"] = measure_repeated(
-        [str(cli), "validate", str(x4), "--json"], repeats, cwd=REPO_ROOT, env=env
-    )
-    out["tools"]["moon_warc_index"] = measure_repeated(
-        [str(cli), "index", str(x4), "-o", str(tmp / "x4.cdxj")], repeats, cwd=REPO_ROOT, env=env
-    )
+    out["tools"]["moon_warc_inspect"] = measure_repeated([str(cli), "inspect", str(x4), "--json"], repeats, cwd=REPO_ROOT, env=env)
+    out["tools"]["moon_warc_validate"] = measure_repeated([str(cli), "validate", str(x4), "--json"], repeats, cwd=REPO_ROOT, env=env)
+    out["tools"]["moon_warc_index"] = measure_repeated([str(cli), "index", str(x4), "-o", str(tmp / "x4.cdxj")], repeats, cwd=REPO_ROOT, env=env)
     out["tools"]["warcio_check"] = measure_repeated(warcio_cmd() + ["check", str(x4)], repeats, env=env)
     try:
-        import fastwarc  # noqa: F401
-        out["tools"]["fastwarc_scan"] = measure_repeated(
-            [sys.executable, "-c", fastwarc_script("scan"), str(x4)], repeats, env=env
-        )
+        import fastwarc
+        out["tools"]["fastwarc_scan"] = measure_repeated([sys.executable, "-c", fastwarc_script("scan"), str(x4)], repeats, env=env)
     except Exception:
         pass
     return out
@@ -455,7 +281,8 @@ def print_summary(results: dict) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    DESCRIPTION = 'External baseline benchmarks for XinOrigin/moon_warc on a real .warc.gz file.\n\nCompares moon-warc (native CLI + a temporary MoonBit probe), warcio 1.8.2, and\nFastWARC 2.1.0 on the same file, measuring wall time, CPU time, and peak RSS\n(Linux os.wait4 rusage). Also measures compression ratio (moon-warc vs CPython\ngzip) and per-package microbenchmarks (gzip/digest/corpus).\n\nUsage:\n    python3 scripts/bench_external.py --warc /path/to/segment.warc.gz\n    python3 scripts/bench_external.py --warc segment.warc.gz --repeats 3 --json-out out.json\n    python3 scripts/bench_external.py --warc segment.warc.gz --memory-scale\n    python3 scripts/bench_external.py --warc segment.warc.gz --skip-micro\n\nThe real WARC used for the v0.8.7 report is a 31,570,000-byte prefix of the\nCommon Crawl segment\nCC-MAIN-20250911014741-20250911044741-00156.warc.gz\n(SHA-256 fee4856d4ac4ecfaa781d9659e6e7f18674045fd88deb3eb43d9e7ab2f15d106,\n11,668 records, 140,436,981 payload bytes).\n\nOptional dependencies: warcio==1.8.2 and fastwarc==2.1.0 (pip install --user).\n'
+    ap = argparse.ArgumentParser(description=DESCRIPTION)
     ap.add_argument("--warc", required=True, help="path to a real .warc.gz file")
     ap.add_argument("--repeats", type=int, default=3, help="timed repeats per command (min reported)")
     ap.add_argument("--json-out", default="", help="write raw JSON results to this path")
@@ -464,7 +291,6 @@ def main() -> int:
     ap.add_argument("--skip-stages", action="store_true", help="skip MoonBit stage breakdown")
     ap.add_argument("--memory-scale", action="store_true", help="also measure 4x concatenated WARC peak RSS")
     args = ap.parse_args()
-
     warc = Path(args.warc).resolve()
     if not warc.exists():
         raise SystemExit(f"WARC not found: {warc}")
@@ -473,84 +299,39 @@ def main() -> int:
     cli = ensure_cli(env)
     probe = ensure_probe(env)
     tmp = Path(tempfile.mkdtemp(prefix="moon_warc_bench_"))
-    results: dict = {
-        "warc": str(warc),
-        "warc_bytes": warc.stat().st_size,
-        "warc_sha256": hashlib.sha256(warc.read_bytes()).hexdigest(),
-        "repeats": args.repeats,
-        "machine": {
-            "platform": sys.platform,
-            "python": sys.version.split()[0],
-            "cpu_count": os.cpu_count(),
-        },
-    }
+    results: dict = {"warc": str(warc), "warc_bytes": warc.stat().st_size, "warc_sha256": hashlib.sha256(warc.read_bytes()).hexdigest(), "repeats": args.repeats, "machine": {"platform": sys.platform, "python": sys.version.split()[0], "cpu_count": os.cpu_count()}}
     try:
         tools: dict[str, dict] = {}
-        tools["moon_warc_inspect"] = measure_repeated(
-            [str(cli), "inspect", str(warc), "--json"], args.repeats, cwd=REPO_ROOT, env=env
-        )
-        tools["moon_warc_validate"] = measure_repeated(
-            [str(cli), "validate", str(warc), "--json"], args.repeats, cwd=REPO_ROOT, env=env
-        )
-        tools["moon_warc_index"] = measure_repeated(
-            [str(cli), "index", str(warc), "-o", str(tmp / "moon.cdxj")], args.repeats, cwd=REPO_ROOT, env=env
-        )
+        tools["moon_warc_inspect"] = measure_repeated([str(cli), "inspect", str(warc), "--json"], args.repeats, cwd=REPO_ROOT, env=env)
+        tools["moon_warc_validate"] = measure_repeated([str(cli), "validate", str(warc), "--json"], args.repeats, cwd=REPO_ROOT, env=env)
+        tools["moon_warc_index"] = measure_repeated([str(cli), "index", str(warc), "-o", str(tmp / "moon.cdxj")], args.repeats, cwd=REPO_ROOT, env=env)
         wc = warcio_cmd()
         tools["warcio_check"] = measure_repeated(wc + ["check", str(warc)], args.repeats, env=env)
-        tools["warcio_index"] = measure_repeated(
-            wc + ["index", str(warc), "-o", str(tmp / "warcio.cdxj")], args.repeats, env=env
-        )
-        tools["warcio_scan"] = measure_repeated(
-            [sys.executable, "-c", warcio_scan_script(), str(warc)], args.repeats, env=env
-        )
+        tools["warcio_index"] = measure_repeated(wc + ["index", str(warc), "-o", str(tmp / "warcio.cdxj")], args.repeats, env=env)
+        tools["warcio_scan"] = measure_repeated([sys.executable, "-c", warcio_scan_script(), str(warc)], args.repeats, env=env)
         try:
-            import fastwarc  # noqa: F401
+            import fastwarc
             have_fastwarc = True
         except Exception:
             have_fastwarc = False
         if have_fastwarc:
-            tools["fastwarc_scan"] = measure_repeated(
-                [sys.executable, "-c", fastwarc_script("scan"), str(warc)], args.repeats, env=env
-            )
-            tools["fastwarc_digest"] = measure_repeated(
-                [sys.executable, "-c", fastwarc_script("digest"), str(warc)], args.repeats, env=env
-            )
-            tools["fastwarc_payload_digest"] = measure_repeated(
-                [sys.executable, "-c", fastwarc_script("payload_digest"), str(warc)], args.repeats, env=env
-            )
-            tools["fastwarc_http"] = measure_repeated(
-                [sys.executable, "-c", fastwarc_script("http"), str(warc)], args.repeats, env=env
-            )
+            for key, mode in (("fastwarc_scan", "scan"), ("fastwarc_digest", "digest"), ("fastwarc_payload_digest", "payload_digest"), ("fastwarc_http", "http")):
+                tools[key] = measure_repeated([sys.executable, "-c", fastwarc_script(mode), str(warc)], args.repeats, env=env)
         results["tools"] = tools
-
         if args.memory_scale:
             results["memory_scale"] = memory_scale_report(cli, probe, env, warc, tmp, args.repeats)
-
         if not args.skip_compression:
             results["compression"] = compression_report(probe, env, warc, tmp)
-
         if not args.skip_stages:
             results["stages"] = stage_report(probe, env, warc, args.repeats)
-
         if not args.skip_micro:
             materialize(MICRO_PKG, MICRO_FILES)
-            mb = run_measured(
-                ["moon", "bench", "--release", "--target", "native", "-p", MICRO_PKG],
-                cwd=REPO_ROOT,
-                env=env,
-            )
-            results["microbench"] = {
-                "exit_code": mb["exit_code"],
-                "wall_s": mb["wall_s"],
-                "stdout": mb["stdout"],
-                "stderr": mb["stderr"][-1000:],
-            }
+            mb = run_measured(["moon", "bench", "--release", "--target", "native", "-p", MICRO_PKG], cwd=REPO_ROOT, env=env)
+            results["microbench"] = {"exit_code": mb["exit_code"], "wall_s": mb["wall_s"], "stdout": mb["stdout"], "stderr": mb["stderr"][-1000:]}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(results, indent=2), encoding="utf-8")
-
     print_summary(results)
     print("\nJSON:")
     print(json.dumps(results, indent=2))

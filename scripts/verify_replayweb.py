@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""Verify that moon-warc WACZ files replay in ReplayWeb.page.
-
-Starts a local static server for the repository and drives the
-``examples/replayweb/`` embed page and ``docs/replayweb.html`` with Playwright.
-
-Requires (not needed for the library/CLI itself):
-
-    python3 -m pip install playwright
-    python3 -m playwright install chromium firefox webkit
-
-Usage:
-
-    python3 scripts/verify_replayweb.py
-    python3 scripts/verify_replayweb.py --browsers chromium,firefox,webkit
-    python3 scripts/verify_replayweb.py --screenshots
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -43,11 +26,9 @@ class QuietServer(http.server.ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-def start_server() -> tuple[http.server.ThreadingHTTPServer, int]:
-    handler = functools.partial(QuietHandler, directory=str(ROOT))
-    httpd = QuietServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
+def start_server():
+    httpd = QuietServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, httpd.server_address[1]
 
 
@@ -56,21 +37,16 @@ def wait_for_text(page, needle: str, timeout_s: float = 45.0):
     while time.time() < deadline:
         for frame in page.frames:
             try:
-                text = frame.locator("body").inner_text(timeout=1000)
+                if needle in frame.locator("body").inner_text(timeout=1000):
+                    return frame
             except Exception:
                 continue
-            if needle in text:
-                return frame
         page.wait_for_timeout(500)
     return None
 
 
 def is_known_optional_404(url: str) -> bool:
-    return (
-        url.endswith("/replay/ui.js")
-        or "/replay/w/api/c/" in url
-        or url.endswith("/favicon.ico")
-    )
+    return url.endswith("/replay/ui.js") or "/replay/w/api/c/" in url or url.endswith("/favicon.ico")
 
 
 def run_browser(playwright, name: str, base: str, screenshots: bool, cc_wacz: Path | None) -> bool:
@@ -79,7 +55,6 @@ def run_browser(playwright, name: str, base: str, screenshots: bool, cc_wacz: Pa
     except Exception as exc:
         print(f"SKIP {name}: {str(exc).splitlines()[0][:160]}")
         return False
-
     ok = True
     page_errors: list[str] = []
     console_errors: list[str] = []
@@ -87,11 +62,11 @@ def run_browser(playwright, name: str, base: str, screenshots: bool, cc_wacz: Pa
     context = browser.new_context(viewport={"width": 1280, "height": 900})
     page = context.new_page()
     page.on("pageerror", lambda err: page_errors.append(str(err)[:200]))
+
     def on_console(msg) -> None:
         if msg.type != "error":
             return
-        location = msg.location or {}
-        location_url = location.get("url", "")
+        location_url = (msg.location or {}).get("url", "")
         if is_known_optional_404(location_url):
             return
         if "ServiceWorker intercepted the request" in msg.text and "replaywebpage" in location_url:
@@ -99,48 +74,35 @@ def run_browser(playwright, name: str, base: str, screenshots: bool, cc_wacz: Pa
         console_errors.append(msg.text[:200])
 
     page.on("console", on_console)
-    page.on(
-        "response",
-        lambda res: bad_responses.append((res.status, res.url))
-        if res.status >= 400 and not is_known_optional_404(res.url)
-        else None,
-    )
-
+    page.on("response", lambda res: bad_responses.append((res.status, res.url)) if res.status >= 400 and not is_known_optional_404(res.url) else None)
     try:
         page.goto(f"{base}/examples/replayweb/", wait_until="load", timeout=60000)
         if wait_for_text(page, "MoonBit WARC CLI Sample") is None:
             page.reload(wait_until="load", timeout=60000)
         if wait_for_text(page, "MoonBit WARC CLI Sample") is None:
-            print(f"FAIL {name}: examples/replayweb did not replay sample-cli.wacz")
-            ok = False
+            print(f"FAIL {name}: examples/replayweb did not replay sample-cli.wacz"); ok = False
         else:
             print(f"PASS {name}: examples/replayweb -> sample-cli.wacz")
-
         page.click("#btn-tm")
         if wait_for_text(page, "MoonBit WARC Time Machine") is None:
-            print(f"FAIL {name}: examples/replayweb did not replay sample-timemachine.wacz")
-            ok = False
+            print(f"FAIL {name}: examples/replayweb did not replay sample-timemachine.wacz"); ok = False
         else:
             print(f"PASS {name}: examples/replayweb -> sample-timemachine.wacz")
             if screenshots and name == "chromium":
                 ASSETS.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(ASSETS / "replayweb-embed.png"), full_page=True)
-
         if cc_wacz is not None and cc_wacz.exists():
             page.click("#btn-cc")
             if wait_for_text(page, "User-agent") is None:
-                print(f"FAIL {name}: examples/replayweb did not replay cc-robotstxt.wacz")
-                ok = False
+                print(f"FAIL {name}: examples/replayweb did not replay cc-robotstxt.wacz"); ok = False
             else:
                 print(f"PASS {name}: examples/replayweb -> cc-robotstxt.wacz")
                 if screenshots and name == "chromium":
                     ASSETS.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=str(ASSETS / "replayweb-cc.png"), full_page=True)
-
         page.goto(f"{base}/docs/replayweb.html", wait_until="load", timeout=60000)
         if wait_for_text(page, "MoonBit WARC Time Machine") is None:
-            print(f"FAIL {name}: docs/replayweb.html did not replay sample-timemachine.wacz")
-            ok = False
+            print(f"FAIL {name}: docs/replayweb.html did not replay sample-timemachine.wacz"); ok = False
         else:
             print(f"PASS {name}: docs/replayweb.html -> sample-timemachine.wacz")
             if screenshots and name == "chromium":
@@ -149,46 +111,29 @@ def run_browser(playwright, name: str, base: str, screenshots: bool, cc_wacz: Pa
     finally:
         context.close()
         browser.close()
-
     if page_errors:
-        ok = False
-        print(f"FAIL {name}: page errors: {page_errors[:3]}")
+        ok = False; print(f"FAIL {name}: page errors: {page_errors[:3]}")
     if bad_responses:
-        ok = False
-        print(f"FAIL {name}: unexpected HTTP errors: {bad_responses[:5]}")
+        ok = False; print(f"FAIL {name}: unexpected HTTP errors: {bad_responses[:5]}")
     if console_errors:
-        ok = False
-        print(f"FAIL {name}: unexpected console errors: {console_errors[:5]}")
+        ok = False; print(f"FAIL {name}: unexpected console errors: {console_errors[:5]}")
     if ok:
         print(f"INFO {name}: 0 unexpected console errors (known optional ReplayWeb.page 404s filtered)")
     return ok
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--browsers",
-        default="chromium,firefox,webkit",
-        help="Comma-separated Playwright browsers (default: chromium,firefox,webkit)",
-    )
-    parser.add_argument(
-        "--screenshots",
-        action="store_true",
-        help="Write Chromium screenshots to docs/assets/replayweb-*.png",
-    )
-    parser.add_argument(
-        "--cc-wacz",
-        default=str(ROOT / "examples" / "replayweb" / "cc-robotstxt.wacz"),
-        help="Optional real Common Crawl WACZ to replay (default: examples/replayweb/cc-robotstxt.wacz)",
-    )
+    DESCRIPTION = 'Verify that moon-warc WACZ files replay in ReplayWeb.page.\n\nStarts a local static server for the repository and drives the\n``examples/replayweb/`` embed page and ``docs/replayweb.html`` with Playwright.\n\nRequires (not needed for the library/CLI itself):\n\n    python3 -m pip install playwright\n    python3 -m playwright install chromium firefox webkit\n\nUsage:\n\n    python3 scripts/verify_replayweb.py\n    python3 scripts/verify_replayweb.py --browsers chromium,firefox,webkit\n    python3 scripts/verify_replayweb.py --screenshots\n'
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
+    parser.add_argument("--browsers", default="chromium,firefox,webkit", help="Comma-separated Playwright browsers (default: chromium,firefox,webkit)")
+    parser.add_argument("--screenshots", action="store_true", help="Write Chromium screenshots to docs/assets/replayweb-*.png")
+    parser.add_argument("--cc-wacz", default=str(ROOT / "examples" / "replayweb" / "cc-robotstxt.wacz"), help="Optional real Common Crawl WACZ to replay (default: examples/replayweb/cc-robotstxt.wacz)")
     args = parser.parse_args()
-
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         print("ERROR: playwright is not installed. Run: python3 -m pip install playwright", file=sys.stderr)
         return 2
-
     cc_wacz = Path(args.cc_wacz) if args.cc_wacz else None
     httpd, port = start_server()
     base = f"http://127.0.0.1:{port}"
@@ -201,8 +146,6 @@ def main() -> int:
     finally:
         httpd.shutdown()
         httpd.server_close()
-
-    ran = [name for name, _ in results if _ is not None]
     passed = [name for name, ok in results if ok]
     print(f"SUMMARY: {len(passed)}/{len(results)} browsers passed ({', '.join(passed) or 'none'})")
     return 0 if results and len(passed) == len(results) else 1
