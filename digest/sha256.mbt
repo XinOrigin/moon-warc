@@ -18,7 +18,6 @@ fn rotr32(x : UInt32, n : Int32) -> UInt32 {
 }
 
 ///|
-/// Incremental FIPS 180-4 SHA-256 hasher.
 struct Sha256Hasher {
   h : FixedArray[UInt32]
   block : FixedArray[Byte]
@@ -28,7 +27,6 @@ struct Sha256Hasher {
 }
 
 ///|
-/// Creates a fresh SHA-256 hasher.
 pub fn Sha256Hasher::new() -> Sha256Hasher {
   {
     h: [
@@ -48,9 +46,7 @@ fn Sha256Hasher::compress_block(
   block : FixedArray[Byte],
 ) -> Unit {
   let w = self.w
-  for i in 0..<16 {
-    w[i] = read_u32_be_fixed(block, i * 4)
-  }
+  ignore(Array::makei(16, fn(i) { w[i] = read_u32_be_fixed(block, i * 4) }))
   for i in 16..<64 {
     let s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3)
     let s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10)
@@ -80,70 +76,42 @@ fn Sha256Hasher::compress_block(
     b = a
     a = temp1 + temp2
   }
-  self.h[0] = self.h[0] + a
-  self.h[1] = self.h[1] + b
-  self.h[2] = self.h[2] + c
-  self.h[3] = self.h[3] + d
-  self.h[4] = self.h[4] + e
-  self.h[5] = self.h[5] + f
-  self.h[6] = self.h[6] + g
-  self.h[7] = self.h[7] + h
+  let vals = [a, b, c, d, e, f, g, h]
+  ignore(Array::makei(8, fn(i) { self.h[i] = self.h[i] + vals[i] }))
 }
 
 ///|
-/// Feeds additional input bytes into the SHA-256 hasher.
 pub fn Sha256Hasher::update(self : Sha256Hasher, data : BytesView) -> Unit {
-  let len = data.length()
-  for i in 0..<len {
-    self.block[self.block_len] = data[i]
-    self.block_len = self.block_len + 1
-    if self.block_len == 64 {
-      self.compress_block(self.block)
-      self.block_len = 0
-    }
-  }
-  self.total_bytes = self.total_bytes + len.to_uint64()
+  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
+    self.compress_block(b)
+  })
+  self.total_bytes = self.total_bytes + data.length().to_uint64()
 }
 
 ///|
-/// Finalizes a snapshot of the current SHA-256 state and returns the 32-byte digest.
 pub fn Sha256Hasher::finalize(self : Sha256Hasher) -> Bytes {
   let clone : Sha256Hasher = {
+    ..self,
     h: self.h.copy(),
     block: self.block.copy(),
     w: FixedArray::make(64, 0U),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
-  let bit_len = clone.total_bytes * 8UL
-  clone.block[clone.block_len] = b'\x80'
-  clone.block_len = clone.block_len + 1
-  if clone.block_len > 56 {
-    while clone.block_len < 64 {
-      clone.block[clone.block_len] = b'\x00'
-      clone.block_len = clone.block_len + 1
-    }
-    clone.compress_block(clone.block)
-    clone.block_len = 0
-  }
-  while clone.block_len < 56 {
-    clone.block[clone.block_len] = b'\x00'
-    clone.block_len = clone.block_len + 1
-  }
-  for i in 0..<8 {
-    let shift = (7 - i) * 8
-    clone.block[56 + i] = ((bit_len >> shift) & 0xffUL).to_byte()
-  }
-  clone.compress_block(clone.block)
-  let out = @buffer.Buffer(capacity=32)
-  for i in 0..<8 {
-    write_u32_be(out, clone.h[i])
-  }
-  out.to_bytes()
+  finish_block(
+    clone.block,
+    clone.block_len,
+    clone.total_bytes,
+    64,
+    56,
+    true,
+    8,
+    fn(b) { clone.compress_block(b) },
+  )
+  let out = FixedArray::make(32, b'\x00')
+  ignore(Array::makei(8, fn(i) { put_u32_be(out, i * 4, clone.h[i]) }))
+  Bytes::from_array(out[:])
 }
 
 ///|
-/// Computes the 32-byte SHA-256 digest of `data`.
 pub fn sha256(data : BytesView) -> Bytes {
   let h = Sha256Hasher::new()
   h.update(data)

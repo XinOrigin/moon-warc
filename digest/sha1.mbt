@@ -12,15 +12,6 @@ fn read_u32_be_fixed(buf : FixedArray[Byte], offset : Int32) -> UInt32 {
 }
 
 ///|
-fn write_u32_be(buf : @buffer.Buffer, v : UInt32) -> Unit {
-  buf.write_byte(((v >> 24) & 0xffU).to_byte())
-  buf.write_byte(((v >> 16) & 0xffU).to_byte())
-  buf.write_byte(((v >> 8) & 0xffU).to_byte())
-  buf.write_byte((v & 0xffU).to_byte())
-}
-
-///|
-/// Incremental FIPS 180-4 SHA-1 hasher.
 struct Sha1Hasher {
   mut h0 : UInt32
   mut h1 : UInt32
@@ -34,7 +25,6 @@ struct Sha1Hasher {
 }
 
 ///|
-/// Creates a fresh SHA-1 hasher.
 pub fn Sha1Hasher::new() -> Sha1Hasher {
   {
     h0: 0x67452301U,
@@ -55,9 +45,7 @@ fn Sha1Hasher::compress_block(
   block : FixedArray[Byte],
 ) -> Unit {
   let w = self.w
-  for i in 0..<16 {
-    w[i] = read_u32_be_fixed(block, i * 4)
-  }
+  ignore(Array::makei(16, fn(i) { w[i] = read_u32_be_fixed(block, i * 4) }))
   for i in 16..<80 {
     w[i] = rotl32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1)
   }
@@ -91,65 +79,40 @@ fn Sha1Hasher::compress_block(
 }
 
 ///|
-/// Feeds additional input bytes into the SHA-1 hasher.
 pub fn Sha1Hasher::update(self : Sha1Hasher, data : BytesView) -> Unit {
-  let len = data.length()
-  for i in 0..<len {
-    self.block[self.block_len] = data[i]
-    self.block_len = self.block_len + 1
-    if self.block_len == 64 {
-      self.compress_block(self.block)
-      self.block_len = 0
-    }
-  }
-  self.total_bytes = self.total_bytes + len.to_uint64()
+  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
+    self.compress_block(b)
+  })
+  self.total_bytes = self.total_bytes + data.length().to_uint64()
 }
 
 ///|
-/// Finalizes a snapshot of the current SHA-1 state and returns the 20-byte digest.
 pub fn Sha1Hasher::finalize(self : Sha1Hasher) -> Bytes {
   let clone : Sha1Hasher = {
-    h0: self.h0,
-    h1: self.h1,
-    h2: self.h2,
-    h3: self.h3,
-    h4: self.h4,
+    ..self,
     block: self.block.copy(),
     w: FixedArray::make(80, 0U),
-    block_len: self.block_len,
-    total_bytes: self.total_bytes,
   }
-  let bit_len = clone.total_bytes * 8UL
-  clone.block[clone.block_len] = b'\x80'
-  clone.block_len = clone.block_len + 1
-  if clone.block_len > 56 {
-    while clone.block_len < 64 {
-      clone.block[clone.block_len] = b'\x00'
-      clone.block_len = clone.block_len + 1
-    }
-    clone.compress_block(clone.block)
-    clone.block_len = 0
-  }
-  while clone.block_len < 56 {
-    clone.block[clone.block_len] = b'\x00'
-    clone.block_len = clone.block_len + 1
-  }
-  for i in 0..<8 {
-    let shift = (7 - i) * 8
-    clone.block[56 + i] = ((bit_len >> shift) & 0xffUL).to_byte()
-  }
-  clone.compress_block(clone.block)
-  let out = @buffer.Buffer(capacity=20)
-  write_u32_be(out, clone.h0)
-  write_u32_be(out, clone.h1)
-  write_u32_be(out, clone.h2)
-  write_u32_be(out, clone.h3)
-  write_u32_be(out, clone.h4)
-  out.to_bytes()
+  finish_block(
+    clone.block,
+    clone.block_len,
+    clone.total_bytes,
+    64,
+    56,
+    true,
+    8,
+    fn(b) { clone.compress_block(b) },
+  )
+  let out = FixedArray::make(20, b'\x00')
+  put_u32_be(out, 0, clone.h0)
+  put_u32_be(out, 4, clone.h1)
+  put_u32_be(out, 8, clone.h2)
+  put_u32_be(out, 12, clone.h3)
+  put_u32_be(out, 16, clone.h4)
+  Bytes::from_array(out[:])
 }
 
 ///|
-/// Computes the 20-byte SHA-1 digest of `data`.
 pub fn sha1(data : BytesView) -> Bytes {
   let h = Sha1Hasher::new()
   h.update(data)

@@ -1,4 +1,47 @@
 ///|
+fn mk_resp(id : String, d : String, u : String, b : Bytes) -> @codec.WarcRecord {
+  @codec.build_response(record_id=id, date=d, target_uri=u, b)
+}
+
+///|
+fn parse_recs(recs : Array[@codec.WarcRecord]) -> Array[@codec.WarcRecord] {
+  @codec.parse_all(@codec.encode_all(recs)).unwrap()
+}
+
+///|
+fn entry(line : String) -> @cdxj.CdxjEntry {
+  @cdxj.parse_line(line).unwrap()
+}
+
+///|
+fn mk_rec(
+  wt : String,
+  id : String,
+  date : String,
+  uri : String,
+  ct : String,
+  digest : String,
+  payload : Bytes,
+  profile~ : String = "",
+) -> @codec.WarcRecord {
+  let fields : Array[(String, String)] = [
+    ("WARC-Type", wt),
+    ("WARC-Record-ID", id),
+    ("WARC-Date", date),
+    ("WARC-Target-URI", uri),
+    ("Content-Type", ct),
+    ("Content-Length", payload.length().to_string()),
+  ]
+  if !profile.is_empty() {
+    fields.push(("WARC-Profile", profile))
+  }
+  if !digest.is_empty() {
+    fields.push(("WARC-Block-Digest", digest))
+  }
+  @codec.make_record(@header.Warc1_1, fields, payload)
+}
+
+///|
 test "cdxj indexes response and revisit records and skips warcinfo/request/metadata" {
   let wi = @codec.build_warcinfo(
     record_id="<urn:uuid:wi>",
@@ -11,17 +54,12 @@ test "cdxj indexes response and revisit records and skips warcinfo/request/metad
     target_uri="https://example.org/b",
     b"GET /b HTTP/1.1\r\nHost: example.org\r\n\r\n",
   )
-  let r1 = @codec.build_response(
-    record_id="<urn:uuid:r1>",
-    date="2026-11-25T10:00:02Z",
-    target_uri="https://docs.example.org:443/z?b=2&a=1#frag",
+  let r1 = mk_resp(
+    "<urn:uuid:r1>", "2026-11-25T10:00:02Z", "https://docs.example.org:443/z?b=2&a=1#frag",
     b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<h1>Hi</h1>",
   )
-  let r2 = @codec.build_response(
-    record_id="<urn:uuid:r2>",
-    date="2026-11-25T10:00:01Z",
-    target_uri="https://example.org/a",
-    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{}",
+  let r2 = mk_resp(
+    "<urn:uuid:r2>", "2026-11-25T10:00:01Z", "https://example.org/a", b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{}",
   )
   let rev = @codec.build_revisit(
     record_id="<urn:uuid:rev>",
@@ -31,16 +69,10 @@ test "cdxj indexes response and revisit records and skips warcinfo/request/metad
     payload_digest="sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     refers_to="<urn:uuid:r2>",
   )
-  let wire = @codec.encode_all([wi, req, r1, r2, rev])
-  let parsed = match @codec.parse_all(wire) {
-    Ok(p) => p
-    Err(_) => fail("parse_all failed")
-  }
+  let parsed = parse_recs([wi, req, r1, r2, rev])
   let index = @cdxj.CdxjIndex::build(parsed, filename="test.warc")
   let entries = index.entries()
-  assert_eq(entries.length(), 3)
-  // Sorted lexicographically: "org,example)/a" before "org,example,docs)/z?a=1&b=2"
-  assert_eq(entries[0].surt, "org,example)/a")
+  assert_eq((entries.length(), entries[0].surt), (3, "org,example)/a"))
   assert_eq(entries[0].timestamp, "20261125100001")
   assert_eq(entries[0].status, Some(200))
   assert_eq(entries[0].mime, Some("application/json"))
@@ -51,35 +83,19 @@ test "cdxj indexes response and revisit records and skips warcinfo/request/metad
 
 ///|
 test "cdxj format_line and parse_line round-trip with JSON escaping" {
-  let entry : @cdxj.CdxjEntry = {
-    surt: "org,example)/path",
-    timestamp: "20261125100001",
-    url: "https://example.org/path?q=\"hello\\world\"",
-    mime: Some("text/plain"),
-    status: Some(200),
-    digest: Some("sha256:ABC123"),
-    length: 512L,
-    offset: 1024L,
-    filename: "crawl-\"01\".warc",
-    warc_type: "response",
-  }
-  let line = @cdxj.format_line(entry)
-  assert_eq(@cdxj.parse_line(line), Ok(entry))
+  let e = entry(
+    "org,example)/path 20261125100001 {\"url\":\"https://example.org/path?q=\\\"hello\\\\world\\\"\",\"mime\":\"text/plain\",\"status\":\"200\",\"digest\":\"sha256:ABC123\",\"length\":\"512\",\"offset\":\"1024\",\"filename\":\"crawl-\\\"01\\\".warc\",\"warc-type\":\"response\"}",
+  )
+  assert_eq(@cdxj.parse_line(@cdxj.format_line(e)), Ok(e))
 }
 
 ///|
 test "cdxj binary search lookup_exact, lookup_prefix, and lookup_closest" {
-  let r1 = @codec.build_response(
-    record_id="<urn:uuid:1>",
-    date="2026-11-25T10:00:00Z",
-    target_uri="https://example.org/item",
-    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nv1",
+  let r1 = mk_resp(
+    "<urn:uuid:1>", "2026-11-25T10:00:00Z", "https://example.org/item", b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nv1",
   )
-  let r2 = @codec.build_response(
-    record_id="<urn:uuid:2>",
-    date="2026-11-25T12:00:00Z",
-    target_uri="https://example.org/item",
-    b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nv2",
+  let r2 = mk_resp(
+    "<urn:uuid:2>", "2026-11-25T12:00:00Z", "https://example.org/item", b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nv2",
   )
   let r3 = @codec.build_resource(
     record_id="<urn:uuid:3>",
@@ -88,18 +104,17 @@ test "cdxj binary search lookup_exact, lookup_prefix, and lookup_closest" {
     content_type="image/png",
     b"\x89PNG",
   )
-  let parsed = match @codec.parse_all(@codec.encode_all([r1, r2, r3])) {
-    Ok(p) => p
-    Err(_) => fail("parse failed")
-  }
-  let idx = @cdxj.CdxjIndex::build(parsed, filename="demo.warc")
+  let idx = @cdxj.CdxjIndex::build(
+    parse_recs([r1, r2, r3]),
+    filename="demo.warc",
+  )
   assert_eq(idx.lookup_exact("https://example.org:443/item#top").length(), 2)
   assert_eq(idx.lookup_prefix("org,example").length(), 3)
   assert_eq(idx.lookup_prefix("org,example,sub)").length(), 1)
-  match idx.lookup_closest("https://example.org/item", "20261125115000") {
-    Some(hit) => assert_eq(hit.timestamp, "20261125120000")
-    None => fail("expected closest hit")
-  }
+  let hit = idx
+    .lookup_closest("https://example.org/item", "20261125115000")
+    .unwrap()
+  assert_eq(hit.timestamp, "20261125120000")
   assert_eq(
     idx.lookup_closest("https://missing.invalid/", "20261125120000"),
     None,
@@ -109,13 +124,10 @@ test "cdxj binary search lookup_exact, lookup_prefix, and lookup_closest" {
 ///|
 test "cdxj parse_line rejects malformed input" {
   assert_true(@cdxj.parse_line("only_one_token") is Err(_))
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/ {\"url\": \"https://example.org/\", \"length\": 1, \"offset\": 0}",
-    )
-    is Err(_),
+  let r = @cdxj.parse_line(
+    "org,example)/ {\"url\": \"https://example.org/\", \"length\": 1, \"offset\": 0}",
   )
-  assert_true(@cdxj.parse_line("surt ts {bad-json") is Err(_))
+  assert_true(r is Err(_) && @cdxj.parse_line("surt ts {bad-json") is Err(_))
   assert_true(@cdxj.parse_line("surt ts {\"mime\":\"text/html\"}") is Err(_))
 }
 
@@ -129,30 +141,16 @@ test "cdxj format_all round-trip, numeric JSON fields, and conversion indexing" 
     refers_to="<urn:uuid:orig-doc>",
     b"Extracted text",
   )
-  let parsed = match @codec.parse_all(@codec.encode_all([conv])) {
-    Ok(p) => p
-    Err(_) => fail("parse failed")
-  }
-  let idx = @cdxj.CdxjIndex::build(parsed, filename="conv.warc")
+  let idx = @cdxj.CdxjIndex::build(parse_recs([conv]), filename="conv.warc")
   let idx_entries = idx.entries()
-  assert_eq(idx_entries.length(), 1)
-  assert_eq(idx_entries[0].warc_type, "conversion")
+  assert_eq((idx_entries.length(), idx_entries[0].warc_type), (1, "conversion"))
   assert_eq(idx_entries[0].mime, Some("text/plain"))
-  let rendered = idx.format_all()
-  match @cdxj.parse_line(rendered) {
-    Ok(e) => assert_eq(e, idx_entries[0])
-    Err(_) => fail("format_all line failed parse_line")
-  }
-  let numeric_line = "org,example)/n 20261125101500 {\"url\":\"https://example.org/n\",\"status\":200,\"length\":64,\"offset\":128}"
-  match @cdxj.parse_line(numeric_line) {
-    Ok(e) => {
-      assert_eq(e.status, Some(200))
-      assert_eq(e.length, 64L)
-      assert_eq(e.offset, 128L)
-      assert_eq(e.warc_type, "response")
-    }
-    Err(_) => fail("numeric JSON fields failed")
-  }
+  assert_eq(@cdxj.parse_line(idx.format_all()), Ok(idx_entries[0]))
+  let e = entry(
+    "org,example)/n 20261125101500 {\"url\":\"https://example.org/n\",\"status\":200,\"length\":64,\"offset\":128}",
+  )
+  assert_eq((e.status, e.length), (Some(200), 64L))
+  assert_eq((e.offset, e.warc_type), (128L, "response"))
   let empty = @cdxj.CdxjIndex::build([])
   assert_eq(empty.format_all(), "")
   assert_eq(empty.lookup_exact("https://example.org/"), [])
@@ -161,165 +159,74 @@ test "cdxj format_all round-trip, numeric JSON fields, and conversion indexing" 
 
 ///|
 test "cdxj lookup_closest uses epoch seconds across midnight and month-end boundaries" {
-  let midnight_entries : Array[@cdxj.CdxjEntry] = [
-    {
-      surt: "org,example)/boundary",
-      timestamp: "20261126000001",
-      url: "https://example.org/boundary",
-      mime: Some("text/html"),
-      status: Some(200),
-      digest: None,
-      length: 100L,
-      offset: 200L,
-      filename: "b.warc",
-      warc_type: "response",
-    },
-    {
-      surt: "org,example)/boundary",
-      timestamp: "20261125235000",
-      url: "https://example.org/boundary",
-      mime: Some("text/html"),
-      status: Some(200),
-      digest: None,
-      length: 100L,
-      offset: 0L,
-      filename: "b.warc",
-      warc_type: "response",
-    },
+  let midnight_entries = [
+    entry(
+      "org,example)/boundary 20261126000001 {\"url\":\"https://example.org/boundary\",\"mime\":\"text/html\",\"status\":\"200\",\"length\":\"100\",\"offset\":\"200\",\"filename\":\"b.warc\",\"warc-type\":\"response\"}",
+    ),
+    entry(
+      "org,example)/boundary 20261125235000 {\"url\":\"https://example.org/boundary\",\"mime\":\"text/html\",\"status\":\"200\",\"length\":\"100\",\"offset\":\"0\",\"filename\":\"b.warc\",\"warc-type\":\"response\"}",
+    ),
   ]
   let idx = @cdxj.CdxjIndex::from_entries(midnight_entries)
   let m_entries = idx.entries()
   assert_eq(m_entries[0].timestamp, "20261125235000")
   assert_eq(m_entries[1].timestamp, "20261126000001")
-  // Mutating returned array does not corrupt internal sorted state
   m_entries.rev_in_place()
   assert_eq(idx.get(0).map(e => e.timestamp), Some("20261125235000"))
-  match idx.lookup_closest("https://example.org/boundary", "20261125235959") {
-    Some(hit) => assert_eq(hit.timestamp, "20261126000001")
-    None => fail("expected cross-midnight hit")
-  }
+  let hit = idx
+    .lookup_closest("https://example.org/boundary", "20261125235959")
+    .unwrap()
+  assert_eq(hit.timestamp, "20261126000001")
   let month_idx = @cdxj.CdxjIndex::from_entries([
-    {
-      surt: "org,example)/month",
-      timestamp: "20260228235000",
-      url: "https://example.org/month",
-      mime: None,
-      status: Some(200),
-      digest: None,
-      length: 10L,
-      offset: 0L,
-      filename: "m.warc",
-      warc_type: "response",
-    },
-    {
-      surt: "org,example)/month",
-      timestamp: "20260301000001",
-      url: "https://example.org/month",
-      mime: None,
-      status: Some(200),
-      digest: None,
-      length: 10L,
-      offset: 50L,
-      filename: "m.warc",
-      warc_type: "response",
-    },
+    entry(
+      "org,example)/month 20260228235000 {\"url\":\"https://example.org/month\",\"status\":\"200\",\"length\":\"10\",\"offset\":\"0\",\"filename\":\"m.warc\",\"warc-type\":\"response\"}",
+    ),
+    entry(
+      "org,example)/month 20260301000001 {\"url\":\"https://example.org/month\",\"status\":\"200\",\"length\":\"10\",\"offset\":\"50\",\"filename\":\"m.warc\",\"warc-type\":\"response\"}",
+    ),
   ])
-  match
-    month_idx.lookup_closest("https://example.org/month", "20260228235959") {
-    Some(hit) => assert_eq(hit.timestamp, "20260301000001")
-    None => fail("expected cross-month hit")
-  }
+  let mhit = month_idx
+    .lookup_closest("https://example.org/month", "20260228235959")
+    .unwrap()
+  assert_eq(mhit.timestamp, "20260301000001")
 }
 
 ///|
 test "cdxj supports Int64 offsets > 2GiB, rejects negative/float JSON numbers, and round-trips whitespace URLs" {
-  let big_entry : @cdxj.CdxjEntry = {
-    surt: "org,example)/hello%20world?q=1",
-    timestamp: "20261126010000",
-    url: "https://example.org/hello world?q=1",
-    mime: Some("text/html"),
-    status: Some(200),
-    digest: Some("sha256:ABC"),
-    length: 4096L,
-    offset: 5000000000L,
-    filename: "big.warc.gz",
-    warc_type: "response",
+  let big_entry = entry(
+    "org,example)/hello%20world?q=1 20261126010000 {\"url\":\"https://example.org/hello world?q=1\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"sha256:ABC\",\"length\":\"4096\",\"offset\":\"5000000000\",\"filename\":\"big.warc.gz\",\"warc-type\":\"response\"}",
+  )
+  assert_eq(@cdxj.parse_line(@cdxj.format_line(big_entry)), Ok(big_entry))
+  let bads = [
+    "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"length\":10,\"offset\":-5}",
+    "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"length\":1.5,\"offset\":0}",
+    "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"status\":-1,\"length\":10,\"offset\":0}",
+    "org,example)/ov 20261125101500 {\"url\":\"https://example.org/ov\",\"length\":\"99999999999999999999\",\"offset\":0}",
+  ]
+  for bad in bads {
+    assert_true(@cdxj.parse_line(bad) is Err(@cdxj.InvalidJsonBlock(_)))
   }
-  let big_line = @cdxj.format_line(big_entry)
-  assert_eq(@cdxj.parse_line(big_line), Ok(big_entry))
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"length\":10,\"offset\":-5}",
-    )
-    is Err(@cdxj.InvalidJsonBlock(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"length\":1.5,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidJsonBlock(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"status\":-1,\"length\":10,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidJsonBlock(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/ov 20261125101500 {\"url\":\"https://example.org/ov\",\"length\":\"99999999999999999999\",\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidJsonBlock(_)),
-  )
 }
 
 ///|
 test "cdxj tie-breaking is deterministic when records share surt, timestamp, and offset" {
-  let e_resp : @cdxj.CdxjEntry = {
-    surt: "org,example)/x",
-    timestamp: "20261126010000",
-    url: "https://example.org/x",
-    mime: Some("text/html"),
-    status: Some(200),
-    digest: Some("sha256:bbbb"),
-    length: 512L,
-    offset: 0L,
-    filename: "single-member.warc.gz",
-    warc_type: "response",
-  }
-  let e_res : @cdxj.CdxjEntry = {
-    surt: "org,example)/x",
-    timestamp: "20261126010000",
-    url: "https://example.org/x",
-    mime: Some("text/plain"),
-    status: None,
-    digest: Some("sha256:aaaa"),
-    length: 512L,
-    offset: 0L,
-    filename: "single-member.warc.gz",
-    warc_type: "resource",
-  }
+  let e_resp = entry(
+    "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"mime\":\"text/html\",\"status\":\"200\",\"digest\":\"sha256:bbbb\",\"length\":\"512\",\"offset\":\"0\",\"filename\":\"single-member.warc.gz\",\"warc-type\":\"response\"}",
+  )
+  let e_res = entry(
+    "org,example)/x 20261126010000 {\"url\":\"https://example.org/x\",\"mime\":\"text/plain\",\"digest\":\"sha256:aaaa\",\"length\":\"512\",\"offset\":\"0\",\"filename\":\"single-member.warc.gz\",\"warc-type\":\"resource\"}",
+  )
   let forward = @cdxj.CdxjIndex::from_entries([e_resp, e_res])
   let reverse = @cdxj.CdxjIndex::from_entries([e_res, e_resp])
-  assert_eq(forward, reverse)
-  assert_eq(forward.get(0).unwrap().warc_type, "resource")
+  assert_eq((forward, forward.get(0).unwrap().warc_type), (reverse, "resource"))
   assert_eq(forward.get(1).unwrap().warc_type, "response")
   assert_false(forward.is_empty())
-  assert_eq(forward.get(-1), None)
-  assert_eq(forward.get(99), None)
+  assert_eq((forward.get(-1), forward.get(99)), (None, None))
   assert_true(@cdxj.CdxjIndex::from_entries([]).is_empty())
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/null 20261126010000 {\"url\":\"https://example.org/null\",\"status\":null,\"length\":10,\"offset\":0}",
-    )
-    is Ok(_),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "org,example)/badstatus 20261126010000 {\"url\":\"https://example.org/badstatus\",\"status\":9999999999999999,\"length\":10,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidJsonBlock(_)),
-  )
+  let null_line = "org,example)/null 20261126010000 {\"url\":\"https://example.org/null\",\"status\":null,\"length\":10,\"offset\":0}"
+  assert_true(@cdxj.parse_line(null_line) is Ok(_))
+  let bad_status = "org,example)/badstatus 20261126010000 {\"url\":\"https://example.org/badstatus\",\"status\":9999999999999999,\"length\":10,\"offset\":0}"
+  assert_true(@cdxj.parse_line(bad_status) is Err(@cdxj.InvalidJsonBlock(_)))
   assert_eq(forward.lookup_exact("://invalid"), [])
   assert_eq(
     forward.lookup_closest("https://example.org/x", "20269999999999"),
@@ -385,11 +292,9 @@ test "cdxj indexes WARC/1.0 angle-bracketed target URI and preserves warc/revisi
   assert_eq(idx.get(1).unwrap().warc_type, "revisit")
   assert_eq(idx.get(1).unwrap().mime, Some("warc/revisit"))
   assert_eq(idx.get(1).unwrap().status, Some(200))
-
-  // cdxj-indexer omits "warc-type" and signals revisits via "mime": "warc/revisit"
-  let cdxj_indexer_rev = @cdxj.parse_line(
+  let cdxj_indexer_rev = entry(
     "org,example)/index.html  20261125121500  {\"url\":\"https://example.org/index.html\",\"mime\":\"warc/revisit\",\"digest\":\"sha256:AAAA\",\"length\":\"390\",\"offset\":\"1698\",\"filename\":\"a.warc.gz\"}",
-  ).unwrap()
+  )
   assert_eq(cdxj_indexer_rev.warc_type, "revisit")
   assert_eq(cdxj_indexer_rev.mime, Some("warc/revisit"))
 }
@@ -397,59 +302,27 @@ test "cdxj indexes WARC/1.0 angle-bracketed target URI and preserves warc/revisi
 ///|
 test "from_record omits block digest fallback for response and revisit but keeps it for resource and conversion" {
   let block_digest = "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-  let resp = @codec.make_record(
-    @header.Warc1_1,
-    [
-      ("WARC-Type", "response"),
-      ("WARC-Record-ID", "<urn:uuid:cdxj-resp-nopd>"),
-      ("WARC-Date", "2026-12-07T10:00:00Z"),
-      ("WARC-Target-URI", "https://example.org/resp"),
-      ("Content-Type", "application/http; msgtype=response"),
-      ("WARC-Block-Digest", block_digest),
-      ("Content-Length", "19"),
-    ],
-    b"HTTP/1.1 200 OK\r\n\r\n",
+  let resp = mk_rec(
+    "response", "<urn:uuid:cdxj-resp-nopd>", "2026-12-07T10:00:00Z", "https://example.org/resp",
+    "application/http; msgtype=response", block_digest, b"HTTP/1.1 200 OK\r\n\r\n",
   )
-  let rev = @codec.make_record(
-    @header.Warc1_1,
-    [
-      ("WARC-Type", "revisit"),
-      ("WARC-Record-ID", "<urn:uuid:cdxj-rev-nopd>"),
-      ("WARC-Date", "2026-12-07T10:01:00Z"),
-      ("WARC-Target-URI", "https://example.org/resp"),
-      (
-        "WARC-Profile", "http://netpreserve.org/warc/1.1/revisit/server-not-modified",
-      ),
-      ("WARC-Block-Digest", block_digest),
-      ("Content-Length", "0"),
-    ],
+  let rev = mk_rec(
+    "revisit",
+    "<urn:uuid:cdxj-rev-nopd>",
+    "2026-12-07T10:01:00Z",
+    "https://example.org/resp",
+    "application/http; msgtype=response",
+    block_digest,
     b"",
+    profile="http://netpreserve.org/warc/1.1/revisit/server-not-modified",
   )
-  let res = @codec.make_record(
-    @header.Warc1_1,
-    [
-      ("WARC-Type", "resource"),
-      ("WARC-Record-ID", "<urn:uuid:cdxj-res-nopd>"),
-      ("WARC-Date", "2026-12-07T10:02:00Z"),
-      ("WARC-Target-URI", "file:///example%20with%20spaces.png"),
-      ("Content-Type", "image/png"),
-      ("WARC-Block-Digest", block_digest),
-      ("Content-Length", "10"),
-    ],
-    b"block-bytes",
+  let res = mk_rec(
+    "resource", "<urn:uuid:cdxj-res-nopd>", "2026-12-07T10:02:00Z", "file:///example%20with%20spaces.png",
+    "image/png", block_digest, b"block-bytes",
   )
-  let conv = @codec.make_record(
-    @header.Warc1_1,
-    [
-      ("WARC-Type", "conversion"),
-      ("WARC-Record-ID", "<urn:uuid:cdxj-conv-nopd>"),
-      ("WARC-Date", "2026-12-07T10:03:00Z"),
-      ("WARC-Target-URI", "dns:Example.ORG"),
-      ("Content-Type", "text/plain"),
-      ("WARC-Block-Digest", block_digest),
-      ("Content-Length", "10"),
-    ],
-    b"block-bytes",
+  let conv = mk_rec(
+    "conversion", "<urn:uuid:cdxj-conv-nopd>", "2026-12-07T10:03:00Z", "dns:Example.ORG",
+    "text/plain", block_digest, b"block-bytes",
   )
   let resp_entry = @cdxj.from_record(resp).unwrap()
   assert_eq(resp_entry.digest, None)
@@ -467,34 +340,14 @@ test "from_record omits block digest fallback for response and revisit but keeps
 
 ///|
 test "cdxj parse_line rejects control characters in surt and invalid timestamps" {
-  assert_true(
-    @cdxj.parse_line(
-      "a\tb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidLineFormat(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "a\nb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidLineFormat(_)),
-  )
-  assert_true(
-    @cdxj.parse_line("a b {\"url\":\"u\",\"length\":1,\"offset\":0}")
-    is Err(@cdxj.InvalidLineFormat(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "a 2026010100000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidLineFormat(_)),
-  )
-  assert_true(
-    @cdxj.parse_line(
-      "a 20260230000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
-    )
-    is Err(@cdxj.InvalidLineFormat(_)),
-  )
+  let bads = [
+    "a\tb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}", "a\nb 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    "a b {\"url\":\"u\",\"length\":1,\"offset\":0}", "a 2026010100000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+    "a 20260230000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",
+  ]
+  for bad in bads {
+    assert_true(@cdxj.parse_line(bad) is Err(@cdxj.InvalidLineFormat(_)))
+  }
   assert_true(
     @cdxj.parse_line(
       "a 20260101000000 {\"url\":\"u\",\"length\":1,\"offset\":0}",

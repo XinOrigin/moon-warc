@@ -1,5 +1,4 @@
 ///|
-/// Errors returned while parsing or validating WARC headers and dates.
 #derive(Eq, Debug)
 pub(all) enum HeaderError {
   InvalidVersion(String)
@@ -11,7 +10,6 @@ pub(all) enum HeaderError {
 }
 
 ///|
-/// Parsed ISO 28500 UTC timestamp (`YYYY-MM-DDThh:mm:ss[.frac]Z`).
 #derive(Eq, Debug)
 pub(all) struct WarcDate {
   year : Int32
@@ -25,210 +23,137 @@ pub(all) struct WarcDate {
 }
 
 ///|
-fn parse_fixed_digits(s : String, start : Int32, len : Int32) -> Int32? {
-  if start + len > s.length() {
-    return None
-  }
-  let mut acc = 0
-  for i in start..<(start + len) {
-    let c = s[i].to_int()
-    if c < 48 || c > 57 {
-      return None
+fn parse_fields(
+  r : String,
+  sp : Array[(Int32, Int32)],
+) -> Result[Array[Int32], HeaderError] {
+  let o : Array[Int32] = []
+  for s in sp {
+    let (a, n) = s
+    let _ = if a + n > r.length() { return Err(InvalidDate(r)) } else { () }
+    let mut v = 0
+    for i in a..<(a + n) {
+      let c = r[i].to_int()
+      let _ = if c < 48 || c > 57 { return Err(InvalidDate(r)) } else { () }
+      v = v * 10 + (c - 48)
     }
-    acc = acc * 10 + (c - 48)
+    o.push(v)
   }
-  Some(acc)
+  Ok(o)
 }
 
 ///|
-fn is_leap_year(year : Int32) -> Bool {
-  (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
-}
-
-///|
-fn days_in_month(year : Int32, month : Int32) -> Int32 {
-  match month {
-    1 | 3 | 5 | 7 | 8 | 10 | 12 => 31
-    4 | 6 | 9 | 11 => 30
-    2 => if is_leap_year(year) { 29 } else { 28 }
-    _ => 0
+fn days_in_m(y : Int32, m : Int32) -> Int32 {
+  let _ = if m < 1 || m > 12 { return 0 } else { () }
+  if m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) {
+    return 29
   }
+  [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
 }
 
 ///|
-fn pad2(v : Int32) -> String {
-  if v < 10 {
-    "0" + v.to_string()
-  } else {
-    v.to_string()
-  }
+fn pad(v : Int32, width : Int32) -> String {
+  v.to_string().pad_start(width, '0')
 }
 
 ///|
-fn pad4(v : Int32) -> String {
-  if v < 10 {
-    "000" + v.to_string()
-  } else if v < 100 {
-    "00" + v.to_string()
-  } else if v < 1000 {
-    "0" + v.to_string()
-  } else {
-    v.to_string()
-  }
-}
-
-///|
-/// Validates calendar components for a canonical UTC timestamp.
-fn build_validated_warc_date(
-  year : Int32,
-  month : Int32,
-  day : Int32,
-  hour : Int32,
-  minute : Int32,
-  second : Int32,
-  fraction : String?,
-  raw : String,
+fn build_date(
+  p : Array[Int32],
+  f : String?,
+  r : String,
 ) -> Result[WarcDate, HeaderError] {
-  if year < 1 || month < 1 || month > 12 {
-    return Err(InvalidDate(raw))
+  let (y, mo, d, h, mi, s) = (p[0], p[1], p[2], p[3], p[4], p[5])
+  if y < 1 ||
+    mo < 1 ||
+    mo > 12 ||
+    d < 1 ||
+    d > days_in_m(y, mo) ||
+    h < 0 ||
+    h > 23 ||
+    mi < 0 ||
+    mi > 59 ||
+    s < 0 ||
+    s > 59 {
+    return Err(InvalidDate(r))
   }
-  if day < 1 || day > days_in_month(year, month) {
-    return Err(InvalidDate(raw))
-  }
-  if hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59 ||
-    second < 0 ||
-    second > 59 {
-    return Err(InvalidDate(raw))
-  }
-  Ok({ year, month, day, hour, minute, second, fraction, raw, })
+  Ok({
+    year: y,
+    month: mo,
+    day: d,
+    hour: h,
+    minute: mi,
+    second: s,
+    fraction: f,
+    raw: r,
+  })
 }
 
 ///|
-/// Parses a strict ISO 28500 UTC timestamp (`YYYY-MM-DDThh:mm:ssZ` or WARC 1.1 fractional seconds).
 pub fn WarcDate::parse(raw_view : StringView) -> Result[WarcDate, HeaderError] {
-  let raw = raw_view.trim().to_owned()
-  let len = raw.length()
-  if len < 20 {
-    return Err(InvalidDate(raw))
+  let r = raw_view.trim().to_owned()
+  let n = r.length()
+  if n < 20 ||
+    r[4] != '-' ||
+    r[7] != '-' ||
+    r[10] != 'T' ||
+    r[13] != ':' ||
+    r[16] != ':' ||
+    r[n - 1] != 'Z' {
+    return Err(InvalidDate(r))
   }
-  if raw[4].to_int() != 45 ||
-    raw[7].to_int() != 45 ||
-    raw[10].to_int() != 84 ||
-    raw[13].to_int() != 58 ||
-    raw[16].to_int() != 58 ||
-    raw[len - 1].to_int() != 90 {
-    return Err(InvalidDate(raw))
-  }
-  let year = match parse_fixed_digits(raw, 0, 4) {
-    Some(y) => y
-    None => return Err(InvalidDate(raw))
-  }
-  let month = match parse_fixed_digits(raw, 5, 2) {
-    Some(m) => m
-    None => return Err(InvalidDate(raw))
-  }
-  let day = match parse_fixed_digits(raw, 8, 2) {
-    Some(d) => d
-    None => return Err(InvalidDate(raw))
-  }
-  let hour = match parse_fixed_digits(raw, 11, 2) {
-    Some(h) => h
-    None => return Err(InvalidDate(raw))
-  }
-  let minute = match parse_fixed_digits(raw, 14, 2) {
-    Some(m) => m
-    None => return Err(InvalidDate(raw))
-  }
-  let second = match parse_fixed_digits(raw, 17, 2) {
-    Some(s) => s
-    None => return Err(InvalidDate(raw))
-  }
-  let fraction = if len == 20 {
+  let ps = parse_fields(r, [(0, 4), (5, 2), (8, 2), (11, 2), (14, 2), (17, 2)])
+  let _ = if ps is Err(e) { return Err(e) } else { () }
+  let ps = ps.unwrap()
+  let f = if n == 20 {
     None
   } else {
-    let frac_len = len - 1 - 20
-    if raw[19].to_int() != 46 || frac_len < 1 || frac_len > 9 {
-      return Err(InvalidDate(raw))
+    let fl = n - 21
+    if r[19] != '.' || fl < 1 || fl > 9 {
+      return Err(InvalidDate(r))
     }
-    for i in 20..<(len - 1) {
-      let c = raw[i].to_int()
-      if c < 48 || c > 57 {
-        return Err(InvalidDate(raw))
-      }
+    for i in 20..<(n - 1) {
+      let c = r[i].to_int()
+      let _ = if c < 48 || c > 57 { return Err(InvalidDate(r)) } else { () }
     }
-    Some(raw[20:len - 1].to_owned())
+    Some(r[20:n - 1].to_owned())
   }
-  build_validated_warc_date(
-    year, month, day, hour, minute, second, fraction, raw,
-  )
+  build_date(ps, f, r)
 }
 
 ///|
-/// Parses a strict 14-digit CDXJ UTC timestamp (`YYYYMMDDhhmmss`) with full calendar checks.
 pub fn WarcDate::parse_cdxj_timestamp(
   raw_view : StringView,
 ) -> Result[WarcDate, HeaderError] {
-  let raw = raw_view.trim().to_owned()
-  if raw.length() != 14 {
-    return Err(InvalidDate(raw))
-  }
-  let year = match parse_fixed_digits(raw, 0, 4) {
-    Some(y) => y
-    None => return Err(InvalidDate(raw))
-  }
-  let month = match parse_fixed_digits(raw, 4, 2) {
-    Some(m) => m
-    None => return Err(InvalidDate(raw))
-  }
-  let day = match parse_fixed_digits(raw, 6, 2) {
-    Some(d) => d
-    None => return Err(InvalidDate(raw))
-  }
-  let hour = match parse_fixed_digits(raw, 8, 2) {
-    Some(h) => h
-    None => return Err(InvalidDate(raw))
-  }
-  let minute = match parse_fixed_digits(raw, 10, 2) {
-    Some(m) => m
-    None => return Err(InvalidDate(raw))
-  }
-  let second = match parse_fixed_digits(raw, 12, 2) {
-    Some(s) => s
-    None => return Err(InvalidDate(raw))
-  }
-  build_validated_warc_date(year, month, day, hour, minute, second, None, raw)
+  let r = raw_view.trim().to_owned()
+  let _ = if r.length() != 14 { return Err(InvalidDate(r)) } else { () }
+  let ps = parse_fields(r, [(0, 4), (4, 2), (6, 2), (8, 2), (10, 2), (12, 2)])
+  let _ = if ps is Err(e) { return Err(e) } else { () }
+  build_date(ps.unwrap(), None, r)
 }
 
 ///|
-/// Formats the timestamp in 14-digit CDXJ format (`YYYYMMDDhhmmss`).
 pub fn WarcDate::to_cdxj_timestamp(self : WarcDate) -> String {
-  pad4(self.year) +
-  pad2(self.month) +
-  pad2(self.day) +
-  pad2(self.hour) +
-  pad2(self.minute) +
-  pad2(self.second)
+  pad(self.year, 4) +
+  pad(self.month, 2) +
+  pad(self.day, 2) +
+  pad(self.hour, 2) +
+  pad(self.minute, 2) +
+  pad(self.second, 2)
 }
 
 ///|
-/// Formats the timestamp in canonical ISO 8601 UTC format.
 pub fn WarcDate::to_iso_string(self : WarcDate) -> String {
-  let base = pad4(self.year) +
+  let base = pad(self.year, 4) +
     "-" +
-    pad2(self.month) +
+    pad(self.month, 2) +
     "-" +
-    pad2(self.day) +
+    pad(self.day, 2) +
     "T" +
-    pad2(self.hour) +
+    pad(self.hour, 2) +
     ":" +
-    pad2(self.minute) +
+    pad(self.minute, 2) +
     ":" +
-    pad2(self.second)
-  match self.fraction {
-    Some(f) => base + "." + f + "Z"
-    None => base + "Z"
-  }
+    pad(self.second, 2)
+  let suffix = if self.fraction is Some(f) { "." + f } else { "" }
+  base + suffix + "Z"
 }

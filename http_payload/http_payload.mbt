@@ -1,5 +1,4 @@
 ///|
-/// Errors returned when parsing HTTP/1.x payloads or decoding chunked bodies.
 #derive(Eq, Debug)
 pub(all) enum HttpError {
   MissingHeaderTerminator
@@ -11,7 +10,6 @@ pub(all) enum HttpError {
 }
 
 ///|
-/// Parsed HTTP/1.x response captured inside a WARC `response` record.
 #derive(Eq, Debug)
 pub struct HttpResponse {
   version : String
@@ -22,7 +20,6 @@ pub struct HttpResponse {
 }
 
 ///|
-/// Parsed HTTP/1.x request captured inside a WARC `request` record.
 #derive(Eq, Debug)
 pub struct HttpRequest {
   method_name : String
@@ -33,339 +30,226 @@ pub struct HttpRequest {
 }
 
 ///|
-fn find_header_split(raw : BytesView) -> (Int32, Int32)? {
-  match (raw.find(b"\r\n\r\n"), raw.find(b"\n\n")) {
-    (Some(a), Some(b)) =>
-      if a <= b {
-        Some((a, a + 4))
-      } else {
-        Some((b, b + 2))
-      }
-    (Some(a), None) => Some((a, a + 4))
-    (None, Some(b)) => Some((b, b + 2))
-    (None, None) => None
-  }
-}
-
-///|
-fn parse_ascii_int(s : String) -> Int32? {
-  if s.is_empty() {
-    return None
-  }
-  let mut acc = 0
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
-    if c < 48 || c > 57 {
-      return None
-    }
-    acc = acc * 10 + (c - 48)
-    if acc > 999999 {
-      return None
-    }
-  }
-  Some(acc)
-}
-
-///|
-fn trim_header_name_trailing_ws(s : String) -> String {
-  let mut end = s.length()
-  while end > 0 {
-    let c = s[end - 1].to_int()
-    if c == 32 || c == 9 {
-      end = end - 1
-    } else {
-      break
-    }
-  }
-  if end == s.length() {
-    s
+fn find_hs(raw : BytesView) -> (Int32, Int32)? {
+  let (a, b) = (raw.find(b"\r\n\r\n"), raw.find(b"\n\n"))
+  let _ = if a is None && b is None { return None } else { () }
+  let (p, n) = if a is Some(a) && (b is None || a <= b.unwrap()) {
+    (a, 4)
   } else {
-    s[0:end].to_owned()
+    (b.unwrap(), 2)
   }
+  Some((p, p + n))
 }
 
 ///|
-fn is_framing_header_name(name : String) -> Bool {
-  let lower = name.to_lower()
-  lower == "content-length" ||
-  lower == "transfer-encoding" ||
-  lower == "host" ||
-  lower == "connection" ||
-  lower == "trailer" ||
-  lower == "te" ||
-  lower == "upgrade"
+fn parse_int(s : String) -> Int32? {
+  let _ = if s.is_empty() { return None } else { () }
+  let mut v = 0
+  for ch in s {
+    let c = ch.to_int()
+    let _ = if c < 48 || c > 57 { return None } else { () }
+    v = v * 10 + (c - 48)
+    let _ = if v > 999999 { return None } else { () }
+  }
+  Some(v)
 }
 
 ///|
-fn is_valid_http_field_value(s : String) -> Bool {
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
-    if (c < 32 && c != 9) || c == 127 {
-      return false
-    }
+fn is_framing(name : String) -> Bool {
+  [
+    "content-length", "transfer-encoding", "host", "connection", "trailer", "te",
+    "upgrade",
+  ].contains(name.to_lower())
+}
+
+///|
+fn valid_fv(s : StringView) -> Bool {
+  for ch in s {
+    let c = ch.to_int()
+    let _ = if (c < 32 && c != 9) || c == 127 { return false } else { () }
   }
   true
 }
 
 ///|
-fn is_http_version_token(s : String) -> Bool {
-  if s.length() != 8 || !s.has_prefix("HTTP/") || s[6].to_int() != 46 {
-    return false
-  }
-  let major = s[5].to_int()
-  let minor = s[7].to_int()
-  major >= 48 && major <= 57 && minor >= 48 && minor <= 57
+fn valid_ver(s : String) -> Bool {
+  let ok = s.length() == 8 && s.has_prefix("HTTP/") && s[6] == '.'
+  let _ = if !ok { return false } else { () }
+  let (a, b) = (s[5].to_int(), s[7].to_int())
+  a >= 48 && a <= 57 && b >= 48 && b <= 57
 }
 
 ///|
-fn parse_header_lines(
-  lines : Array[String],
-) -> Result[Array[(String, String)], HttpError] {
-  let out : Array[(String, String)] = []
-  for i in 1..<lines.length() {
-    let line = lines[i]
-    if line.is_empty() {
+fn parse_hdrs(ls : Array[String]) -> Result[Array[(String, String)], HttpError] {
+  let o : Array[(String, String)] = []
+  for i in 1..<ls.length() {
+    let l = ls[i]
+    if l.is_empty() {
       return Err(InvalidHeaderLine("empty line inside HTTP header block"))
     }
-    if line.contains("\r") {
+    if l.contains("\r") {
       return Err(InvalidHeaderLine("bare CR inside HTTP header line"))
     }
-    if line.has_prefix(" ") || line.has_prefix("\t") {
-      if out.is_empty() {
-        return Err(InvalidHeaderLine(line))
-      }
-      let last_idx = out.length() - 1
-      let (prev_k, prev_v) = out[last_idx]
-      let folded = line.trim().to_owned()
-      if !is_valid_http_field_value(folded) {
-        return Err(InvalidHeaderLine(line))
-      }
-      out[last_idx] = if folded.is_empty() {
-        (prev_k, prev_v)
-      } else if prev_v.is_empty() {
-        (prev_k, folded)
+    if l.has_prefix(" ") || l.has_prefix("\t") {
+      let _ = if o.is_empty() { return Err(InvalidHeaderLine(l)) } else { () }
+      let li = o.length() - 1
+      let (k, v) = o[li]
+      let f = l.trim().to_owned()
+      let _ = if !valid_fv(f) { return Err(InvalidHeaderLine(l)) } else { () }
+      let m = if f.is_empty() {
+        v
+      } else if v.is_empty() {
+        f
       } else {
-        (prev_k, prev_v + " " + folded)
+        v + " " + f
       }
+      o[li] = (k, m)
       continue
     }
-    match line.split_once(":") {
-      None => return Err(InvalidHeaderLine(line))
-      Some((k, v)) => {
-        let raw_name = k.to_owned()
-        let name = trim_header_name_trailing_ws(raw_name)
-        if name.is_empty() {
-          continue
-        }
-        if name.length() != raw_name.length() && is_framing_header_name(name) {
-          return Err(InvalidHeaderLine(line))
-        }
-        if !is_valid_http_field_name(name) {
-          return Err(InvalidHeaderLine(line))
-        }
-        let value = v.trim().to_owned()
-        if !is_valid_http_field_value(value) {
-          return Err(InvalidHeaderLine(line))
-        }
-        out.push((name, value))
-      }
+    let sp = l.split_once(":")
+    let _ = if sp is None { return Err(InvalidHeaderLine(l)) } else { () }
+    let (k, v) = sp.unwrap()
+    let n = k.to_owned().trim_end(chars=" \t").to_owned()
+    let _ = if n.is_empty() { continue } else { () }
+    if (n.length() != k.length() && is_framing(n)) || !valid_fn(n) {
+      return Err(InvalidHeaderLine(l))
     }
+    let val = v.trim().to_owned()
+    let _ = if !valid_fv(val) { return Err(InvalidHeaderLine(l)) } else { () }
+    o.push((n, val))
   }
-  Ok(out)
+  Ok(o)
 }
 
 ///|
-fn split_header_lines(
-  header_bytes : BytesView,
-  strip_last_cr : Bool,
-) -> Array[String] {
-  let header_str = @utf8.decode_lossy(header_bytes)
-  let raw_lines : Array[StringView] = []
-  for line_v in header_str.split("\n") {
-    raw_lines.push(line_v)
-  }
-  let lines : Array[String] = []
-  let last_idx = raw_lines.length() - 1
-  for i in 0..<raw_lines.length() {
-    let line_v = raw_lines[i]
-    let clean = if i < last_idx || strip_last_cr {
-      match line_v.strip_suffix("\r") {
-        Some(stripped) => stripped.to_owned()
-        None => line_v.to_owned()
-      }
+fn split_hdrs(hb : BytesView, sc : Bool) -> Array[String] {
+  let ls : Array[StringView] = @utf8.decode_lossy(hb).split("\n").collect()
+  let li = ls.length() - 1
+  ls.mapi(fn(i, l) {
+    if i < li || sc {
+      l.strip_suffix("\r").unwrap_or(l).to_owned()
     } else {
-      line_v.to_owned()
+      l.to_owned()
     }
-    lines.push(clean)
-  }
-  lines
+  })
 }
 
 ///|
-/// Performs a case-insensitive header lookup on HTTP headers.
-pub fn header_value(
-  headers : Array[(String, String)],
-  name : StringView,
-) -> String? {
-  let target = name.to_owned().to_lower()
-  for pair in headers {
-    if pair.0.to_lower() == target {
-      return Some(pair.1)
-    }
+pub fn header_value(hs : Array[(String, String)], name : StringView) -> String? {
+  let t = name.to_owned().to_lower()
+  for p in hs {
+    let _ = if p.0.to_lower() == t { return Some(p.1) } else { () }
   }
   None
 }
 
 ///|
-fn parse_single_http_response(
-  raw : BytesView,
-) -> Result[HttpResponse, HttpError] {
-  let (header_end, body_start) = match find_header_split(raw) {
-    Some(pair) => pair
-    None => return Err(MissingHeaderTerminator)
-  }
-  let lines = split_header_lines(
-    raw[0:header_end],
-    body_start - header_end == 2,
-  )
-  if lines.is_empty() || lines[0].is_empty() {
+fn parse_one_resp(raw : BytesView) -> Result[HttpResponse, HttpError] {
+  let hs = find_hs(raw)
+  let _ = if hs is None { return Err(MissingHeaderTerminator) } else { () }
+  let (he, bs) = hs.unwrap()
+  let ls = split_hdrs(raw[0:he], bs - he == 2)
+  let _ = if ls.is_empty() || ls[0].is_empty() {
     return Err(InvalidStartLine("empty response start line"))
   }
-  let start = lines[0]
-  if start.contains("\r") {
-    return Err(InvalidStartLine(start))
+  let s = ls[0]
+  let _ = if s.contains("\r") { return Err(InvalidStartLine(s)) } else { () }
+  let sp = s.split_once(" ")
+  let _ = if sp is None { return Err(InvalidStartLine(s)) } else { () }
+  let (v, r) = sp.unwrap()
+  let (ver, r1) = (v.to_owned(), r.trim_start().to_owned())
+  let _ = if !valid_ver(ver) { return Err(InvalidStartLine(s)) } else { () }
+  let sp2 = r1.split_once(" ")
+  let (cs, rs) = sp2
+    .map(fn(p) { (p.0.to_owned(), p.1.trim().to_owned()) })
+    .unwrap_or((r1, ""))
+  if !valid_fv(rs) || cs.length() != 3 {
+    return Err(InvalidStartLine(s))
   }
-  let (version, rest1) = match start.split_once(" ") {
-    Some((v, r)) => (v.to_owned(), r.trim_start().to_owned())
-    None => return Err(InvalidStartLine(start))
+  let sc = parse_int(cs)
+  let _ = if sc is None { return Err(InvalidStartLine(s)) } else { () }
+  let code = sc.unwrap()
+  let _ = if code < 100 || code > 599 {
+    return Err(InvalidStartLine(s))
+  } else {
+    ()
   }
-  if !is_http_version_token(version) {
-    return Err(InvalidStartLine(start))
-  }
-  let (code_str, reason) = match rest1.split_once(" ") {
-    Some((c, r)) => (c.to_owned(), r.trim().to_owned())
-    None => (rest1, "")
-  }
-  if !is_valid_http_field_value(reason) {
-    return Err(InvalidStartLine(start))
-  }
-  if code_str.length() != 3 {
-    return Err(InvalidStartLine(start))
-  }
-  let status_code = match parse_ascii_int(code_str) {
-    Some(c) =>
-      if c >= 100 && c <= 599 {
-        c
-      } else {
-        return Err(InvalidStartLine(start))
-      }
-    None => return Err(InvalidStartLine(start))
-  }
-  let headers = match parse_header_lines(lines) {
-    Ok(h) => h
-    Err(e) => return Err(e)
-  }
-  let body = raw[body_start:raw.length()].to_owned()
-  Ok({ version, status_code, reason, headers, body, })
+  let hdrs = parse_hdrs(ls)
+  let _ = if hdrs is Err(e) { return Err(e) } else { () }
+  let body = raw[bs:raw.length()].to_owned()
+  Ok({
+    version: ver,
+    status_code: code,
+    reason: rs,
+    headers: hdrs.unwrap(),
+    body,
+  })
 }
 
 ///|
-fn starts_with_http_prefix(raw : BytesView) -> Bool {
-  raw.length() >= 5 &&
-  raw[0] == b'H' &&
-  raw[1] == b'T' &&
-  raw[2] == b'T' &&
-  raw[3] == b'P' &&
-  raw[4] == b'/'
-}
-
-///|
-/// Parses a raw HTTP/1.x response (`status line + headers + binary body`),
-/// skipping RFC 9110 `1xx` interim responses (other than `101 Switching Protocols`)
-/// when followed by the final HTTP response.
 pub fn parse_http_response(raw : BytesView) -> Result[HttpResponse, HttpError] {
-  let mut cur = match parse_single_http_response(raw) {
-    Ok(r) => r
-    Err(e) => return Err(e)
+  let f = parse_one_resp(raw)
+  let _ = if f is Err(e) { return Err(e) } else { () }
+  let mut c = f.unwrap()
+  let mut k = 0
+  while c.status_code >= 100 &&
+        c.status_code <= 199 &&
+        c.status_code != 101 &&
+        k < 8 &&
+        c.body[:].has_prefix(b"HTTP/") {
+    let n = parse_one_resp(c.body[:])
+    let _ = if n is Err(e) { return Err(e) } else { () }
+    c = n.unwrap()
+    k = k + 1
   }
-  let mut skips = 0
-  while cur.status_code >= 100 &&
-        cur.status_code <= 199 &&
-        cur.status_code != 101 &&
-        skips < 8 &&
-        starts_with_http_prefix(cur.body[:]) {
-    match parse_single_http_response(cur.body[:]) {
-      Ok(next) => {
-        cur = next
-        skips = skips + 1
-      }
-      Err(e) => return Err(e)
-    }
-  }
-  Ok(cur)
+  Ok(c)
 }
 
 ///|
-/// Parses a raw HTTP/1.x request (`request line + headers + binary body`).
 pub fn parse_http_request(raw : BytesView) -> Result[HttpRequest, HttpError] {
-  let (header_end, body_start) = match find_header_split(raw) {
-    Some(pair) => pair
-    None => return Err(MissingHeaderTerminator)
-  }
-  let lines = split_header_lines(
-    raw[0:header_end],
-    body_start - header_end == 2,
-  )
-  if lines.is_empty() || lines[0].is_empty() {
+  let hs = find_hs(raw)
+  let _ = if hs is None { return Err(MissingHeaderTerminator) } else { () }
+  let (he, bs) = hs.unwrap()
+  let ls = split_hdrs(raw[0:he], bs - he == 2)
+  let _ = if ls.is_empty() || ls[0].is_empty() {
     return Err(InvalidStartLine("empty request start line"))
   }
-  let start = lines[0]
-  if start.contains("\r") {
-    return Err(InvalidStartLine(start))
-  }
-  let (method_name, rest1) = match start.split_once(" ") {
-    Some((m, r)) => (m.to_owned(), r.trim_start().to_owned())
-    None => return Err(InvalidStartLine(start))
-  }
-  let (target, version) = match rest1.split_once(" ") {
-    Some((t, v)) => (t.to_owned(), v.trim().to_owned())
-    None => return Err(InvalidStartLine(start))
-  }
-  if !is_valid_http_field_name(method_name) ||
+  let s = ls[0]
+  let _ = if s.contains("\r") { return Err(InvalidStartLine(s)) } else { () }
+  let sp = s.split_once(" ")
+  let _ = if sp is None { return Err(InvalidStartLine(s)) } else { () }
+  let (m, r) = sp.unwrap()
+  let (mth, r1) = (m.to_owned(), r.trim_start().to_owned())
+  let sp2 = r1.split_once(" ")
+  let _ = if sp2 is None { return Err(InvalidStartLine(s)) } else { () }
+  let (t, v) = sp2.unwrap()
+  let (target, ver) = (t.to_owned(), v.trim().to_owned())
+  let _ = if !valid_fn(mth) ||
     target.is_empty() ||
-    !is_valid_http_field_value(target) ||
-    !is_http_version_token(version) {
-    return Err(InvalidStartLine(start))
+    !valid_fv(target) ||
+    !valid_ver(ver) {
+    return Err(InvalidStartLine(s))
   }
-  let headers = match parse_header_lines(lines) {
-    Ok(h) => h
-    Err(e) => return Err(e)
-  }
-  let body = raw[body_start:raw.length()].to_owned()
-  Ok({ method_name, target, version, headers, body, })
+  let hdrs = parse_hdrs(ls)
+  let _ = if hdrs is Err(e) { return Err(e) } else { () }
+  let body = raw[bs:raw.length()].to_owned()
+  Ok({ method_name: mth, target, version: ver, headers: hdrs.unwrap(), body, })
 }
 
 ///|
-/// Returns the MIME media type from `Content-Type` without parameters (e.g. `text/html`).
 pub fn HttpResponse::content_type_mime(self : HttpResponse) -> String? {
-  match header_value(self.headers, "content-type") {
-    None => None
-    Some(ct) => {
-      let mime = match ct.split_once(";") {
-        Some((m, _)) => m.trim().to_owned()
-        None => ct.trim().to_owned()
-      }
-      if mime.is_empty() {
-        None
-      } else {
-        Some(mime.to_lower())
-      }
-    }
-  }
+  let ct = header_value(self.headers, "content-type")
+  let _ = if ct is None { return None } else { () }
+  let ct = ct.unwrap()
+  let m = ct
+    .split_once(";")
+    .map(fn(p) { p.0.trim().to_owned() })
+    .unwrap_or(ct.trim().to_owned())
+  let _ = if m.is_empty() { return None } else { () }
+  Some(m.to_lower())
 }
 
 ///|
-/// Returns the `Location` header value if present.
 pub fn HttpResponse::location(self : HttpResponse) -> String? {
   header_value(self.headers, "location")
 }
@@ -378,48 +262,46 @@ priv enum TransferEncodingKind {
 }
 
 ///|
-fn parse_transfer_encoding(
-  headers : Array[(String, String)],
+fn parse_te(
+  hs : Array[(String, String)],
 ) -> Result[TransferEncodingKind, HttpError] {
-  let mut has_te = false
-  let mut chunked_count = 0
-  let mut last_coding = ""
-  for pair in headers {
-    if pair.0.to_lower() == "transfer-encoding" {
-      has_te = true
-      let lower_val = pair.1.to_lower()
-      let mut saw_part = false
-      for part in lower_val.split(",") {
-        saw_part = true
-        let token = part.trim().to_owned()
-        if token.is_empty() {
+  let mut ht = false
+  let mut cc = 0
+  let mut lc = ""
+  for p in hs {
+    if p.0.to_lower() == "transfer-encoding" {
+      ht = true
+      let lv = p.1.to_lower()
+      let mut sp = false
+      for part in lv.split(",") {
+        sp = true
+        let t = part.trim().to_owned()
+        let _ = if t.is_empty() {
+          return Err(
+            InvalidHeaderLine("empty token in HTTP Transfer-Encoding: \{p.1}"),
+          )
+        } else {
+          ()
+        }
+        let _ = if t == "chunked" { cc = cc + 1 } else { () }
+        let _ = if cc > 1 {
           return Err(
             InvalidHeaderLine(
-              "empty token in HTTP Transfer-Encoding: \{pair.1}",
+              "duplicate chunked token in HTTP Transfer-Encoding",
             ),
           )
+        } else {
+          ()
         }
-        if token == "chunked" {
-          chunked_count = chunked_count + 1
-          if chunked_count > 1 {
-            return Err(
-              InvalidHeaderLine(
-                "duplicate chunked token in HTTP Transfer-Encoding",
-              ),
-            )
-          }
-        }
-        last_coding = token
+        lc = t
       }
-      if !saw_part {
+      if !sp {
         return Err(InvalidHeaderLine("empty HTTP Transfer-Encoding header"))
       }
     }
   }
-  if !has_te {
-    return Ok(NoTe)
-  }
-  if last_coding == "chunked" {
+  let _ = if !ht { return Ok(NoTe) } else { () }
+  if lc == "chunked" {
     Ok(ChunkedTe)
   } else {
     Ok(NonChunkedTe)
@@ -427,304 +309,213 @@ fn parse_transfer_encoding(
 }
 
 ///|
-fn headers_have_chunked(headers : Array[(String, String)]) -> Bool {
-  match parse_transfer_encoding(headers) {
-    Ok(ChunkedTe) => true
-    _ => false
-  }
-}
-
-///|
-/// Reports whether `Transfer-Encoding` includes `chunked`.
 pub fn HttpResponse::is_chunked(self : HttpResponse) -> Bool {
-  headers_have_chunked(self.headers)
+  parse_te(self.headers) is Ok(ChunkedTe)
 }
 
 ///|
-/// Reports whether an HTTP request's `Transfer-Encoding` includes `chunked`.
 pub fn HttpRequest::is_chunked(self : HttpRequest) -> Bool {
-  headers_have_chunked(self.headers)
+  parse_te(self.headers) is Ok(ChunkedTe)
 }
 
 ///|
-fn is_valid_chunk_ext(ext : String) -> Bool {
-  for i in 0..<ext.length() {
-    let c = ext[i].to_int()
-    if (c < 32 && c != 9) || c == 127 {
-      return false
-    }
+fn parse_hex(s : String) -> Result[Int32, HttpError] {
+  let c = if s.split_once(";") is Some((sz, ext)) {
+    let _ = if !valid_fv(ext) { return Err(InvalidChunkSize(s)) } else { () }
+    sz.to_owned()
+  } else {
+    s
   }
-  true
-}
-
-///|
-fn parse_hex_size(s : String) -> Result[Int32, HttpError] {
-  let clean = match s.split_once(";") {
-    Some((sz, ext)) => {
-      if !is_valid_chunk_ext(ext.to_owned()) {
-        return Err(InvalidChunkSize(s))
-      }
-      sz.to_owned()
-    }
-    None => s
-  }
-  if clean.is_empty() {
-    return Err(InvalidChunkSize(s))
-  }
-  let mut val = 0
-  for i in 0..<clean.length() {
-    let c = clean[i].to_int()
-    let digit = if c >= 48 && c <= 57 {
-      c - 48
-    } else if c >= 97 && c <= 102 {
-      c - 97 + 10
-    } else if c >= 65 && c <= 70 {
-      c - 65 + 10
+  let _ = if c.is_empty() { return Err(InvalidChunkSize(s)) } else { () }
+  let mut v = 0
+  for ch in c {
+    let x = ch.to_int()
+    let d = if x >= 48 && x <= 57 {
+      x - 48
+    } else if x >= 97 && x <= 102 {
+      x - 87
+    } else if x >= 65 && x <= 70 {
+      x - 55
     } else {
       return Err(InvalidChunkSize(s))
     }
-    if val > 0x07ffffff {
-      return Err(InvalidChunkSize(s))
-    }
-    val = (val << 4) | digit
+    let _ = if v > 0x07ffffff { return Err(InvalidChunkSize(s)) } else { () }
+    v = (v << 4) | d
   }
-  Ok(val)
+  Ok(v)
 }
 
 ///|
-fn is_http_tchar(c : Int32) -> Bool {
-  (c >= 48 && c <= 57) || // 0-9
-  (c >= 65 && c <= 90) || // A-Z
-  (c >= 97 && c <= 122) || // a-z
-  c == 33 || // !
-  c == 35 || // #
-  c == 36 || // $
-  c == 37 || // %
-  c == 38 || // &
-  c == 39 || // '
-  c == 42 || // *
-  c == 43 || // +
-  c == 45 || // -
-  c == 46 || // .
-  c == 94 || // ^
-  c == 95 || // _
-  c == 96 || // `
-  c == 124 || // |
-  c == 126 // ~
+fn valid_fn(n : StringView) -> Bool {
+  n.length() > 0 &&
+  n
+  .to_array()
+  .all(fn(ch) {
+    let c = ch.to_int()
+    (c >= 48 && c <= 57) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    "!#$%&'*+-.^_`|~".contains_char(ch)
+  })
 }
 
 ///|
-fn is_valid_http_field_name(name : String) -> Bool {
-  if name.is_empty() {
-    return false
-  }
-  for i in 0..<name.length() {
-    if !is_http_tchar(name[i].to_int()) {
-      return false
-    }
-  }
-  true
-}
-
-///|
-/// Decodes an RFC 9112 `Transfer-Encoding: chunked` message body.
 pub fn decode_chunked(raw : BytesView) -> Result[Bytes, HttpError] {
-  let out = @buffer.Buffer(capacity=raw.length())
-  let len = raw.length()
-  let mut pos = 0
+  let (o, n) = (@buffer.Buffer(capacity=raw.length()), raw.length())
+  let mut p = 0
   while true {
-    if pos >= len {
-      return Err(TruncatedChunkBody)
-    }
-    let slice = raw[pos:len]
-    let line_end = match slice.find(b"\r\n") {
-      Some(rel) => rel
-      None => return Err(MissingChunkCrlf)
-    }
-    let size_bytes = raw[pos:pos + line_end]
-    for bi in 0..<size_bytes.length() {
-      let b = size_bytes[bi].to_int()
-      if (b < 32 && b != 9) || b == 127 {
-        return Err(InvalidChunkSize(@utf8.decode_lossy(size_bytes)))
+    let _ = if p >= n { return Err(TruncatedChunkBody) } else { () }
+    let le = raw[p:n].find(b"\r\n")
+    let _ = if le is None { return Err(MissingChunkCrlf) } else { () }
+    let le = le.unwrap()
+    let sb = raw[p:p + le]
+    for bi in 0..<sb.length() {
+      let b = sb[bi].to_int()
+      let _ = if (b < 32 && b != 9) || b == 127 {
+        return Err(InvalidChunkSize(@utf8.decode_lossy(sb)))
       }
     }
-    let size_line = @utf8.decode_lossy(size_bytes)
-    let chunk_size = match parse_hex_size(size_line) {
-      Ok(sz) => sz
-      Err(e) => return Err(e)
-    }
-    pos = pos + line_end + 2
-    if chunk_size == 0 {
-      // Consume optional trailer lines until an empty CRLF line (RFC 9112 §7.1 / §7.1.2).
+    let cs = parse_hex(@utf8.decode_lossy(sb))
+    let _ = if cs is Err(e) { return Err(e) } else { () }
+    let cs = cs.unwrap()
+    p = p + le + 2
+    if cs == 0 {
       while true {
-        if len - pos < 2 {
-          return Err(TruncatedChunkBody)
-        }
-        if raw[pos] == b'\r' && raw[pos + 1] == b'\n' {
-          if pos + 2 != len {
+        let _ = if n - p < 2 { return Err(TruncatedChunkBody) } else { () }
+        if raw[p] == b'\r' && raw[p + 1] == b'\n' {
+          let _ = if p + 2 != n {
             return Err(
               InvalidHeaderLine("trailing bytes after chunked body terminator"),
             )
           }
-          return Ok(out.to_bytes())
+          return Ok(o.to_bytes())
         }
-        let rem = raw[pos:len]
-        match rem.find(b"\r\n") {
-          Some(rel) => {
-            let line_bytes = raw[pos:pos + rel]
-            for bi in 0..<line_bytes.length() {
-              if line_bytes[bi] == b'\r' || line_bytes[bi] == b'\n' {
-                return Err(
-                  InvalidHeaderLine("bare CR/LF inside chunked trailer line"),
-                )
-              }
-            }
-            let trailer_line = @utf8.decode_lossy(line_bytes)
-            match trailer_line.split_once(":") {
-              None => return Err(InvalidHeaderLine(trailer_line))
-              Some((k, v)) =>
-                if !is_valid_http_field_name(k.to_owned()) ||
-                  !is_valid_http_field_value(v.trim().to_owned()) {
-                  return Err(InvalidHeaderLine(trailer_line))
-                }
-            }
-            pos = pos + rel + 2
-          }
-          None => return Err(MissingChunkCrlf)
+        let rl = raw[p:n].find(b"\r\n")
+        let _ = if rl is None { return Err(MissingChunkCrlf) } else { () }
+        let rl = rl.unwrap()
+        let lb = raw[p:p + rl]
+        if lb.find(b"\r") is Some(_) || lb.find(b"\n") is Some(_) {
+          return Err(
+            InvalidHeaderLine("bare CR/LF inside chunked trailer line"),
+          )
         }
+        let tl = @utf8.decode_lossy(lb)
+        let sp = tl.split_once(":")
+        let _ = if sp is None { return Err(InvalidHeaderLine(tl)) } else { () }
+        let (k, v) = sp.unwrap()
+        if !valid_fn(k) || !valid_fv(v.trim()) {
+          return Err(InvalidHeaderLine(tl))
+        }
+        p = p + rl + 2
       }
     }
-    if chunk_size < 0 || len - pos < chunk_size {
+    if cs < 0 || n - p < cs {
       return Err(TruncatedChunkBody)
     }
-    out.write_bytesview(raw[pos:pos + chunk_size])
-    pos = pos + chunk_size
-    if len - pos < 2 {
-      return Err(TruncatedChunkBody)
-    }
-    if raw[pos] != b'\r' || raw[pos + 1] != b'\n' {
+    o.write_bytesview(raw[p:p + cs])
+    p = p + cs
+    let _ = if n - p < 2 { return Err(TruncatedChunkBody) } else { () }
+    let _ = if raw[p] != b'\r' || raw[p + 1] != b'\n' {
       return Err(MissingChunkCrlf)
+    } else {
+      ()
     }
-    pos = pos + 2
+    p = p + 2
   }
-  Ok(out.to_bytes())
+  Ok(o.to_bytes())
 }
 
 ///|
-fn parse_nonneg_int64_ascii(s : String) -> Int64? {
-  if s.is_empty() {
-    return None
-  }
-  let mut acc = 0L
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
-    if c < 48 || c > 57 {
+fn parse_i64(s : String) -> Int64? {
+  let _ = if s.is_empty() { return None } else { () }
+  let mut a = 0L
+  for ch in s {
+    let c = ch.to_int()
+    let _ = if c < 48 || c > 57 { return None } else { () }
+    let d = (c - 48).to_int64()
+    let _ = if a > 922337203685477580L || (a == 922337203685477580L && d > 7L) {
       return None
     }
-    let digit = (c - 48).to_int64()
-    if acc > 922337203685477580L || (acc == 922337203685477580L && digit > 7L) {
-      return None
-    }
-    acc = acc * 10L + digit
+    a = a * 10L + d
   }
-  Some(acc)
+  Some(a)
 }
 
 ///|
-fn parse_http_content_length(
-  headers : Array[(String, String)],
-) -> Result[Int64?, HttpError] {
-  let mut found : Int64? = None
-  for pair in headers {
-    if pair.0.to_lower() == "content-length" {
-      let raw_val = pair.1
-      let mut saw_part = false
-      for part_v in raw_val.split(",") {
-        saw_part = true
-        let token = part_v.trim().to_owned()
-        match parse_nonneg_int64_ascii(token) {
-          None =>
-            return Err(
-              InvalidHeaderLine("invalid HTTP Content-Length: \{raw_val}"),
-            )
-          Some(n) =>
-            match found {
-              None => found = Some(n)
-              Some(prev) =>
-                if prev != n {
-                  return Err(
-                    InvalidHeaderLine(
-                      "conflicting HTTP Content-Length values: \{prev.to_string()} vs \{n.to_string()}",
-                    ),
-                  )
-                }
-            }
+fn parse_cl(hs : Array[(String, String)]) -> Result[Int64?, HttpError] {
+  let mut f : Int64? = None
+  for p in hs {
+    if p.0.to_lower() == "content-length" {
+      let rv = p.1
+      let mut sp = false
+      for pv in rv.split(",") {
+        sp = true
+        let t = pv.trim().to_owned()
+        let pr = parse_i64(t)
+        let _ = if pr is None {
+          return Err(InvalidHeaderLine("invalid HTTP Content-Length: \{rv}"))
+        } else {
+          ()
         }
+        let n = pr.unwrap()
+        let _ = if f is Some(prev) && prev != n {
+          return Err(
+            InvalidHeaderLine(
+              "conflicting HTTP Content-Length values: \{prev} vs \{n}",
+            ),
+          )
+        } else {
+          ()
+        }
+        f = Some(n)
       }
-      if !saw_part {
+      if !sp {
         return Err(InvalidHeaderLine("empty HTTP Content-Length header"))
       }
     }
   }
-  Ok(found)
+  Ok(f)
 }
 
 ///|
-fn extract_content_length_body(
-  headers : Array[(String, String)],
-  body : Bytes,
-) -> Result[Bytes, HttpError] {
-  match parse_http_content_length(headers) {
-    Err(e) => Err(e)
-    Ok(Some(cl)) =>
-      if body.length().to_int64() > cl {
-        Ok(body[0:cl.to_int()].to_owned())
-      } else {
-        Ok(body)
-      }
-    Ok(None) => Ok(body)
+fn cl_body(hs : Array[(String, String)], b : Bytes) -> Result[Bytes, HttpError] {
+  let c = parse_cl(hs)
+  let _ = if c is Err(e) { return Err(e) } else { () }
+  let c = c.unwrap()
+  let _ = if c is Some(c) && b.length().to_int64() > c {
+    return Ok(b[0:c.to_int()].to_owned())
+  } else {
+    ()
   }
+  Ok(b)
 }
 
 ///|
-/// Returns the decoded HTTP entity body per RFC 9112 §6.3:
-/// - Bodiless status codes (`1xx`, `204`, `304`) always yield `Ok(b"")`.
-/// - `Transfer-Encoding: chunked` takes precedence over `Content-Length` and is de-chunked;
-///   duplicate `chunked` tokens or trailing empty tokens are rejected.
-/// - Non-chunked `Transfer-Encoding` on a response ignores `Content-Length` (no truncation).
-/// - Otherwise, validates any `Content-Length` header(s) (rejecting malformed or conflicting
-///   values) and truncates excess trailing bytes to `Content-Length` while preserving short
-///   bodies (e.g., `HEAD` responses or truncated captures).
-pub fn extract_entity_body(resp : HttpResponse) -> Result[Bytes, HttpError] {
-  if resp.status_code == 204 ||
-    resp.status_code == 304 ||
-    (resp.status_code >= 100 && resp.status_code < 200) {
+pub fn extract_entity_body(r : HttpResponse) -> Result[Bytes, HttpError] {
+  if r.status_code == 204 ||
+    r.status_code == 304 ||
+    (r.status_code >= 100 && r.status_code < 200) {
     return Ok(b"")
   }
-  match parse_transfer_encoding(resp.headers) {
+  match parse_te(r.headers) {
     Err(e) => Err(e)
-    Ok(ChunkedTe) => decode_chunked(resp.body)
-    Ok(NonChunkedTe) => Ok(resp.body)
-    Ok(NoTe) => extract_content_length_body(resp.headers, resp.body)
+    Ok(ChunkedTe) => decode_chunked(r.body)
+    Ok(NonChunkedTe) => Ok(r.body)
+    Ok(NoTe) => cl_body(r.headers, r.body)
   }
 }
 
 ///|
-/// Returns the decoded HTTP request entity body per RFC 9112 §6.3 (de-chunking
-/// if `chunked`, rejecting non-chunked/malformed `Transfer-Encoding`, or
-/// validating/truncating excess trailing bytes to `Content-Length`).
-pub fn extract_request_entity_body(
-  req : HttpRequest,
-) -> Result[Bytes, HttpError] {
-  match parse_transfer_encoding(req.headers) {
+pub fn extract_request_entity_body(r : HttpRequest) -> Result[Bytes, HttpError] {
+  match parse_te(r.headers) {
     Err(e) => Err(e)
-    Ok(ChunkedTe) => decode_chunked(req.body)
+    Ok(ChunkedTe) => decode_chunked(r.body)
     Ok(NonChunkedTe) =>
       Err(
         InvalidHeaderLine(
           "non-chunked Transfer-Encoding is invalid in HTTP request",
         ),
       )
-    Ok(NoTe) => extract_content_length_body(req.headers, req.body)
+    Ok(NoTe) => cl_body(r.headers, r.body)
   }
 }
