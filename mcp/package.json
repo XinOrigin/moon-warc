@@ -1,0 +1,36 @@
+{
+  "name": "@moon-warc/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP stdio server exposing Moon-Warc archive inspection and validation tools via the moon-warc CLI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "moon-warc-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test \"tests/*.test.mjs\"",
+    "test:unit": "node --test \"tests/*.test.mjs\"",
+    "test:inspector": "bash tests/inspector-cli.sh",
+    "demo": "node scripts/demo.mjs",
+    "inspector": "npx --yes @modelcontextprotocol/inspector@2.20.0 node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

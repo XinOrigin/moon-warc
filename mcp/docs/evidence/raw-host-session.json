@@ -1,0 +1,303 @@
+{
+  "host": "raw-jsonrpc-stdio-client (no SDK; hand-written JSON-RPC 2.0)",
+  "client": {
+    "name": "raw-jsonrpc-host",
+    "version": "0.1.0"
+  },
+  "server": {
+    "name": "moon-warc-mcp",
+    "version": "0.1.0"
+  },
+  "protocol_version": "2025-06-18",
+  "tools": [
+    "inspect_archive",
+    "validate_archive"
+  ],
+  "calls": [
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": false,
+      "result": {
+        "status": "ok",
+        "tool": "inspect_archive",
+        "data": {
+          "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+          "format": "wacz",
+          "size_bytes": 56115,
+          "records": 5,
+          "types": {
+            "warcinfo": 1,
+            "response": 3,
+            "resource": 1
+          },
+          "offsets": {
+            "first": 0,
+            "last": 3564,
+            "total_record_bytes": 53086,
+            "total_payload_bytes": 52877,
+            "min_record_length": 324,
+            "max_record_length": 49522
+          },
+          "wacz": {
+            "wacz_version": "1.1.1",
+            "title": "moon-warc v0.8.7 HTTP 206 Time Machine",
+            "entry_count": 5,
+            "resource_count": 3,
+            "page_count": 3,
+            "cdxj_entry_count": 4,
+            "range_verified_records": 4,
+            "archive_paths": [
+              "archive/timemachine-2026.warc.gz"
+            ],
+            "index_paths": [
+              "indexes/index.cdx"
+            ],
+            "datapackage_digest": "{\"path\":\"datapackage.json\",\"hash\":\"sha256:8f03cd73d41d796a84fc97155cd1eb6b2562c609f3ddc38f66e85d041a00cfb0\"}"
+          }
+        },
+        "artifacts": [
+          {
+            "kind": "archive",
+            "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+            "format": "wacz",
+            "size_bytes": 56115,
+            "sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+            "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5"
+          }
+        ],
+        "warnings": [],
+        "errors": [],
+        "provenance": {
+          "engine": "moon-warc",
+          "engine_version": "0.8.7",
+          "engine_mode": "binary",
+          "command": [
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
+            "inspect",
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+            "--json"
+          ],
+          "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike",
+          "exit_code": 0,
+          "signal": null,
+          "duration_ms": 9,
+          "cli_duration_ms": 3,
+          "started_at": "2026-12-24T15:58:57.756Z",
+          "finished_at": "2026-12-24T15:58:57.765Z",
+          "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+          "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+          "archive_sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+          "archive_size_bytes": 56115,
+          "server_version": "0.1.0",
+          "client_name": "raw-jsonrpc-host",
+          "client_version": "0.1.0",
+          "protocol_version": "2025-06-18",
+          "request_id": "3"
+        }
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz"
+      },
+      "isError": false,
+      "result": {
+        "status": "valid",
+        "tool": "validate_archive",
+        "data": {
+          "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+          "format": "wacz",
+          "mode": "strict",
+          "valid": true,
+          "record_count": 5,
+          "error_count": 0,
+          "warning_count": 0,
+          "diagnostics": [],
+          "wacz_verified": true,
+          "wacz_version": "1.1.1"
+        },
+        "artifacts": [
+          {
+            "kind": "archive",
+            "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+            "format": "wacz",
+            "size_bytes": 56115,
+            "sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+            "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5"
+          }
+        ],
+        "warnings": [],
+        "errors": [],
+        "provenance": {
+          "engine": "moon-warc",
+          "engine_version": "0.8.7",
+          "engine_mode": "binary",
+          "command": [
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
+            "validate",
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+            "--json",
+            "--strict"
+          ],
+          "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike",
+          "exit_code": 0,
+          "signal": null,
+          "duration_ms": 4,
+          "cli_duration_ms": 4,
+          "started_at": "2026-12-24T15:58:57.767Z",
+          "finished_at": "2026-12-24T15:58:57.771Z",
+          "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+          "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+          "archive_sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
+          "archive_size_bytes": 56115,
+          "server_version": "0.1.0",
+          "client_name": "raw-jsonrpc-host",
+          "client_version": "0.1.0",
+          "protocol_version": "2025-06-18",
+          "request_id": "4"
+        }
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc"
+      },
+      "isError": false,
+      "result": {
+        "status": "ok",
+        "tool": "inspect_archive",
+        "data": {
+          "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+          "format": "warc",
+          "size_bytes": 2419,
+          "records": 4,
+          "types": {
+            "warcinfo": 1,
+            "request": 1,
+            "response": 2
+          },
+          "offsets": {
+            "first": 0,
+            "last": 1811,
+            "total_record_bytes": 2419,
+            "total_payload_bytes": 1051,
+            "min_record_length": 329,
+            "max_record_length": 1046
+          }
+        },
+        "artifacts": [
+          {
+            "kind": "archive",
+            "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+            "format": "warc",
+            "size_bytes": 2419,
+            "sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+            "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928"
+          }
+        ],
+        "warnings": [],
+        "errors": [],
+        "provenance": {
+          "engine": "moon-warc",
+          "engine_version": "0.8.7",
+          "engine_mode": "binary",
+          "command": [
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
+            "inspect",
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+            "--json"
+          ],
+          "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike",
+          "exit_code": 0,
+          "signal": null,
+          "duration_ms": 4,
+          "cli_duration_ms": 4,
+          "started_at": "2026-12-24T15:58:57.772Z",
+          "finished_at": "2026-12-24T15:58:57.776Z",
+          "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+          "archive_sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "archive_size_bytes": 2419,
+          "server_version": "0.1.0",
+          "client_name": "raw-jsonrpc-host",
+          "client_version": "0.1.0",
+          "protocol_version": "2025-06-18",
+          "request_id": "5"
+        }
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc"
+      },
+      "isError": false,
+      "result": {
+        "status": "valid",
+        "tool": "validate_archive",
+        "data": {
+          "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+          "format": "warc",
+          "mode": "strict",
+          "valid": true,
+          "record_count": 4,
+          "error_count": 0,
+          "warning_count": 0,
+          "diagnostics": []
+        },
+        "artifacts": [
+          {
+            "kind": "archive",
+            "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+            "format": "warc",
+            "size_bytes": 2419,
+            "sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+            "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928"
+          }
+        ],
+        "warnings": [],
+        "errors": [],
+        "provenance": {
+          "engine": "moon-warc",
+          "engine_version": "0.8.7",
+          "engine_mode": "binary",
+          "command": [
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
+            "validate",
+            "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+            "--json",
+            "--strict"
+          ],
+          "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike",
+          "exit_code": 0,
+          "signal": null,
+          "duration_ms": 3,
+          "cli_duration_ms": 3,
+          "started_at": "2026-12-24T15:58:57.777Z",
+          "finished_at": "2026-12-24T15:58:57.780Z",
+          "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+          "archive_sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "archive_size_bytes": 2419,
+          "server_version": "0.1.0",
+          "client_name": "raw-jsonrpc-host",
+          "client_version": "0.1.0",
+          "protocol_version": "2025-06-18",
+          "request_id": "6"
+        }
+      }
+    }
+  ],
+  "stdout_lines": 6,
+  "stdout_all_jsonrpc": true,
+  "stderr_log_lines": 7,
+  "server_exit": {
+    "code": 0,
+    "signal": null
+  }
+}

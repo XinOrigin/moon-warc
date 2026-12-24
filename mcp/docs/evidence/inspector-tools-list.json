@@ -1,0 +1,672 @@
+{
+  "tools": [
+    {
+      "name": "inspect_archive",
+      "title": "Inspect archive",
+      "description": "Inspect a single .warc, .warc.gz, or .wacz archive with the Moon-Warc CLI and return a structured summary (format, record counts, offsets, WACZ metadata) plus provenance (engine version, archive_id, command, exit code).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Path to a single .warc, .warc.gz, or .wacz file. Absolute, or relative to the MCP server working directory; a leading ~ is expanded."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "valid",
+              "invalid",
+              "error"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "inspect_archive",
+              "validate_archive"
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "archive"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "size_bytes": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "archive_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "path",
+                "format",
+                "size_bytes",
+                "sha256",
+                "archive_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "record_index": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "mcp",
+                    "cli"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "mcp",
+                    "cli"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "engine": {
+                "type": "string",
+                "const": "moon-warc"
+              },
+              "engine_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "engine_mode": {
+                "type": "string",
+                "enum": [
+                  "binary",
+                  "moon-run",
+                  "unknown"
+                ]
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "exit_code": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "signal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "duration_ms": {
+                "type": "integer"
+              },
+              "cli_duration_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "finished_at": {
+                "type": "string"
+              },
+              "archive_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archive_path": {
+                "type": "string"
+              },
+              "archive_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archive_size_bytes": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "server_version": {
+                "type": "string"
+              },
+              "client_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "client_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "protocol_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "engine",
+              "engine_version",
+              "engine_mode",
+              "command",
+              "cwd",
+              "exit_code",
+              "signal",
+              "duration_ms",
+              "cli_duration_ms",
+              "started_at",
+              "finished_at",
+              "archive_id",
+              "archive_path",
+              "archive_sha256",
+              "archive_size_bytes",
+              "server_version",
+              "client_name",
+              "client_version",
+              "protocol_version",
+              "request_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "tool",
+          "data",
+          "artifacts",
+          "warnings",
+          "errors",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Inspect archive",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "validate_archive",
+      "title": "Validate archive",
+      "description": "Validate a single .warc, .warc.gz, or .wacz archive with the Moon-Warc CLI (ISO 28500 / WACZ 1.1.1) and return a structured verdict, diagnostics, and provenance (engine version, archive_id, command, exit code).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Path to a single .warc, .warc.gz, or .wacz file. Absolute, or relative to the MCP server working directory; a leading ~ is expanded."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "strict",
+              "compat"
+            ],
+            "description": "Validation mode. 'strict' (default) enforces ISO 28500 / WACZ 1.1.1 strictly; 'compat' downgrades known producer quirks (raw-chunked payload digest, truncated archive prefix) to warnings."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "valid",
+              "invalid",
+              "error"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "inspect_archive",
+              "validate_archive"
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "archive"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "size_bytes": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "archive_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "path",
+                "format",
+                "size_bytes",
+                "sha256",
+                "archive_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "record_index": {
+                  "type": "integer"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "mcp",
+                    "cli"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "mcp",
+                    "cli"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "engine": {
+                "type": "string",
+                "const": "moon-warc"
+              },
+              "engine_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "engine_mode": {
+                "type": "string",
+                "enum": [
+                  "binary",
+                  "moon-run",
+                  "unknown"
+                ]
+              },
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "exit_code": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "signal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "duration_ms": {
+                "type": "integer"
+              },
+              "cli_duration_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "finished_at": {
+                "type": "string"
+              },
+              "archive_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archive_path": {
+                "type": "string"
+              },
+              "archive_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archive_size_bytes": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "server_version": {
+                "type": "string"
+              },
+              "client_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "client_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "protocol_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "engine",
+              "engine_version",
+              "engine_mode",
+              "command",
+              "cwd",
+              "exit_code",
+              "signal",
+              "duration_ms",
+              "cli_duration_ms",
+              "started_at",
+              "finished_at",
+              "archive_id",
+              "archive_path",
+              "archive_sha256",
+              "archive_size_bytes",
+              "server_version",
+              "client_name",
+              "client_version",
+              "protocol_version",
+              "request_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "tool",
+          "data",
+          "artifacts",
+          "warnings",
+          "errors",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Validate archive",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"status\": \"ok\",\n  \"tool\": \"inspect_archive\",\n  \"data\": {\n    \"file\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc\",\n    \"format\": \"warc\",\n    \"size_bytes\": 2419,\n    \"records\": 4,\n    \"types\": {\n      \"warcinfo\": 1,\n      \"request\": 1,\n      \"response\": 2\n    },\n    \"offsets\": {\n      \"first\": 0,\n      \"last\": 1811,\n      \"total_record_bytes\": 2419,\n      \"total_payload_bytes\": 1051,\n      \"min_record_length\": 329,\n      \"max_record_length\": 1046\n    }\n  },\n  \"artifacts\": [\n    {\n      \"kind\": \"archive\",\n      \"path\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc\",\n      \"format\": \"warc\",\n      \"size_bytes\": 2419,\n      \"sha256\": \"37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928\",\n      \"archive_id\": \"sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928\"\n    }\n  ],\n  \"warnings\": [],\n  \"errors\": [],\n  \"provenance\": {\n    \"engine\": \"moon-warc\",\n    \"engine_version\": \"0.8.7\",\n    \"engine_mode\": \"binary\",\n    \"command\": [\n      \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe\",\n      \"inspect\",\n      \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc\",\n      \"--json\"\n    ],\n    \"cwd\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/mcp\",\n    \"exit_code\": 0,\n    \"signal\": null,\n    \"duration_ms\": 7,\n    \"cli_duration_ms\": 2,\n    \"started_at\": \"2026-12-24T15:58:55.904Z\",\n    \"finished_at\": \"2026-12-24T15:58:55.912Z\",\n    \"archive_id\": \"sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928\",\n    \"archive_path\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc\",\n    \"archive_sha256\": \"37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928\",\n    \"archive_size_bytes\": 2419,\n    \"server_version\": \"0.1.0\",\n    \"client_name\": \"inspector-cli\",\n    \"client_version\": \"2.20.0\",\n    \"protocol_version\": \"2025-11-25\",\n    \"request_id\": \"2\"\n  }\n}"
+    }
+  ],
+  "structuredContent": {
+    "status": "ok",
+    "tool": "inspect_archive",
+    "data": {
+      "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+      "format": "warc",
+      "size_bytes": 2419,
+      "records": 4,
+      "types": {
+        "warcinfo": 1,
+        "request": 1,
+        "response": 2
+      },
+      "offsets": {
+        "first": 0,
+        "last": 1811,
+        "total_record_bytes": 2419,
+        "total_payload_bytes": 1051,
+        "min_record_length": 329,
+        "max_record_length": 1046
+      }
+    },
+    "artifacts": [
+      {
+        "kind": "archive",
+        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+        "format": "warc",
+        "size_bytes": 2419,
+        "sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+        "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928"
+      }
+    ],
+    "warnings": [],
+    "errors": [],
+    "provenance": {
+      "engine": "moon-warc",
+      "engine_version": "0.8.7",
+      "engine_mode": "binary",
+      "command": [
+        "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
+        "inspect",
+        "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+        "--json"
+      ],
+      "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/mcp",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7,
+      "cli_duration_ms": 2,
+      "started_at": "2026-12-24T15:58:55.904Z",
+      "finished_at": "2026-12-24T15:58:55.912Z",
+      "archive_id": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-cli.warc",
+      "archive_sha256": "37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "archive_size_bytes": 2419,
+      "server_version": "0.1.0",
+      "client_name": "inspector-cli",
+      "client_version": "2.20.0",
+      "protocol_version": "2025-11-25",
+      "request_id": "2"
+    }
+  },
+  "isError": false
+}
