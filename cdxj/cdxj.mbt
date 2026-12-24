@@ -27,8 +27,8 @@ pub(all) struct CdxjEntry {
 /// Sorted CDXJ index supporting fast binary-search queries.
 /// Internal entries slice is private to uphold lexicographic sorting invariant.
 #derive(Eq, Debug)
-pub struct CdxjIndex {
-  priv entries : Array[CdxjEntry]
+struct CdxjIndex {
+  entries : Array[CdxjEntry]
 }
 
 ///|

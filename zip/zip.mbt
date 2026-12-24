@@ -87,9 +87,9 @@ pub(all) struct ZipEntryMeta {
 ///|
 /// Parsed in-memory PKWARE ZIP archive supporting `STORE` (`method=0`) and `DEFLATE` (`method=8`)
 /// extraction as well as direct byte-range slicing over `STORE` entries.
-pub struct ZipArchive {
-  priv raw : BytesView
-  priv entries : Array[ZipEntryMeta]
+struct ZipArchive {
+  raw : BytesView
+  entries : Array[ZipEntryMeta]
 }
 
 ///|

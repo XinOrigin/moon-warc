@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "XinOrigin/moon_warc/pipeline"
 
 import {
@@ -175,9 +175,7 @@ pub(all) struct WaczRemoteReplay {
   stats : RemoteFetchStats
 }
 
-pub struct WaczRemoteSession {
-  // private fields
-}
+type WaczRemoteSession
 pub fn WaczRemoteSession::cancel_pending_replay(Self) -> Unit
 pub fn WaczRemoteSession::lookup_closest(Self, String, String) -> @cdxj.CdxjEntry?
 pub fn WaczRemoteSession::lookup_prefix(Self, String) -> Array[@cdxj.CdxjEntry]

@@ -9,24 +9,24 @@ pub(all) struct MinHashSignature {
 /// 4-Band 16-bit pigeonhole LSH index over 64-bit Charikar SimHash fingerprints.
 /// Guarantees zero false negatives whenever `max_hamming <= 3`, while safely ignoring
 /// `None` fingerprints without breaking document-index alignment.
-pub struct SimHashIndex {
-  priv max_hamming : Int32
-  priv fingerprints : Array[UInt64?]
-  priv bands : Array[Map[Int32, Array[Int32]]]
+struct SimHashIndex {
+  max_hamming : Int32
+  fingerprints : Array[UInt64?]
+  bands : Array[Map[Int32, Array[Int32]]]
 }
 
 ///|
 /// Dynamic banded LSH index over MinHash signatures for fast near-duplicate candidate
 /// retrieval with exact Jaccard threshold verification, full tail-permutation coverage,
 /// and short-signature symmetry.
-pub struct MinHashLshIndex {
-  priv threshold : Double
-  priv num_perm : Int32
-  priv bands : Int32
-  priv use_lsh : Bool
-  priv signatures : Array[MinHashSignature]
-  priv short_indices : Array[Int32]
-  priv tables : Array[Map[UInt64, Array[Int32]]]
+struct MinHashLshIndex {
+  threshold : Double
+  num_perm : Int32
+  bands : Int32
+  use_lsh : Bool
+  signatures : Array[MinHashSignature]
+  short_indices : Array[Int32]
+  tables : Array[Map[UInt64, Array[Int32]]]
 }
 
 ///|

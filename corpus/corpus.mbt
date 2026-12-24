@@ -106,25 +106,25 @@ pub(all) struct CorpusResult {
 
 ///|
 /// Streaming incremental WARC-to-LLM corpus cleaning, filtering, and deduplication pipeline.
-pub struct CorpusPipeline {
-  priv config : CorpusConfig
-  priv documents : Array[CorpusDocument]
-  priv seen_sha256 : Map[String, String]
-  priv simhash_index : SimHashIndex
-  priv minhash_index : MinHashLshIndex
-  priv unsupported_encodings : Map[String, Int32]
-  priv mut total_records : Int32
-  priv mut html_candidates : Int32
-  priv mut kept_documents : Int32
-  priv mut dropped_non_html : Int32
-  priv mut dropped_http_status : Int32
-  priv mut dropped_too_short : Int32
-  priv mut dropped_low_quality : Int32
-  priv mut dropped_language : Int32
-  priv mut dropped_exact_dup : Int32
-  priv mut dropped_near_dup : Int32
-  priv mut total_input_bytes : Int64
-  priv mut total_output_chars : Int64
+struct CorpusPipeline {
+  config : CorpusConfig
+  documents : Array[CorpusDocument]
+  seen_sha256 : Map[String, String]
+  simhash_index : SimHashIndex
+  minhash_index : MinHashLshIndex
+  unsupported_encodings : Map[String, Int32]
+  mut total_records : Int32
+  mut html_candidates : Int32
+  mut kept_documents : Int32
+  mut dropped_non_html : Int32
+  mut dropped_http_status : Int32
+  mut dropped_too_short : Int32
+  mut dropped_low_quality : Int32
+  mut dropped_language : Int32
+  mut dropped_exact_dup : Int32
+  mut dropped_near_dup : Int32
+  mut total_input_bytes : Int64
+  mut total_output_chars : Int64
 }
 
 ///|

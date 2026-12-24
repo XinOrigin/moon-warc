@@ -19,12 +19,12 @@ fn rotr32(x : UInt32, n : Int32) -> UInt32 {
 
 ///|
 /// Incremental FIPS 180-4 SHA-256 hasher.
-pub struct Sha256Hasher {
-  priv h : FixedArray[UInt32]
-  priv block : FixedArray[Byte]
-  priv w : FixedArray[UInt32]
-  priv mut block_len : Int32
-  priv mut total_bytes : UInt64
+struct Sha256Hasher {
+  h : FixedArray[UInt32]
+  block : FixedArray[Byte]
+  w : FixedArray[UInt32]
+  mut block_len : Int32
+  mut total_bytes : UInt64
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "XinOrigin/moon_warc/digest"
 
 import {
@@ -51,37 +51,27 @@ pub(all) enum DigestError {
   InvalidLength(String)
 }
 
-pub struct Md5Hasher {
-  // private fields
-}
+type Md5Hasher
 pub fn Md5Hasher::finalize(Self) -> Bytes
 pub fn Md5Hasher::new() -> Self
 pub fn Md5Hasher::update(Self, BytesView) -> Unit
 
-pub struct Sha1Hasher {
-  // private fields
-}
+type Sha1Hasher
 pub fn Sha1Hasher::finalize(Self) -> Bytes
 pub fn Sha1Hasher::new() -> Self
 pub fn Sha1Hasher::update(Self, BytesView) -> Unit
 
-pub struct Sha256Hasher {
-  // private fields
-}
+type Sha256Hasher
 pub fn Sha256Hasher::finalize(Self) -> Bytes
 pub fn Sha256Hasher::new() -> Self
 pub fn Sha256Hasher::update(Self, BytesView) -> Unit
 
-pub struct Sha384Hasher {
-  // private fields
-}
+type Sha384Hasher
 pub fn Sha384Hasher::finalize(Self) -> Bytes
 pub fn Sha384Hasher::new() -> Self
 pub fn Sha384Hasher::update(Self, BytesView) -> Unit
 
-pub struct Sha512Hasher {
-  // private fields
-}
+type Sha512Hasher
 pub fn Sha512Hasher::finalize(Self) -> Bytes
 pub fn Sha512Hasher::new() -> Self
 pub fn Sha512Hasher::update(Self, BytesView) -> Unit

@@ -37,15 +37,15 @@ fn write_u32_le(buf : @buffer.Buffer, v : UInt32) -> Unit {
 
 ///|
 /// Incremental RFC 1321 MD5 hasher for verifying legacy WARC `md5:` digests.
-pub struct Md5Hasher {
-  priv mut a0 : UInt32
-  priv mut b0 : UInt32
-  priv mut c0 : UInt32
-  priv mut d0 : UInt32
-  priv block : FixedArray[Byte]
-  priv m : FixedArray[UInt32]
-  priv mut block_len : Int32
-  priv mut total_bytes : UInt64
+struct Md5Hasher {
+  mut a0 : UInt32
+  mut b0 : UInt32
+  mut c0 : UInt32
+  mut d0 : UInt32
+  block : FixedArray[Byte]
+  m : FixedArray[UInt32]
+  mut block_len : Int32
+  mut total_bytes : UInt64
 }
 
 ///|

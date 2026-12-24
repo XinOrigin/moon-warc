@@ -37,29 +37,29 @@ priv enum GzipPhase {
 /// Processes arbitrary input chunk sizes and output buffer capacities while
 /// tracking exact compressed `(offset, length)` per member and validating
 /// `FHCRC16`, `CRC-32`, and `ISIZE (mod 2^32)` without buffering entire members.
-pub struct GzipMemberStream {
-  priv inflate : InflateStream
-  priv crc : Crc32Hasher
-  priv header_crc : Crc32Hasher
-  priv mut phase : GzipPhase
-  priv hdr_buf : FixedArray[Byte]
-  priv mut hdr_got : Int32
-  priv mut flg : Int32
-  priv xlen_buf : FixedArray[Byte]
-  priv mut xlen_got : Int32
-  priv mut extra_rem : Int32
-  priv hcrc_buf : FixedArray[Byte]
-  priv mut hcrc_got : Int32
-  priv trailer_buf : FixedArray[Byte]
-  priv mut trailer_got : Int32
-  priv mut base_offset : Int64
-  priv mut stream_offset : Int64
-  priv mut member_start_offset : Int64
-  priv mut member_compressed_bytes : Int64
-  priv mut member_out_bytes : Int64
-  priv mut max_member_output_bytes : Int64
-  priv mut max_compressed_bytes : Int64
-  priv mut failed_err : GzipError?
+struct GzipMemberStream {
+  inflate : InflateStream
+  crc : Crc32Hasher
+  header_crc : Crc32Hasher
+  mut phase : GzipPhase
+  hdr_buf : FixedArray[Byte]
+  mut hdr_got : Int32
+  mut flg : Int32
+  xlen_buf : FixedArray[Byte]
+  mut xlen_got : Int32
+  mut extra_rem : Int32
+  hcrc_buf : FixedArray[Byte]
+  mut hcrc_got : Int32
+  trailer_buf : FixedArray[Byte]
+  mut trailer_got : Int32
+  mut base_offset : Int64
+  mut stream_offset : Int64
+  mut member_start_offset : Int64
+  mut member_compressed_bytes : Int64
+  mut member_out_bytes : Int64
+  mut max_member_output_bytes : Int64
+  mut max_compressed_bytes : Int64
+  mut failed_err : GzipError?
 }
 
 ///|

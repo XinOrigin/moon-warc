@@ -52,15 +52,15 @@ fn checked_add_i64(a : Int64, b : Int64) -> Int64? {
 
 ///|
 /// Sans-IO incremental streaming parser for ISO 28500 WARC 1.0/1.1 archives.
-pub struct WarcReader {
-  priv mut buf : FixedArray[Byte]
-  priv mut buf_len : Int32
-  priv mut cursor : Int32
-  priv mut header_scan_pos : Int32
-  priv mut total_consumed : Int64
-  priv limits : ReaderLimits
-  priv mut state : ReaderState
-  priv mut sticky_err : CodecError?
+struct WarcReader {
+  mut buf : FixedArray[Byte]
+  mut buf_len : Int32
+  mut cursor : Int32
+  mut header_scan_pos : Int32
+  mut total_consumed : Int64
+  limits : ReaderLimits
+  mut state : ReaderState
+  mut sticky_err : CodecError?
 }
 
 ///|
@@ -839,20 +839,20 @@ pub fn parse_all_gz(
 /// Chunk-incremental Sans-IO streaming reader for single- and multi-member RFC 1952 `.warc.gz` archives.
 /// Uses `GzipMemberStream` (32 KiB sliding ring window) to decompress chunks in strict `O(M)` linear time
 /// and commits records per member only after RFC 1952 `CRC-32` and `ISIZE` trailer verification passes.
-pub struct WarcGzReader {
-  priv gz : @gzip.GzipMemberStream
-  priv mut in_buf : FixedArray[Byte]
-  priv mut in_cursor : Int32
-  priv mut in_len : Int32
-  priv scratch_out : FixedArray[Byte]
-  priv member_reader : WarcReader
-  priv member_staging : Array[WarcRecord]
-  priv ready : Array[WarcRecord]
-  priv mut ready_idx : Int32
-  priv mut compressed_consumed : Int64
-  priv mut gz_output_full : Bool
-  priv mut pending_member_err : CodecError?
-  priv mut sticky_err : CodecError?
+struct WarcGzReader {
+  gz : @gzip.GzipMemberStream
+  mut in_buf : FixedArray[Byte]
+  mut in_cursor : Int32
+  mut in_len : Int32
+  scratch_out : FixedArray[Byte]
+  member_reader : WarcReader
+  member_staging : Array[WarcRecord]
+  ready : Array[WarcRecord]
+  mut ready_idx : Int32
+  mut compressed_consumed : Int64
+  mut gz_output_full : Bool
+  mut pending_member_err : CodecError?
+  mut sticky_err : CodecError?
 }
 
 ///|
