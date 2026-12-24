@@ -164,11 +164,7 @@ fn decode_numeric_entity(
   if cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) {
     return Invalid
   }
-  if (cp >= 0x01 && cp <= 0x08) ||
-    cp == 0x0B ||
-    cp == 0x0C ||
-    (cp >= 0x0E && cp <= 0x1F) ||
-    cp == 0x7F {
+  if cp == 0x7F || (cp < 0x20 && cp != 9 && cp != 10 && cp != 13) {
     return Omit
   }
   if cp >= 0x80 && cp <= 0x9F {
@@ -565,35 +561,35 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       i + 4 <= len &&
       src[i + 2].to_int() == 45 &&
       src[i + 3].to_int() == 45 {
-      if i + 4 < len && src[i + 4].to_int() == 62 {
-        i = i + 5
-        ts = i
-        continue
-      }
-      if i + 5 < len && src[i + 4].to_int() == 45 && src[i + 5].to_int() == 62 {
-        i = i + 6
-        ts = i
-        continue
-      }
       let mut j = i + 4
-      let mut e = len
-      while j + 2 < len {
-        if src[j].to_int() == 45 &&
-          src[j + 1].to_int() == 45 &&
-          (
-            src[j + 2].to_int() == 62 ||
-            (
-              j + 3 < len &&
-              src[j + 2].to_int() == 33 &&
-              src[j + 3].to_int() == 62
-            )
-          ) {
-          e = if src[j + 2].to_int() == 62 { j + 3 } else { j + 4 }
-          break
-        }
+      if j < len && src[j].to_int() == 62 {
         j = j + 1
+      } else if j + 1 < len &&
+        src[j].to_int() == 45 &&
+        src[j + 1].to_int() == 62 {
+        j = j + 2
+      } else {
+        j = i + 4
+        let mut e = len
+        while j + 2 < len {
+          if src[j].to_int() == 45 &&
+            src[j + 1].to_int() == 45 &&
+            (
+              src[j + 2].to_int() == 62 ||
+              (
+                j + 3 < len &&
+                src[j + 2].to_int() == 33 &&
+                src[j + 3].to_int() == 62
+              )
+            ) {
+            e = if src[j + 2].to_int() == 62 { j + 3 } else { j + 4 }
+            break
+          }
+          j = j + 1
+        }
+        j = e
       }
-      i = e
+      i = j
       ts = i
       continue
     }
@@ -644,12 +640,10 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         } else if q == 39 {
           nsq = true
         }
-        if q != 0 {
-          if fg >= 0 {
-            j = fg
+        if fg >= 0 && (q != 0 || !ber) {
+          if q == 0 {
+            ber = true
           }
-        } else if fg >= 0 && !ber {
-          ber = true
           j = fg
         }
       }
@@ -694,12 +688,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       if c == 62 && fg < 0 {
         fg = j
       }
-      if ast == 3 {
-        if c == 34 {
-          ast = 0
-        }
-      } else if ast == 4 {
-        if c == 39 {
+      if ast == 3 || ast == 4 {
+        if c == (if ast == 3 { 34 } else { 39 }) {
           ast = 0
         }
       } else if ast == 1 {
@@ -731,20 +721,18 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       } else if ast == 4 {
         nsq = true
       }
-      if ast == 3 || ast == 4 {
-        if fg >= 0 {
-          j = fg
-        }
+      if (ast == 3 || ast == 4) && fg >= 0 {
+        j = fg
       } else if fg >= 0 && !ber {
         ber = true
         j = fg
         ast = -1
       }
-    }
-    if j >= len {
-      i = len
-      ts = len
-      break
+      if j >= len {
+        i = len
+        ts = len
+        break
+      }
     }
     let mut k = j - 1
     while k >= ne && is_ascii_ws_code(src[k].to_int()) {
@@ -757,12 +745,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     i = j + 1
     ts = i
     if ss.is_empty() {
-      if tn == "head" {
-        if !cl && !sc {
-          ih = true
-        } else if cl {
-          ih = false
-        }
+      if tn == "head" && !sc {
+        ih = !cl
       } else if !cl && tn == "body" {
         ih = false
       } else if ih && !cl && !is_head_content_tag(tn) {
@@ -774,11 +758,7 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       continue
     }
     if tn == "math" && ss.is_empty() {
-      if !cl && !sc {
-        md = md + 1
-      } else if cl && md > 0 {
-        md = md - 1
-      }
+      md += if !cl && !sc { 1 } else if cl && md > 0 { -1 } else { 0 }
     }
     if tn == "title" {
       if !cl && !sc && ss.is_empty() && (ih || !ntc) {
@@ -797,22 +777,16 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
             ni = bre
           }
         }
-        if re >= 0 {
-          if !td {
-            to = finalize_title(decode_view(src[rs:re]))
-            td = to is Some(_)
-          }
-          i = ni
-          ts = i
-        } else if ih {
-          if !td {
-            to = finalize_title(decode_view(src[rs:len]))
-            td = to is Some(_)
-          }
-          i = len
-          ts = len
-        } else {
+        if re < 0 && !ih {
           ntc = true
+        } else {
+          let end = if re >= 0 { re } else { len }
+          if !td {
+            to = finalize_title(decode_view(src[rs:end]))
+            td = to is Some(_)
+          }
+          i = if re >= 0 { ni } else { len }
+          ts = i
         }
       }
       continue
@@ -866,13 +840,11 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     }
   }
   let raw_str = rt.to_string()
-  let lines : Array[String] = []
-  for part in raw_str.split("\n") {
-    let c = collapse_line_whitespace(part.to_owned())
-    if !c.is_empty() {
-      lines.push(c)
-    }
-  }
+  let lines = raw_str
+    .split("\n")
+    .map(fn(part) { collapse_line_whitespace(part.to_owned()) })
+    .filter(fn(c) { !c.is_empty() })
+    .to_array()
   let text = lines.join("\n")
   {
     title: to,

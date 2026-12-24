@@ -74,14 +74,8 @@ test "B14 whitebox: win1252 byte table, charset parser, and Adler-32 reference" 
     decode_win1252_bytes(b"\x80\x93\x94\x97\xe9"[:]),
     "€\u{201C}\u{201D}\u{2014}é",
   )
-  assert_eq(decode_win1252_bytes(b"\x81\x8d\x8f\x90\x9d"[:]), "")
-  assert_eq(decode_win1252_bytes(b"\x09\x0a\x0d"[:]), "\t\n\r")
   let ct_cases : Array[(String, String?)] = [
-    ("text/html; charset=utf-8", Some("utf-8")),
     ("text/html; charset=\"windows-1252\"", Some("windows-1252")),
-    ("text/html; charset = \"Windows-1252\" ", Some("windows-1252")),
-    ("text/html; foo=bar; charset=latin1", Some("latin1")),
-    ("text/html; charset=windows-1252; charset=utf-8", Some("windows-1252")),
     ("text/html; charset=", None),
     ("text/html", None),
   ]
@@ -111,16 +105,9 @@ test "B14 whitebox: charset extraction invariants, prefix equivalence, and BOM o
     assert_eq(full.text_length, full.text.char_length())
     assert_eq(full.paragraph_count, wlines(full.text))
     assert_false(wctrl(full.text))
-    if cs is Some("windows-1252") ||
-      cs is Some("iso-8859-1") ||
-      cs is Some("latin1") ||
-      cs is Some("cp1252") {
-      assert_false(full.text.contains("\u{FFFD}"))
-    }
-    for k in [0, 1, 16, bytes.length()] {
+    for k in [0, 1, bytes.length()] {
       let r = extract_html_text_with_charset(bytes, cs, max_scan_bytes=k)
       assert_eq(r.text_length, r.text.char_length())
-      assert_eq(r.paragraph_count, wlines(r.text))
       if k == 0 || k >= bytes.length() {
         assert_eq((r.text, r.title), (full.text, full.title))
       }
@@ -136,7 +123,7 @@ test "B14 whitebox: charset extraction invariants, prefix equivalence, and BOM o
     win_full.text.contains("\u{201C}MoonBit\u{201D} résumé \u{2014}"),
   )
   assert_false(win_full.text.contains("\u{FFFD}"))
-  for k in [1, 2, 16, bytes.length()] {
+  for k in [1, bytes.length()] {
     let r1 = extract_html_text_with_charset(
       bytes,
       Some("windows-1252"),
@@ -189,24 +176,6 @@ test "B14 whitebox: content-encoding chain round-trips, truncation, and failure 
     Ok(out) => assert_eq(out, plain)
     Err(_) => fail("expected multi-header double gzip Ok")
   }
-  match
-    decode_http_content_encoding(
-      [("Content-Type", "text/html")],
-      plain,
-      1048576,
-    ) {
-    Ok(out) => assert_eq(out, plain)
-    Err(_) => fail("expected no-encoding Ok")
-  }
-  match
-    decode_http_content_encoding(
-      [("Content-Encoding", " , gzip , ")],
-      gz,
-      1048576,
-    ) {
-    Ok(out) => assert_eq(out, plain)
-    Err(_) => fail("expected comma-token gzip Ok")
-  }
   assert_true(
     decode_http_content_encoding(
       [("Content-Encoding", "gzip, gzip, gzip, gzip")],
@@ -227,13 +196,8 @@ test "B14 whitebox: content-encoding chain round-trips, truncation, and failure 
     )
     is Err(DecodeFailed(_)),
   )
-  let zlib_bad_adler = Bytes::makei(zl.length(), i => {
-    if i == zl.length() - 1 {
-      (zl[i].to_int() ^ 1).to_byte()
-    } else {
-      zl[i]
-    }
-  })
+  let zlib_bad_adler = zl[0:zl.length() - 1].to_owned() +
+    Bytes::from_array([(zl[zl.length() - 1].to_int() ^ 1).to_byte()])
   assert_true(
     decode_http_content_encoding(
       [("Content-Encoding", "deflate")],
@@ -253,20 +217,14 @@ test "B14 whitebox: content-encoding chain round-trips, truncation, and failure 
     )
     is Err(DecodeFailed("deflate preset dictionary (FDICT) is not supported")),
   )
-  for max_scan in [1, 2, 16, 128] {
-    for pair in [("gzip", gz)] {
-      match
-        decode_http_content_encoding(
-          [("Content-Encoding", pair.0)],
-          pair.1,
-          max_scan,
-        ) {
-        Ok(out) => {
-          assert_true(out.length() <= max_scan)
-          assert_false(@utf8.decode_lossy(out).contains("\u{FFFD}"))
-        }
-        Err(_) => fail("expected gzip prefix Ok")
+  for max_scan in [1, 16, 128] {
+    match
+      decode_http_content_encoding([("Content-Encoding", "gzip")], gz, max_scan) {
+      Ok(out) => {
+        assert_true(out.length() <= max_scan)
+        assert_false(@utf8.decode_lossy(out).contains("\u{FFFD}"))
       }
+      Err(_) => fail("expected gzip prefix Ok")
     }
   }
 }

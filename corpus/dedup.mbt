@@ -103,11 +103,7 @@ fn fold_case_code(cp : Int32) -> Int32 {
 fn fold_case_unicode(s : String) -> String {
   let sb = StringBuilder()
   for ch in s {
-    let f = fold_case_code(ch.to_int())
-    match f.to_char() {
-      Some(c) => sb.write_char(c)
-      None => sb.write_char(ch)
-    }
+    sb.write_char(fold_case_code(ch.to_int()).to_char().unwrap_or(ch))
   }
   sb.to_string()
 }
@@ -127,11 +123,7 @@ fn tokenize_words_internal(text : String) -> Array[String] {
     } else if cp == 0x0640 || (cp >= 0x064B && cp <= 0x065F) {
       continue
     } else if is_unicode_digit_code(cp) || is_unified_letter_code(cp) {
-      let f = fold_case_code(cp)
-      match f.to_char() {
-        Some(n) => word.write_char(n)
-        None => word.write_char(ch)
-      }
+      word.write_char(fold_case_code(cp).to_char().unwrap_or(ch))
     } else if !word.is_empty() {
       tokens.push(word.to_string())
       word = StringBuilder()
@@ -229,17 +221,11 @@ fn simhash64_from_tokens(
       w[bit] += if ((h >> bit) & 1UL) == 1UL { 1 } else { -1 }
     }
   }
-  if total < k {
-    let h = hash_shingle_span(tokens, 0, total)
-    min_shingle = h
+  let limit = if total < k { 0 } else { total - k }
+  for i in 0..<=limit {
+    let h = hash_shingle_span(tokens, i, if total < k { total } else { k })
+    min_shingle = if h < min_shingle { h } else { min_shingle }
     add(h)
-  } else {
-    let limit = total - k
-    for i in 0..<=limit {
-      let h = hash_shingle_span(tokens, i, k)
-      min_shingle = if h < min_shingle { h } else { min_shingle }
-      add(h)
-    }
   }
   let tie = splitmix64_mix(min_shingle)
   let mut fp = 0UL
@@ -493,28 +479,20 @@ pub fn MinHashLshIndex::new(
   num_perm~ : Int32 = 64,
   bands~ : Int32 = 0,
 ) -> MinHashLshIndex {
-  let ct = if threshold.is_nan() {
-    0.8
-  } else if threshold < 0.0 {
-    0.0
-  } else if threshold > 1.0 {
-    1.0
-  } else {
-    threshold
-  }
+  let ct = sanitize_ratio(threshold, 0.8)
   let p = if num_perm <= 0 { 64 } else { num_perm }
-  let mut b = 0
-  let mut use_lsh = false
-  if ct > 0.0 {
-    if bands > 0 {
-      let mb = p / 2
-      b = if bands > mb { mb } else { bands }
-      use_lsh = b > 0
+  let b = if ct <= 0.0 {
+    0
+  } else if bands > 0 {
+    if bands > p / 2 {
+      p / 2
     } else {
-      b = select_lsh_bands(p, ct)
-      use_lsh = b > 0
+      bands
     }
+  } else {
+    select_lsh_bands(p, ct)
   }
+  let use_lsh = b > 0
   let tables : Array[Map[UInt64, Array[Int32]]] = []
   if use_lsh {
     for _ in 0..<b {

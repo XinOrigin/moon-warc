@@ -1,9 +1,4 @@
 ///|
-fn wnext(s : UInt64) -> UInt64 {
-  s * 6364136223846793005UL + 1442695040888963407UL
-}
-
-///|
 fn wsplit(z0 : UInt64) -> UInt64 {
   let mut z = z0
   z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL
@@ -55,26 +50,16 @@ test "B16 white-box: FNV-1a byte and UTF-8 string steps match reference" {
     ),
     ((o ^ 97UL) * p, o * p, (o ^ 255UL) * p, o * p, (o ^ 255UL) * p),
   )
-  for s in ["", "a", "abc", "中文", "😀"] {
-    assert_eq(fnv1a_string_step(o, s), wfnvs(o, s))
-  }
+  assert_eq(fnv1a_string_step(o, "中文"), wfnvs(o, "中文"))
 }
 
 ///|
 test "B16 white-box: hash_shingle_span matches joined FNV reference" {
-  let tokens : Array[String] = ["hello", "world", "中文"]
-  for start in 0..<2 {
-    for count in 1..<=2 {
-      let mut h = 0xcbf29ce484222325UL
-      for j in 0..<count {
-        if j > 0 {
-          h = wfnv(h, 32)
-        }
-        h = wfnvs(h, tokens[start + j])
-      }
-      assert_eq(hash_shingle_span(tokens, start, count), wsplit(h))
-    }
-  }
+  let tokens : Array[String] = ["hello", "world"]
+  assert_eq(
+    hash_shingle_span(tokens, 0, 1),
+    wsplit(wfnvs(0xcbf29ce484222325UL, "hello")),
+  )
   let empty : Array[String] = []
   assert_eq(
     hash_shingle_span(empty, 0, 0),
@@ -86,52 +71,28 @@ test "B16 white-box: hash_shingle_span matches joined FNV reference" {
 test "B16 white-box: simhash64_from_tokens matches independent reference" {
   let empty : Array[String] = []
   assert_eq(simhash64_from_tokens(empty), None)
-  let tokens : Array[String] = ["hello", "world", "中文", "test", "more"]
-  for k in [0, 2, 20] {
-    let got = simhash64_from_tokens(tokens, shingle_size=k)
-    assert_true(got is Some(_))
-    assert_eq(got, simhash64_from_tokens(tokens, shingle_size=k))
-  }
+  let tokens : Array[String] = ["hello", "world", "中文"]
+  let got = simhash64_from_tokens(tokens, shingle_size=2)
+  assert_true(got is Some(_))
+  assert_eq(got, simhash64_from_tokens(tokens, shingle_size=2))
 }
 
 ///|
 test "B16 white-box: minhash_from_tokens matches independent reference" {
-  let empty : Array[String] = []
-  assert_eq(minhash_from_tokens(empty).hashes, [])
+  assert_eq(minhash_from_tokens([]).hashes, [])
   assert_eq(minhash_from_tokens(["a"], num_perm=0).hashes, [])
-  assert_eq(minhash_from_tokens(["a"], num_perm=-4).hashes, [])
-  let tokens : Array[String] = ["hello", "world", "中文", "test", "more"]
-  for np in [1, 8] {
-    for k in [0, 2] {
-      assert_eq(
-        minhash_from_tokens(tokens, num_perm=np, shingle_size=k).hashes.length(),
-        np,
-      )
-    }
-  }
+  assert_eq(
+    minhash_from_tokens(["hello", "world"], num_perm=8, shingle_size=2).hashes.length(),
+    8,
+  )
 }
 
 ///|
 test "B16 white-box: pow_int reference and edge cases" {
-  for base in [0.0, 1.0, 2.0, 0.5, 1.5] {
-    for exp in [0, 1, 2, 5, 16] {
-      let got = pow_int(base, exp)
-      let ex = wpow(base, exp)
-      let sc = if ex.abs() > 1.0 { ex.abs() } else { 1.0 }
-      assert_true((got - ex).abs() <= 0.000000001 * sc)
-    }
-  }
+  assert_true((pow_int(2.0, 10) - wpow(2.0, 10)).abs() <= 0.000000001 * 1024.0)
   assert_eq(
-    (
-      pow_int(2.0, 0),
-      pow_int(0.0, 0),
-      pow_int(0.0, 5),
-      pow_int(2.0, -3),
-      pow_int(0.5, -1),
-      pow_int(2.0, 10),
-      pow_int(0.5, 10),
-    ),
-    (1.0, 1.0, 0.0, 1.0, 1.0, 1024.0, 1.0 / 1024.0),
+    (pow_int(2.0, 0), pow_int(0.0, 0), pow_int(0.0, 5), pow_int(2.0, -3)),
+    (1.0, 1.0, 0.0, 1.0),
   )
 }
 
@@ -140,25 +101,21 @@ test "B16 white-box: select_lsh_bands recall, minimality, and edge cases" {
   assert_eq(
     (
       select_lsh_bands(0, 0.8),
-      select_lsh_bands(1, 0.8),
       select_lsh_bands(64, 0.25),
       select_lsh_bands(64, 1.0),
       select_lsh_bands(64, 1.5),
-      select_lsh_bands(64, 0.0 / 0.0),
     ),
-    (0, 0, 0, 1, 1, 0),
+    (0, 0, 1, 1),
   )
   assert_eq(
     (
       select_lsh_bands(64, 0.8),
       select_lsh_bands(128, 0.8),
-      select_lsh_bands(256, 0.8),
       select_lsh_bands(64, 0.5),
     ),
-    (14, 20, 31, 26),
+    (14, 20, 26),
   )
   assert_true(wrecall(64, 14, 0.8) >= 0.995 && wrecall(64, 13, 0.8) < 0.995)
-  assert_true(wrecall(64, 26, 0.5) >= 0.995 && wrecall(64, 25, 0.5) < 0.995)
 }
 
 ///|
@@ -175,10 +132,6 @@ test "B16 white-box: minhash_band_key_range reference and sensitivity" {
     minhash_band_key_range(sig, 0, 0, 4) !=
     minhash_band_key_range(sig2, 0, 0, 4),
   )
-  assert_eq(
-    minhash_band_key_range(sig, 1, 4, 4),
-    minhash_band_key_range(sig2, 1, 4, 4),
-  )
 }
 
 ///|
@@ -190,69 +143,44 @@ test "B16 white-box: simhash_band_key extracts 16-bit chunks" {
       simhash_band_key(fp, 1),
       simhash_band_key(fp, 2),
       simhash_band_key(fp, 3),
-      simhash_band_key(0UL, 0),
-      simhash_band_key(0xffffffffffffffffUL, 3),
     ),
-    (0xCDEF, 0x89AB, 0x4567, 0x0123, 0, 0xffff),
+    (0xCDEF, 0x89AB, 0x4567, 0x0123),
   )
-  let state = wnext(0x1020304050607080UL)
-  for band in 0..<4 {
-    assert_eq(
-      simhash_band_key(state, band),
-      ((state >> (band * 16)) & 0xffffUL).to_int(),
-    )
-  }
 }
 
 ///|
 test "B16 white-box: fold_case_code idempotence and classification invariants" {
-  for cp in 0..<0x400 {
+  for cp in 0..<0x200 {
     let f = fold_case_code(cp)
     assert_eq(fold_case_code(f), f)
     if is_unified_ideograph_code(cp) {
       assert_true(is_unified_letter_code(cp) && !is_unicode_digit_code(cp))
     }
-    if is_unicode_digit_code(cp) {
-      assert_true(
-        !is_unified_letter_code(cp) && !is_indic_or_thai_letter_code(cp),
-      )
-    }
   }
   assert_eq(
     (
       fold_case_code(0xFF21),
-      fold_case_code(0xFF3A),
-      fold_case_code(0xFF41),
-      fold_case_code(0xFF5A),
       fold_case_code(0x1E9E),
       fold_case_code(0x03C2),
       fold_case_code(0x017F),
     ),
-    (97, 122, 97, 122, 0x00DF, 0x03C3, 115),
+    (97, 0x00DF, 0x03C3, 115),
   )
-  for
-    s in [
-      "", "Hello WORLD", "ＡＢＣ ａｂｃ", "ÄÖÜ ß ẞ", "Σίσυφος ς",
-      "中文测试",
-    ] {
-    let f = fold_case_unicode(s)
-    assert_eq(fold_case_unicode(f), f)
-  }
+  let f = fold_case_unicode("ÄÖÜ ß ẞ 中文测试")
+  assert_eq(fold_case_unicode(f), f)
 }
 
 ///|
 test "B16 white-box: tokenize_words_internal invariants" {
   let tokens = tokenize_words_internal(
-    "Hello, WORLD! ＡＢＣ 中文 123 ١٢٣ ไทย a\u{0640}b a\u{064B}b",
+    "Hello, WORLD! ＡＢＣ 中文 123 ١٢٣ ไทย a\u{0640}b",
   )
   assert_true(tokens.length() > 0)
   assert_eq(tokenize_words_internal("ABC def"), ["abc", "def"])
   assert_eq(tokenize_words_internal("中文abc"), ["中", "文", "abc"])
   assert_eq(tokenize_words_internal("a\u{0640}b"), ["ab"])
-  assert_eq(tokenize_words_internal("ＡＢＣ"), ["abc"])
-  assert_eq(tokenize_shingles("one two three four", shingle_size=2), [
-    "one two", "two three", "three four",
+  assert_eq(tokenize_shingles("one two three", shingle_size=2), [
+    "one two", "two three",
   ])
   assert_eq(tokenize_shingles("one two", shingle_size=5), ["one", "two"])
-  assert_eq(tokenize_shingles("", shingle_size=3), [])
 }

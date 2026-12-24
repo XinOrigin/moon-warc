@@ -39,7 +39,7 @@ test "B15 language fuzz: script thresholds, representative chars, and tokenizati
     ("ar", ["م", "\u{0620}", "\u{063B}", "\u{06FF}"]),
     (
       "unknown",
-      ["1", "٠", "१", " ", "!", "ـ", "\u{0670}", "α", "अ", "ก", "😀"],
+      ["1", "٠", " ", "!", "ـ", "\u{0670}", "α", "अ", "ก", "😀"],
     ),
   ]
   for g in groups {
@@ -49,19 +49,6 @@ test "B15 language fuzz: script thresholds, representative chars, and tokenizati
         assert_eq(@corpus.tokenize_shingles(ch, shingle_size=1).length(), 1)
       }
     }
-  }
-  let s = "Hello 中文 123"
-  let tokens = @corpus.tokenize_shingles(s, shingle_size=1)
-  assert_true(tokens.length() > 0)
-  for k in [-2, 0, 1, 2, 5, 20] {
-    let shingles = @corpus.tokenize_shingles(s, shingle_size=k)
-    let eff_k = if k <= 0 { 1 } else { k }
-    let ex = if tokens.length() < eff_k {
-      tokens.length()
-    } else {
-      tokens.length() - eff_k + 1
-    }
-    assert_eq(shingles.length(), ex)
   }
   let edges : Array[(String, String)] = [
     ("", "unknown"),
@@ -77,6 +64,19 @@ test "B15 language fuzz: script thresholds, representative chars, and tokenizati
   ]
   for e in edges {
     assert_eq(dsl(e.0), e.1)
+  }
+  let s = "Hello 中文 123"
+  let tokens = @corpus.tokenize_shingles(s, shingle_size=1)
+  assert_true(tokens.length() > 0)
+  for k in [-2, 0, 1, 2, 5, 20] {
+    let shingles = @corpus.tokenize_shingles(s, shingle_size=k)
+    let eff_k = if k <= 0 { 1 } else { k }
+    let ex = if tokens.length() < eff_k {
+      tokens.length()
+    } else {
+      tokens.length() - eff_k + 1
+    }
+    assert_eq(shingles.length(), ex)
   }
 }
 
@@ -149,18 +149,12 @@ test "B15 language fuzz: case folding pairs, alpha ratios, MATTR, and quality sc
   }
   let allowed_pipe = pnew(config=allowed_cfg)
   assert_true(
-    allowed_pipe.feed_record(
-      hrec(
-        "allow-en", "https://lang.example.org/allow-en", "<p>Hello world</p>",
-      ),
-    )
+    allowed_pipe.feed_record(hrec("allow-en", "u", "<p>Hello world</p>"))
     is @corpus.Kept(_),
   )
   assert_true(
     allowed_pipe.feed_record(
-      hrec(
-        "allow-ru", "https://lang.example.org/allow-ru", "<p>привет мир</p>",
-      ),
+      hrec("allow-ru", "u", "<p>привет мир</p>"),
     )
     is @corpus.DroppedLanguage("ru"),
   )

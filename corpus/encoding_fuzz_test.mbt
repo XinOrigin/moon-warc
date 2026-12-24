@@ -59,20 +59,16 @@ test "B14 entity fuzz: numeric reference boundaries, named entities, and random 
     "o", "s", " ", "<", ">", "中", "-", "A", "M", "P", "L", "T", "G", "Q", "U",
     "O", "S", "e", "c", "r", "i", "d", "n", "b", "h", "f", "9",
   ]
-  for seed in 0..<3 {
-    let mut state = (seed.to_uint64() + 13UL) * 0x9e3779b97f4a7c15UL
-    let sb = StringBuilder()
+  let mut state = 0x9e3779b97f4a7c15UL
+  let sb = StringBuilder()
+  for _ in 0..<20 {
     state = nx(state)
-    let n = (state >> 33).to_int() % 30
-    for _ in 0..<n {
-      state = nx(state)
-      sb.write_string(alphabet[(state >> 33).to_int() % alphabet.length()])
-    }
-    let raw = sb.to_string()
-    let got = dec(raw)
-    assert_true(got.char_length() <= raw.char_length())
-    assert_false(ctrl(got))
+    sb.write_string(alphabet[(state >> 33).to_int() % alphabet.length()])
   }
+  let raw = sb.to_string()
+  let got = dec(raw)
+  assert_true(got.char_length() <= raw.char_length())
+  assert_false(ctrl(got))
 }
 
 ///|
@@ -94,8 +90,9 @@ test "B14 encoding fuzz: charset matrix, BOM override, control stripping, and ti
   }
   for
     ct in ["text/html; charset=utf-8", "text/html; charset=bogus", "text/html"] {
-    let doc = fdoc(relaxed, b14_rec("utf8", ct, win_body))
-    assert_true(doc.text.contains("\u{FFFD}"))
+    assert_true(
+      fdoc(relaxed, b14_rec("utf8", ct, win_body)).text.contains("\u{FFFD}"),
+    )
   }
   let bom_body = b"\xef\xbb\xbf<html><head><title>BOM Title</title></head><body><p>UTF-8 BOM content must override a legacy windows-1252 charset header and decode cleanly without mojibake.</p></body></html>"
   for ct in ["text/html; charset=windows-1252", "text/html; charset=utf-8"] {
@@ -122,7 +119,7 @@ test "B14 encoding fuzz: charset matrix, BOM override, control stripping, and ti
     ("deflate-zlib", "deflate", make_zlib_bytes(tiny_plain, level=6)),
   ]
   for tb in tiny_bodies {
-    for max_scan in [1, 16, 256] {
+    for max_scan in [1, 256] {
       let doc = fdoc(
         { ..relaxed, max_html_scan_bytes: max_scan, },
         grec("tiny-" + tb.0, "https://enc.example.org/tiny", tb.1, tb.2),

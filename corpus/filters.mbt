@@ -294,25 +294,24 @@ pub fn gopher_repetition_verdict(text : String) -> FilterVerdict {
   if tc == 0 {
     return filter_fail("empty")
   }
-  let paras = split_paragraphs(text)
-  if !paras.is_empty() {
-    let (dp, dpc) = duplicate_stats(paras)
-    if dp.to_double() / paras.length().to_double() > 0.30 {
-      return filter_fail("dup_para_frac")
+  let dup_check = fn(els : Array[String], p : String) -> FilterVerdict? {
+    if els.is_empty() {
+      return None
     }
-    if dpc.to_double() / tc.to_double() > 0.20 {
-      return filter_fail("dup_para_char_frac")
+    let (d, dc) = duplicate_stats(els)
+    if d.to_double() / els.length().to_double() > 0.30 {
+      return Some(filter_fail("dup_" + p + "_frac"))
     }
+    if dc.to_double() / tc.to_double() > 0.20 {
+      return Some(filter_fail("dup_" + p + "_char_frac"))
+    }
+    None
   }
-  let lines = split_nonempty_lines(text)
-  if !lines.is_empty() {
-    let (dl, dlc) = duplicate_stats(lines)
-    if dl.to_double() / lines.length().to_double() > 0.30 {
-      return filter_fail("dup_line_frac")
-    }
-    if dlc.to_double() / tc.to_double() > 0.20 {
-      return filter_fail("dup_line_char_frac")
-    }
+  if dup_check(split_paragraphs(text), "para") is Some(v) {
+    return v
+  }
+  if dup_check(split_nonempty_lines(text), "line") is Some(v) {
+    return v
   }
   let tokens = tokenize_words_internal(text)
   for n in 2..<=4 {
@@ -372,16 +371,16 @@ pub fn gopher_quality_verdict(
   }
   let lines = split_nonempty_lines(text)
   if !lines.is_empty() {
-    let mut bl = 0
-    let mut el = 0
-    for line in lines {
-      if line.has_prefix("•") || line.has_prefix("-") {
-        bl = bl + 1
-      }
-      if line.has_suffix("...") || line.has_suffix("…") {
-        el = el + 1
-      }
-    }
+    let bl = lines
+      .iter()
+      .filter(fn(line) { line.has_prefix("•") || line.has_prefix("-") })
+      .to_array()
+      .length()
+    let el = lines
+      .iter()
+      .filter(fn(line) { line.has_suffix("...") || line.has_suffix("…") })
+      .to_array()
+      .length()
     if bl.to_double() / lines.length().to_double() > 0.9 {
       return filter_fail("gopher_too_many_bullets")
     }
@@ -499,24 +498,18 @@ pub fn c4_filter_text(text : String) -> C4FilterResult {
     }
     let line = strip_c4_citations(trimmed)
     let words = tokenize_words_internal(line)
-    let mut too_long = false
-    for w in words {
-      if w.char_length() > 1000 {
-        too_long = true
-      }
-    }
-    if too_long {
-      dropped = dropped + 1
-      continue
-    }
-    if line.is_empty() ||
+    let too_long = words
+      .iter()
+      .filter(fn(w) { w.char_length() > 1000 })
+      .to_array()
+      .length() >
+      0
+    if too_long ||
+      line.is_empty() ||
       !is_c4_terminal_line(line) ||
       line.has_suffix("...") ||
-      line.has_suffix("…") {
-      dropped = dropped + 1
-      continue
-    }
-    if words.length() < 3 {
+      line.has_suffix("…") ||
+      words.length() < 3 {
       dropped = dropped + 1
       continue
     }

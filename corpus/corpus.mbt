@@ -265,58 +265,50 @@ fn decompress_gzip_prefix(
         return Err("gzip content-encoding produces no output")
       }
     }
-    match s.status {
-      Failed(_) => return Err("failed to decompress gzip content-encoding")
-      MemberEnd(_, _, _) => {
-        if mp == 0 {
-          ce += 1
-          te += 1
-          if ce > 64 || te > 256 {
-            return Err("gzip content-encoding contains too many empty members")
-          }
-        } else {
-          ce = 0
+    if s.status is Failed(_) {
+      return Err("failed to decompress gzip content-encoding")
+    } else if s.status is MemberEnd(_, _, _) {
+      if mp == 0 {
+        ce += 1
+        te += 1
+        if ce > 64 || te > 256 {
+          return Err("gzip content-encoding contains too many empty members")
         }
-        mp = 0
-        if allow_truncate && out.length() >= lim {
-          if p < n {
-            tr = true
-          }
+      } else {
+        ce = 0
+      }
+      mp = 0
+      if allow_truncate && out.length() >= lim {
+        if p < n {
+          tr = true
+        }
+        break
+      }
+    } else if s.status is OutputFull {
+      if out.length() >= lim {
+        if allow_truncate {
+          tr = true
           break
+        } else if rem <= 0 {
+          return Err("gzip content-encoding exceeds maximum output size")
         }
       }
-      OutputFull =>
-        if out.length() >= lim {
-          if allow_truncate {
-            tr = true
-            break
-          } else if rem <= 0 {
-            return Err("gzip content-encoding exceeds maximum output size")
-          }
-        }
-      NeedMoreInput =>
-        if p >= n {
-          if allow_truncate && out.length() >= lim {
-            tr = true
-            break
-          }
-          if st.is_idle() {
-            break
-          }
-          return Err("failed to decompress gzip content-encoding")
-        } else if s.consumed == 0 && s.produced == 0 {
-          return Err("failed to decompress gzip content-encoding")
-        }
+    } else if p >= n {
+      if allow_truncate && out.length() >= lim {
+        tr = true
+        break
+      }
+      if st.is_idle() {
+        break
+      }
+      return Err("failed to decompress gzip content-encoding")
+    } else if s.consumed == 0 && s.produced == 0 {
+      return Err("failed to decompress gzip content-encoding")
     }
   }
   let raw = Bytes::from_array(out[:])
-  if tr {
-    let cut = align_utf8_cut(raw[:], raw.length())
-    if cut < raw.length() {
-      return Ok(raw[0:cut].to_owned())
-    }
-  }
-  Ok(raw)
+  let cut = if tr { align_utf8_cut(raw[:], raw.length()) } else { raw.length() }
+  Ok(if cut < raw.length() { raw[0:cut].to_owned() } else { raw })
 }
 
 ///|
@@ -376,23 +368,21 @@ fn inflate_raw_prefix(
         return Err(InflateBomb("deflate content-encoding produces no output"))
       }
     }
-    match s.status {
-      Failed(_) =>
-        return Err(
-          InflateCorrupt("failed to decompress deflate content-encoding"),
-        )
-      StreamEnd => re = true
-      OutputFull =>
-        if out.length() >= max_scan {
-          tr = true
-          break
-        }
-      NeedMoreInput =>
-        if p >= n || (s.consumed == 0 && s.produced == 0) {
-          return Err(
-            InflateCorrupt("failed to decompress deflate content-encoding"),
-          )
-        }
+    if s.status is Failed(_) {
+      return Err(
+        InflateCorrupt("failed to decompress deflate content-encoding"),
+      )
+    } else if s.status is StreamEnd {
+      re = true
+    } else if s.status is OutputFull {
+      if out.length() >= max_scan {
+        tr = true
+        break
+      }
+    } else if p >= n || (s.consumed == 0 && s.produced == 0) {
+      return Err(
+        InflateCorrupt("failed to decompress deflate content-encoding"),
+      )
     }
   }
   let mut ep = p
@@ -401,13 +391,14 @@ fn inflate_raw_prefix(
     ep = if a < start { start } else { a }
   }
   let raw = Bytes::from_array(out[:])
-  if tr {
-    let cut = align_utf8_cut(raw[:], raw.length())
+  let cut = if tr { align_utf8_cut(raw[:], raw.length()) } else { raw.length() }
+  Ok(
     if cut < raw.length() {
-      return Ok((raw[0:cut].to_owned(), ep, true))
-    }
-  }
-  Ok((raw, ep, tr))
+      (raw[0:cut].to_owned(), ep, true)
+    } else {
+      (raw, ep, tr)
+    },
+  )
 }
 
 ///|
@@ -418,11 +409,9 @@ fn decompress_deflate_layer(
 ) -> Result[Bytes, String] {
   let ms = if limit > 0 { limit } else { 1048576 }
   let zl = cur.length() >= 6 &&
-    ({
-      let cmf = cur[0].to_int()
-      let flg = cur[1].to_int()
-      (cmf & 0x0f) == 8 && cmf >> 4 <= 7 && (cmf * 256 + flg) % 31 == 0
-    })
+    (cur[0].to_int() & 0x0f) == 8 &&
+    cur[0].to_int() >> 4 <= 7 &&
+    (cur[0].to_int() * 256 + cur[1].to_int()) % 31 == 0
   if zl {
     if (cur[1].to_int() & 0x20) != 0 {
       return Err("deflate preset dictionary (FDICT) is not supported")
@@ -771,16 +760,16 @@ pub fn CorpusPipeline::feed_record(
     self.dropped_low_quality += 1
     DroppedLowQuality(m)
   }
-  if rec.header.warc_type() != Some(@header.Response) {
+  let non_html = fn() -> CorpusDecision {
     self.dropped_non_html += 1
-    return DroppedNonHtml
+    DroppedNonHtml
+  }
+  if rec.header.warc_type() != Some(@header.Response) {
+    return non_html()
   }
   let resp = match @http_payload.parse_http_response(rec.payload) {
     Ok(r) => r
-    Err(_) => {
-      self.dropped_non_html += 1
-      return DroppedNonHtml
-    }
+    Err(_) => return non_html()
   }
   if resp.status_code < self.config.keep_http_status_min ||
     resp.status_code > self.config.keep_http_status_max {
@@ -788,8 +777,7 @@ pub fn CorpusPipeline::feed_record(
     return DroppedHttpStatus(resp.status_code)
   }
   if !is_html_mime_type(resp.content_type_mime().unwrap_or("")) {
-    self.dropped_non_html += 1
-    return DroppedNonHtml
+    return non_html()
   }
   self.html_candidates += 1
   let ent = match @http_payload.extract_entity_body(resp) {
@@ -804,8 +792,10 @@ pub fn CorpusPipeline::feed_record(
     ) {
     Ok(d) => d
     Err(UnsupportedEncoding(e)) => {
-      let p = self.unsupported_encodings.get(e).unwrap_or(0)
-      self.unsupported_encodings[e] = p + 1
+      self.unsupported_encodings[e] = self.unsupported_encodings
+        .get(e)
+        .unwrap_or(0) +
+        1
       return low("unsupported content-encoding: " + e)
     }
     Err(DecodeFailed(m)) => return low(m)
@@ -825,20 +815,17 @@ pub fn CorpusPipeline::feed_record(
   if self.config.max_chars > 0 && cc > self.config.max_chars {
     return low("exceeds max_chars")
   }
-  match self.config.quality_profile {
-    Basic => ()
-    profile => {
-      let o = apply_quality_profile(text, profile)
-      if !o.passed {
-        return low(o.reason)
-      }
-      if o.text != text {
-        text = o.text
-        cc = text.char_length()
-        if cc < self.config.min_chars {
-          self.dropped_too_short += 1
-          return DroppedTooShort(cc)
-        }
+  if self.config.quality_profile != Basic {
+    let o = apply_quality_profile(text, self.config.quality_profile)
+    if !o.passed {
+      return low(o.reason)
+    }
+    if o.text != text {
+      text = o.text
+      cc = text.char_length()
+      if cc < self.config.min_chars {
+        self.dropped_too_short += 1
+        return DroppedTooShort(cc)
       }
     }
   }
@@ -863,54 +850,34 @@ pub fn CorpusPipeline::feed_record(
   let qs = compute_quality_score(cc, ar, dr, ur)
   let norm = fold_case_unicode(collapse_line_whitespace(text))
   let sha = @digest.hex_encode(@digest.sha256(@utf8.encode(norm)))
-  match self.seen_sha256.get(sha) {
-    Some(oid) => {
-      self.dropped_exact_dup += 1
-      return DroppedExactDup(oid)
-    }
-    None => ()
+  if self.seen_sha256.get(sha) is Some(oid) {
+    self.dropped_exact_dup += 1
+    return DroppedExactDup(oid)
   }
   let so = simhash64_from_tokens(toks, shingle_size=3)
-  let sh = match so {
-    Some(fp) => simhash_hex(fp)
-    None => "0000000000000000"
-  }
+  let sh = so.map(simhash_hex).unwrap_or("0000000000000000")
   let (us, um) = match self.config.dedup_mode {
     ExactOnly => (false, false)
     SimHash(_) => (true, false)
     MinHash(_) => (false, true)
     Hybrid(_, _) => (true, true)
   }
-  if us {
-    match self.simhash_index.find_near_duplicate_opt(so) {
-      Some(i) => {
-        self.dropped_near_dup += 1
-        return DroppedNearDup(self.documents[i].record_id)
-      }
-      None => ()
-    }
+  if us && self.simhash_index.find_near_duplicate_opt(so) is Some(i) {
+    self.dropped_near_dup += 1
+    return DroppedNearDup(self.documents[i].record_id)
   }
   let mut msig : MinHashSignature? = None
   if um {
     let sig = minhash_from_tokens(toks, num_perm=64, shingle_size=5)
-    match self.minhash_index.find_near_duplicate(sig) {
-      Some(i) => {
-        self.dropped_near_dup += 1
-        return DroppedNearDup(self.documents[i].record_id)
-      }
-      None => msig = Some(sig)
+    if self.minhash_index.find_near_duplicate(sig) is Some(i) {
+      self.dropped_near_dup += 1
+      return DroppedNearDup(self.documents[i].record_id)
     }
+    msig = Some(sig)
   }
   let rid = rec.header.record_id().unwrap_or("")
   let url = rec.header.target_uri().unwrap_or("")
-  let surt = if url.is_empty() {
-    ""
-  } else {
-    match @surt.to_surt(url) {
-      Ok(s) => s
-      Err(_) => ""
-    }
-  }
+  let surt = if url.is_empty() { "" } else { @surt.to_surt(url).unwrap_or("") }
   let date = match rec.header.warc_date() {
     Some(d) =>
       match @header.WarcDate::parse(d) {
