@@ -134,7 +134,7 @@ test "readme: streaming .warc.gz, HTTP capture, WACZ 1.1.1" {
 - 仅 gzip/DEFLATE；不支持 Zstd/LZ4/Brotli；WACZ 打包为 PKWARE STORE，远程 206 仅单成员、非分段、STORE。
 - 不验证 WACZ 发布者数字签名（仅数据完整性：SHA-256 清单 + CDXJ/WARC 摘要绑定）；不做加密。
 - 不做分布式/集群、网络 I/O（Sans-IO，调用方驱动 HTTP 206）、磁盘持久化（CLI 除外）。
-- `corpus/` 是 FineWeb-inspired 启发式（HTML 清洗、语种、MATTR、SimHash/MinHash），不是完整 FineWeb 复现；不支持 GBK/Big5/Shift_JIS/EUC-KR 与 `br`/`zstd` Content-Encoding。
+- `corpus/` 是 FineWeb-inspired 启发式（HTML 清洗、语种、MATTR、SimHash/MinHash），非 FineWeb 管线复刻或质量等价声明；不支持 GBK/Big5/Shift_JIS/EUC-KR 与 `br`/`zstd` Content-Encoding。
 - 性能数字依赖机器与工具链；v0.5.0 CNB 基线不是当前硬件保证。详见 [docs/LIMITATIONS.md]。
 
 ## 生态与文档

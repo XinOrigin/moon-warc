@@ -25,4 +25,5 @@ moon-warc（v0.8.6）纯 MoonBit 零依赖网页归档与语料库：
 - **24 互操作夹具 + 3 反向**：`python3 scripts/verify_interop.py`；warcio 1.8.2 / wacz 0.6.0 / cdxj-indexer 1.5.0；已知差异（raw-chunked 摘要、WARC/0.17、CDXJ 字段/SURT）记录在 `docs/INTEROP.md`。
 - **10 项基准**：`moon bench --release --target native`；92.37 MiB 吞吐是 v0.5.0 CNB 历史基线，rc3 刷新见 `docs/BENCHMARKS.md`。
 - **在线演示**：<https://xinorigin.github.io/moon-warc/>；远程 206 省流 88.3%–88.6% 为 fresh-session 单快照口径（不含 HTTP 头/TLS/静态资源；同会话累计 86.42%/84.62%；二进制样本约 2.1%）。
+- **FineWeb-inspired**：指启发式规则参考 Gopher/C4/FineWeb，并非 FineWeb 管线复刻或质量等价声明。
 - **不宣称满分**：生态/社区指标（stars/forks/外部贡献者）仍弱；边界见 `docs/LIMITATIONS.md`。

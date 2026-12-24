@@ -39,7 +39,7 @@
 
 - **24 个夹具 + 3 个反向检查**：`fixtures/interop/`（warcio 12、py-wacz 4、ReplayWeb.page 2、Common Crawl 1、Internet Archive 1、cdxj-indexer 4 输出），来源/许可证/SHA-256/预期结果见 `fixtures/interop/MANIFEST.json`，矩阵与已知差异见 [INTEROP.md](INTEROP.md)。
 - **strict/compat 双轨**：`ValidationMode::{Strict,Compat}`、`ValidationOptions`、`validate_archive_with_options`、`validate_archive_compat`、`parse_archive_lenient` / `parse_archive_gz_lenient`。默认 strict 不放宽任何检查；compat 仅把 `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` 降级为 Warning；截断归档返回 `TRUNCATED_ARCHIVE` 且 `complete=false`，绝不静默当完整。
-- **已知边界**：WARC/0.17（IA 样本）拒绝；raw-chunked 摘要差异；CDXJ 字段/SURT/长度差异；WACZ 发布者签名不验证（仅数据完整性）。详见 [INTEROP.md](INTEROP.md) 与 [LIMITATIONS.md](LIMITATIONS.md)。
+- **已知边界**：WARC/0.17（IA 样本）拒绝；raw-chunked 摘要差异；CDXJ 字段/SURT/长度差异；WACZ 发布者签名不验证（仅数据完整性）；FineWeb-inspired 指启发式规则参考 Gopher/C4/FineWeb，并非 FineWeb 管线复刻或质量等价声明。详见 [INTEROP.md](INTEROP.md) 与 [LIMITATIONS.md](LIMITATIONS.md)。
 
 ## 性能与验证摘要
 
