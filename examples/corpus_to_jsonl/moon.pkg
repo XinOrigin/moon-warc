@@ -1,0 +1,5 @@
+import {
+  "XinOrigin/moon_warc" @warc,
+}
+
+pkgtype(kind: "executable")

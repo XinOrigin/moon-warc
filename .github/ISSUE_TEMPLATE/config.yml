@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & ideas (GitHub Discussions)
+    url: https://github.com/XinOrigin/moon-warc/discussions
+    about: Ask usage questions, share downstream projects, or discuss ideas.
+  - name: Security vulnerability
+    url: https://github.com/XinOrigin/moon-warc/security/advisories/new
+    about: Report vulnerabilities privately; do not open a public issue.
+  - name: Documentation & ecosystem guides
+    url: https://github.com/XinOrigin/moon-warc/blob/main/docs/ECOSYSTEM.md
+    about: ReplayWeb.page, Common Crawl, moon add consumer, and downstream examples.

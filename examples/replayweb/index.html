@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>moon-warc × ReplayWeb.page — WACZ 回放示例</title>
+  <script src="https://cdn.jsdelivr.net/npm/replaywebpage@2.6.0/ui.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 40px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+    h1 { margin: 0 0 4px; font-size: 1.45rem; }
+    p { margin: 0; color: #475569; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    button {
+      border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 8px;
+      padding: 8px 12px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button:hover { filter: brightness(0.97); }
+    .frame {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    replay-web-page { display: block; width: 100%; height: 640px; }
+    .meta { margin-top: 12px; font-size: 0.82rem; color: #64748b; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #e2e8f0; padding: 1px 5px; border-radius: 4px; }
+    a { color: #2563eb; }
+    @media (max-width: 720px) { replay-web-page { height: 480px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>moon-warc × ReplayWeb.page</h1>
+        <p>由 <code>moon-warc</code> 打包的 WACZ 1.1.1 通过官方 <code>&lt;replay-web-page&gt;</code> 组件在浏览器本地回放。</p>
+      </div>
+      <div class="toolbar">
+        <button id="btn-cli" class="active" type="button">CLI 样本 WACZ</button>
+        <button id="btn-tm" type="button">时光机样本 WACZ</button>
+        <button id="btn-cc" type="button" hidden>真实 Common Crawl 样本 WACZ</button>
+      </div>
+    </header>
+
+    <div class="frame">
+      <replay-web-page
+        id="replay"
+        source="./sample-cli.wacz"
+        url="https://example.org/moonbit/warc.html"
+        embed="replay-with-info"
+      ></replay-web-page>
+    </div>
+
+    <p class="meta">
+      本地运行：在仓库根目录执行 <code>python3 -m http.server 8000</code>，然后打开
+      <code>http://127.0.0.1:8000/examples/replayweb/</code>。
+      重新生成样本：<code>moon run cmd/moon-warc --target native -- pack docs/sample-cli.warc.gz -o examples/replayweb/sample-cli.wacz</code>。
+      更多说明见 <a href="../../docs/REPLAYWEB.md">docs/REPLAYWEB.md</a>。
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      const replay = document.getElementById("replay");
+      const btnCli = document.getElementById("btn-cli");
+      const btnTm = document.getElementById("btn-tm");
+      const btnCc = document.getElementById("btn-cc");
+      const samples = {
+        cli: { source: "./sample-cli.wacz", url: "https://example.org/moonbit/warc.html" },
+        tm: { source: "../../docs/sample-timemachine.wacz", url: "https://moonbit-archive.org/index.html" },
+        cc: { source: "./cc-robotstxt.wacz", url: "https://hmw.ag/robots.txt" },
+      };
+      function select(name) {
+        const sample = samples[name];
+        if (!sample || !replay) return;
+        replay.setAttribute("source", sample.source);
+        replay.setAttribute("url", sample.url);
+        btnCli.classList.toggle("active", name === "cli");
+        btnTm.classList.toggle("active", name === "tm");
+        btnCc.classList.toggle("active", name === "cc");
+      }
+      btnCli.addEventListener("click", () => select("cli"));
+      btnTm.addEventListener("click", () => select("tm"));
+      btnCc.addEventListener("click", () => select("cc"));
+      fetch("./cc-robotstxt.wacz", { method: "HEAD" })
+        .then((res) => { if (res.ok) btnCc.hidden = false; })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

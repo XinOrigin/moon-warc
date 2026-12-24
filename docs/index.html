@@ -42,15 +42,15 @@
     .badge.ok { color: var(--accent-2); }
     .badge.warn { color: var(--warn); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    button, label.btn {
+    button, label.btn, a.btn {
       background: var(--accent); color: #081022; border: none; border-radius: 8px;
       padding: 9px 14px; font-weight: 600; font-size: 0.88rem; cursor: pointer;
       display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
     }
-    button.secondary, label.btn.secondary {
+    button.secondary, label.btn.secondary, a.btn.secondary {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
     }
-    button:hover, label.btn:hover { filter: brightness(1.08); }
+    button:hover, label.btn:hover, a.btn:hover { filter: brightness(1.08); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     input[type="file"] { display: none; }
     .dropzone {
@@ -178,6 +178,21 @@
     .pill.parity-ok { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.45); }
     .pill.parity-warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.45); }
     .pill.parity-err { color: var(--err); border-color: rgba(248, 113, 113, 0.45); }
+    .start-here {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(16, 185, 129, 0.08));
+      border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;
+    }
+    .start-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+    .start-head h2 { margin: 0; font-size: 1.02rem; }
+    .start-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .start-card {
+      background: rgba(11, 16, 32, 0.55); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .start-step { font-weight: 700; font-size: 0.88rem; color: var(--accent-2); }
+    .start-card p { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+    .start-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; }
+    .start-actions button, .start-actions a.btn { padding: 6px 10px; font-size: 0.78rem; }
     footer { margin-top: 24px; text-align: center; color: var(--muted); font-size: 0.82rem; }
     footer a { color: var(--accent); }
   </style>
@@ -211,6 +226,46 @@
       <div id="drop-status" class="mono" style="font-size: 0.84rem;">拖拽任意 <code>.warc</code>、<code>.warc.gz</code> 或 <code>.wacz</code> 文件到此处，通过 <code>Uint8Array</code> 零拷贝在浏览器本地解析、验真与清洗。</div>
       <div class="mono" style="font-size: 0.78rem; color: var(--muted);">Engine: <span id="engine-ver">loading...</span></div>
     </div>
+
+    <section class="start-here" aria-labelledby="start-title">
+      <div class="start-head">
+        <h2 id="start-title">从这里开始 / Start here</h2>
+        <span class="mono" style="font-size: 0.78rem; color: var(--muted);">3 分钟跑通：真实样本 → 校验 → 索引 → 语料 → ReplayWeb.page 回放</span>
+      </div>
+      <div class="start-grid">
+        <div class="start-card">
+          <div class="start-step">① 加载真实样本</div>
+          <p>直接读取仓库里的真实文件（不是内存生成）：<code>sample-cli.warc.gz</code> 与 <code>sample-timemachine.wacz</code>。</p>
+          <div class="start-actions">
+            <button id="btn-real-cli" type="button">加载真实 CLI 样本 .warc.gz</button>
+            <button id="btn-real-wacz" class="secondary" type="button">加载真实 WACZ 时光机 .wacz</button>
+          </div>
+        </div>
+        <div class="start-card">
+          <div class="start-step">② 查看校验、CDXJ 与记录详情</div>
+          <p>加载后自动执行 ISO 28500 校验与 SURT/CDXJ 索引；点击记录行查看 Block/Payload Digest 与压缩成员偏移。</p>
+          <div class="start-actions">
+            <button id="btn-start-inspect" class="secondary" type="button">重新执行检索</button>
+          </div>
+        </div>
+        <div class="start-card">
+          <div class="start-step">③ 清洗 AI 语料 / 导出 WACZ</div>
+          <p>切到“AI 语料清洗”运行 FineWeb 风格过滤与 SimHash/MinHash 去重；或点击顶部“一键导出 .wacz”。</p>
+          <div class="start-actions">
+            <button id="btn-start-corpus" class="secondary" type="button">打开语料清洗</button>
+            <button id="btn-start-remote" class="secondary" type="button">打开 206 时光机</button>
+          </div>
+        </div>
+        <div class="start-card">
+          <div class="start-step">④ 在 ReplayWeb.page 回放</div>
+          <p>用官方 <code>&lt;replay-web-page&gt;</code> 组件回放 <code>sample-timemachine.wacz</code>；步骤与截图见 <a href="https://github.com/XinOrigin/moon-warc/blob/main/docs/REPLAYWEB.md" target="_blank" rel="noopener">docs/REPLAYWEB.md</a>。</p>
+          <div class="start-actions">
+            <a class="btn secondary" href="./replayweb.html" target="_blank" rel="noopener">打开 ReplayWeb.page 回放页</a>
+            <a class="btn secondary" href="https://github.com/XinOrigin/moon-warc/blob/main/docs/COMMON_CRAWL.md" target="_blank" rel="noopener">Common Crawl 3 行 Quickstart</a>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="stats">
       <div class="card"><div class="k">容器格式 / Format</div><div class="v" id="st-format">-</div></div>
@@ -470,6 +525,8 @@
 
     <footer>
       <a href="https://github.com/XinOrigin/moon-warc" target="_blank" rel="noopener">GitHub: XinOrigin/moon-warc</a>
+      · <a href="./replayweb.html" target="_blank" rel="noopener">ReplayWeb.page 回放</a>
+      · <a href="https://github.com/XinOrigin/moon-warc/blob/main/docs/ECOSYSTEM.md" target="_blank" rel="noopener">生态与集成</a>
       · <a href="LICENSE" target="_blank" rel="noopener">Apache-2.0</a>
       · <a href="NOTICE" target="_blank" rel="noopener">NOTICE (<code>moonbitlang/core</code> · International Digital Economy Academy / IDEA &amp; Go/BSD/MIT Attributions)</a>
       · Compiled with MoonBit JS + WasmGC + Wasm 1.0 Backends (<code>--release</code>)
@@ -2090,6 +2147,76 @@
         };
         reader.readAsArrayBuffer(file);
       }
+
+      function loadUrlArchive(url, filename, prefix, closestUrl, closestTs, tabName) {
+        const seq = ++fileLoadSeq;
+        const statusEl = document.getElementById("drop-status");
+        statusEl.textContent = `正在加载真实样本 ${filename} ...`;
+        fetch(url, { cache: "no-store" })
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.arrayBuffer();
+          })
+          .then((buf) => {
+            if (seq !== fileLoadSeq) return;
+            currentBytes = new Uint8Array(buf);
+            currentFilename = filename;
+            document.getElementById("inp-prefix").value = prefix;
+            document.getElementById("inp-closest-url").value = closestUrl;
+            document.getElementById("inp-closest-ts").value = closestTs;
+            statusEl.textContent = `已加载真实样本 ${filename} (${currentBytes.length} bytes)，正在本地解析与校验。`;
+            runInspect();
+            if (tabName) activateTab(tabName);
+          })
+          .catch((err) => {
+            if (seq !== fileLoadSeq) return;
+            currentBytes = null;
+            currentFilename = "";
+            clearInspectionView();
+            statusEl.textContent = `加载真实样本失败: ${filename} (${err && err.message ? err.message : String(err)})。请通过 HTTP(S) 打开本页（GitHub Pages 或 python3 -m http.server）。`;
+            document.getElementById("st-valid").textContent = "Load Error";
+            document.getElementById("st-valid").className = "v err";
+          });
+      }
+
+      document.getElementById("btn-real-cli").addEventListener("click", () => {
+        loadUrlArchive(
+          "./sample-cli.warc.gz",
+          "sample-cli.warc.gz",
+          "org,example)",
+          "https://example.org/moonbit/warc.html",
+          "20261224000002",
+          "cdxj"
+        );
+      });
+
+      document.getElementById("btn-real-wacz").addEventListener("click", () => {
+        loadUrlArchive(
+          "./sample-timemachine.wacz",
+          "sample-timemachine.wacz",
+          "org,moonbit-archive)",
+          "https://moonbit-archive.org/index.html",
+          "20261204080000",
+          "cdxj"
+        );
+      });
+
+      document.getElementById("btn-start-inspect").addEventListener("click", () => {
+        if (currentBytes) runInspect();
+      });
+
+      document.getElementById("btn-start-corpus").addEventListener("click", () => {
+        activateTab("corpus");
+        if (currentBytes && !lastCorpusResult) runCorpusClean();
+      });
+
+      document.getElementById("btn-start-remote").addEventListener("click", () => {
+        activateTab("remote206");
+        const panel = document.getElementById("tab-remote206");
+        if (panel && typeof panel.scrollIntoView === "function") {
+          panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
 
       document.getElementById("btn-sample").addEventListener("click", () => {
         fileLoadSeq += 1;
