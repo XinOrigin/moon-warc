@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import atexit
-import json
-import os
+import atexit, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 try:
     import pwd
 except ImportError:
     pwd = None
-import re
-import shutil
-import subprocess
-import sys
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TMP_PKG = "_web_build_tmp"
@@ -25,10 +19,7 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
     if which_moon:
         moon_bin = str(Path(which_moon).resolve().parent)
         return moon_bin, str(Path(moon_bin).parent)
-    candidates: list[Path] = []
-    if os.environ.get("MOON_HOME"):
-        candidates.append(Path(os.environ["MOON_HOME"]))
-    candidates.append(Path.home() / ".moon")
+    candidates = ([Path(os.environ["MOON_HOME"])] if os.environ.get("MOON_HOME") else []) + [Path.home() / ".moon"]
     if pwd is not None and hasattr(os, "getuid"):
         try:
             candidates.append(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".moon")
@@ -47,9 +38,9 @@ def read_upstream_core_notice_comment() -> str:
     if not m:
         raise ValueError(f"Missing verbatim upstream moonbitlang/core NOTICE block in {REPO_ROOT / 'NOTICE'}")
     core_notice = m.group(1).strip()
-    for required in ("International Digital Economy Academy", "The Go Authors", "Redistribution and use in source and binary forms", "THIS SOFTWARE IS PROVIDED"):
-        if required not in core_notice:
-            raise ValueError(f"Upstream NOTICE block missing required clause: {required!r}")
+    missing = [r for r in ("International Digital Economy Academy", "The Go Authors", "Redistribution and use in source and binary forms", "THIS SOFTWARE IS PROVIDED") if r not in core_notice]
+    if missing:
+        raise ValueError(f"Upstream NOTICE block missing required clause: {missing[0]!r}")
     comment_body = "\n".join(f" * {line.replace('*/', '* /')}" if line else " *" for line in core_notice.splitlines())
     return "/* Built from XinOrigin/moon_warc via MoonBit --target js --release (Apache-2.0).\n * Includes compiled code from moonbitlang/core (https://github.com/moonbitlang/core),\n * licensed under Apache License 2.0 with the following verbatim upstream NOTICE\n * and third-party BSD/MIT/SunPro attributions (Go Authors Eisel-Lemire/bigint/rand,\n * V8, fdlibm, musl, SunPro, FreeBSD, IDEA) retained under Apache-2.0 §4(d):\n *\n" + comment_body + "\n */\n"
 
@@ -68,65 +59,35 @@ def moon_env() -> dict[str, str]:
 
 
 def resolve_node_bin() -> str:
-    exe_name = "node.exe" if os.name == "nt" else "node"
-    node_bin = shutil.which(exe_name) or shutil.which("node")
+    node_bin = shutil.which("node.exe" if os.name == "nt" else "node") or shutil.which("node")
     if not node_bin:
         raise FileNotFoundError("Could not locate 'node' executable on PATH.")
     return node_bin
 
 
-MOON_PKG = """import {
-  "XinOrigin/moon_warc" @warc,
-  "XinOrigin/moon_warc/codec",
-  "XinOrigin/moon_warc/cdxj",
-  "XinOrigin/moon_warc/corpus",
-  "XinOrigin/moon_warc/digest",
-  "XinOrigin/moon_warc/gzip",
-  "XinOrigin/moon_warc/header",
-  "XinOrigin/moon_warc/http_payload",
-  "XinOrigin/moon_warc/pipeline",
-  "XinOrigin/moon_warc/surt",
-  "XinOrigin/moon_warc/zip",
-  "moonbitlang/core/buffer",
-  "moonbitlang/core/encoding/utf8",
-}
-
+MOON_PKG = """import { "XinOrigin/moon_warc" @warc, "XinOrigin/moon_warc/codec", "XinOrigin/moon_warc/cdxj", "XinOrigin/moon_warc/corpus", "XinOrigin/moon_warc/digest", "XinOrigin/moon_warc/gzip", "XinOrigin/moon_warc/header", "XinOrigin/moon_warc/http_payload", "XinOrigin/moon_warc/pipeline", "XinOrigin/moon_warc/surt", "XinOrigin/moon_warc/zip", "moonbitlang/core/buffer", "moonbitlang/core/encoding/utf8" }
 pkgtype(kind: "foreign_library")
 """
 
 WEB_MBT = r'''fn truncate_str(s : String, max_chars : Int32) -> String {
-  let sb = StringBuilder()
-  let mut count = 0
-  for ch in s {
-    if count >= max_chars { sb.write_string("\n... (truncated)"); break }
-    sb.write_char(ch)
-    count = count + 1
-  }
+  let sb = StringBuilder(); let mut count = 0
+  for ch in s { if count >= max_chars { sb.write_string("\n... (truncated)"); break }; sb.write_char(ch); count = count + 1 }
   sb.to_string()
 }
 fn extract_preview(rec : @codec.WarcRecord) -> String {
   match rec.header.warc_type() {
-    Some(@header.Response) =>
-      match @http_payload.parse_http_response(rec.payload) {
-        Ok(resp) =>
-          match @http_payload.extract_entity_body(resp) {
-            Ok(ent) => {
-              let decoded = @utf8.decode(ent) catch { _ => return "<binary HTTP body: " + ent.length().to_string() + " bytes>" }
-              truncate_str(decoded, 1200)
-            }
-            Err(_) => truncate_str(@utf8.decode_lossy(rec.payload), 1200)
-          }
+    Some(@header.Response) => match @http_payload.parse_http_response(rec.payload) {
+      Ok(resp) => match @http_payload.extract_entity_body(resp) {
+        Ok(ent) => { let decoded = @utf8.decode(ent) catch { _ => return "<binary HTTP body: " + ent.length().to_string() + " bytes>" }; truncate_str(decoded, 1200) }
         Err(_) => truncate_str(@utf8.decode_lossy(rec.payload), 1200)
       }
-    _ => {
-      let decoded = @utf8.decode(rec.payload) catch { _ => return "<binary payload: " + rec.payload.length().to_string() + " bytes>" }
-      truncate_str(decoded, 1200)
+      Err(_) => truncate_str(@utf8.decode_lossy(rec.payload), 1200)
     }
+    _ => { let decoded = @utf8.decode(rec.payload) catch { _ => return "<binary payload: " + rec.payload.length().to_string() + " bytes>" }; truncate_str(decoded, 1200) }
   }
 }
 fn error_json(msg : String) -> String {
-  let obj : Map[String, Json] = Map([])
-  obj["ok"] = Json::boolean(false); obj["error"] = Json::string(msg)
+  let obj : Map[String, Json] = Map([]); obj["ok"] = Json::boolean(false); obj["error"] = Json::string(msg)
   Json::object(obj).stringify(escape_slash=false)
 }
 let last_pkg_error : Ref[String] = { val: "" }
@@ -148,16 +109,12 @@ fn sanitize_web_warc_filename(raw : String, want_gz : Bool) -> String {
   let low = base.to_lower()
   if low.has_suffix(".warc.gz") { if base.length() > 8 { base } else { "archive.warc.gz" } }
   else if low.has_suffix(".warc") { if base.length() > 5 { base + ".gz" } else { "archive.warc.gz" } }
-  else if low.has_suffix(".wacz") {
-    let stem = if base.length() > 5 { base[0:base.length() - 5].trim().to_owned() } else { "" }
-    if stem.is_empty() || stem == "." || stem == ".." { "archive.warc.gz" } else { stem + ".warc.gz" }
-  } else if low.has_suffix(".gz") { if base.length() > 3 { base } else { "archive.warc.gz" } }
+  else if low.has_suffix(".wacz") { let stem = if base.length() > 5 { base[0:base.length() - 5].trim().to_owned() } else { "" }; if stem.is_empty() || stem == "." || stem == ".." { "archive.warc.gz" } else { stem + ".warc.gz" } }
+  else if low.has_suffix(".gz") { if base.length() > 3 { base } else { "archive.warc.gz" } }
   else { base + ".warc.gz" }
 }
 #export_name("sampleWarcGzBytes")
-pub fn sample_warc_gz_bytes() -> Bytes {
-  match @warc.parse_archive(@warc.sample_archive_bytes()) { Ok(recs) => @warc.encode_archive_gz(recs); Err(_) => b"" }
-}
+pub fn sample_warc_gz_bytes() -> Bytes { match @warc.parse_archive(@warc.sample_archive_bytes()) { Ok(recs) => @warc.encode_archive_gz(recs); Err(_) => b"" } }
 #export_name("sampleWaczBytes")
 pub fn sample_wacz_bytes() -> Bytes {
   let gz = sample_warc_gz_bytes()
@@ -169,14 +126,11 @@ pub fn sample_wacz_bytes() -> Bytes {
 fn http_html_response(html : String) -> Bytes {
   let body = @utf8.encode(html)
   let head = @utf8.encode("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length().to_string() + "\r\nX-Archive-Engine: moon-warc/0.8.7\r\n\r\n")
-  let buf = @buffer.Buffer(capacity=head.length() + body.length())
-  buf.write_bytesview(head[:]); buf.write_bytesview(body[:])
+  let buf = @buffer.Buffer(capacity=head.length() + body.length()); buf.write_bytesview(head[:]); buf.write_bytesview(body[:])
   buf.to_bytes()
 }
 #export_name("sampleCorpusWarcGzBytes")
-pub fn sample_corpus_warc_gz_bytes() -> Bytes {
-  match @warc.parse_archive(@corpus.sample_corpus_warc_bytes()) { Ok(recs) => @warc.encode_archive_gz(recs, auto_digest=false); Err(_) => b"" }
-}
+pub fn sample_corpus_warc_gz_bytes() -> Bytes { match @warc.parse_archive(@corpus.sample_corpus_warc_bytes()) { Ok(recs) => @warc.encode_archive_gz(recs, auto_digest=false); Err(_) => b"" } }
 #export_name("sampleTimeMachineWaczBytes")
 pub fn sample_time_machine_wacz_bytes() -> Bytes {
   let r_info = @codec.build_warcinfo(record_id="<urn:uuid:70000000-0000-4000-8000-000000000001>", date="2026-12-04T08:00:00Z", filename="timemachine-2026.warc.gz", b"software: moon-warc/0.8.7\r\nformat: WARC File Format 1.1\r\ndescription: HTTP 206 Range Time Machine Sample WACZ\r\n")
@@ -186,12 +140,10 @@ pub fn sample_time_machine_wacz_bytes() -> Bytes {
   let r_en_new = @codec.build_response(record_id="<urn:uuid:70000000-0000-4000-8000-000000000003>", date="2026-12-04T08:00:00Z", target_uri="https://moonbit-archive.org/index.html", http_html_response(en_new_html))
   let zh_html = "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>MoonBit 网页归档与 206 时光机指南</title><style>body{font-family:-apple-system,PingFang SC,Noto Sans SC,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.7}header{border-bottom:2px solid #10b981;padding-bottom:10px;margin-bottom:16px}.tag{display:inline-block;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}</style></head><body><header><span class=\"tag\">中文快照 · 2026-12-04T08:05:00Z</span><h1>MoonBit 网页归档与 206 时光机指南</h1></header><main><p>moon-warc v0.8.7 将 Sans-IO HTTP 206 分片拉取状态机编译至浏览器端，无需下载整包 .wacz 文件即可完成 ZIP 中央目录解析、datapackage 摘要验真与 CDXJ 索引构建。</p><p>点击任意历史时间戳时，客户端仅请求对应多成员 Gzip 压缩块的精确字节区间，完整跳过同包内的 48 KiB 不可压缩二进制数据资产，实测可节省超过 80% 的网络传输流量。</p></main></body></html>"
   let r_zh = @codec.build_response(record_id="<urn:uuid:70000000-0000-4000-8000-000000000004>", date="2026-12-04T08:05:00Z", target_uri="https://moonbit-archive.org/zh/guide.html", http_html_response(zh_html))
-  let mut lcg : UInt32 = 0x5d17a9c3U
-  let asset_buf = @buffer.Buffer(capacity=49152)
+  let mut lcg : UInt32 = 0x5d17a9c3U; let asset_buf = @buffer.Buffer(capacity=49152)
   for _ in 0..<49152 { lcg = lcg * 1664525U + 1013904223U; asset_buf.write_byte(((lcg >> 16) & 0xffU).to_byte()) }
   let r_asset = @codec.build_resource(record_id="<urn:uuid:70000000-0000-4000-8000-000000000005>", date="2026-12-04T08:06:00Z", target_uri="https://moonbit-archive.org/assets/dataset.bin", content_type="application/octet-stream", asset_buf.to_bytes())
-  let recs = [r_info, r_en_old, r_en_new, r_zh, r_asset]
-  let gz = @warc.encode_archive_gz(recs)
+  let recs = [r_info, r_en_old, r_en_new, r_zh, r_asset]; let gz = @warc.encode_archive_gz(recs)
   match @warc.parse_archive_gz(gz) {
     Ok(gz_recs) => match @warc.package_wacz(gz_recs, gz, warc_filename="timemachine-2026.warc.gz", title="moon-warc v0.8.7 HTTP 206 Time Machine", main_page_url="https://moonbit-archive.org/index.html", main_page_date="2026-12-04T08:00:00Z") { Ok(pkg) => pkg.bytes; Err(_) => b"" }
     Err(_) => b""
@@ -202,17 +154,12 @@ fn load_records_from_any(raw : Bytes) -> Result[Array[@codec.WarcRecord], String
   if is_wacz {
     let insp = match @warc.verify_wacz(raw) { Ok(v) => v; Err(e) => return Err("WACZ verify failed: " + Debug::to_repr(e).to_string()) }
     let archive = match @zip.ZipArchive::parse(raw) { Ok(z) => z; Err(e) => return Err("WACZ ZIP parse failed: " + Debug::to_repr(e).to_string()) }
-    let records : Array[@codec.WarcRecord] = []
-    let mut warc_count = 0
+    let records : Array[@codec.WarcRecord] = []; let mut warc_count = 0
     for apath in insp.archive_paths {
       if !is_warc_archive_path(apath) { continue }
       let inner_bytes = match archive.extract(apath) { Ok(b) => b; Err(e) => return Err("WACZ extract failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
       let part_is_gz = inner_bytes.length() >= 2 && inner_bytes[0] == b'\x1f' && inner_bytes[1] == b'\x8b'
-      let part_recs = if part_is_gz {
-        match @warc.parse_archive_gz(inner_bytes) { Ok(r) => r; Err(e) => return Err("WACZ inner WARC.GZ failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
-      } else {
-        match @warc.parse_archive(inner_bytes) { Ok(r) => r; Err(e) => return Err("WACZ inner WARC failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
-      }
+      let part_recs = if part_is_gz { match @warc.parse_archive_gz(inner_bytes) { Ok(r) => r; Err(e) => return Err("WACZ inner WARC.GZ failed (" + apath + "): " + Debug::to_repr(e).to_string()) } } else { match @warc.parse_archive(inner_bytes) { Ok(r) => r; Err(e) => return Err("WACZ inner WARC failed (" + apath + "): " + Debug::to_repr(e).to_string()) } }
       for rec in part_recs { records.push(rec) }
       warc_count = warc_count + 1
     }
@@ -220,18 +167,12 @@ fn load_records_from_any(raw : Bytes) -> Result[Array[@codec.WarcRecord], String
     return Ok(records)
   }
   let is_gz = raw.length() >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
-  if is_gz {
-    match @warc.parse_archive_gz(raw) { Ok(r) => Ok(r); Err(e) => Err("WARC.GZ parse failed: " + Debug::to_repr(e).to_string()) }
-  } else {
-    match @warc.parse_archive(raw) { Ok(r) => Ok(r); Err(e) => Err("WARC parse failed: " + Debug::to_repr(e).to_string()) }
-  }
+  if is_gz { match @warc.parse_archive_gz(raw) { Ok(r) => Ok(r); Err(e) => Err("WARC.GZ parse failed: " + Debug::to_repr(e).to_string()) } } else { match @warc.parse_archive(raw) { Ok(r) => Ok(r); Err(e) => Err("WARC parse failed: " + Debug::to_repr(e).to_string()) } }
 }
 fn cdxj_entry_json(e : @cdxj.CdxjEntry) -> Json {
   let co : Map[String, Json] = Map([])
   co["surt"] = Json::string(e.surt); co["timestamp"] = Json::string(e.timestamp); co["url"] = Json::string(e.url); co["warc_type"] = Json::string(e.warc_type); co["filename"] = Json::string(e.filename); co["offset"] = Json::string(e.offset.to_string()); co["length"] = Json::string(e.length.to_string()); co["line"] = Json::string(@cdxj.format_line(e))
-  match e.mime { Some(m) => co["mime"] = Json::string(m); None => () }
-  match e.status { Some(st) => co["status"] = Json::number(st.to_double()); None => () }
-  match e.digest { Some(dg) => co["digest"] = Json::string(dg); None => () }
+  match e.mime { Some(m) => co["mime"] = Json::string(m); None => () }; match e.status { Some(st) => co["status"] = Json::number(st.to_double()); None => () }; match e.digest { Some(dg) => co["digest"] = Json::string(dg); None => () }
   Json::object(co)
 }
 #export_name("buildCorpusBytes")
@@ -243,11 +184,7 @@ pub fn build_corpus_bytes(raw : Bytes, min_chars : Int32, simhash_hamming : Int3
   let mode_norm = dedup_mode_name.trim().to_owned().to_lower()
   let dedup_mode : @corpus.DedupMode = if mode_norm == "exact" { @corpus.ExactOnly } else if mode_norm == "simhash" { @corpus.SimHash(clean_hamming) } else if mode_norm == "minhash" { @corpus.MinHash(clean_jaccard) } else { @corpus.Hybrid(clean_hamming, clean_jaccard) }
   let lang_norm = lang_filter.trim().to_owned().to_lower()
-  let allowed_languages : Array[String]? = if lang_norm.is_empty() || lang_norm == "all" { None } else {
-    let langs : Array[String] = []
-    for part in lang_norm.split(",") { let tok = part.trim().to_owned(); if !tok.is_empty() { langs.push(tok) } }
-    if langs.is_empty() { None } else { Some(langs) }
-  }
+  let allowed_languages : Array[String]? = if lang_norm.is_empty() || lang_norm == "all" { None } else { let langs : Array[String] = []; for part in lang_norm.split(",") { let tok = part.trim().to_owned(); if !tok.is_empty() { langs.push(tok) } }; if langs.is_empty() { None } else { Some(langs) } }
   let base = @corpus.CorpusConfig::default()
   let config : @corpus.CorpusConfig = { ..base, min_chars: clean_min_chars, allowed_languages, dedup_mode }
   let result = @corpus.build_corpus(records, config~)
@@ -272,47 +209,23 @@ let remote_indices : Map[Int32, @pipeline.WaczRemoteIndex] = Map([])
 let remote_session_order : Array[Int32] = []
 let next_remote_id : Ref[Int32] = { val: 1 }
 fn evict_remote_session(sid : Int32) -> Unit {
-  if remote_sessions.contains(sid) { remote_sessions.remove(sid) }
-  if remote_indices.contains(sid) { remote_indices.remove(sid) }
-  let kept : Array[Int32] = []
-  for existing in remote_session_order { if existing != sid { kept.push(existing) } }
-  remote_session_order.clear()
-  for existing in kept { remote_session_order.push(existing) }
+  if remote_sessions.contains(sid) { remote_sessions.remove(sid) }; if remote_indices.contains(sid) { remote_indices.remove(sid) }
+  let kept : Array[Int32] = []; for existing in remote_session_order { if existing != sid { kept.push(existing) } }
+  remote_session_order.clear(); for existing in kept { remote_session_order.push(existing) }
 }
-fn normalize_mime_essence(raw : String) -> String {
-  let mime = match raw.split_once(";") { Some((m, _)) => m.trim().to_owned(); None => raw.trim().to_owned() }
-  mime.to_lower()
-}
-fn bytes_has_nul(data : Bytes) -> Bool {
-  for i in 0..<data.length() { if data[i] == b'\x00' { return true } }
-  false
-}
-fn is_text_replay_mime(mime_low : String) -> Bool {
-  mime_low.has_prefix("text/") || mime_low == "application/xhtml+xml" || mime_low == "application/json" || mime_low == "application/xml" || mime_low == "application/javascript" || mime_low.has_suffix("+json") || mime_low.has_suffix("+xml")
-}
+fn normalize_mime_essence(raw : String) -> String { let mime = match raw.split_once(";") { Some((m, _)) => m.trim().to_owned(); None => raw.trim().to_owned() }; mime.to_lower() }
+fn bytes_has_nul(data : Bytes) -> Bool { for i in 0..<data.length() { if data[i] == b'\x00' { return true } }; false }
+fn is_text_replay_mime(mime_low : String) -> Bool { mime_low.has_prefix("text/") || mime_low == "application/xhtml+xml" || mime_low == "application/json" || mime_low == "application/xml" || mime_low == "application/javascript" || mime_low.has_suffix("+json") || mime_low.has_suffix("+xml") }
 fn cap_string_chars(s : String, max_chars : Int32) -> (String, Bool) {
-  if max_chars <= 0 { return ("", !s.is_empty()) }
-  if s.length() <= max_chars { return (s, false) }
-  let sb = StringBuilder()
-  let mut count = 0
-  for ch in s {
-    if count >= max_chars { return (sb.to_string(), true) }
-    sb.write_char(ch)
-    count = count + 1
-  }
+  if max_chars <= 0 { return ("", !s.is_empty()) }; if s.length() <= max_chars { return (s, false) }
+  let sb = StringBuilder(); let mut count = 0
+  for ch in s { if count >= max_chars { return (sb.to_string(), true) }; sb.write_char(ch); count = count + 1 }
   (s, false)
 }
 fn parse_decimal_i64_web(s : String) -> Int64? {
-  let trimmed = s.trim().to_owned()
-  if trimmed.is_empty() { return None }
+  let trimmed = s.trim().to_owned(); if trimmed.is_empty() { return None }
   let mut acc = 0L
-  for ch in trimmed {
-    let c = ch.to_int()
-    if c < 48 || c > 57 { return None }
-    let d = (c - 48).to_int64()
-    if acc > (9223372036854775807L - d) / 10L { return None }
-    acc = acc * 10L + d
-  }
+  for ch in trimmed { let c = ch.to_int(); if c < 48 || c > 57 { return None }; let d = (c - 48).to_int64(); if acc > (9223372036854775807L - d) / 10L { return None }; acc = acc * 10L + d }
   Some(acc)
 }
 fn remote_stats_json(stats : @pipeline.RemoteFetchStats) -> Json {
@@ -328,42 +241,28 @@ fn remote_range_req_json(req : @pipeline.RemoteRangeRequest) -> Json {
 fn step_to_json(session_id : Int32, step : @pipeline.RemoteStep, stats : @pipeline.RemoteFetchStats) -> String {
   match step {
     @pipeline.NeedRanges(reqs) => {
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("NeedRanges")
-      let reqs_arr : Array[Json] = []
-      for r in reqs { reqs_arr.push(remote_range_req_json(r)) }
+      let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("NeedRanges")
+      let reqs_arr : Array[Json] = []; for r in reqs { reqs_arr.push(remote_range_req_json(r)) }
       out["requests"] = Json::array(reqs_arr); out["stats"] = remote_stats_json(stats)
       Json::object(out).stringify(escape_slash=false)
     }
     @pipeline.IndexReady(idx) => {
       remote_indices[session_id] = idx
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("IndexReady"); out["wacz_version"] = Json::string(idx.wacz_version)
+      let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("IndexReady"); out["wacz_version"] = Json::string(idx.wacz_version)
       out["title"] = match idx.title { Some(t) => Json::string(t); None => Json::null() }
       out["entry_count"] = Json::number(idx.entry_count.to_double())
-      let arch_arr : Array[Json] = []
-      for p in idx.archive_paths { arch_arr.push(Json::string(p)) }
-      out["archive_paths"] = Json::array(arch_arr)
-      let idx_arr : Array[Json] = []
-      for p in idx.index_paths { idx_arr.push(Json::string(p)) }
-      out["index_paths"] = Json::array(idx_arr)
+      let arch_arr : Array[Json] = []; for p in idx.archive_paths { arch_arr.push(Json::string(p)) }; out["archive_paths"] = Json::array(arch_arr)
+      let idx_arr : Array[Json] = []; for p in idx.index_paths { idx_arr.push(Json::string(p)) }; out["index_paths"] = Json::array(idx_arr)
       let pages_arr : Array[Json] = []
-      for pg in idx.pages {
-        let po : Map[String, Json] = Map([])
-        po["url"] = Json::string(pg.url); po["ts"] = Json::string(pg.ts)
-        po["title"] = match pg.title { Some(t) => Json::string(t); None => Json::null() }
-        pages_arr.push(Json::object(po))
-      }
+      for pg in idx.pages { let po : Map[String, Json] = Map([]); po["url"] = Json::string(pg.url); po["ts"] = Json::string(pg.ts); po["title"] = match pg.title { Some(t) => Json::string(t); None => Json::null() }; pages_arr.push(Json::object(po)) }
       out["pages"] = Json::array(pages_arr)
-      let cdxj_arr : Array[Json] = []
-      for e in idx.cdxj_entries { cdxj_arr.push(cdxj_entry_json(e)) }
+      let cdxj_arr : Array[Json] = []; for e in idx.cdxj_entries { cdxj_arr.push(cdxj_entry_json(e)) }
       out["cdxj_entries"] = Json::array(cdxj_arr); out["datapackage_json"] = Json::string(idx.datapackage_json); out["datapackage_digest_json"] = Json::string(idx.datapackage_digest_json); out["pages_jsonl"] = Json::string(idx.pages_jsonl); out["stats"] = remote_stats_json(idx.stats)
       Json::object(out).stringify(escape_slash=false)
     }
     @pipeline.Failed(err) => {
       evict_remote_session(session_id)
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(false); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("Failed"); out["error"] = Json::string(Debug::to_repr(err).to_string()); out["stats"] = remote_stats_json(stats)
+      let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(false); out["session_id"] = Json::number(session_id.to_double()); out["step"] = Json::string("Failed"); out["error"] = Json::string(Debug::to_repr(err).to_string()); out["stats"] = remote_stats_json(stats)
       Json::object(out).stringify(escape_slash=false)
     }
   }
@@ -375,12 +274,10 @@ pub fn remote_wacz_create(total_size_str : String, tail_bytes : Int32) -> String
   let session = match @pipeline.WaczRemoteSession::new(total_size, tail_bytes=effective_tail) { Ok(s) => s; Err(e) => return error_json("remoteWaczCreate failed: " + Debug::to_repr(e).to_string()) }
   while remote_session_order.length() >= max_remote_sessions { evict_remote_session(remote_session_order[0]) }
   if next_remote_id.val <= 0 || next_remote_id.val >= 2147483640 { next_remote_id.val = 1 }
-  let mut id = next_remote_id.val
-  let mut probes = 0
+  let mut id = next_remote_id.val; let mut probes = 0
   while remote_sessions.contains(id) && probes < max_remote_sessions + 2 { id = if id <= 0 || id >= 2147483640 { 1 } else { id + 1 }; probes = probes + 1 }
   next_remote_id.val = if id <= 0 || id >= 2147483640 { 1 } else { id + 1 }
-  remote_sessions[id] = session
-  remote_session_order.push(id)
+  remote_sessions[id] = session; remote_session_order.push(id)
   step_to_json(id, session.next_step(), session.stats())
 }
 #export_name("remoteWaczSupplyRange")
@@ -396,11 +293,7 @@ pub fn remote_wacz_supply_range(session_id : Int32, tag : String, range_start_st
 pub fn remote_wacz_request_replay(session_id : Int32, url : String, timestamp : String) -> String {
   let session = match remote_sessions.get(session_id) { Some(s) => s; None => return error_json("Unknown remote WACZ session_id: " + session_id.to_string()) }
   match session.request_replay(url, timestamp) {
-    Ok(req) => {
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["request"] = remote_range_req_json(req); out["stats"] = remote_stats_json(session.stats())
-      Json::object(out).stringify(escape_slash=false)
-    }
+    Ok(req) => { let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["request"] = remote_range_req_json(req); out["stats"] = remote_stats_json(session.stats()); Json::object(out).stringify(escape_slash=false) }
     Err(e) => error_json("remoteWaczRequestReplay failed: " + Debug::to_repr(e).to_string())
   }
 }
@@ -410,27 +303,19 @@ pub fn remote_wacz_request_replay_index(session_id : Int32, entry_index : Int32)
   let idx = match remote_indices.get(session_id) { Some(i) => i; None => return error_json("Remote WACZ session index is not ready for session_id: " + session_id.to_string()) }
   if entry_index < 0 || entry_index >= idx.cdxj_entries.length() { return error_json("CDXJ entry_index out of bounds: " + entry_index.to_string() + " (length=" + idx.cdxj_entries.length().to_string() + ")") }
   match session.request_replay_entry(idx.cdxj_entries[entry_index]) {
-    Ok(req) => {
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["request"] = remote_range_req_json(req); out["stats"] = remote_stats_json(session.stats())
-      Json::object(out).stringify(escape_slash=false)
-    }
+    Ok(req) => { let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["request"] = remote_range_req_json(req); out["stats"] = remote_stats_json(session.stats()); Json::object(out).stringify(escape_slash=false) }
     Err(e) => error_json("remoteWaczRequestReplayIndex failed: " + Debug::to_repr(e).to_string())
   }
 }
 #export_name("remoteWaczCancelReplay")
-pub fn remote_wacz_cancel_replay(session_id : Int32) -> Bool {
-  match remote_sessions.get(session_id) { Some(session) => { session.cancel_pending_replay(); true }; None => false }
-}
+pub fn remote_wacz_cancel_replay(session_id : Int32) -> Bool { match remote_sessions.get(session_id) { Some(session) => { session.cancel_pending_replay(); true }; None => false } }
 #export_name("remoteWaczSupplyReplay")
 pub fn remote_wacz_supply_replay(session_id : Int32, data : Bytes) -> String {
   let session = match remote_sessions.get(session_id) { Some(s) => s; None => return error_json("Unknown remote WACZ session_id: " + session_id.to_string()) }
   match session.supply_replay_range(data[:]) {
     Ok(replay) => {
-      let out : Map[String, Json] = Map([])
-      out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["cdxj_entry"] = cdxj_entry_json(replay.cdxj_entry); out["archive_path"] = Json::string(replay.archive_path)
-      let ro : Map[String, Json] = Map([])
-      ro["start"] = Json::string(replay.range.start.to_string()); ro["end_inclusive"] = Json::string(replay.range.end_inclusive.to_string()); ro["length"] = Json::string(replay.range.length().to_string()); ro["range_header"] = Json::string(replay.range.to_http_range_header())
+      let out : Map[String, Json] = Map([]); out["ok"] = Json::boolean(true); out["session_id"] = Json::number(session_id.to_double()); out["cdxj_entry"] = cdxj_entry_json(replay.cdxj_entry); out["archive_path"] = Json::string(replay.archive_path)
+      let ro : Map[String, Json] = Map([]); ro["start"] = Json::string(replay.range.start.to_string()); ro["end_inclusive"] = Json::string(replay.range.end_inclusive.to_string()); ro["length"] = Json::string(replay.range.length().to_string()); ro["range_header"] = Json::string(replay.range.to_http_range_header())
       out["range"] = Json::object(ro); out["record_id"] = Json::string(replay.record.header.record_id().unwrap_or("-")); out["warc_type"] = Json::string(match replay.record.header.warc_type() { Some(t) => t.to_wire_string(); None => "unknown" }); out["warc_headers_text"] = Json::string(@utf8.decode_lossy(replay.record.header.serialize()))
       match replay.http_status { Some(st) => out["http_status"] = Json::number(st.to_double()); None => out["http_status"] = Json::null() }
       match replay.mime { Some(m) => out["mime"] = Json::string(m); None => out["mime"] = Json::null() }
@@ -442,10 +327,8 @@ pub fn remote_wacz_supply_replay(session_id : Int32, data : Bytes) -> String {
       out["body_text"] = Json::string(body_text_out); out["body_truncated"] = Json::boolean(body_truncated)
       let is_html = mime_low == "text/html" || mime_low == "application/xhtml+xml"
       if is_html {
-        let ext = @corpus.extract_html_text(replay.body_bytes[:])
-        let (cleaned_out, cleaned_truncated) = cap_string_chars(ext.text, 65536)
-        out["cleaned_text"] = Json::string(cleaned_out); out["cleaned_truncated"] = Json::boolean(cleaned_truncated)
-        out["html_title"] = match ext.title { Some(t) => Json::string(t); None => Json::null() }
+        let ext = @corpus.extract_html_text(replay.body_bytes[:]); let (cleaned_out, cleaned_truncated) = cap_string_chars(ext.text, 65536)
+        out["cleaned_text"] = Json::string(cleaned_out); out["cleaned_truncated"] = Json::boolean(cleaned_truncated); out["html_title"] = match ext.title { Some(t) => Json::string(t); None => Json::null() }
       } else {
         let (cleaned_out, cleaned_truncated) = cap_string_chars(body_text_out, 65536)
         out["cleaned_text"] = Json::string(cleaned_out); out["cleaned_truncated"] = Json::boolean(cleaned_truncated || body_truncated); out["html_title"] = Json::null()
@@ -457,9 +340,7 @@ pub fn remote_wacz_supply_replay(session_id : Int32, data : Bytes) -> String {
   }
 }
 #export_name("remoteWaczClose")
-pub fn remote_wacz_close(session_id : Int32) -> Bool {
-  if remote_sessions.contains(session_id) { evict_remote_session(session_id); true } else { false }
-}
+pub fn remote_wacz_close(session_id : Int32) -> Bool { if remote_sessions.contains(session_id) { evict_remote_session(session_id); true } else { false } }
 #export_name("sampleWarcGzHex")
 pub fn sample_warc_gz_hex() -> String { @digest.hex_encode(sample_warc_gz_bytes()) }
 #export_name("packageWaczBytes")
@@ -469,16 +350,12 @@ pub fn package_wacz_bytes(raw : Bytes, filename : String, title : String) -> Byt
   if raw.length() >= 4 && raw[0] == b'\x50' && raw[1] == b'\x4b' && raw[2] == b'\x03' && raw[3] == b'\x04' {
     let insp = match @warc.verify_wacz(raw) { Ok(v) => v; Err(e) => return set_pkg_err("WACZ verify failed: " + Debug::to_repr(e).to_string()) }
     let archive = match @zip.ZipArchive::parse(raw) { Ok(z) => z; Err(e) => return set_pkg_err("WACZ ZIP parse failed: " + Debug::to_repr(e).to_string()) }
-    let combined = @buffer.Buffer()
-    let mut out_name = ""
-    let mut warc_count = 0
+    let combined = @buffer.Buffer(); let mut out_name = ""; let mut warc_count = 0
     for apath in insp.archive_paths {
       if !is_warc_archive_path(apath) { continue }
       let part_raw = match archive.extract(apath) { Ok(b) => b; Err(e) => return set_pkg_err("WACZ extract failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
       let part_is_gz = part_raw.length() >= 2 && part_raw[0] == b'\x1f' && part_raw[1] == b'\x8b'
-      let part_gz = if part_is_gz { part_raw } else {
-        match @warc.parse_archive(part_raw) { Ok(part_recs) => @warc.encode_archive_gz(part_recs, auto_digest=false); Err(e) => return set_pkg_err("WACZ inner WARC parse failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
-      }
+      let part_gz = if part_is_gz { part_raw } else { match @warc.parse_archive(part_raw) { Ok(part_recs) => @warc.encode_archive_gz(part_recs, auto_digest=false); Err(e) => return set_pkg_err("WACZ inner WARC parse failed (" + apath + "): " + Debug::to_repr(e).to_string()) } }
       combined.write_bytesview(part_gz[:])
       if out_name.is_empty() { let base = extract_safe_basename(apath); if !base.is_empty() { out_name = sanitize_web_warc_filename(base, true) } }
       warc_count = warc_count + 1
@@ -490,9 +367,7 @@ pub fn package_wacz_bytes(raw : Bytes, filename : String, title : String) -> Byt
     match @warc.package_wacz(gz_recs, gz_bytes, warc_filename=out_name, title=clean_title) { Ok(pkg) => return pkg.bytes; Err(e) => return set_pkg_err("WACZ package failed: " + Debug::to_repr(e).to_string()) }
   }
   let is_gz = raw.length() >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
-  let gz_bytes = if is_gz { raw } else {
-    match @warc.parse_archive(raw) { Ok(r) => @warc.encode_archive_gz(r, auto_digest=false); Err(e) => return set_pkg_err("WARC parse failed: " + Debug::to_repr(e).to_string()) }
-  }
+  let gz_bytes = if is_gz { raw } else { match @warc.parse_archive(raw) { Ok(r) => @warc.encode_archive_gz(r, auto_digest=false); Err(e) => return set_pkg_err("WARC parse failed: " + Debug::to_repr(e).to_string()) } }
   let gz_recs = match @warc.parse_archive_gz(gz_bytes) { Ok(r) => r; Err(e) => return set_pkg_err("WARC.GZ parse failed: " + Debug::to_repr(e).to_string()) }
   let clean_name = sanitize_web_warc_filename(filename, true)
   match @warc.package_wacz(gz_recs, gz_bytes, warc_filename=clean_name, title=clean_title) { Ok(pkg) => pkg.bytes; Err(e) => set_pkg_err("WACZ package failed: " + Debug::to_repr(e).to_string()) }
@@ -502,125 +377,62 @@ pub fn inspect_archive_bytes(raw : Bytes, filename : String, surt_prefix : Strin
   let is_wacz = raw.length() >= 4 && raw[0] == b'\x50' && raw[1] == b'\x4b' && raw[2] == b'\x03' && raw[3] == b'\x04'
   let mut is_gz = raw.length() >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
   let mut format_str = if is_gz { "Multi-Member .warc.gz (RFC 1952)" } else { "Uncompressed WARC (ISO 28500)" }
-  let mut wacz_dp = ""
-  let mut wacz_dd = ""
-  let mut wacz_pages = ""
-  let mut wacz_range_verified = 0
+  let mut wacz_dp = ""; let mut wacz_dd = ""; let mut wacz_pages = ""; let mut wacz_range_verified = 0
   let effective_fname = filename.trim().to_owned()
-  let mut records : Array[@codec.WarcRecord] = []
-  let wacz_cdxj_entries : Array[@cdxj.CdxjEntry] = []
-  let wacz_cdx11_lines : Array[String] = []
+  let mut records : Array[@codec.WarcRecord] = []; let wacz_cdxj_entries : Array[@cdxj.CdxjEntry] = []; let wacz_cdx11_lines : Array[String] = []
   if is_wacz {
     let insp = match @warc.verify_wacz(raw) { Ok(v) => v; Err(e) => return error_json("WACZ verify failed: " + Debug::to_repr(e).to_string()) }
     wacz_dp = insp.datapackage_json; wacz_dd = insp.datapackage_digest_json; wacz_pages = insp.pages_jsonl; wacz_range_verified = insp.range_verified_records
     let archive = match @zip.ZipArchive::parse(raw) { Ok(z) => z; Err(e) => return error_json("WACZ ZIP parse failed: " + Debug::to_repr(e).to_string()) }
-    let mut has_store = false
-    let mut has_deflate = false
-    let mut has_other_zip = false
-    for entry in archive.entries() {
-      if entry.name.has_suffix("/") { continue }
-      if entry.compression_method == 0 { has_store = true } else if entry.compression_method == 8 { has_deflate = true } else { has_other_zip = true }
-    }
+    let mut has_store = false; let mut has_deflate = false; let mut has_other_zip = false
+    for entry in archive.entries() { if entry.name.has_suffix("/") { continue }; if entry.compression_method == 0 { has_store = true } else if entry.compression_method == 8 { has_deflate = true } else { has_other_zip = true } }
     let zip_mode = if has_other_zip || (has_store && has_deflate) { "MIXED" } else if has_deflate { "DEFLATE" } else { "PKWARE STORE" }
     format_str = "WebRecorder WACZ " + insp.wacz_version + " (" + zip_mode + ")"
-    let warc_paths : Array[String] = []
-    for apath in insp.archive_paths { if is_warc_archive_path(apath) { warc_paths.push(apath) } }
+    let warc_paths : Array[String] = []; for apath in insp.archive_paths { if is_warc_archive_path(apath) { warc_paths.push(apath) } }
     if warc_paths.is_empty() { return error_json("WACZ contains no WARC archives") }
-    let mut any_gz = false
-    let mut all_gz = true
+    let mut any_gz = false; let mut all_gz = true
     for apath in warc_paths {
       let inner_bytes = match archive.extract(apath) { Ok(b) => b; Err(e) => return error_json("WACZ extract failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
       let part_is_gz = inner_bytes.length() >= 2 && inner_bytes[0] == b'\x1f' && inner_bytes[1] == b'\x8b'
       if part_is_gz { any_gz = true } else { all_gz = false }
-      let part_recs = if part_is_gz {
-        match @warc.parse_archive_gz(inner_bytes) { Ok(r) => r; Err(e) => return error_json("WACZ inner WARC.GZ failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
-      } else {
-        match @warc.parse_archive(inner_bytes) { Ok(r) => r; Err(e) => return error_json("WACZ inner WARC failed (" + apath + "): " + Debug::to_repr(e).to_string()) }
-      }
-      let bare_raw = extract_safe_basename(apath)
-      let bare_name = if bare_raw.is_empty() { if part_is_gz { "archive.warc.gz" } else { "archive.warc" } } else { bare_raw }
-      for rec in part_recs {
-        records.push(rec)
-        match @cdxj.from_record(rec, filename=bare_name) { Some(entry) => wacz_cdxj_entries.push(entry); None => () }
-      }
+      let part_recs = if part_is_gz { match @warc.parse_archive_gz(inner_bytes) { Ok(r) => r; Err(e) => return error_json("WACZ inner WARC.GZ failed (" + apath + "): " + Debug::to_repr(e).to_string()) } } else { match @warc.parse_archive(inner_bytes) { Ok(r) => r; Err(e) => return error_json("WACZ inner WARC failed (" + apath + "): " + Debug::to_repr(e).to_string()) } }
+      let bare_raw = extract_safe_basename(apath); let bare_name = if bare_raw.is_empty() { if part_is_gz { "archive.warc.gz" } else { "archive.warc" } } else { bare_raw }
+      for rec in part_recs { records.push(rec); match @cdxj.from_record(rec, filename=bare_name) { Some(entry) => wacz_cdxj_entries.push(entry); None => () } }
       for lv in @warc.export_cdx11(part_recs, filename=bare_name, include_header=false).split("\n") { let line = lv.trim().to_owned(); if !line.is_empty() { wacz_cdx11_lines.push(line) } }
     }
     is_gz = any_gz && all_gz
   } else {
-    records = if is_gz {
-      match @warc.parse_archive_gz(raw) { Ok(r) => r; Err(e) => return error_json("WARC.GZ parse failed: " + Debug::to_repr(e).to_string()) }
-    } else {
-      match @warc.parse_archive(raw) { Ok(r) => r; Err(e) => return error_json("WARC parse failed: " + Debug::to_repr(e).to_string()) }
-    }
+    records = if is_gz { match @warc.parse_archive_gz(raw) { Ok(r) => r; Err(e) => return error_json("WARC.GZ parse failed: " + Debug::to_repr(e).to_string()) } } else { match @warc.parse_archive(raw) { Ok(r) => r; Err(e) => return error_json("WARC parse failed: " + Debug::to_repr(e).to_string()) } }
     let gz_for_wacz = if is_gz { raw } else { @warc.encode_archive_gz(records, auto_digest=false) }
-    let gz_recs_for_wacz = if is_gz { records } else {
-      match @warc.parse_archive_gz(gz_for_wacz) { Ok(r) => r; Err(e) => return error_json("WARC.GZ re-parse for WACZ preview failed: " + Debug::to_repr(e).to_string()) }
-    }
+    let gz_recs_for_wacz = if is_gz { records } else { match @warc.parse_archive_gz(gz_for_wacz) { Ok(r) => r; Err(e) => return error_json("WARC.GZ re-parse for WACZ preview failed: " + Debug::to_repr(e).to_string()) } }
     let fname_hint = sanitize_web_warc_filename(effective_fname, true)
-    match @warc.package_wacz(gz_recs_for_wacz, gz_for_wacz, warc_filename=fname_hint, title="moon-warc WACZ 1.1.1") {
-      Ok(pkg) => { wacz_dp = pkg.datapackage_json; wacz_dd = pkg.datapackage_digest_json; wacz_pages = pkg.pages_jsonl }
-      Err(_) => ()
-    }
+    match @warc.package_wacz(gz_recs_for_wacz, gz_for_wacz, warc_filename=fname_hint, title="moon-warc WACZ 1.1.1") { Ok(pkg) => { wacz_dp = pkg.datapackage_json; wacz_dd = pkg.datapackage_digest_json; wacz_pages = pkg.pages_jsonl }; Err(_) => () }
   }
   let fname = sanitize_web_warc_filename(effective_fname, is_gz)
-  let report = @warc.validate_archive(records)
-  let revisits = @warc.resolve_revisits(records)
+  let report = @warc.validate_archive(records); let revisits = @warc.resolve_revisits(records)
   let index = if is_wacz { @cdxj.CdxjIndex::from_entries(wacz_cdxj_entries) } else { @warc.build_cdxj_index(records, filename=fname) }
-  let cdx11_str = if is_wacz {
-    wacz_cdx11_lines.sort_by(fn(a, b) { a.lexical_compare(b) })
-    if wacz_cdx11_lines.is_empty() { " CDX N b a m s k r M S V g" } else { " CDX N b a m s k r M S V g\n" + wacz_cdx11_lines.join("\n") }
-  } else { @warc.export_cdx11(records, filename=fname) }
+  let cdx11_str = if is_wacz { wacz_cdx11_lines.sort_by(fn(a, b) { a.lexical_compare(b) }); if wacz_cdx11_lines.is_empty() { " CDX N b a m s k r M S V g" } else { " CDX N b a m s k r M S V g\n" + wacz_cdx11_lines.join("\n") } } else { @warc.export_cdx11(records, filename=fname) }
   let diags_arr : Array[Json] = []
-  for d in report.diagnostics {
-    let do_obj : Map[String, Json] = Map([])
-    do_obj["severity"] = Json::string(Debug::to_repr(d.severity).to_string()); do_obj["code"] = Json::string(d.code); do_obj["record_index"] = Json::number(d.record_index.to_double()); do_obj["offset"] = Json::string(d.offset.to_string()); do_obj["message"] = Json::string(d.message)
-    diags_arr.push(Json::object(do_obj))
-  }
+  for d in report.diagnostics { let do_obj : Map[String, Json] = Map([]); do_obj["severity"] = Json::string(Debug::to_repr(d.severity).to_string()); do_obj["code"] = Json::string(d.code); do_obj["record_index"] = Json::number(d.record_index.to_double()); do_obj["offset"] = Json::string(d.offset.to_string()); do_obj["message"] = Json::string(d.message); diags_arr.push(Json::object(do_obj)) }
   let recs_arr : Array[Json] = []
   for idx in 0..<records.length() {
-    let r = records[idx]
-    let h = r.header
-    let ro : Map[String, Json] = Map([])
+    let r = records[idx]; let h = r.header; let ro : Map[String, Json] = Map([])
     ro["index"] = Json::number(idx.to_double()); ro["version"] = Json::string(h.version.to_wire_string()); ro["warc_type"] = Json::string(match h.warc_type() { Some(t) => t.to_wire_string(); None => "unknown" }); ro["record_id"] = Json::string(h.record_id().unwrap_or("-")); ro["target_uri"] = Json::string(h.target_uri().unwrap_or("-")); ro["date"] = Json::string(h.warc_date().unwrap_or("-")); ro["offset"] = Json::string(r.offset.to_string()); ro["length"] = Json::string(r.record_length.to_string()); ro["payload_bytes"] = Json::number(r.payload.length().to_double()); ro["block_digest"] = Json::string(h.block_digest().unwrap_or("-")); ro["payload_digest"] = Json::string(h.payload_digest().unwrap_or("-")); ro["headers_text"] = Json::string(@utf8.decode_lossy(h.serialize())); ro["body_preview"] = Json::string(extract_preview(r))
     match h.warc_type() {
-      Some(@header.Response) =>
-        match @http_payload.parse_http_response(r.payload) {
-          Ok(resp) => { ro["http_status"] = Json::number(resp.status_code.to_double()); match resp.content_type_mime() { Some(m) => ro["mime"] = Json::string(m); None => () } }
-          Err(_) => ()
-        }
+      Some(@header.Response) => match @http_payload.parse_http_response(r.payload) { Ok(resp) => { ro["http_status"] = Json::number(resp.status_code.to_double()); match resp.content_type_mime() { Some(m) => ro["mime"] = Json::string(m); None => () } }; Err(_) => () }
       _ => match h.content_type() { Some(ct) => ro["mime"] = Json::string(ct); None => () }
     }
     recs_arr.push(Json::object(ro))
   }
   let rev_arr : Array[Json] = []
-  for rv in revisits {
-    let rvo : Map[String, Json] = Map([])
-    rvo["revisit_index"] = Json::number(rv.revisit_index.to_double()); rvo["revisit_id"] = Json::string(rv.revisit_id); rvo["match_kind"] = Json::string(Debug::to_repr(rv.match_kind).to_string())
-    match rv.target_index { Some(ti) => rvo["target_index"] = Json::number(ti.to_double()); None => () }
-    match rv.target_record_id { Some(tid) => rvo["target_record_id"] = Json::string(tid); None => () }
-    rev_arr.push(Json::object(rvo))
-  }
+  for rv in revisits { let rvo : Map[String, Json] = Map([]); rvo["revisit_index"] = Json::number(rv.revisit_index.to_double()); rvo["revisit_id"] = Json::string(rv.revisit_id); rvo["match_kind"] = Json::string(Debug::to_repr(rv.match_kind).to_string()); match rv.target_index { Some(ti) => rvo["target_index"] = Json::number(ti.to_double()); None => () }; match rv.target_record_id { Some(tid) => rvo["target_record_id"] = Json::string(tid); None => () }; rev_arr.push(Json::object(rvo)) }
   let prefix_clean = surt_prefix.trim().to_owned()
-  let cdxj_list = if prefix_clean.is_empty() { index.entries() } else if prefix_clean.has_prefix("http://") || prefix_clean.has_prefix("https://") || prefix_clean.has_prefix("ftp://") {
-    match @surt.to_surt(prefix_clean) { Ok(s) => index.lookup_prefix(s); Err(_) => index.lookup_prefix(prefix_clean) }
-  } else { index.lookup_prefix(prefix_clean) }
-  let cdxj_arr : Array[Json] = []
-  for e in cdxj_list { cdxj_arr.push(cdxj_entry_json(e)) }
+  let cdxj_list = if prefix_clean.is_empty() { index.entries() } else if prefix_clean.has_prefix("http://") || prefix_clean.has_prefix("https://") || prefix_clean.has_prefix("ftp://") { match @surt.to_surt(prefix_clean) { Ok(s) => index.lookup_prefix(s); Err(_) => index.lookup_prefix(prefix_clean) } } else { index.lookup_prefix(prefix_clean) }
+  let cdxj_arr : Array[Json] = []; for e in cdxj_list { cdxj_arr.push(cdxj_entry_json(e)) }
   let out : Map[String, Json] = Map([])
   out["ok"] = Json::boolean(true); out["version"] = Json::string(@warc.library_version()); out["format"] = Json::string(format_str); out["is_gz"] = Json::boolean(is_gz); out["is_wacz"] = Json::boolean(is_wacz); out["wacz_datapackage"] = Json::string(wacz_dp); out["wacz_digest"] = Json::string(wacz_dd); out["wacz_pages"] = Json::string(wacz_pages); out["wacz_range_verified"] = Json::number(wacz_range_verified.to_double()); out["input_bytes"] = Json::number(raw.length().to_double()); out["record_count"] = Json::number(report.record_count.to_double()); out["valid"] = Json::boolean(report.is_valid()); out["error_count"] = Json::number(report.error_count.to_double()); out["warning_count"] = Json::number(report.warning_count.to_double()); out["cdxj_total"] = Json::number(index.length().to_double()); out["diagnostics"] = Json::array(diags_arr); out["records"] = Json::array(recs_arr); out["revisits"] = Json::array(rev_arr); out["cdxj_entries"] = Json::array(cdxj_arr); out["cdxj_text"] = Json::string(index.format_all()); out["cdx11"] = Json::string(cdx11_str); out["jsonl"] = Json::string(@warc.export_jsonl(records))
-  let cu = closest_url.trim().to_owned()
-  let ct = closest_ts.trim().to_owned()
-  if !cu.is_empty() {
-    match index.lookup_closest(cu, ct) {
-      Some(hit) => {
-        let ho : Map[String, Json] = Map([])
-        ho["surt"] = Json::string(hit.surt); ho["timestamp"] = Json::string(hit.timestamp); ho["warc_type"] = Json::string(hit.warc_type); ho["offset"] = Json::string(hit.offset.to_string()); ho["length"] = Json::string(hit.length.to_string())
-        match hit.digest { Some(dg) => ho["digest"] = Json::string(dg); None => () }
-        out["closest_hit"] = Json::object(ho)
-      }
-      None => ()
-    }
-  }
+  let cu = closest_url.trim().to_owned(); let ct = closest_ts.trim().to_owned()
+  if !cu.is_empty() { match index.lookup_closest(cu, ct) { Some(hit) => { let ho : Map[String, Json] = Map([]); ho["surt"] = Json::string(hit.surt); ho["timestamp"] = Json::string(hit.timestamp); ho["warc_type"] = Json::string(hit.warc_type); ho["offset"] = Json::string(hit.offset.to_string()); ho["length"] = Json::string(hit.length.to_string()); match hit.digest { Some(dg) => ho["digest"] = Json::string(dg); None => () }; out["closest_hit"] = Json::object(ho) }; None => () } }
   Json::object(out).stringify(escape_slash=false)
 }
 #export_name("inspectArchiveHex")
@@ -659,136 +471,61 @@ fn arena_core_bytes_per_iter(bench_id : Int32) -> Int32 {
 }
 fn arena_core_bench_parse_warc(iters : Int32) -> Int32 {
   if !arena_ensure_fixtures() { return -1 }
-  let n = if iters < 1 { 1 } else { iters }
-  let raw_warc = arena_raw_warc_cache.val
-  let mut total = 0
+  let n = if iters < 1 { 1 } else { iters }; let raw_warc = arena_raw_warc_cache.val; let mut total = 0
   for _ in 0..<n { match @warc.parse_archive(raw_warc[:]) { Ok(recs) => total = total + recs.length(); Err(_) => return -2 } }
-  arena_checksum.val = @gzip.crc32(raw_warc[:]).reinterpret_as_int() ^ (total * 31)
-  total
+  arena_checksum.val = @gzip.crc32(raw_warc[:]).reinterpret_as_int() ^ (total * 31); total
 }
 fn arena_core_bench_parse_gz(iters : Int32) -> Int32 {
   if !arena_ensure_fixtures() { return -1 }
-  let n = if iters < 1 { 1 } else { iters }
-  let gz_warc = arena_gz_warc_cache.val
-  let mut total = 0
-  let mut last_payload : Bytes = b""
-  for _ in 0..<n {
-    match @warc.parse_archive_gz(gz_warc[:]) {
-      Ok(recs) => { total = total + recs.length(); for rec in recs { if rec.payload.length() > 0 { last_payload = rec.payload } } }
-      Err(_) => return -2
-    }
-  }
-  arena_checksum.val = (total * 131) ^ @gzip.crc32(last_payload[:]).reinterpret_as_int()
-  total
+  let n = if iters < 1 { 1 } else { iters }; let gz_warc = arena_gz_warc_cache.val; let mut total = 0; let mut last_payload : Bytes = b""
+  for _ in 0..<n { match @warc.parse_archive_gz(gz_warc[:]) { Ok(recs) => { total = total + recs.length(); for rec in recs { if rec.payload.length() > 0 { last_payload = rec.payload } } }; Err(_) => return -2 } }
+  arena_checksum.val = (total * 131) ^ @gzip.crc32(last_payload[:]).reinterpret_as_int(); total
 }
 fn arena_core_bench_stream_gz_64b(iters : Int32) -> Int32 {
   if !arena_ensure_fixtures() { return -1 }
-  let n = if iters < 1 { 1 } else { iters }
-  let gz_warc = arena_gz_warc_cache.val
-  let gz_len = gz_warc.length()
-  let mut total = 0
-  let mut last_payload : Bytes = b""
+  let n = if iters < 1 { 1 } else { iters }; let gz_warc = arena_gz_warc_cache.val; let gz_len = gz_warc.length(); let mut total = 0; let mut last_payload : Bytes = b""
   for _ in 0..<n {
-    let reader = @warc.new_gz_reader()
-    let mut pos = 0
+    let reader = @warc.new_gz_reader(); let mut pos = 0
     while pos < gz_len {
-      let end = if pos + 64 > gz_len { gz_len } else { pos + 64 }
-      reader.feed(gz_warc[pos:end])
-      while true {
-        match reader.next_record() {
-          Ok(Some(rec)) => { total = total + 1; if rec.payload.length() > 0 { last_payload = rec.payload } }
-          Ok(None) => break
-          Err(_) => return -2
-        }
-      }
+      let end = if pos + 64 > gz_len { gz_len } else { pos + 64 }; reader.feed(gz_warc[pos:end])
+      while true { match reader.next_record() { Ok(Some(rec)) => { total = total + 1; if rec.payload.length() > 0 { last_payload = rec.payload } }; Ok(None) => break; Err(_) => return -2 } }
       pos = end
     }
     match reader.finish() { Ok(_) => (); Err(_) => return -3 }
   }
-  arena_checksum.val = (total * 17) ^ @gzip.crc32(last_payload[:]).reinterpret_as_int()
-  total
+  arena_checksum.val = (total * 17) ^ @gzip.crc32(last_payload[:]).reinterpret_as_int(); total
 }
 fn arena_core_bench_wacz_roundtrip(iters : Int32) -> Int32 {
   if !arena_ensure_fixtures() { return -1 }
-  let n = if iters < 1 { 1 } else { iters }
-  let gz_recs = arena_gz_recs_cache.val
-  let gz_warc = arena_gz_warc_cache.val
-  let mut verified_total = 0
-  let mut last_pkg_bytes : Bytes = b""
+  let n = if iters < 1 { 1 } else { iters }; let gz_recs = arena_gz_recs_cache.val; let gz_warc = arena_gz_warc_cache.val; let mut verified_total = 0; let mut last_pkg_bytes : Bytes = b""
   for _ in 0..<n {
     let pkg = match @warc.package_wacz(gz_recs, gz_warc[:]) { Ok(p) => p; Err(_) => return -2 }
     let insp = match @warc.verify_wacz(pkg.bytes[:]) { Ok(v) => v; Err(_) => return -3 }
-    verified_total = verified_total + insp.range_verified_records
-    last_pkg_bytes = pkg.bytes
+    verified_total = verified_total + insp.range_verified_records; last_pkg_bytes = pkg.bytes
   }
-  arena_checksum.val = (verified_total * 29) ^ @gzip.crc32(last_pkg_bytes[:]).reinterpret_as_int()
-  verified_total
+  arena_checksum.val = (verified_total * 29) ^ @gzip.crc32(last_pkg_bytes[:]).reinterpret_as_int(); verified_total
 }
 fn arena_core_bench_corpus_fineweb(iters : Int32) -> Int32 {
   if !arena_ensure_fixtures() { return -1 }
-  let n = if iters < 1 { 1 } else { iters }
-  let corpus_recs = arena_corpus_recs_cache.val
-  let mut kept_total = 0
-  let mut near_dup_total = 0
-  let mut doc_mix = 0
+  let n = if iters < 1 { 1 } else { iters }; let corpus_recs = arena_corpus_recs_cache.val; let mut kept_total = 0; let mut near_dup_total = 0; let mut doc_mix = 0
   for i in 0..<n {
-    let res = @warc.build_corpus(corpus_recs)
-    kept_total = kept_total + res.stats.kept_documents
-    near_dup_total = near_dup_total + res.stats.dropped_near_dup
-    if i == n - 1 {
-      for doc in res.documents {
-        let fp = @warc.simhash64(doc.text)
-        let fp_lo = (fp & 0x7fffffffUL).to_int()
-        let fp_hi = ((fp >> 31) & 0x7fffffffUL).to_int()
-        let fp_top = ((fp >> 62) & 3UL).to_int() << 29
-        doc_mix = doc_mix ^ (doc.char_count * 13) ^ (doc.word_count * 29) ^ fp_lo ^ fp_hi ^ fp_top
-      }
-    }
+    let res = @warc.build_corpus(corpus_recs); kept_total = kept_total + res.stats.kept_documents; near_dup_total = near_dup_total + res.stats.dropped_near_dup
+    if i == n - 1 { for doc in res.documents { let fp = @warc.simhash64(doc.text); let fp_lo = (fp & 0x7fffffffUL).to_int(); let fp_hi = ((fp >> 31) & 0x7fffffffUL).to_int(); let fp_top = ((fp >> 62) & 3UL).to_int() << 29; doc_mix = doc_mix ^ (doc.char_count * 13) ^ (doc.word_count * 29) ^ fp_lo ^ fp_hi ^ fp_top } }
   }
-  arena_checksum.val = (kept_total * 37) ^ (near_dup_total * 7) ^ doc_mix
-  kept_total
+  arena_checksum.val = (kept_total * 37) ^ (near_dup_total * 7) ^ doc_mix; kept_total
 }
 fn arena_core_bench_custom(raw : BytesView, iters : Int32) -> Int32 {
-  let len = raw.length()
-  if len <= 0 { return -1 }
-  arena_loaded_len.val = len
-  let n = if iters < 1 { 1 } else { iters }
-  let raw_crc = @gzip.crc32(raw).reinterpret_as_int()
+  let len = raw.length(); if len <= 0 { return -1 }
+  arena_loaded_len.val = len; let n = if iters < 1 { 1 } else { iters }; let raw_crc = @gzip.crc32(raw).reinterpret_as_int()
   let is_wacz = len >= 4 && raw[0] == b'\x50' && raw[1] == b'\x4b' && raw[2] == b'\x03' && raw[3] == b'\x04'
   if is_wacz {
-    let mut total_verified = 0
-    let mut last_entries = 0
-    let mut last_verified = 0
-    for _ in 0..<n {
-      match @warc.verify_wacz(raw) {
-        Ok(insp) => { last_entries = insp.entry_count; last_verified = insp.range_verified_records; total_verified = total_verified + insp.range_verified_records }
-        Err(_) => return -2
-      }
-    }
-    arena_checksum.val = (last_entries * 1009) ^ (last_verified * 31) ^ raw_crc
-    return total_verified
+    let mut total_verified = 0; let mut last_entries = 0; let mut last_verified = 0
+    for _ in 0..<n { match @warc.verify_wacz(raw) { Ok(insp) => { last_entries = insp.entry_count; last_verified = insp.range_verified_records; total_verified = total_verified + insp.range_verified_records }; Err(_) => return -2 } }
+    arena_checksum.val = (last_entries * 1009) ^ (last_verified * 31) ^ raw_crc; return total_verified
   }
-  let is_gz = len >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'
-  let mut total = 0
-  let mut last_count = 0
-  let mut first_payload_len = 0
-  if is_gz {
-    for _ in 0..<n {
-      match @warc.parse_archive_gz(raw) {
-        Ok(recs) => { last_count = recs.length(); total = total + last_count; if last_count > 0 { first_payload_len = recs[0].payload.length() } }
-        Err(_) => return -3
-      }
-    }
-  } else {
-    for _ in 0..<n {
-      match @warc.parse_archive(raw) {
-        Ok(recs) => { last_count = recs.length(); total = total + last_count; if last_count > 0 { first_payload_len = recs[0].payload.length() } }
-        Err(_) => return -4
-      }
-    }
-  }
-  arena_checksum.val = (last_count * 1009) ^ (first_payload_len * 31) ^ raw_crc
-  total
+  let is_gz = len >= 2 && raw[0] == b'\x1f' && raw[1] == b'\x8b'; let mut total = 0; let mut last_count = 0; let mut first_payload_len = 0
+  if is_gz { for _ in 0..<n { match @warc.parse_archive_gz(raw) { Ok(recs) => { last_count = recs.length(); total = total + last_count; if last_count > 0 { first_payload_len = recs[0].payload.length() } }; Err(_) => return -3 } } } else { for _ in 0..<n { match @warc.parse_archive(raw) { Ok(recs) => { last_count = recs.length(); total = total + last_count; if last_count > 0 { first_payload_len = recs[0].payload.length() } }; Err(_) => return -4 } } }
+  arena_checksum.val = (last_count * 1009) ^ (first_payload_len * 31) ^ raw_crc; total
 }
 '''
 
@@ -798,36 +535,22 @@ let arena_in_len : Ref[Int32] = { val: 0 }
 let arena_in_pos : Ref[Int32] = { val: 0 }
 pub fn arena_input_begin(byte_len : Int32) -> Int32 {
   if byte_len < 0 || byte_len > 33554432 { return -1 }
-  arena_in_buf.val = FixedArray::make(0, b'\x00')
-  if byte_len > 0 { arena_in_buf.val = FixedArray::make(byte_len, b'\x00') }
-  arena_in_len.val = byte_len; arena_in_pos.val = 0; arena_loaded_len.val = byte_len
-  byte_len
+  arena_in_buf.val = FixedArray::make(0, b'\x00'); if byte_len > 0 { arena_in_buf.val = FixedArray::make(byte_len, b'\x00') }
+  arena_in_len.val = byte_len; arena_in_pos.val = 0; arena_loaded_len.val = byte_len; byte_len
 }
 pub fn arena_input_push_u32(word : Int32) -> Int32 {
-  let pos = arena_in_pos.val
-  let len = arena_in_len.val
-  if pos < 0 || pos + 4 > len { return -1 }
-  let buf = arena_in_buf.val
-  let u = word.reinterpret_as_uint()
+  let pos = arena_in_pos.val; let len = arena_in_len.val; if pos < 0 || pos + 4 > len { return -1 }
+  let buf = arena_in_buf.val; let u = word.reinterpret_as_uint()
   buf[pos] = (u & 0xffU).to_byte(); buf[pos + 1] = ((u >> 8) & 0xffU).to_byte(); buf[pos + 2] = ((u >> 16) & 0xffU).to_byte(); buf[pos + 3] = ((u >> 24) & 0xffU).to_byte()
-  let next_pos = pos + 4
-  arena_in_pos.val = next_pos
-  next_pos
+  let next_pos = pos + 4; arena_in_pos.val = next_pos; next_pos
 }
 pub fn arena_input_push_byte(b : Int32) -> Int32 {
-  let pos = arena_in_pos.val
-  let len = arena_in_len.val
-  if pos < 0 || pos >= len { return -1 }
-  arena_in_buf.val[pos] = (b & 0xff).to_byte()
-  let next_pos = pos + 1
-  arena_in_pos.val = next_pos
-  next_pos
+  let pos = arena_in_pos.val; let len = arena_in_len.val; if pos < 0 || pos >= len { return -1 }
+  arena_in_buf.val[pos] = (b & 0xff).to_byte(); let next_pos = pos + 1; arena_in_pos.val = next_pos; next_pos
 }
 pub fn arena_bench_loaded(iters : Int32) -> Int32 {
-  let len = arena_in_len.val
-  if len <= 0 || arena_in_pos.val != len { return -1 }
-  let raw = arena_in_buf.val.unsafe_reinterpret_as_bytes()[0:len]
-  arena_core_bench_custom(raw, iters)
+  let len = arena_in_len.val; if len <= 0 || arena_in_pos.val != len { return -1 }
+  arena_core_bench_custom(arena_in_buf.val.unsafe_reinterpret_as_bytes()[0:len], iters)
 }
 '''
 WASM_ARENA_EXPORTS_MBT = "\n".join(f"pub fn {n}(iters : Int32) -> Int32 {{ {c}(iters) }}" for n, c in _WASM_BENCH_EXPORTS) + "\npub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 { arena_core_bytes_per_iter(bench_id) }\npub fn arena_last_checksum() -> Int32 { arena_checksum.val }\n" + _WASM_INPUT_MBT
@@ -837,39 +560,12 @@ _WEB_BENCH_EXPORTS = [("arenaBenchParseWarc", "arena_bench_parse_warc", "arena_c
 WEB_ARENA_EXPORTS_MBT = "\n".join(f'#export_name("{e}")\npub fn {n}(iters : Int32) -> Int32 {{ {c}(iters) }}' for e, n, c in _WEB_BENCH_EXPORTS) + '\n#export_name("arenaBytesPerIter")\npub fn arena_bytes_per_iter(bench_id : Int32) -> Int32 { arena_core_bytes_per_iter(bench_id) }\n#export_name("arenaLastChecksum")\npub fn arena_last_checksum() -> Int32 { arena_checksum.val }\n#export_name("arenaBenchCustomBytes")\npub fn arena_bench_custom_bytes(raw : Bytes, iters : Int32) -> Int32 { arena_core_bench_custom(raw[:], iters) }\n'
 
 NORMALIZE_JS = (
-    "function normalizeBytes(input, fnName) {\n"
-    "  if (input instanceof Uint8Array) { return input; }\n"
-    "  if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') {\n"
-    "    return new Uint8Array(input);\n"
-    "  }\n"
-    "  if (ArrayBuffer.isView(input)) {\n"
-    "    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);\n"
-    "  }\n"
-    "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n"
-    "}\n"
-    "function normalizeStr(v, fallback = '') {\n"
-    "  if (v === undefined || v === null) { return fallback; }\n"
-    "  return String(v);\n"
-    "}\n"
-    "function normalizeInt(v, fallback, minVal, maxVal) {\n"
-    "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n"
-    "  const n = Number(v);\n"
-    "  if (!Number.isFinite(n)) { return fallback; }\n"
-    "  const t = Math.trunc(n);\n"
-    "  if (minVal !== undefined && t < minVal) { return minVal; }\n"
-    "  if (maxVal !== undefined && t > maxVal) { return maxVal; }\n"
-    "  if (minVal === undefined && t < -2147483648) { return fallback; }\n"
-    "  if (maxVal === undefined && t > 2147483647) { return fallback; }\n"
-    "  return t | 0;\n"
-    "}\n"
-    "function normalizeFloat(v, fallback, minVal, maxVal) {\n"
-    "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n"
-    "  const n = Number(v);\n"
-    "  if (!Number.isFinite(n)) { return fallback; }\n"
-    "  if (minVal !== undefined && n < minVal) { return minVal; }\n"
-    "  if (maxVal !== undefined && n > maxVal) { return maxVal; }\n"
-    "  return n;\n"
-    "}\n"
+    "function normalizeBytes(input, fnName) {\n" "  if (input instanceof Uint8Array) { return input; }\n" "  if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') {\n" "    return new Uint8Array(input);\n" "  }\n"
+    "  if (ArrayBuffer.isView(input)) {\n" "    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);\n" "  }\n" "  throw new TypeError(fnName + ': expected Uint8Array, ArrayBuffer, or ArrayBufferView');\n" "}\n"
+    "function normalizeStr(v, fallback = '') {\n" "  if (v === undefined || v === null) { return fallback; }\n" "  return String(v);\n" "}\n"
+    "function normalizeInt(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  const t = Math.trunc(n);\n"
+    "  if (minVal !== undefined && t < minVal) { return minVal; }\n" "  if (maxVal !== undefined && t > maxVal) { return maxVal; }\n" "  if (minVal === undefined && t < -2147483648) { return fallback; }\n" "  if (maxVal === undefined && t > 2147483647) { return fallback; }\n" "  return t | 0;\n" "}\n"
+    "function normalizeFloat(v, fallback, minVal, maxVal) {\n" "  if (v === undefined || v === null || v === '' || typeof v === 'boolean') { return fallback; }\n" "  const n = Number(v);\n" "  if (!Number.isFinite(n)) { return fallback; }\n" "  if (minVal !== undefined && n < minVal) { return minVal; }\n" "  if (maxVal !== undefined && n > maxVal) { return maxVal; }\n" "  return n;\n" "}\n"
 )
 
 _WRAP_SPECS = [
@@ -914,8 +610,7 @@ const api = require(outPath);
 function must(cond, ...args) { if (!cond) { console.error(...args); process.exit(1); } }
 const gzU8 = api.sampleWarcGzBytes();
 must(gzU8 instanceof Uint8Array && gzU8.length > 0, 'expected Uint8Array');
-const padded = new Uint8Array(gzU8.length + 10);
-padded.set(gzU8, 5);
+const padded = new Uint8Array(gzU8.length + 10); padded.set(gzU8, 5);
 const res = JSON.parse(api.inspectArchiveBytes(padded.subarray(5, 5 + gzU8.length), 'sample.warc.gz', 'org,example)', 'https://example.org/index.html', '20261125121000'));
 must(res.ok && res.record_count === 6 && res.valid && res.is_gz && res.closest_hit.warc_type === 'revisit', res);
 const waczU8 = api.packageWaczBytes(gzU8, 'sample.warc.gz', 'Node Zero-Copy WACZ');
@@ -928,11 +623,9 @@ const ab = gzU8.buffer.slice(gzU8.byteOffset, gzU8.byteOffset + gzU8.byteLength)
 const abRes = JSON.parse(api.inspectArchiveBytes(ab, 'sample.warc.gz', '', '', ''));
 must(abRes.ok && abRes.record_count === 6 && abRes.valid, 'ArrayBuffer inspect failed', abRes);
 for (const bad of ['not-bytes', [1, 2, 3]]) {
-  let threwInspect = false;
-  try { api.inspectArchiveBytes(bad, 'bad.warc', '', '', ''); } catch (e) { threwInspect = e instanceof TypeError; }
+  let threwInspect = false; try { api.inspectArchiveBytes(bad, 'bad.warc', '', '', ''); } catch (e) { threwInspect = e instanceof TypeError; }
   must(threwInspect, 'expected TypeError in inspectArchiveBytes for', bad);
-  let threwPkg = false;
-  try { api.packageWaczBytes(bad, 'bad.warc', 'Bad'); } catch (e) { threwPkg = e instanceof TypeError; }
+  let threwPkg = false; try { api.packageWaczBytes(bad, 'bad.warc', 'Bad'); } catch (e) { threwPkg = e instanceof TypeError; }
   must(threwPkg, 'expected TypeError in packageWaczBytes for', bad);
 }
 const travWacz = api.packageWaczBytes(gzU8, '../', 'Traversal Safe');
@@ -952,8 +645,7 @@ const customDp = JSON.parse(customRes.wacz_datapackage || '{}');
 must(customRes.ok && customRes.is_wacz && customDp.title === 'Custom Title', 'repackage custom title mismatch', customRes);
 must(Array.isArray(wres.cdxj_entries) && wres.cdxj_entries.length > 0, 'expected non-empty WACZ cdxj_entries');
 for (const entry of wres.cdxj_entries) {
-  const sp1 = entry.line.indexOf(' ');
-  const sp2 = entry.line.indexOf(' ', sp1 + 1);
+  const sp1 = entry.line.indexOf(' '); const sp2 = entry.line.indexOf(' ', sp1 + 1);
   const meta = JSON.parse(entry.line.slice(sp2 + 1));
   must(meta.filename && !meta.filename.includes('archive/') && !meta.filename.includes('/'), 'WACZ CDXJ filename must not contain archive/ prefix:', entry.line);
 }
@@ -964,7 +656,7 @@ const bigInsp = JSON.parse(api.inspectArchiveBytes(bigWarcBytes, 'big-hdr.warc',
 must(bigInsp.ok && bigInsp.record_count === 1 && !bigInsp.is_gz && bigInsp.wacz_datapackage, 'large-header WARC inspect failed', bigInsp);
 const bigWacz = api.packageWaczBytes(bigWarcBytes, 'big-hdr.warc', 'Big Header WACZ');
 must(bigWacz instanceof Uint8Array && bigWacz.length > 0, 'large-header WARC package failed', api.lastPackageError());
-const bigWaczInsp = JSON.parse(api.inspectArchiveBytes(bigWacz, 'big-hdr.wacz', '', '', ''));
+const bigWaczInsp = JSON.parse(api.inspectArchiveBytes(bigWacz, 'big-hdr.warc', '', '', ''));
 must(bigWaczInsp.ok && bigWaczInsp.is_wacz && bigWaczInsp.record_count === 1, 'large-header WACZ inspect failed', bigWaczInsp);
 const cU8 = api.sampleCorpusWarcGzBytes();
 must(cU8 instanceof Uint8Array && cU8.length > 0 && cU8[0] === 0x1f && cU8[1] === 0x8b, 'sampleCorpusWarcGzBytes failed');
@@ -972,10 +664,7 @@ const cRes = JSON.parse(api.buildCorpusBytes(cU8, 80, 3, 0.8, '', 'hybrid'));
 must(cRes.ok && cRes.stats && cRes.stats.kept_documents === 2 && cRes.stats.dropped_exact_dup === 1 && cRes.stats.dropped_near_dup === 1 && Array.isArray(cRes.documents) && cRes.documents.length === 2, 'buildCorpusBytes hybrid failed', cRes);
 const cJsonlLines = (cRes.jsonl || '').trim().split('\n').filter(Boolean);
 must(cJsonlLines.length === 2, 'expected 2 FineWeb JSONL lines', cJsonlLines.length);
-for (const line of cJsonlLines) {
-  const row = JSON.parse(line);
-  must(row.url && row.text && row.simhash && row.content_sha256, 'malformed corpus JSONL row', row);
-}
+for (const line of cJsonlLines) { const row = JSON.parse(line); must(row.url && row.text && row.simhash && row.content_sha256, 'malformed corpus JSONL row', row); }
 const cZh = JSON.parse(api.buildCorpusBytes(cU8, 80, 3, 0.8, 'zh', 'hybrid'));
 must(cZh.ok && cZh.stats.kept_documents === 1 && cZh.documents[0].language === 'zh', 'buildCorpusBytes zh filter failed', cZh);
 const cExact = JSON.parse(api.buildCorpusBytes(cU8, 80, 3, 0.8, 'all', 'exact'));
@@ -989,16 +678,10 @@ must(tmCorpus.ok && tmCorpus.stats.kept_documents >= 2, 'buildCorpusBytes on WAC
 fs.writeFileSync(sampleTmPath, tmU8);
 let step = JSON.parse(api.remoteWaczCreate(String(tmU8.length), 0));
 must(step.ok && step.step === 'NeedRanges' && typeof step.session_id === 'number', 'remoteWaczCreate failed', step);
-const sid = step.session_id;
-let guard = 0;
+const sid = step.session_id; let guard = 0;
 while (step.step === 'NeedRanges' && guard < 16) {
-  guard += 1;
-  const reqs = step.requests || [];
-  must(reqs.length > 0, 'empty NeedRanges batch');
-  for (const req of reqs) {
-    step = JSON.parse(api.remoteWaczSupplyRange(sid, req.tag, String(req.start), tmU8.subarray(Number(req.start), Number(req.end_inclusive) + 1)));
-    must(step.ok, 'remoteWaczSupplyRange failed', step);
-  }
+  guard += 1; const reqs = step.requests || []; must(reqs.length > 0, 'empty NeedRanges batch');
+  for (const req of reqs) { step = JSON.parse(api.remoteWaczSupplyRange(sid, req.tag, String(req.start), tmU8.subarray(Number(req.start), Number(req.end_inclusive) + 1))); must(step.ok, 'remoteWaczSupplyRange failed', step); }
 }
 must(step.step === 'IndexReady' && Array.isArray(step.cdxj_entries) && step.cdxj_entries.length === 4 && Array.isArray(step.pages) && step.pages.length === 3, 'remote WACZ did not reach expected IndexReady', step);
 const replayPlan = JSON.parse(api.remoteWaczRequestReplay(sid, 'https://moonbit-archive.org/index.html', '20261204080000'));
@@ -1026,8 +709,7 @@ if (binIdx >= 0) {
 must(api.remoteWaczClose(sid) === true && api.remoteWaczClose(sid) === false, 'remoteWaczClose lifecycle check failed');
 const failCreate = JSON.parse(api.remoteWaczCreate(String(tmU8.length), 0));
 must(failCreate.ok && failCreate.step === 'NeedRanges' && failCreate.requests && failCreate.requests.length > 0, 'failCreate setup failed', failCreate);
-const failedSid = failCreate.session_id;
-const badTail = new Uint8Array(Number(failCreate.requests[0].length));
+const failedSid = failCreate.session_id; const badTail = new Uint8Array(Number(failCreate.requests[0].length));
 const failSupply = JSON.parse(api.remoteWaczSupplyRange(failedSid, failCreate.requests[0].tag, String(failCreate.requests[0].start), badTail));
 must(failSupply.ok === false && api.remoteWaczClose(failedSid) === false, 'expected dead failed session to auto-evict', failSupply);
 const cCoerced = JSON.parse(api.buildCorpusBytes(cU8, NaN, NaN, undefined, 'all', 'hybrid'));
@@ -1035,14 +717,10 @@ must(cCoerced.ok && cCoerced.stats && cCoerced.stats.kept_documents === 2 && cCo
 const coercedCreate = JSON.parse(api.remoteWaczCreate(50000, 25.9));
 must(coercedCreate.ok && coercedCreate.step === 'NeedRanges' && Number(coercedCreate.requests[0].length) === 25, 'remoteWaczCreate(50000, 25.9) coercion failed', coercedCreate);
 must(api.remoteWaczClose(coercedCreate.session_id) === true, 'coercedCreate close failed');
-const zipCommentLen = 2500;
-const commentedWacz = new Uint8Array(tmU8.length + zipCommentLen);
-commentedWacz.set(tmU8, 0);
+const zipCommentLen = 2500; const commentedWacz = new Uint8Array(tmU8.length + zipCommentLen); commentedWacz.set(tmU8, 0);
 const eocdPos = tmU8.length - 22;
 must(commentedWacz[eocdPos] === 0x50 && commentedWacz[eocdPos + 1] === 0x4b && commentedWacz[eocdPos + 2] === 0x05 && commentedWacz[eocdPos + 3] === 0x06, 'expected EOCD at end of sampleTimeMachineWaczBytes');
-commentedWacz[eocdPos + 20] = zipCommentLen & 0xff;
-commentedWacz[eocdPos + 21] = (zipCommentLen >> 8) & 0xff;
-commentedWacz.fill(0x23, tmU8.length);
+commentedWacz[eocdPos + 20] = zipCommentLen & 0xff; commentedWacz[eocdPos + 21] = (zipCommentLen >> 8) & 0xff; commentedWacz.fill(0x23, tmU8.length);
 const smallTailCreate = JSON.parse(api.remoteWaczCreate(String(commentedWacz.length), 2048));
 must(smallTailCreate.ok && smallTailCreate.step === 'NeedRanges', 'commentedWacz smallTailCreate failed', smallTailCreate);
 const smallReq = smallTailCreate.requests[0];
@@ -1050,95 +728,58 @@ const smallTailRes = JSON.parse(api.remoteWaczSupplyRange(smallTailCreate.sessio
 must(smallTailRes.ok === false && api.remoteWaczClose(smallTailCreate.session_id) === false, 'expected 2048 B tail to fail and auto-evict on 2500 B ZIP comment', smallTailRes);
 let bigStep = JSON.parse(api.remoteWaczCreate(String(commentedWacz.length), 65664));
 must(bigStep.ok && bigStep.step === 'NeedRanges', 'commentedWacz 65664 tail create failed', bigStep);
-const bigSid = bigStep.session_id;
-let bigGuard = 0;
+const bigSid = bigStep.session_id; let bigGuard = 0;
 while (bigStep.step === 'NeedRanges' && bigGuard < 16) {
   bigGuard += 1;
-  for (const req of bigStep.requests || []) {
-    bigStep = JSON.parse(api.remoteWaczSupplyRange(bigSid, req.tag, String(req.start), commentedWacz.subarray(Number(req.start), Number(req.end_inclusive) + 1)));
-    must(bigStep.ok, 'commentedWacz 65664 tail supply failed', bigStep);
-  }
+  for (const req of bigStep.requests || []) { bigStep = JSON.parse(api.remoteWaczSupplyRange(bigSid, req.tag, String(req.start), commentedWacz.subarray(Number(req.start), Number(req.end_inclusive) + 1))); must(bigStep.ok, 'commentedWacz 65664 tail supply failed', bigStep); }
 }
 must(bigStep.step === 'IndexReady' && Array.isArray(bigStep.cdxj_entries) && bigStep.cdxj_entries.length === 4, 'commentedWacz 65664 tail did not reach IndexReady', bigStep);
 must(api.remoteWaczClose(bigSid) === true, 'commentedWacz session close failed');
 for (const bad of ['not-bytes', [1, 2, 3]]) {
-  let threwCorpus = false;
-  try { api.buildCorpusBytes(bad, 80, 3, 0.8, '', 'hybrid'); } catch (e) { threwCorpus = e instanceof TypeError; }
+  let threwCorpus = false; try { api.buildCorpusBytes(bad, 80, 3, 0.8, '', 'hybrid'); } catch (e) { threwCorpus = e instanceof TypeError; }
   must(threwCorpus, 'expected TypeError in buildCorpusBytes for', bad);
-  let threwSupplyRange = false;
-  try { api.remoteWaczSupplyRange(1, 'tail', '0', bad); } catch (e) { threwSupplyRange = e instanceof TypeError; }
+  let threwSupplyRange = false; try { api.remoteWaczSupplyRange(1, 'tail', '0', bad); } catch (e) { threwSupplyRange = e instanceof TypeError; }
   must(threwSupplyRange, 'expected TypeError in remoteWaczSupplyRange for', bad);
-  let threwSupplyReplay = false;
-  try { api.remoteWaczSupplyReplay(1, bad); } catch (e) { threwSupplyReplay = e instanceof TypeError; }
+  let threwSupplyReplay = false; try { api.remoteWaczSupplyReplay(1, bad); } catch (e) { threwSupplyReplay = e instanceof TypeError; }
   must(threwSupplyReplay, 'expected TypeError in remoteWaczSupplyReplay for', bad);
-  let threwArenaCustom = false;
-  try { api.arenaBenchCustomBytes(bad, 1); } catch (e) { threwArenaCustom = e instanceof TypeError; }
+  let threwArenaCustom = false; try { api.arenaBenchCustomBytes(bad, 1); } catch (e) { threwArenaCustom = e instanceof TypeError; }
   must(threwArenaCustom, 'expected TypeError in arenaBenchCustomBytes for', bad);
 }
 console.log('WEB_BUNDLE_OK', res.version, res.format, res.record_count, 'cdxj=' + res.cdxj_total, 'wacz_bytes=' + waczU8.length, 'range_verified=' + wres.wacz_range_verified, 'corpus_kept=' + cRes.stats.kept_documents, 'tm_bytes=' + tmU8.length, 'tm_saved=' + replay.stats.bandwidth_saved_pct.toFixed(1) + '%');
 function pushWasmInput(exports, u8) {
   const len = u8.length;
   if (exports.arena_input_begin(len) !== len) { throw new Error('arena_input_begin failed for len=' + len); }
-  const aligned = len & ~3;
-  let i = 0;
-  for (; i < aligned; i += 4) {
-    const word = (u8[i] | (u8[i + 1] << 8) | (u8[i + 2] << 16) | (u8[i + 3] << 24)) | 0;
-    if (exports.arena_input_push_u32(word) !== i + 4) { throw new Error('arena_input_push_u32 failed at ' + i); }
-  }
-  for (; i < len; i += 1) {
-    if (exports.arena_input_push_byte(u8[i]) !== i + 1) { throw new Error('arena_input_push_byte failed at ' + i); }
-  }
+  const aligned = len & ~3; let i = 0;
+  for (; i < aligned; i += 4) { const word = (u8[i] | (u8[i + 1] << 8) | (u8[i + 2] << 16) | (u8[i + 3] << 24)) | 0; if (exports.arena_input_push_u32(word) !== i + 4) { throw new Error('arena_input_push_u32 failed at ' + i); } }
+  for (; i < len; i += 1) { if (exports.arena_input_push_byte(u8[i]) !== i + 1) { throw new Error('arena_input_push_byte failed at ' + i); } }
 }
 (async () => {
-  const gcBytes = fs.readFileSync(gcWasmPath);
-  const wasmBytes = fs.readFileSync(wasmPath);
-  const gcMod = await WebAssembly.compile(gcBytes);
-  const wasmMod = await WebAssembly.compile(wasmBytes);
-  const gcImports = WebAssembly.Module.imports(gcMod);
-  const wasmImports = WebAssembly.Module.imports(wasmMod);
+  const gcBytes = fs.readFileSync(gcWasmPath); const wasmBytes = fs.readFileSync(wasmPath);
+  const gcMod = await WebAssembly.compile(gcBytes); const wasmMod = await WebAssembly.compile(wasmBytes);
+  const gcImports = WebAssembly.Module.imports(gcMod); const wasmImports = WebAssembly.Module.imports(wasmMod);
   if (gcImports.length !== 0) { throw new Error('Expected 0 WasmGC imports, got: ' + JSON.stringify(gcImports)); }
   if (wasmImports.length !== 0) { throw new Error('Expected 0 Wasm 1.0 imports, got: ' + JSON.stringify(wasmImports)); }
-  const gc = (await WebAssembly.instantiate(gcMod, {})).exports;
-  const w1 = (await WebAssembly.instantiate(wasmMod, {})).exports;
+  const gc = (await WebAssembly.instantiate(gcMod, {})).exports; const w1 = (await WebAssembly.instantiate(wasmMod, {})).exports;
   if (gc.arena_input_begin(-1) !== -1 || gc.arena_input_begin(33554433) !== -1) { throw new Error('WasmGC arena_input_begin bounds guard failed'); }
   if (w1.arena_input_begin(-1) !== -1 || w1.arena_input_begin(33554433) !== -1) { throw new Error('Wasm 1.0 arena_input_begin bounds guard failed'); }
   const cases = [
-    { id: 0, wasmFn: 'arena_bench_parse_warc', jsFn: 'arenaBenchParseWarc' },
-    { id: 1, wasmFn: 'arena_bench_parse_gz', jsFn: 'arenaBenchParseGz' },
-    { id: 2, wasmFn: 'arena_bench_stream_gz_64b', jsFn: 'arenaBenchStreamGz64b' },
-    { id: 3, wasmFn: 'arena_bench_wacz_roundtrip', jsFn: 'arenaBenchWaczRoundtrip' },
+    { id: 0, wasmFn: 'arena_bench_parse_warc', jsFn: 'arenaBenchParseWarc' }, { id: 1, wasmFn: 'arena_bench_parse_gz', jsFn: 'arenaBenchParseGz' },
+    { id: 2, wasmFn: 'arena_bench_stream_gz_64b', jsFn: 'arenaBenchStreamGz64b' }, { id: 3, wasmFn: 'arena_bench_wacz_roundtrip', jsFn: 'arenaBenchWaczRoundtrip' },
     { id: 4, wasmFn: 'arena_bench_corpus_fineweb', jsFn: 'arenaBenchCorpusFineweb' },
   ];
   for (const c of cases) {
-    const bGc = gc.arena_bytes_per_iter(c.id);
-    const bW1 = w1.arena_bytes_per_iter(c.id);
-    const bJs = api.arenaBytesPerIter(c.id);
+    const bGc = gc.arena_bytes_per_iter(c.id); const bW1 = w1.arena_bytes_per_iter(c.id); const bJs = api.arenaBytesPerIter(c.id);
     if (bGc <= 0 || bGc !== bW1 || bGc !== bJs) { throw new Error('arena_bytes_per_iter(' + c.id + ') mismatch: gc=' + bGc + ' wasm=' + bW1 + ' js=' + bJs); }
-    const rGc = gc[c.wasmFn](10);
-    const csGc = gc.arena_last_checksum();
-    const rW1 = w1[c.wasmFn](10);
-    const csW1 = w1.arena_last_checksum();
-    const rJs = api[c.jsFn](10);
-    const csJs = api.arenaLastChecksum();
+    const rGc = gc[c.wasmFn](10); const csGc = gc.arena_last_checksum(); const rW1 = w1[c.wasmFn](10); const csW1 = w1.arena_last_checksum(); const rJs = api[c.jsFn](10); const csJs = api.arenaLastChecksum();
     if (rGc <= 0 || rGc !== rW1 || rGc !== rJs || csGc !== csW1 || csGc !== csJs) { throw new Error('3-backend mismatch on ' + c.wasmFn + ': gc=(' + rGc + ',' + csGc + ') wasm=(' + rW1 + ',' + csW1 + ') js=(' + rJs + ',' + csJs + ')'); }
   }
   for (const [label, payload] of [['sampleWarcGzBytes', gzU8], ['sampleWaczBytes', sampleWacz]]) {
-    pushWasmInput(gc, payload);
-    pushWasmInput(w1, payload);
-    const rGc = gc.arena_bench_loaded(10);
-    const csGc = gc.arena_last_checksum();
-    const rW1 = w1.arena_bench_loaded(10);
-    const csW1 = w1.arena_last_checksum();
-    const rJs = api.arenaBenchCustomBytes(payload, 10);
-    const csJs = api.arenaLastChecksum();
-    const lenGc = gc.arena_bytes_per_iter(-1);
-    const lenW1 = w1.arena_bytes_per_iter(-1);
-    const lenJs = api.arenaBytesPerIter(-1);
+    pushWasmInput(gc, payload); pushWasmInput(w1, payload);
+    const rGc = gc.arena_bench_loaded(10); const csGc = gc.arena_last_checksum(); const rW1 = w1.arena_bench_loaded(10); const csW1 = w1.arena_last_checksum(); const rJs = api.arenaBenchCustomBytes(payload, 10); const csJs = api.arenaLastChecksum();
+    const lenGc = gc.arena_bytes_per_iter(-1); const lenW1 = w1.arena_bytes_per_iter(-1); const lenJs = api.arenaBytesPerIter(-1);
     if (rGc <= 0 || rGc !== rW1 || rGc !== rJs || csGc !== csW1 || csGc !== csJs || lenGc !== payload.length || lenW1 !== payload.length || lenJs !== payload.length) { throw new Error('3-backend custom mismatch on ' + label + ': gc=(' + rGc + ',' + csGc + ',' + lenGc + ') wasm=(' + rW1 + ',' + csW1 + ',' + lenW1 + ') js=(' + rJs + ',' + csJs + ',' + lenJs + ')'); }
   }
-  const jsKb = (fs.statSync(outPath).size / 1024).toFixed(1);
-  const gcKb = (gcBytes.length / 1024).toFixed(1);
-  const wasmKb = (wasmBytes.length / 1024).toFixed(1);
+  const jsKb = (fs.statSync(outPath).size / 1024).toFixed(1); const gcKb = (gcBytes.length / 1024).toFixed(1); const wasmKb = (wasmBytes.length / 1024).toFixed(1);
   console.log('ARENA_3BACKEND_OK gc_kb=' + gcKb + ' wasm_kb=' + wasmKb + ' js_kb=' + jsKb + ' parity=BIT_EXACT');
 })().catch((err) => { console.error('ARENA_3BACKEND_FAIL', err); process.exit(1); });
 '''
@@ -1150,16 +791,9 @@ def main() -> int:
     tmp_dir = REPO_ROOT / TMP_PKG
     arena_dir = REPO_ROOT / TMP_ARENA_PKG
     stage_dir = REPO_ROOT / "_build" / "_web_demo_stage"
-    shutil.rmtree(tmp_dir, ignore_errors=True)
-    shutil.rmtree(arena_dir, ignore_errors=True)
-    shutil.rmtree(stage_dir, ignore_errors=True)
-
-    def cleanup() -> None:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        shutil.rmtree(arena_dir, ignore_errors=True)
-        shutil.rmtree(stage_dir, ignore_errors=True)
-
-    atexit.register(cleanup)
+    for d in (tmp_dir, arena_dir, stage_dir):
+        shutil.rmtree(d, ignore_errors=True)
+    atexit.register(lambda: [shutil.rmtree(d, ignore_errors=True) for d in (tmp_dir, arena_dir, stage_dir)])
     tmp_dir.mkdir(parents=True, exist_ok=True)
     stage_dir.mkdir(parents=True, exist_ok=True)
     (tmp_dir / "moon.pkg").write_text(MOON_PKG, encoding="utf-8")
@@ -1169,9 +803,7 @@ def main() -> int:
     moon_cmd = str(Path(moon_bin) / exe_name) if moon_bin and (Path(moon_bin) / exe_name).is_file() else "moon"
     proc = subprocess.run([moon_cmd, "build", TMP_PKG, "--target", "js", "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, encoding="utf-8", check=False)
     if proc.returncode != 0:
-        print(proc.stdout)
-        print(proc.stderr, file=sys.stderr)
-        return proc.returncode
+        print(proc.stdout); print(proc.stderr, file=sys.stderr); return proc.returncode
     built_js = REPO_ROOT / "_build" / "js" / "release" / "build" / TMP_PKG / f"{TMP_PKG}.js"
     if not built_js.exists():
         raise FileNotFoundError(f"Expected built JS bundle at {built_js}")
@@ -1206,28 +838,17 @@ def main() -> int:
     for target, dest_path in [("wasm-gc", gc_stage), ("wasm", w1_stage)]:
         wasm_proc = subprocess.run([moon_cmd, "build", TMP_ARENA_PKG, "--target", target, "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, encoding="utf-8", check=False)
         if wasm_proc.returncode != 0:
-            print(wasm_proc.stdout)
-            print(wasm_proc.stderr, file=sys.stderr)
-            return wasm_proc.returncode
+            print(wasm_proc.stdout); print(wasm_proc.stderr, file=sys.stderr); return wasm_proc.returncode
         built_wasm = REPO_ROOT / "_build" / target / "release" / "build" / TMP_ARENA_PKG / f"{TMP_ARENA_PKG}.wasm"
         if not built_wasm.exists():
             raise FileNotFoundError(f"Expected built {target} arena binary at {built_wasm}")
         shutil.copy2(built_wasm, dest_path)
-    node_script = (
-        f"const outPath = {json.dumps(str(js_stage))};\n"
-        f"const sampleTmPath = {json.dumps(str(sample_tm_path))};\n"
-        f"const gcWasmPath = {json.dumps(str(gc_stage))};\n"
-        f"const wasmPath = {json.dumps(str(w1_stage))};\n"
-        + NODE_SCRIPT_BODY
-    )
+    node_script = f"const outPath = {json.dumps(str(js_stage))};\nconst sampleTmPath = {json.dumps(str(sample_tm_path))};\nconst gcWasmPath = {json.dumps(str(gc_stage))};\nconst wasmPath = {json.dumps(str(w1_stage))};\n" + NODE_SCRIPT_BODY
     node_proc = subprocess.run([node_cmd, "-e", node_script], capture_output=True, text=True, encoding="utf-8", check=False)
     print(node_proc.stdout.strip())
     if node_proc.returncode != 0:
-        print(node_proc.stderr, file=sys.stderr)
-        return node_proc.returncode
-    os.replace(js_stage, out_path)
-    os.replace(gc_stage, gc_wasm_path)
-    os.replace(w1_stage, wasm_path)
+        print(node_proc.stderr, file=sys.stderr); return node_proc.returncode
+    os.replace(js_stage, out_path); os.replace(gc_stage, gc_wasm_path); os.replace(w1_stage, wasm_path)
     print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)")
     print(f"Wrote {gc_wasm_path} ({gc_wasm_path.stat().st_size} bytes)")
     print(f"Wrote {wasm_path} ({wasm_path.stat().st_size} bytes)")

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import atexit
 import base64
 import gzip
@@ -19,11 +18,8 @@ import sys
 import zipfile
 import zlib
 from typing import Dict, List, Optional, Tuple
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROBE_DIR_NAME = "_oracle_probe_tmp"
-
-
 def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
     exe_name = "moon.exe" if os.name == "nt" else "moon"
     which_moon = shutil.which(exe_name) or shutil.which("moon")
@@ -44,8 +40,6 @@ def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
         if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)):
             return str(exe.parent), str(home_dir)
     return None, None
-
-
 def moon_env() -> Dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
@@ -57,23 +51,15 @@ def moon_env() -> Dict[str, str]:
     if moon_home and "MOON_HOME" not in env:
         env["MOON_HOME"] = moon_home
     return env
-
-
 def run_cmd(cmd: List[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     proc = subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, encoding="utf-8", check=False)
     if proc.returncode != 0:
         raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
     return proc
-
-
 def py_warc_sha1(data: bytes) -> str:
     return "sha1:" + base64.b32encode(hashlib.sha1(data).digest()).decode("ascii")
-
-
 def py_warc_sha256(data: bytes) -> str:
     return "sha256:" + base64.b32encode(hashlib.sha256(data).digest()).decode("ascii")
-
-
 def py_decode_chunked(raw: bytes) -> bytes:
     out = bytearray()
     pos = 0
@@ -103,13 +89,9 @@ def py_decode_chunked(raw: bytes) -> bytes:
         if raw[pos : pos + 2] != b"\r\n":
             raise ValueError("missing CRLF after chunk payload")
         pos += 2
-
-
 def _is_ipv4(host: str) -> bool:
     parts = host.split(".")
     return len(parts) == 4 and all(part.isdigit() and len(part) <= 3 and int(part) <= 255 for part in parts)
-
-
 def _normalize_path(raw_path: str) -> str:
     trailing_slash = raw_path.endswith("/")
     segments: List[str] = []
@@ -127,8 +109,6 @@ def _normalize_path(raw_path: str) -> str:
     if trailing_slash and not raw_path.endswith("/.") and not raw_path.endswith("/.."):
         rendered += "/"
     return rendered
-
-
 def py_to_surt(raw_url: str) -> str:
     trimmed = raw_url.strip()
     scheme_raw, after_scheme = trimmed.split("://", 1)
@@ -180,18 +160,12 @@ def py_to_surt(raw_url: str) -> str:
         if items:
             query_part = "?" + "&".join(item[2] for item in items)
     return f"{surt_host}{port_part}){path}{query_part}"
-
-
 def py_build_warc_record(fields: List[Tuple[str, str]], payload: bytes, version: str = "WARC/1.1") -> bytes:
     return ("\r\n".join([version] + [f"{k}: {v}" for k, v in fields]) + "\r\n\r\n").encode("utf-8") + payload + b"\r\n\r\n"
-
-
 def mbt_bytes_expr(data: bytes) -> str:
     if not data:
         return 'b""'
     return " + ".join('b"' + "".join(f"\\x{b:02x}" for b in data[i : i + 48]) + '"' for i in range(0, len(data), 48))
-
-
 def verify_cli_outputs() -> None:
     native_out = run_cmd(["moon", "run", "cmd/main", "--target", "native"], REPO_ROOT).stdout
     js_out = run_cmd(["moon", "run", "cmd/main", "--target", "js"], REPO_ROOT).stdout
@@ -246,8 +220,6 @@ def verify_cli_outputs() -> None:
     saved_ex_str = remote_ex_line.split("saved=", 1)[1].split()[0]
     if not saved_ex_str.endswith("%") or float(saved_ex_str[:-1]) <= 65.0:
         raise AssertionError(f"Expected >65% bandwidth savings in example Remote 206 output: {remote_ex_line!r}")
-
-
 def run_differential_probe() -> None:
     rec = py_build_warc_record
     sha1, sha256 = py_warc_sha1, py_warc_sha256
@@ -568,10 +540,8 @@ fn main {{
     by_prefix: Dict[str, List[str]] = {}
     for line in proc.stdout.splitlines():
         by_prefix.setdefault(line.split("|", 1)[0], []).append(line)
-
     def kv(line: str) -> Dict[str, str]:
         return dict(item.split("=", 1) for item in line.split("|")[1:])
-
     assert by_prefix["LIB_VER"] == ["LIB_VER|0.8.7"], f"Unexpected LIB_VER: {by_prefix.get('LIB_VER')}"
     dig_lines = by_prefix.get("DIG", [])
     if len(dig_lines) != len(digest_probes):
@@ -769,14 +739,10 @@ fn main {{
     assert by_prefix["V084_HASH"] == [f"V084_HASH|{v084_md5_hex}|{v084_sha384_hex}|{v084_sha512_hex}"], f"v0.8.4 MD5/SHA-384/SHA-512 parity failed: {by_prefix.get('V084_HASH')}"
     assert by_prefix["V084_SHA999_FAILCLOSED"] == ["V084_SHA999_FAILCLOSED|true"], f"v0.8.4 sha999 fail-closed probe failed: {by_prefix.get('V084_SHA999_FAILCLOSED')}"
     assert by_prefix["V084_CL_URI"] == ["V084_CL_URI|true|0|0|true"], f"v0.8.4 Content-Length & RFC 3986 URI probe failed: {by_prefix.get('V084_CL_URI')}"
-
-
 def main() -> int:
     verify_cli_outputs()
     run_differential_probe()
     print("PYTHON ORACLE PASSED: CLI + examples (native+js), library_version v0.8.7, MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests, chunked HTTP, SURT/CDXJ, revisit resolution, folded headers, binary payloads, byte-for-byte roundtrip, 6 negative archives, bidirectional Python gzip/.warc.gz (Dynamic Huffman), streaming scan_archive_gz & 7B-chunked WarcGzReader, HTTP exchange capture, WACZ 1.1.1 manifests + binary PKWARE STORE .wacz (zipfile.testzip + zero-RTT Range), v0.7.1 AI corpus cleaning/SimHash-MinHash/ExactOnly dedup (@corpus), Sans-IO HTTP 206 Range remote .wacz Time Machine (3-RTT + 4-RTT AwaitCd + zipfile + P0-01 tamper rejection), and segmentation/subset/CDX-11/JSONL verified.")
     return 0
-
-
 if __name__ == "__main__":
     sys.exit(main())

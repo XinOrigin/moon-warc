@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import argparse
 import atexit
 import base64
@@ -15,22 +14,17 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROBE_PKG = "_bench_ext_probe"
 MICRO_PKG = "_bench_ext_micro"
-
 PROBE_FILES = {
     "moon.pkg": 'import {\n  "XinOrigin/moon_warc" @warc,\n  "XinOrigin/moon_warc/digest" @digest,\n  "XinOrigin/moon_warc/gzip" @gzip,\n  "moonbitlang/core/bench" @bench,\n  "moonbitlang/core/env" @env,\n  "moonbitlang/core/async/fs" @fs,\n  "moonbitlang/core/string" @string,\n}\n\npkgtype(kind: "executable")\n',
     "main.mbt": 'async fn read_all(path : String) -> Bytes {\n  try {\n    @fs.read_binary(path)\n  } catch {\n    _ => {\n      eprintln("read failed: " + path)\n      @env.exit(2)\n      b""\n    }\n  }\n}\n\nasync fn write_all(path : String, data : Bytes) -> Unit {\n  try {\n    @fs.write_binary(path, data)\n  } catch {\n    _ => {\n      eprintln("write failed: " + path)\n      @env.exit(2)\n    }\n  }\n}\n\nfn report(stage : String, us : Double, bytes : Int64) -> Unit {\n  let mb = bytes.to_double() / 1048576.0\n  let secs = us / 1000000.0\n  let rate = if secs > 0.0 { mb / secs } else { 0.0 }\n  println(\n    "STAGE|" +\n    stage +\n    "|us=" +\n    us.to_string() +\n    "|bytes=" +\n    bytes.to_string() +\n    "|mib_s=" +\n    rate.to_string(),\n  )\n}\n\nasync fn cmd_stats(path : String) -> Unit {\n  let t_read = @bench.monotonic_clock_start()\n  let raw = read_all(path)\n  let us_read = @bench.monotonic_clock_end(t_read)\n  report("read_file", us_read, raw.length().to_int64())\n  let t_parse = @bench.monotonic_clock_start()\n  let records = match @warc.parse_archive_gz(raw) {\n    Ok(r) => r\n    Err(_) => {\n      eprintln("parse_archive_gz failed")\n      @env.exit(1)\n      []\n    }\n  }\n  let us_parse = @bench.monotonic_clock_end(t_parse)\n  report("parse_archive_gz", us_parse, raw.length().to_int64())\n  println("RECORDS|" + records.length().to_string())\n  let mut scanned = 0L\n  let t_scan = @bench.monotonic_clock_start()\n  match @warc.scan_archive_gz(raw, fn(_r) { scanned = scanned + 1L }) {\n    Ok(_) => ()\n    Err(_) => {\n      eprintln("scan_archive_gz failed")\n      @env.exit(1)\n    }\n  }\n  let us_scan = @bench.monotonic_clock_end(t_scan)\n  report("scan_archive_gz", us_scan, raw.length().to_int64())\n  println("SCANNED|" + scanned.to_string())\n  let t_val = @bench.monotonic_clock_start()\n  let val_report = @warc.validate_archive(records)\n  let us_val = @bench.monotonic_clock_end(t_val)\n  report("validate_archive", us_val, raw.length().to_int64())\n  println("VALID|" + val_report.is_valid().to_string())\n  let t_idx = @bench.monotonic_clock_start()\n  let idx = @warc.build_cdxj_index(records, filename="bench.warc.gz")\n  let us_idx = @bench.monotonic_clock_end(t_idx)\n  report("build_cdxj_index", us_idx, raw.length().to_int64())\n  println("INDEX_LEN|" + idx.length().to_string())\n  let t_dm = @bench.monotonic_clock_start()\n  let members = match @gzip.decompress_members(raw) {\n    Ok(m) => m\n    Err(_) => {\n      eprintln("decompress_members failed")\n      @env.exit(1)\n      []\n    }\n  }\n  let us_dm = @bench.monotonic_clock_end(t_dm)\n  let mut total_uncompressed = 0L\n  for m in members {\n    total_uncompressed = total_uncompressed + m.uncompressed.length().to_int64()\n  }\n  report("gzip_decompress_members", us_dm, total_uncompressed)\n  println("MEMBERS|" + members.length().to_string())\n  let mut scanned_out = 0L\n  let t_sm = @bench.monotonic_clock_start()\n  match @gzip.scan_members(raw, fn(m) {\n    scanned_out = scanned_out + m.uncompressed.length().to_int64()\n  }) {\n    Ok(_) => ()\n    Err(_) => {\n      eprintln("scan_members failed")\n      @env.exit(1)\n    }\n  }\n  let us_sm = @bench.monotonic_clock_end(t_sm)\n  report("gzip_scan_members", us_sm, scanned_out)\n  let t_plain = @bench.monotonic_clock_start()\n  let plain = @warc.encode_archive(records)\n  let us_plain = @bench.monotonic_clock_end(t_plain)\n  report("encode_archive_plain", us_plain, plain.length().to_int64())\n  let t_sha1 = @bench.monotonic_clock_start()\n  let d1 = @digest.sha1(plain)\n  let us_sha1 = @bench.monotonic_clock_end(t_sha1)\n  report("sha1_plain", us_sha1, plain.length().to_int64())\n  println("SHA1_LEN|" + d1.length().to_string())\n  let t_sha256 = @bench.monotonic_clock_start()\n  let d256 = @digest.sha256(plain)\n  let us_sha256 = @bench.monotonic_clock_end(t_sha256)\n  report("sha256_plain", us_sha256, plain.length().to_int64())\n  println("SHA256_LEN|" + d256.length().to_string())\n  let t_pp = @bench.monotonic_clock_start()\n  let plain_recs = match @warc.parse_archive(plain) {\n    Ok(r) => r\n    Err(_) => {\n      eprintln("parse_archive failed")\n      @env.exit(1)\n      []\n    }\n  }\n  let us_pp = @bench.monotonic_clock_end(t_pp)\n  report("parse_archive_plain", us_pp, plain.length().to_int64())\n  println("PLAIN_RECORDS|" + plain_recs.length().to_string())\n}\n\nasync fn cmd_extract(path : String, out : String, max_records : Int32) -> Unit {\n  let raw = read_all(path)\n  let records = match @warc.parse_archive_gz(raw) {\n    Ok(r) => r\n    Err(_) => {\n      eprintln("parse_archive_gz failed")\n      @env.exit(1)\n      []\n    }\n  }\n  let n = if records.length() < max_records {\n    records.length()\n  } else {\n    max_records\n  }\n  let subset = records[:n].to_owned()\n  let plain = @warc.encode_archive(subset)\n  write_all(out, plain)\n  println(\n    "EXTRACT|records=" +\n    n.to_string() +\n    "|plain_bytes=" +\n    plain.length().to_string(),\n  )\n}\n\nasync fn cmd_encode(path : String) -> Unit {\n  let plain = read_all(path)\n  let records = match @warc.parse_archive(plain) {\n    Ok(r) => r\n    Err(_) => {\n      eprintln("parse_archive failed")\n      @env.exit(1)\n      []\n    }\n  }\n  println(\n    "ENCODE|records=" +\n    records.length().to_string() +\n    "|plain_bytes=" +\n    plain.length().to_string(),\n  )\n  for level in [1, 6, 9] {\n    let t0 = @bench.monotonic_clock_start()\n    let gz = @warc.encode_archive_gz(records, level=level)\n    let us = @bench.monotonic_clock_end(t0)\n    println(\n      "ENCODE_GZ|level=" +\n      level.to_string() +\n      "|gz_bytes=" +\n      gz.length().to_string() +\n      "|us=" +\n      us.to_string(),\n    )\n  }\n}\n\nasync fn main {\n  let args = @env.args()\n  if args.length() < 3 {\n    eprintln("usage: probe <stats|extract|encode> ...")\n    @env.exit(2)\n  }\n  match args[1] {\n    "stats" => cmd_stats(args[2])\n    "extract" => {\n      if args.length() < 5 {\n        eprintln("usage: probe extract <in.warc.gz> <out.warc> <max_records>")\n        @env.exit(2)\n      }\n      let n = try {\n        @string.parse_int(args[4])\n      } catch {\n        _ => 400\n      }\n      cmd_extract(args[2], args[3], n)\n    }\n    "encode" => cmd_encode(args[2])\n    _ => {\n      eprintln("unknown command: " + args[1])\n      @env.exit(2)\n    }\n  }\n}\n',
 }
-
 MICRO_FILES = {
     "moon.pkg": 'import {\n  "XinOrigin/moon_warc/gzip" @gzip,\n  "XinOrigin/moon_warc/digest" @digest,\n  "XinOrigin/moon_warc/corpus" @corpus,\n  "moonbitlang/core/encoding/utf8" @utf8,\n}\n\nimport {\n  "moonbitlang/core/bench",\n} for "test"\n',
     "bench_test.mbt": 'fn make_html() -> Bytes {\n  let sb = StringBuilder::new()\n  sb.write_string(\n    "<!doctype html><html><head><title>Benchmark Page</title></head><body><article>",\n  )\n  for i in 0..<160 {\n    sb.write_string(\n      "<h2>Section " +\n      i.to_string() +\n      "</h2><p>ISO 28500 WARC archives store web captures for replay and corpus extraction. This paragraph is repeated benchmark text with entities &amp; punctuation, numbers " +\n      i.to_string() +\n      ", and enough entropy to exercise the HTML cleaner and tokenizer.</p><ul><li>alpha</li><li>beta</li><li>gamma</li></ul>",\n    )\n  }\n  sb.write_string("</article></body></html>")\n  @utf8.encode(sb.to_string())\n}\n\nfn make_text() -> String {\n  let sb = StringBuilder::new()\n  for i in 0..<120 {\n    sb.write_string(\n      "The quick brown fox jumps over the lazy dog near the river bank while archival crawlers capture web pages for long term preservation and research replay. ",\n    )\n    sb.write_string(i.to_string())\n    sb.write_string(" ")\n  }\n  sb.to_string()\n}\n\ntest "bench: gzip inflate 48,522 B HTML" (b : @bench.T) {\n  let html = make_html()\n  let gz = @gzip.compress(html, level=6)\n  b.bench(fn() { b.keep(@gzip.decompress(gz)) })\n}\n\ntest "bench: gzip deflate 48,522 B HTML (level 6)" (b : @bench.T) {\n  let html = make_html()\n  b.bench(fn() { b.keep(@gzip.compress(html, level=6)) })\n}\n\ntest "bench: sha256 48,522 B buffer" (b : @bench.T) {\n  let html = make_html()\n  b.bench(fn() { b.keep(@digest.sha256(html)) })\n}\n\ntest "bench: sha1 48,522 B buffer" (b : @bench.T) {\n  let html = make_html()\n  b.bench(fn() { b.keep(@digest.sha1(html)) })\n}\n\ntest "bench: md5 48,522 B buffer" (b : @bench.T) {\n  let html = make_html()\n  b.bench(fn() { b.keep(@digest.md5(html)) })\n}\n\ntest "bench: corpus extract_html_text 48,522 B HTML" (b : @bench.T) {\n  let html = make_html()\n  b.bench(fn() { b.keep(@corpus.extract_html_text(html)) })\n}\n\ntest "bench: corpus simhash64 18,850 B text" (b : @bench.T) {\n  let text = make_text()\n  b.bench(fn() { b.keep(@corpus.simhash64(text)) })\n}\n\ntest "bench: corpus minhash_signature 18,850 B text" (b : @bench.T) {\n  let text = make_text()\n  b.bench(fn() { b.keep(@corpus.minhash_signature(text)) })\n}\n',
 }
-
-
 def moon_env() -> dict[str, str]:
     env = os.environ.copy()
     moon = shutil.which("moon")
@@ -41,21 +35,15 @@ def moon_env() -> dict[str, str]:
             env["PATH"] = moon_bin + os.pathsep + env.get("PATH", "")
         env.setdefault("MOON_HOME", str(Path(moon_bin).parent))
     return env
-
-
 def materialize(name: str, files: dict[str, str]) -> Path:
     d = REPO_ROOT / name
     d.mkdir(parents=True, exist_ok=True)
     for fn, content in files.items():
         (d / fn).write_text(content, encoding="utf-8")
     return d
-
-
 def cleanup() -> None:
     shutil.rmtree(REPO_ROOT / PROBE_PKG, ignore_errors=True)
     shutil.rmtree(REPO_ROOT / MICRO_PKG, ignore_errors=True)
-
-
 RSS_HELPER = r"""
 import os, sys, json, time
 out_path, err_path = sys.argv[1], sys.argv[2]
@@ -69,8 +57,6 @@ os.close(out_fd); os.close(err_fd)
 _, status, ru = os.wait4(pid, 0)
 print(json.dumps({"wall_s": time.perf_counter() - t0, "cpu_s": ru.ru_utime + ru.ru_stime, "user_s": ru.ru_utime, "sys_s": ru.ru_stime, "maxrss_kb": ru.ru_maxrss, "exit_code": os.waitstatus_to_exitcode(status)}))
 """
-
-
 def run_measured(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> dict:
     with tempfile.TemporaryDirectory() as td:
         out_path, err_path, helper = os.path.join(td, "out"), os.path.join(td, "err"), os.path.join(td, "rss_helper.py")
@@ -82,23 +68,17 @@ def run_measured(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | 
         out = Path(out_path).read_text(encoding="utf-8", errors="replace") if os.path.exists(out_path) else ""
         err = Path(err_path).read_text(encoding="utf-8", errors="replace") if os.path.exists(err_path) else ""
     return {"cmd": cmd, "wall_s": stats["wall_s"], "cpu_s": stats["cpu_s"], "user_s": stats["user_s"], "sys_s": stats["sys_s"], "maxrss_kb": stats["maxrss_kb"], "exit_code": stats["exit_code"], "stdout": out, "stderr": err}
-
-
 def summarize(runs: list[dict]) -> dict:
     ok_runs = [r for r in runs if r["exit_code"] == 0]
     if not ok_runs:
         return {"runs": len(runs), "exit_code": runs[-1]["exit_code"], "wall_min_s": None, "wall_median_s": None, "cpu_min_s": None, "maxrss_kb": max(r["maxrss_kb"] for r in runs), "stderr_tail": runs[-1]["stderr"][-400:]}
     return {"runs": len(runs), "exit_code": 0, "wall_min_s": min(r["wall_s"] for r in ok_runs), "wall_median_s": statistics.median(r["wall_s"] for r in ok_runs), "cpu_min_s": min(r["cpu_s"] for r in ok_runs), "maxrss_kb": max(r["maxrss_kb"] for r in ok_runs), "stdout_tail": ok_runs[-1]["stdout"][-400:]}
-
-
 def measure_repeated(cmd: list[str], repeats: int, cwd: Path | None = None, env: dict[str, str] | None = None) -> dict:
     runs = [run_measured(cmd, cwd=cwd, env=env) for _ in range(repeats)]
     summary = summarize(runs)
     summary["all_wall_s"] = [round(r["wall_s"], 4) for r in runs]
     summary["all_cpu_s"] = [round(r["cpu_s"], 4) for r in runs]
     return summary
-
-
 def ensure_bin(env: dict[str, str], pkg: str, label: str, exe_rel: str) -> Path:
     build = subprocess.run(["moon", "build", pkg, "--target", "native", "--release"], cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, check=False)
     if build.returncode != 0:
@@ -107,22 +87,14 @@ def ensure_bin(env: dict[str, str], pkg: str, label: str, exe_rel: str) -> Path:
     if not exe.exists():
         raise SystemExit(f"{label} binary not found at {exe}")
     return exe
-
-
 def ensure_probe(env: dict[str, str]) -> Path:
     materialize(PROBE_PKG, PROBE_FILES)
     return ensure_bin(env, PROBE_PKG, "probe", f"_build/native/release/build/{PROBE_PKG}/{PROBE_PKG}.exe")
-
-
 def ensure_cli(env: dict[str, str]) -> Path:
     return ensure_bin(env, "cmd/moon-warc", "CLI", "_build/native/release/build/cmd/moon-warc/moon-warc.exe")
-
-
 def warcio_cmd() -> list[str]:
     exe = shutil.which("warcio")
     return [exe] if exe else [sys.executable, "-c", "from warcio.cli import main; main()"]
-
-
 def fastwarc_script(mode: str) -> str:
     specs = {
         "scan": ("ArchiveIterator", "parse_http=False", "FASTWARC_RECORDS"),
@@ -134,12 +106,8 @@ def fastwarc_script(mode: str) -> str:
         raise ValueError(mode)
     imp, args, label = specs[mode]
     return f"import sys\nfrom fastwarc.warc import {imp}\nn = 0\nwith open(sys.argv[1], 'rb') as f:\n    for rec in ArchiveIterator(f, {args}):\n        n += 1\n        rec.reader.read()\nprint('{label}', n)\n"
-
-
 def warcio_scan_script() -> str:
     return "import sys\nfrom warcio.archiveiterator import ArchiveIterator\nn = 0\nwith open(sys.argv[1], 'rb') as f:\n    for rec in ArchiveIterator(f):\n        n += 1\n        rec.content_stream().read()\nprint('WARCIO_RECORDS', n)\n"
-
-
 def split_plain_warc(plain: bytes) -> list[bytes]:
     out = []
     pos = 0
@@ -157,8 +125,6 @@ def split_plain_warc(plain: bytes) -> list[bytes]:
         out.append(plain[pos:end])
         pos = end
     return out
-
-
 def make_synthetic_corpus() -> bytes:
     body_txt = "<!doctype html><html><body><h1>Benchmark Archive Record</h1><p>ISO 28500 WARC & multi-member .warc.gz streaming throughput corpus for MoonBit across native, js, wasm, and wasm-gc targets.</p></body></html>\n"
     raw_http = f"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{body_txt}".encode("utf-8")
@@ -169,8 +135,6 @@ def make_synthetic_corpus() -> bytes:
         hdr = ("WARC/1.1\r\nWARC-Type: response\r\n" f"WARC-Record-ID: <urn:uuid:bench-{i}>\r\n" "WARC-Date: 2026-11-26T12:00:00Z\r\n" f"WARC-Target-URI: https://bench{i % 20}.example.org/page/{i}.html\r\n" "Content-Type: application/http; msgtype=response\r\n" f"Content-Length: {len(raw_http)}\r\n" f"WARC-Block-Digest: {block_dig}\r\n" f"WARC-Payload-Digest: {entity_dig}\r\n\r\n").encode("utf-8")
         parts.append(hdr + raw_http + b"\r\n\r\n")
     return b"".join(parts)
-
-
 def parse_encode_lines(stdout: str) -> tuple[dict[int, int], dict[int, float]]:
     sizes: dict[int, int] = {}
     times: dict[int, float] = {}
@@ -180,8 +144,6 @@ def parse_encode_lines(stdout: str) -> tuple[dict[int, int], dict[int, float]]:
             sizes[int(kv["level"])] = int(kv["gz_bytes"])
             times[int(kv["level"])] = float(kv["us"])
     return sizes, times
-
-
 def compression_report(probe: Path, env: dict[str, str], warc: Path, tmp: Path) -> dict:
     result: dict = {}
     syn_plain = make_synthetic_corpus()
@@ -208,8 +170,6 @@ def compression_report(probe: Path, env: dict[str, str], warc: Path, tmp: Path) 
         "cpython_gzip_single_member_bytes": {level: len(gzip.compress(real_plain, compresslevel=level, mtime=0)) for level in (1, 6, 9)},
     }
     return result
-
-
 def stage_report(probe: Path, env: dict[str, str], warc: Path, repeats: int) -> dict:
     stages: dict[str, list[float]] = {}
     meta: dict[str, str] = {}
@@ -227,8 +187,6 @@ def stage_report(probe: Path, env: dict[str, str], warc: Path, repeats: int) -> 
                 k, v = line.split("|", 1)
                 meta[k] = v
     return {"stages_us_min": {k: min(v) for k, v in stages.items()}, "stages_us_all": stages, "meta": meta}
-
-
 def memory_scale_report(cli: Path, probe: Path, env: dict[str, str], warc: Path, tmp: Path, repeats: int) -> dict:
     x4 = tmp / "x4.warc.gz"
     data = warc.read_bytes()
@@ -246,8 +204,6 @@ def memory_scale_report(cli: Path, probe: Path, env: dict[str, str], warc: Path,
     except Exception:
         pass
     return out
-
-
 def print_summary(results: dict) -> None:
     print("\n=== Same real WARC: wall / CPU / peak RSS ===")
     print(f"{'tool':<24} {'wall_min_s':>10} {'cpu_min_s':>10} {'rss_mb':>8} {'rc':>3}")
@@ -278,8 +234,6 @@ def print_summary(results: dict) -> None:
     if "microbench" in results:
         print("\n=== Per-package microbenchmarks ===")
         print(results["microbench"]["stdout"])
-
-
 def main() -> int:
     DESCRIPTION = 'External baseline benchmarks for XinOrigin/moon_warc on a real .warc.gz file.\n\nCompares moon-warc (native CLI + a temporary MoonBit probe), warcio 1.8.2, and\nFastWARC 2.1.0 on the same file, measuring wall time, CPU time, and peak RSS\n(Linux os.wait4 rusage). Also measures compression ratio (moon-warc vs CPython\ngzip) and per-package microbenchmarks (gzip/digest/corpus).\n\nUsage:\n    python3 scripts/bench_external.py --warc /path/to/segment.warc.gz\n    python3 scripts/bench_external.py --warc segment.warc.gz --repeats 3 --json-out out.json\n    python3 scripts/bench_external.py --warc segment.warc.gz --memory-scale\n    python3 scripts/bench_external.py --warc segment.warc.gz --skip-micro\n\nThe real WARC used for the v0.8.7 report is a 31,570,000-byte prefix of the\nCommon Crawl segment\nCC-MAIN-20250911014741-20250911044741-00156.warc.gz\n(SHA-256 fee4856d4ac4ecfaa781d9659e6e7f18674045fd88deb3eb43d9e7ab2f15d106,\n11,668 records, 140,436,981 payload bytes).\n\nOptional dependencies: warcio==1.8.2 and fastwarc==2.1.0 (pip install --user).\n'
     ap = argparse.ArgumentParser(description=DESCRIPTION)
@@ -336,7 +290,5 @@ def main() -> int:
     print("\nJSON:")
     print(json.dumps(results, indent=2))
     return 0
-
-
 if __name__ == "__main__":
     sys.exit(main())

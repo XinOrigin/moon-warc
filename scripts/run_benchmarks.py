@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import atexit
 import base64
 import bisect
@@ -17,11 +16,8 @@ import subprocess
 import sys
 import time
 import zlib
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TMP_PKG = "_bench_probe_tmp"
-
-
 def resolve_moon_bin() -> tuple[str | None, str | None]:
     which_moon = shutil.which("moon")
     if which_moon:
@@ -41,8 +37,6 @@ def resolve_moon_bin() -> tuple[str | None, str | None]:
         if exe.is_file() and os.access(exe, os.X_OK):
             return str(exe.parent), str(home_dir)
     return None, None
-
-
 def moon_env() -> dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
@@ -54,8 +48,6 @@ def moon_env() -> dict[str, str]:
     if moon_home and "MOON_HOME" not in env:
         env["MOON_HOME"] = moon_home
     return env
-
-
 MOON_PKG = """import {
   "XinOrigin/moon_warc" @warc,
   "XinOrigin/moon_warc/codec",
@@ -65,7 +57,6 @@ MOON_PKG = """import {
 
 pkgtype(kind: "executable")
 """
-
 BENCH_MBT = r'''fn make_corpus() -> (Array[@codec.WarcRecord], Bytes, Bytes) {
   let records : Array[@codec.WarcRecord] = []
   let body_txt = "<!doctype html><html><body><h1>Benchmark Archive Record</h1><p>ISO 28500 WARC & multi-member .warc.gz streaming throughput corpus for MoonBit across native, js, wasm, and wasm-gc targets.</p></body></html>\n"
@@ -112,8 +103,6 @@ fn main {
   run_bench(__ITERS__)
 }
 '''
-
-
 def measure_warm_min(cmd: list[str], cwd: Path, repeats: int = 3) -> tuple[float, str]:
     warm = subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, check=False)
     if warm.returncode != 0:
@@ -130,8 +119,6 @@ def measure_warm_min(cmd: list[str], cwd: Path, repeats: int = 3) -> tuple[float
             best_dt = dt
             best_out = proc.stdout
     return best_dt, best_out
-
-
 def main() -> int:
     tmp_dir = REPO_ROOT / TMP_PKG
     shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -159,7 +146,6 @@ def main() -> int:
         steady_dt = max(0.001, dt - dt_base)
         results.append((target, dt, dt_base, steady_dt, total_pipeline_mb, total_pipeline_mb / dt, total_pipeline_mb / steady_dt, int(kv["corp_plain_len"]), int(kv["corp_gz_len"])))
         print(f"{target}: wall={dt:.3f}s (baseline={dt_base:.3f}s, steady={steady_dt:.3f}s) pipeline={total_pipeline_mb:.2f}MiB wall_throughput={total_pipeline_mb/dt:.2f} MiB/s steady_throughput={total_pipeline_mb/steady_dt:.2f} MiB/s ({line})")
-
     body_txt = "<!doctype html><html><body><h1>Benchmark Archive Record</h1><p>ISO 28500 WARC & multi-member .warc.gz streaming throughput corpus for MoonBit across native, js, wasm, and wasm-gc targets.</p></body></html>\n"
     raw_http = f"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{body_txt}".encode("utf-8")
     entity_dig = "sha256:" + base64.b32encode(hashlib.sha256(raw_http.split(b"\r\n\r\n", 1)[1]).digest()).decode("ascii")
@@ -183,14 +169,12 @@ def main() -> int:
         gz_parts.append(gzip.compress(rec, compresslevel=6))
     py_plain = b"".join(plain_parts)
     py_gz = b"".join(gz_parts)
-
     def py_to_surt_fast(url: str) -> str:
         _, rest = url.split("://", 1)
         host, path = rest.split("/", 1)
         labels = host.split(".")
         labels.reverse()
         return ",".join(labels) + ")/" + path
-
     def py_scan_warc(raw: bytes) -> list[tuple[str, bytes]]:
         out = []
         p = 0
@@ -208,7 +192,6 @@ def main() -> int:
             out.append((uri, raw[pstart : pstart + clen]))
             p = pstart + clen + 4
         return out
-
     def py_split_gz_members(raw: bytes) -> list[bytes]:
         out = []
         mv = memoryview(raw)
@@ -217,7 +200,6 @@ def main() -> int:
             out.append(d.decompress(mv))
             mv = memoryview(d.unused_data)
         return out
-
     py_t0 = time.perf_counter()
     py_cdx_hits = 0
     for _ in range(iters):
@@ -237,7 +219,5 @@ def main() -> int:
     py_total_mb = (len(py_plain) * iters * 4) / (1024 * 1024)
     print(f"python3-c-ext (zlib+hashlib+surt+cdx): wall={py_dt:.3f}s pipeline={py_total_mb:.2f}MiB throughput={py_total_mb/py_dt:.2f} MiB/s cdx_hits={py_cdx_hits} py_corpus_plain={len(py_plain)}B py_corpus_gz_lvl6={len(py_gz)}B")
     return 0
-
-
 if __name__ == "__main__":
     sys.exit(main())

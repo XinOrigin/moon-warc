@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-
 if ! command -v moon >/dev/null 2>&1; then
   for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin"; do [ -x "${cand}/moon" ] && { export PATH="${cand}:$PATH"; break; }; done
 fi
-
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
-
 echo "==> 1/6 inspect docs/sample-cli.warc.gz"; moon run cmd/moon-warc --target native -- inspect docs/sample-cli.warc.gz
 echo; echo "==> 2/6 validate docs/sample-cli.warc.gz --json"; moon run cmd/moon-warc --target native -- validate docs/sample-cli.warc.gz --json
 echo; echo "==> 3/6 pack docs/sample-cli.warc.gz -> WACZ 1.1.1 + verify"

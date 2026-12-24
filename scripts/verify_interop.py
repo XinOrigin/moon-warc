@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import argparse
 import atexit
 import base64
@@ -16,7 +15,6 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 import zipfile
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURES_DIR = REPO_ROOT / "fixtures" / "interop"
 MANIFEST_PATH = FIXTURES_DIR / "MANIFEST.json"
@@ -30,8 +28,6 @@ or use a virtual environment:
   .venv-interop/bin/pip install warcio==1.8.2 wacz==0.6.0 cdxj-indexer==1.5.0
   .venv-interop/bin/python scripts/verify_interop.py
 """
-
-
 def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
     exe_name = "moon.exe" if os.name == "nt" else "moon"
     which_moon = shutil.which(exe_name) or shutil.which("moon")
@@ -53,8 +49,6 @@ def resolve_moon_bin() -> Tuple[Optional[str], Optional[str]]:
         if exe.is_file() and (os.name == "nt" or os.access(exe, os.X_OK)):
             return str(exe.parent), str(home_dir)
     return None, None
-
-
 def moon_env() -> Dict[str, str]:
     env = os.environ.copy()
     moon_bin, moon_home = resolve_moon_bin()
@@ -66,12 +60,8 @@ def moon_env() -> Dict[str, str]:
     if moon_home and "MOON_HOME" not in env:
         env["MOON_HOME"] = moon_home
     return env
-
-
 def run_cmd(cmd: List[str], cwd: Path = REPO_ROOT, timeout: int = 300) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, cwd=str(cwd), env=moon_env(), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
-
-
 def find_cli(name: str, fallback_code: str) -> List[str]:
     candidates: List[Path] = []
     which = shutil.which(name)
@@ -83,13 +73,9 @@ def find_cli(name: str, fallback_code: str) -> List[str]:
         if cand.is_file() and (os.name == "nt" or os.access(cand, os.X_OK)):
             return [str(cand)]
     return [sys.executable, "-c", fallback_code]
-
-
 WARCIO_FALLBACK = 'import sys; sys.argv=["warcio"]+sys.argv[1:]; from warcio.cli import main; sys.exit(main())'
 WACZ_FALLBACK = 'import sys; sys.argv=["wacz"]+sys.argv[1:]; from wacz.main import main; sys.exit(main())'
 CDXJ_FALLBACK = 'import sys; sys.argv=["cdxj-indexer"]+sys.argv[1:]; from cdxj_indexer.main import main; sys.exit(main())'
-
-
 def check_dependencies(allow_version_drift: bool) -> Optional[Dict[str, str]]:
     versions: Dict[str, str] = {}
     missing: List[str] = []
@@ -112,8 +98,6 @@ def check_dependencies(allow_version_drift: bool) -> Optional[Dict[str, str]]:
             print(INSTALL_HINT, file=sys.stderr)
             return None
     return versions
-
-
 PROBE_MOON_PKG = """import {
   "XinOrigin/moon_warc" @warc,
   "XinOrigin/moon_warc/codec",
@@ -125,7 +109,6 @@ PROBE_MOON_PKG = """import {
 }
 pkgtype(kind: "executable")
 """
-
 PROBE_MAIN_MBT = r'''fn is_gzip(data : Bytes) -> Bool { data.length() >= 2 && data[0] == b'\x1f' && data[1] == b'\x8b' }
 fn b64(s : String) -> String { @base64.encode(@utf8.encode(s), padding=false, url_safe=true) }
 fn sev_str(s : @validate.Severity) -> String { match s { Error => "Error"; Warning => "Warning" } }
@@ -203,8 +186,6 @@ async fn main {
   }
 }
 '''
-
-
 def build_probe(probe_dir: Path) -> None:
     if probe_dir.exists():
         shutil.rmtree(probe_dir)
@@ -214,15 +195,11 @@ def build_probe(probe_dir: Path) -> None:
     proc = run_cmd(["moon", "run", PROBE_DIR_NAME, "--target", "native", "--deny-warn"], timeout=300)
     if proc.returncode != 0:
         raise RuntimeError(f"Failed to build the moon-warc interop probe:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
-
-
 def run_probe(args: List[str], timeout: int = 120) -> str:
     proc = run_cmd(["moon", "run", PROBE_DIR_NAME, "--target", "native", "--deny-warn"] + args, timeout=timeout)
     if proc.returncode != 0:
         raise RuntimeError(f"moon-warc probe failed ({proc.returncode}): {' '.join(args)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
     return proc.stdout
-
-
 def b64d(value: str) -> str:
     if not value:
         return ""
@@ -230,12 +207,8 @@ def b64d(value: str) -> str:
         return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)).decode("utf-8", errors="replace")
     except Exception:
         return value
-
-
 def _rec(parts: List[str]) -> Dict[str, Any]:
     return {"index": int(parts[1]), "offset": int(parts[2]), "record_length": int(parts[3]), "type": parts[4], "record_id": b64d(parts[5]), "target_uri": b64d(parts[6]), "payload_len": int(parts[7]), "block_digest": b64d(parts[8]), "payload_digest": b64d(parts[9])}
-
-
 def parse_probe_output(stdout: str) -> Dict[str, Any]:
     out: Dict[str, Any] = {"format": None, "parse": None, "parse_error": None, "record_count": 0, "records": [], "reports": {}, "cdxj": [], "encode": None, "wacz": None, "lenient": None}
     for line in stdout.splitlines():
@@ -288,25 +261,17 @@ def parse_probe_output(stdout: str) -> Dict[str, Any]:
             if out["lenient"] is not None and len(parts) >= 6:
                 out["lenient"]["diagnostics"].append({"severity": parts[1], "code": parts[2], "record_index": int(parts[3]), "offset": int(parts[4]), "message": b64d(parts[5])})
     return out
-
-
 def run_warcio_check(path: Path) -> Dict[str, Any]:
     proc = run_cmd(find_cli("warcio", WARCIO_FALLBACK) + ["check", "-v", str(path)], timeout=180)
     output = proc.stdout + proc.stderr
     return {"exit": proc.returncode, "parse_ok": "saw exception" not in output and "skipping rest of file" not in output, "digest_failures": sum(1 for line in output.splitlines() if "digest failed" in line), "output": output}
-
-
 def run_wacz_validate(path: Path) -> Dict[str, Any]:
     proc = run_cmd(find_cli("wacz", WACZ_FALLBACK) + ["validate", "-f", str(path)], timeout=180)
     output = proc.stdout + proc.stderr
     return {"exit": proc.returncode, "valid": proc.returncode == 0 and "Validation succeeded" in output, "output": output}
-
-
 def run_cdxj_indexer(path: Path) -> Dict[str, Any]:
     proc = run_cmd(find_cli("cdxj-indexer", CDXJ_FALLBACK) + [str(path)], timeout=180)
     return {"exit": proc.returncode, "lines": len([line for line in proc.stdout.splitlines() if line.strip()]), "output": proc.stdout, "stderr": proc.stderr}
-
-
 def parse_cdxj_line(line: str) -> Optional[Dict[str, Any]]:
     parts = line.strip().split(" ", 2)
     if len(parts) < 3:
@@ -316,28 +281,20 @@ def parse_cdxj_line(line: str) -> Optional[Dict[str, Any]]:
     except json.JSONDecodeError:
         return None
     return {"surt": parts[0], "timestamp": parts[1], "data": data} if isinstance(data, dict) else None
-
-
 def strip_www_surt(surt: str) -> str:
     host, sep, rest = surt.partition(")")
     parts = host.split(",")
     if "www" in parts:
         parts.remove("www")
     return ",".join(parts) + sep + rest
-
-
 def normalize_url_for_compare(url: str) -> str:
     try:
         from urllib.parse import unquote
         return unquote(url)
     except Exception:
         return url.replace("%20", " ")
-
-
 def normalize_surt_for_compare(surt: str) -> str:
     return surt.replace("%20", " ").replace("%2520", "%20")
-
-
 def digest_bytes(value: str) -> Optional[bytes]:
     if not value or ":" not in value:
         return None
@@ -351,8 +308,6 @@ def digest_bytes(value: str) -> Optional[bytes]:
             return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
         except Exception:
             return None
-
-
 def compare_cdxj(moon_lines: List[str], ref_lines: List[str], source_path: Path) -> Dict[str, Any]:
     moon_entries = [e for e in (parse_cdxj_line(l) for l in moon_lines) if e]
     ref_entries = [e for e in (parse_cdxj_line(l) for l in ref_lines) if e]
@@ -427,18 +382,12 @@ def compare_cdxj(moon_lines: List[str], ref_lines: List[str], source_path: Path)
             diffs.append(f"cdxj-indexer entry not found in moon-warc output: {re_['surt']} {re_['timestamp']} offset={rd.get('offset')}")
     status = "match" if not diffs and not known_diffs else ("match_with_known_diffs" if not diffs else "mismatch")
     return {"status": status, "diffs": diffs + known_diffs, "mismatches": diffs, "known_diffs": known_diffs, "moon_entries": len(moon_entries), "ref_entries": len(ref_entries)}
-
-
 def add_check(result: Dict[str, Any], name: str, ok: bool, detail: str = "") -> None:
     result["checks"].append({"name": name, "ok": bool(ok), "detail": detail})
     if not ok:
         result["status"] = "FAIL"
-
-
 def codes_of(report: Dict[str, Any]) -> List[str]:
     return sorted({d["code"] for d in report.get("diagnostics", [])})
-
-
 def compare_report(result: Dict[str, Any], name: str, actual: Optional[Dict[str, Any]], expected: Optional[Dict[str, Any]]) -> None:
     if expected is None:
         return
@@ -452,12 +401,8 @@ def compare_report(result: Dict[str, Any], name: str, actual: Optional[Dict[str,
     if not ok:
         detail += f" (expected valid={expected.get('valid')} errors={expected.get('errors')} warnings={expected.get('warnings')} codes={expected_codes})"
     add_check(result, name, ok, detail)
-
-
 def _moon_summary(probe: Dict[str, Any]) -> Dict[str, Any]:
     return {"parse": probe["parse"], "parse_error": probe["parse_error"], "record_count": probe["record_count"], "reports": {tag: {"valid": rep.get("valid"), "errors": rep.get("errors"), "warnings": rep.get("warnings"), "codes": codes_of(rep)} for tag, rep in probe["reports"].items()}, "cdxj_count": len(probe["cdxj"])}
-
-
 def _cdxj_check(result: Dict[str, Any], probe: Dict[str, Any], ref_lines: List[str], source: Path) -> None:
     cmp_res = compare_cdxj(probe["cdxj"], ref_lines, source)
     result["cdxj_compare"] = cmp_res
@@ -467,8 +412,6 @@ def _cdxj_check(result: Dict[str, Any], probe: Dict[str, Any], ref_lines: List[s
         add_check(result, "cdxj_semantic", True, f"status={cmp_res['status']} diffs={len(cmp_res['diffs'])}")
         for diff in cmp_res["diffs"]:
             result["diffs"].append(diff)
-
-
 def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any]) -> None:
     expected = fx.get("expected", {})
     probe = parse_probe_output(run_probe(["inspect", str(path), path.name]))
@@ -525,8 +468,6 @@ def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Di
             result["moon_encode_warcio_check"] = {"exit": enc_check["exit"], "parse_ok": enc_check["parse_ok"], "digest_failures": enc_check["digest_failures"]}
             ok = enc_check["exit"] == exp_encode.get("exit") and enc_check["parse_ok"] == exp_encode.get("parse_ok") and enc_check["digest_failures"] == exp_encode.get("digest_failures")
             add_check(result, "moon_encode_warcio_check", ok, f"exit={enc_check['exit']} parse_ok={enc_check['parse_ok']} digest_failures={enc_check['digest_failures']} expected={exp_encode}")
-
-
 def verify_wacz_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any]) -> None:
     expected = fx.get("expected", {})
     wv = run_wacz_validate(path)
@@ -566,8 +507,6 @@ def verify_wacz_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Di
                     add_check(result, f"embedded_moon_inspect[{Path(name).name}]", emb_ok, f"parse={emb_probe['parse']} strict={strict}")
         except zipfile.BadZipFile as exc:
             add_check(result, "embedded_warc", False, f"bad zip: {exc}")
-
-
 def verify_cdxj_fixture(fx: Dict[str, Any], path: Path, result: Dict[str, Any]) -> None:
     expected = fx.get("expected", {})
     committed_lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -587,19 +526,14 @@ def verify_cdxj_fixture(fx: Dict[str, Any], path: Path, result: Dict[str, Any]) 
         _cdxj_check(result, probe, fresh_lines, source)
     else:
         add_check(result, "cdxj_semantic", True, f"moon-warc parse error (documented): {probe['parse_error']}")
-
-
 def generate_warcio_warc(path: Path, gz: bool) -> None:
     from warcio.warcwriter import WARCWriter
-
     normal_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 11\r\n\r\nHello World"
     chunked_http = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nHello\r\n6\r\n World\r\n0\r\n\r\n"
     with path.open("wb") as fh:
         writer = WARCWriter(fh, gzip=gz)
         for uri, payload in (("https://example.org/normal", normal_http), ("https://example.org/chunked", chunked_http)):
             writer.write_record(writer.create_warc_record(uri, "response", payload=io.BytesIO(payload), length=len(payload), warc_content_type="application/http; msgtype=response"))
-
-
 def run_reverse_tests(tmpdir: Path, args: argparse.Namespace) -> Dict[str, Any]:
     results: List[Dict[str, Any]] = []
     for gz in (False, True):
@@ -635,8 +569,6 @@ def run_reverse_tests(tmpdir: Path, args: argparse.Namespace) -> Dict[str, Any]:
         add_check(result, "moon_wacz", ok, f"moon_wacz={wacz}")
     results.append(result)
     return {"tests": results, "status": "FAIL" if any(r["status"] == "FAIL" for r in results) else "PASS"}
-
-
 def _fixture_row(fx: Dict[str, Any]) -> str:
     moon = fx.get("moon", {})
     if fx["kind"] in ("warc", "warc.gz"):
@@ -665,8 +597,6 @@ def _fixture_row(fx: Dict[str, Any]) -> str:
     if status == "PASS" and fx.get("diffs"):
         status = "PASS*"
     return f"{fx['path']:<50} {fx['kind']:<8} {moon_s[:30]:<30} {compat_s[:30]:<30} {ref_s[:30]:<30} {status}"
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify real-world WARC/WACZ/CDXJ interoperability for moon-warc")
     parser.add_argument("--json", dest="json_path", default=None, help="write the full matrix report as JSON to this path")
@@ -754,7 +684,5 @@ def main() -> int:
         Path(args.json_path).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"JSON report written to {args.json_path}")
     return 1 if (failed or reverse_failed) else 0
-
-
 if __name__ == "__main__":
     sys.exit(main())

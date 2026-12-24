@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import argparse
 import collections
 import json
@@ -12,7 +11,6 @@ import subprocess
 import sys
 import time
 import unicodedata
-
 SEED = 20261224
 MAX_HTML_BYTES = 2_000_000
 PLAN = {
@@ -39,16 +37,12 @@ URL_KEYS = (
     ("blog", ["/blog", "/post", "/posts/", "medium.com", "blogspot", "wordpress", "csdn.net", "cnblogs.com", "jianshu.com", "fc2.com/blog", "blog.", "/archives/"]),
     ("news", ["/news", "/article", "/story", "/press", "news.", "/content_", "/c.html", "gmw.cn", "news.cn", "xinhua", "people.com.cn", "/stories/", "/2024/", "/2025/", "/2026/"]),
 )
-
-
 def classify_url(url: str) -> str:
     u = (url or "").lower()
     for cat, keys in URL_KEYS:
         if any(k in u for k in keys):
             return cat
     return "other"
-
-
 def detect_lang(main_html: str) -> str | None:
     text = TAG_RE.sub(" ", main_html or "")
     cjk = len(CJK_RE.findall(text))
@@ -60,8 +54,6 @@ def detect_lang(main_html: str) -> str | None:
     if latin > cjk * 2:
         return "en"
     return None
-
-
 def select_pages(dataset_path: str, work_dir: pathlib.Path) -> list[dict]:
     buckets: dict[tuple[str, str], list[dict]] = collections.defaultdict(list)
     with open(dataset_path, encoding="utf-8") as f:
@@ -92,11 +84,8 @@ def select_pages(dataset_path: str, work_dir: pathlib.Path) -> list[dict]:
             page_path.write_text(row["html"], encoding="utf-8")
             mf.write(f"{row['id']}\t{page_path.resolve()}\n")
     return selected
-
-
 def html_to_text(main_html: str) -> str:
     from lxml import html as lxml_html
-
     try:
         doc = lxml_html.fromstring(main_html)
     except Exception:
@@ -104,7 +93,6 @@ def html_to_text(main_html: str) -> str:
     for bad in doc.xpath("//script|//style|//noscript|//template"):
         bad.drop_tree()
     parts: list[str] = []
-
     def walk(el) -> None:
         tag = el.tag if isinstance(el.tag, str) else ""
         if tag in BLOCK_TAGS:
@@ -117,19 +105,12 @@ def html_to_text(main_html: str) -> str:
                 parts.append(child.tail)
         if tag in BLOCK_TAGS:
             parts.append("\n")
-
     walk(doc)
     return "".join(parts)
-
-
 def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text or "").lower()).strip()
-
-
 def is_cjk(ch: str) -> bool:
     return "\u4e00" <= ch <= "\u9fff" or "\u3400" <= ch <= "\u4dbf"
-
-
 def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
     i = 0
@@ -155,22 +136,15 @@ def tokenize(text: str) -> list[str]:
         else:
             i += 1
     return tokens
-
-
 def prf(pred: list[str], gold: list[str]) -> tuple[float, float, float]:
     overlap = sum((collections.Counter(pred) & collections.Counter(gold)).values())
     p = overlap / len(pred) if pred else 0.0
     r = overlap / len(gold) if gold else 0.0
     return p, r, (2 * p * r / (p + r) if p + r > 0 else 0.0)
-
-
 def bigrams(tokens: list[str]) -> list[tuple[str, str]]:
     return list(zip(tokens, tokens[1:]))
-
-
 def run_trafilatura(selected: list[dict], work_dir: pathlib.Path) -> dict[str, dict]:
     import trafilatura
-
     out: dict[str, dict] = {}
     with open(work_dir / "traf_out.jsonl", "w", encoding="utf-8") as f:
         for row in selected:
@@ -186,8 +160,6 @@ def run_trafilatura(selected: list[dict], work_dir: pathlib.Path) -> dict[str, d
             out[row["id"]] = rec
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return out
-
-
 def run_moon_warc(work_dir: pathlib.Path, repo_root: pathlib.Path) -> dict[str, dict]:
     out_path = work_dir / "moon_out.jsonl"
     subprocess.run(["moon", "run", "scripts/corpus_eval", "--target", "native", "--", str(work_dir / "manifest.tsv"), str(out_path)], cwd=repo_root, check=True)
@@ -197,8 +169,6 @@ def run_moon_warc(work_dir: pathlib.Path, repo_root: pathlib.Path) -> dict[str, 
             rec = json.loads(line)
             out[rec["id"]] = rec
     return out
-
-
 def summarize(rows: list[dict], tool: str) -> dict:
     rs = [r for r in rows if r["tool"] == tool]
     result = {
@@ -222,8 +192,6 @@ def summarize(rows: list[dict], tool: str) -> dict:
         if cs:
             result[f"category_{cat}"] = {"n": len(cs), "precision": statistics.mean(r["p"] for r in cs), "recall": statistics.mean(r["r"] for r in cs), "f1": statistics.mean(r["f1"] for r in cs)}
     return result
-
-
 def render_markdown(summary: dict, n_pages: int) -> str:
     lines = [f"Pages: {n_pages}", "", "| Tool | P | R | F1 | Bigram F1 | Median F1 | ms/page | Total ms | Len ratio | Empty |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for tool, label in [("moon", "moon-warc corpus"), ("traf", "trafilatura")]:
@@ -242,8 +210,6 @@ def render_markdown(summary: dict, n_pages: int) -> str:
                 s = summary[tool][key]
                 lines.append(f"| {cat} | {label} | {s['n']} | {s['precision']:.4f} | {s['recall']:.4f} | {s['f1']:.4f} |")
     return "\n".join(lines) + "\n"
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", required=True, help="Path to WebMainBench webmainbench.jsonl")
@@ -277,7 +243,5 @@ def main() -> int:
     (work_dir / "report.md").write_text(report, encoding="utf-8")
     print(report)
     return 0
-
-
 if __name__ == "__main__":
     raise SystemExit(main())

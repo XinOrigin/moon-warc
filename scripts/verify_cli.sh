@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-
 if ! command -v moon >/dev/null 2>&1; then
   REAL_HOME="${HOME}"
   for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin" "${REAL_HOME}/.moon/bin"; do [ -x "${cand}/moon" ] && { export PATH="${cand}:$PATH"; break; }; done
@@ -12,7 +10,6 @@ if ! command -v moon >/dev/null 2>&1; then
   echo "ERROR: moon not found in PATH" >&2
   exit 1
 fi
-
 PYTHON_BIN=""
 for py_cand in "${PYTHON:-}" python3 python; do
   if [ -n "${py_cand}" ] && command -v "${py_cand}" >/dev/null 2>&1 && "${py_cand}" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then PYTHON_BIN="${py_cand}"; break; fi
@@ -21,12 +18,10 @@ if [ -z "${PYTHON_BIN}" ]; then
   echo "ERROR: Python 3 interpreter not found (tried PYTHON, python3, python)" >&2
   exit 1
 fi
-
 TMPDIR="$(mktemp -d)"
 export TMPDIR
 RANGE_PID=""
 trap 'if [ -n "$RANGE_PID" ]; then kill "$RANGE_PID" 2>/dev/null || true; fi; rm -rf "$TMPDIR"' EXIT
-
 run_cli() { local target="$1"; shift; moon run cmd/moon-warc --target "$target" -- "$@"; }
 json_check() { "${PYTHON_BIN}" -c 'import json, sys
 d = json.load(sys.stdin)
@@ -42,7 +37,6 @@ check() {
   fi
   [ -z "$expr" ] || printf '%s' "$OUT" | json_check "$expr"
 }
-
 "${PYTHON_BIN}" - <<'PY'
 import base64, hashlib, os, pathlib, shutil
 def b32_sha1(data: bytes) -> str:
@@ -88,7 +82,6 @@ w("plain-as.warc.gz", sample)
 w("upper.WARC", sample)
 w("many-invalid.warc", b"".join(record([("WARC-Type", "resource"), ("WARC-Date", "2026-12-24T00:00:00Z"), ("WARC-Target-URI", f"https://example.org/invalid/{i}"), ("Content-Length", "0")], b"") for i in range(1500)))
 PY
-
 RANGE_PORT="$("${PYTHON_BIN}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 "${PYTHON_BIN}" - "$RANGE_PORT" "$ROOT/docs" >"$TMPDIR/range-server.log" 2>&1 <<'PY' &
 import http.server, os, re, sys, socketserver
@@ -131,7 +124,6 @@ while time.time() < deadline:
         time.sleep(0.1)
 sys.exit(1)
 PY
-
 for target in native js; do
   echo "=== CLI smoke ($target) ==="
   run_capture "$target" --version
@@ -215,5 +207,4 @@ PY
   check 1 '' inspect "$TMPDIR/unknown.bin"
   echo "=== CLI smoke ($target) PASSED ==="
 done
-
 echo "=== ALL CLI SMOKE CHECKS PASSED ==="

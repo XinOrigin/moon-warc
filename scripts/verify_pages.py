@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-
 import argparse
 import functools
 import http.server
@@ -8,31 +7,22 @@ import sys
 import threading
 import time
 from pathlib import Path
-
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 ASSETS = DOCS / "assets"
-
-
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt: str, *args: object) -> None:
         pass
-
-
 class QuietServer(http.server.ThreadingHTTPServer):
     def handle_error(self, request, client_address) -> None:
         exc = sys.exc_info()[1]
         if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
             return
         super().handle_error(request, client_address)
-
-
 def start_server():
     httpd = QuietServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(DOCS)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, httpd.server_address[1]
-
-
 def wait_until(page, predicate, timeout_s: float = 20.0) -> bool:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -43,12 +33,8 @@ def wait_until(page, predicate, timeout_s: float = 20.0) -> bool:
             pass
         page.wait_for_timeout(250)
     return False
-
-
 def text(page, selector: str) -> str:
     return page.locator(selector).inner_text(timeout=2000).strip()
-
-
 def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
     try:
         browser = getattr(playwright, name).launch(headless=True)
@@ -119,8 +105,6 @@ def run_browser(playwright, name: str, base: str, screenshots: bool) -> bool:
     if ok:
         print(f"INFO {name}: 0 console errors, 0 page errors, 0 HTTP errors")
     return ok
-
-
 def main() -> int:
     DESCRIPTION = 'Cross-browser smoke test for the moon-warc GitHub Pages demo (docs/index.html).\n\nRequires Playwright (optional, not needed for the library/CLI itself):\n\n    python3 -m pip install playwright\n    python3 -m playwright install chromium firefox webkit\n\nUsage:\n\n    python3 scripts/verify_pages.py\n    python3 scripts/verify_pages.py --browsers chromium,firefox,webkit --screenshots\n'
     parser = argparse.ArgumentParser(description=DESCRIPTION)
@@ -146,7 +130,5 @@ def main() -> int:
     passed = [name for name, ok in results if ok]
     print(f"SUMMARY: {len(passed)}/{len(results)} browsers passed ({', '.join(passed) or 'none'})")
     return 0 if results and len(passed) == len(results) else 1
-
-
 if __name__ == "__main__":
     sys.exit(main())

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 RUN_INTEROP=0
 for arg in "$@"; do
   case "$arg" in
@@ -8,18 +7,15 @@ for arg in "$@"; do
     *) echo "ERROR: unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
-
 PYTHON_BIN=""
 for py_cand in "${PYTHON:-}" python3 python; do
   if [ -n "${py_cand}" ] && command -v "${py_cand}" >/dev/null 2>&1 && "${py_cand}" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then PYTHON_BIN="${py_cand}"; break; fi
 done
-
 if ! command -v moon >/dev/null 2>&1; then
   REAL_HOME="${HOME}"
   [ -n "${PYTHON_BIN}" ] && REAL_HOME="$("${PYTHON_BIN}" -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || echo "${HOME}")"
   for cand in "${MOON_HOME:-}/bin" "${HOME}/.moon/bin" "${REAL_HOME}/.moon/bin"; do [ -x "${cand}/moon" ] && { export PATH="${cand}:$PATH"; break; }; done
 fi
-
 echo "=== Toolchain ==="; moon version --all
 echo "=== Format Check ==="; moon fmt --check
 echo "=== Interface Freshness (moon info) ==="; moon info
