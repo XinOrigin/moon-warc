@@ -886,3 +886,32 @@ test "validate_archive verifies revisit payload digest by URI without WARC-Refer
     .any(d => d.code == "PAYLOAD_DIGEST_MISMATCH"),
   )
 }
+
+///|
+test "validate_archive accepts cross-file conversion WARC-Refers-To without warning" {
+  let conv = @codec.build_conversion(
+    record_id="<urn:uuid:conv-1>",
+    date="2026-11-25T10:00:00Z",
+    target_uri="https://example.org/page",
+    content_type="text/plain",
+    b"Extracted text",
+    refers_to="<urn:uuid:response-in-warc-file>",
+  )
+  let report = @validate.validate_archive([conv])
+  assert_true(report.is_valid())
+  assert_eq(report.error_count, 0)
+  assert_eq(report.warning_count, 0)
+  let bad = @codec.build_conversion(
+    record_id="<urn:uuid:conv-2>",
+    date="2026-11-25T10:00:00Z",
+    target_uri="https://example.org/page",
+    content_type="text/plain",
+    b"Extracted text",
+    refers_to="urn:uuid:not-angle-wrapped",
+  )
+  let bad_report = @validate.validate_archive([bad])
+  assert_false(bad_report.is_valid())
+  assert_true(
+    bad_report.diagnostics.map(d => d.code).contains("INVALID_REFERS_TO"),
+  )
+}
