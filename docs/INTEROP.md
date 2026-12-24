@@ -206,11 +206,15 @@ fixture validates cleanly).
   member lengths match exactly.
 - SURT normalization differs on trailing slashes (`.../12795/` vs
   `.../12795`) and `www.` stripping (`org,iana,www)/` vs `org,iana)/`).
-- moon-warc's CDXJ index skips `metadata` records and `dns:` URIs;
-  `cdxj-indexer` indexes them. `file:` URIs are indexed with a non-hierarchical
-  SURT (`file:/...`); for URIs containing spaces, `cdxj-indexer` percent-encodes
-  the space (`%20`) and normalizes digests to base32, while moon-warc preserves
-  the raw URL and the input digest encoding (hex).
+- Raw non-ASCII URI code points are percent-encoded as UTF-8 (uppercase hex) in
+  `normalize_uri`, `canonical_uri`, and `to_surt`, so raw and percent-encoded
+  forms are RFC 3986-equivalent and SURT/CDXJ keys stay ASCII-safe.
+- moon-warc's CDXJ index skips `metadata` records but indexes `dns:` URIs
+  (with a `dns:` SURT, matching `cdxj-indexer`); `cdxj-indexer` also indexes
+  metadata records. `file:` URIs are indexed with a non-hierarchical SURT
+  (`file:/...`); for URIs containing spaces, `cdxj-indexer` percent-encodes the
+  space (`%20`) and normalizes digests to base32, while moon-warc preserves the
+  raw URL and the input digest encoding (hex).
 
 ### 7. WACZ `.warc` extension with gzip content (`py-wacz/valid_example_2.wacz`)
 
@@ -231,6 +235,23 @@ The real archive.org samples `GHOST - Black & White.wacz` (item
 single-CRLF record separator) also omit `pages/pages.jsonl`; `wacz validate`
 accepts all three while moon-warc rejects them for the missing mandatory page
 list.
+
+### 9. WACZ MD5 manifests
+
+`verify_wacz` and `WaczRemoteSession` accept `md5:` alongside `sha256:` for
+`datapackage-digest.json` and resource hashes, with algorithm-specific mismatch
+messages. `wacz validate` itself rejects MD5 WACZs due to a py-wacz bug;
+moon-warc accepts them.
+
+### 10. Common Crawl WET `conversion` `WARC-Refers-To`
+
+Common Crawl WET archives contain `conversion` records whose `WARC-Refers-To`
+points at the source `response` in the companion WARC file. Validating a
+standalone WET archive therefore does not emit `UNRESOLVED_REFERS_TO` for
+`conversion` records (`<...>` syntax is still checked; `revisit` and other
+record types still warn). A 38-sample Common Crawl sweep across 8 crawls
+(86,901 records, including the 73.2 MB `CC-MAIN-2025-30` WET segment)
+validates with 0 errors / 0 warnings in strict and compat modes.
 
 ## Strict/compat dual-track
 
@@ -301,7 +322,10 @@ cdxj-indexer <fixture>
   verified structurally and by range extraction.
 - The fixtures are small excerpts (a few records); they exercise format and
   digest edge cases, not throughput or multi-GB streaming.
-- Compat mode is intentionally narrow: it only downgrades
-  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED` and the wget <1.14.1 metadata
-  duplicate `WARC-Record-ID` quirk; duplicate IDs elsewhere, digest
-  mismatches, and truncation remain errors.
+- Compat mode is intentionally narrow: it downgrades
+  `PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED`, `PAYLOAD_DIGEST_MATCHES_RAW_BODY`,
+  `HTTP_REQUEST_LINE_WITHOUT_VERSION`, identical repeated `warcinfo` duplicate
+  IDs, and the wget <1.14.1 metadata duplicate `WARC-Record-ID` quirk to
+  warnings; duplicate IDs elsewhere, digest mismatches, and structural
+  corruption remain errors, and truncated archives return `TRUNCATED_ARCHIVE`
+  with `complete=false`.
