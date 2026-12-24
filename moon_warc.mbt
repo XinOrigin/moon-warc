@@ -164,6 +164,44 @@ pub fn validate_archive(
 }
 
 ///|
+/// Validates WARC records with explicit strict/compat options.
+pub fn validate_archive_with_options(
+  records : Array[@codec.WarcRecord],
+  options : @validate.ValidationOptions,
+) -> @validate.ValidationReport {
+  @validate.validate_archive_with_options(records, options)
+}
+
+///|
+/// Validates WARC records using the compatibility profile: known producer quirks
+/// are reported as explicit warnings, while structural corruption remains an error.
+pub fn validate_archive_compat(
+  records : Array[@codec.WarcRecord],
+) -> @validate.ValidationReport {
+  @validate.validate_archive_compat(records)
+}
+
+///|
+/// Parses a WARC byte stream leniently, returning the complete-record prefix plus a
+/// `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) diagnostic when the stream is incomplete.
+pub fn parse_archive_lenient(
+  raw : BytesView,
+  limits~ : @codec.ReaderLimits = @codec.ReaderLimits::default(),
+) -> @validate.LenientParseResult {
+  @validate.parse_archive_lenient(raw, limits~)
+}
+
+///|
+/// Parses a `.warc.gz` byte stream leniently, returning the complete-record prefix plus a
+/// `TRUNCATED_ARCHIVE` (or `PARSE_ERROR`) diagnostic when the stream is incomplete.
+pub fn parse_archive_gz_lenient(
+  raw : BytesView,
+  limits~ : @codec.ReaderLimits = @codec.ReaderLimits::default(),
+) -> @validate.LenientParseResult {
+  @validate.parse_archive_gz_lenient(raw, limits~)
+}
+
+///|
 /// Resolves `revisit` records back to their original captured payload records.
 pub fn resolve_revisits(
   records : Array[@codec.WarcRecord],

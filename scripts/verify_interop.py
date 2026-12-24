@@ -261,6 +261,11 @@ async fn inspect(path : String, basename : String) -> Unit {
       }
       let strict = @warc.validate_archive(records)
       print_report("strict", strict)
+      let compat = @warc.validate_archive_with_options(
+        records,
+        @validate.ValidationOptions::compat(),
+      )
+      print_report("compat", compat)
       let idx = @warc.build_cdxj_index(records, filename=basename)
       let text = idx.format_all()
       let mut count = 0
@@ -311,6 +316,36 @@ async fn wacz(path : String) -> Unit {
 }
 
 ///|
+async fn lenient(path : String) -> Unit {
+  let data = @fs.read_binary(path)
+  let gz = is_gzip(data)
+  let res = if gz {
+    @warc.parse_archive_gz_lenient(data[:])
+  } else {
+    @warc.parse_archive_lenient(data[:])
+  }
+  println(
+    "LENIENT|" + res.complete.to_string() + "|" + res.records.length().to_string(),
+  )
+  for i in 0..<res.records.length() {
+    let rec = res.records[i]
+    let hdr = rec.header
+    let wt = match hdr.warc_type() {
+      Some(t) => t.to_wire_string()
+      None => "unknown"
+    }
+    println(
+      "LREC|" + i.to_string() + "|" + rec.offset.to_string() + "|" + rec.record_length.to_string() + "|" + wt + "|" + b64(hdr.record_id().unwrap_or("-")) + "|" + b64(hdr.target_uri().unwrap_or("-")) + "|" + rec.payload.length().to_string() + "|" + b64(hdr.block_digest().unwrap_or("-")) + "|" + b64(hdr.payload_digest().unwrap_or("-")),
+    )
+  }
+  for d in res.diagnostics {
+    println(
+      "LDIAG|" + sev_str(d.severity) + "|" + d.code + "|" + d.record_index.to_string() + "|" + d.offset.to_string() + "|" + b64(d.message),
+    )
+  }
+}
+
+///|
 async fn main {
   let args = @env.args()
   if args.length() < 2 {
@@ -324,6 +359,8 @@ async fn main {
     encode(args[2], args[3], args[4])
   } else if cmd == "wacz" && args.length() >= 3 {
     wacz(args[2])
+  } else if cmd == "lenient" && args.length() >= 3 {
+    lenient(args[2])
   } else {
     println("USAGE|unknown command")
   }
@@ -473,7 +510,7 @@ def parse_probe_output(stdout: str) -> Dict[str, Any]:
                 }
         elif line.startswith("LENIENT|"):
             parts = line.split("|")
-            if len(parts) >= 4:
+            if len(parts) >= 3:
                 out["lenient"] = {
                     "complete": parts[1] == "true",
                     "record_count": int(parts[2]),
@@ -497,7 +534,7 @@ def parse_probe_output(stdout: str) -> Dict[str, Any]:
                     }
                 )
         elif line.startswith("LDIAG|"):
-            parts = line.split("|", 6)
+            parts = line.split("|", 5)
             if out["lenient"] is not None and len(parts) >= 6:
                 out["lenient"]["diagnostics"].append(
                     {
@@ -505,7 +542,7 @@ def parse_probe_output(stdout: str) -> Dict[str, Any]:
                         "code": parts[2],
                         "record_index": int(parts[3]),
                         "offset": int(parts[4]),
-                        "message": parts[5] if len(parts) > 5 else "",
+                        "message": b64d(parts[5]),
                     }
                 )
     return out
@@ -860,6 +897,11 @@ def verify_warc_fixture(
             lcodes = sorted({d["code"] for d in lenient["diagnostics"]})
             if lcodes != sorted(set(exp_len.get("codes", []))):
                 ok = False
+            result["moon"]["lenient"] = {
+                "complete": lenient["complete"],
+                "records": lenient["record_count"],
+                "codes": lcodes,
+            }
             add_check(
                 result,
                 "moon_lenient",
@@ -1071,6 +1113,7 @@ def verify_cdxj_fixture(
     expected = fx.get("expected", {})
     committed = path.read_text(encoding="utf-8")
     committed_lines = [l for l in committed.splitlines() if l.strip()]
+    result["reference_lines"] = len(committed_lines)
     add_check(
         result,
         "cdxj_lines",
@@ -1207,7 +1250,7 @@ def run_reverse_tests(tmpdir: Path, args: argparse.Namespace) -> Dict[str, Any]:
             f"parse={probe['parse']} records={probe['record_count']}",
         )
         strict = probe["reports"].get("strict")
-        expected_code = "PAYLOAD_DIGEST_MISMATCH"
+        expected_code = "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED"
         ok = (
             strict is not None
             and strict.get("valid") is False
@@ -1436,14 +1479,18 @@ def main() -> int:
         + ", ".join(f"{pkg}=={ver}" for pkg, ver in versions.items())
     )
     print("")
-    header = f"{'Fixture':<52} {'Kind':<8} {'moon strict':<34} {'reference':<30} {'Result'}"
+    header = (
+        f"{'Fixture':<50} {'Kind':<8} {'moon strict':<30} {'moon compat':<30} "
+        f"{'reference':<30} {'Result'}"
+    )
     print(header)
     print("-" * len(header))
     for fx in report["fixtures"]:
         moon = fx.get("moon", {})
         if fx["kind"] in ("warc", "warc.gz"):
             if moon.get("parse") == "err":
-                moon_s = f"parse err: {moon.get('parse_error', '')[:26]}"
+                moon_s = f"parse err: {moon.get('parse_error', '')[:22]}"
+                compat_s = "-"
             else:
                 strict = moon.get("reports", {}).get("strict", {})
                 codes = ",".join(strict.get("codes", []))
@@ -1453,6 +1500,14 @@ def main() -> int:
                 )
                 if codes:
                     moon_s += f" [{codes}]"
+                compat = moon.get("reports", {}).get("compat", {})
+                ccodes = ",".join(compat.get("codes", []))
+                compat_s = (
+                    f"{'valid' if compat.get('valid') else 'invalid'} "
+                    f"e={compat.get('errors')} w={compat.get('warnings')}"
+                )
+                if ccodes:
+                    compat_s += f" [{ccodes}]"
             wc = fx.get("warcio_check")
             ref_s = (
                 f"warcio exit={wc['exit']} dig={wc['digest_failures']}"
@@ -1462,16 +1517,23 @@ def main() -> int:
         elif fx["kind"] == "wacz":
             wv = fx.get("wacz_validate", {})
             mw = fx.get("moon_wacz") or {}
-            moon_s = "wacz ok" if mw.get("ok") else f"wacz err: {str(mw.get('error', ''))[:22]}"
+            moon_s = "wacz ok" if mw.get("ok") else f"wacz err: {str(mw.get('error', ''))[:20]}"
+            compat_s = "-"
             ref_s = f"wacz valid={wv.get('valid')} exit={wv.get('exit')}"
         else:
-            moon_s = f"cdxj lines={moon.get('cdxj_count', '-')}"
-            ref_s = f"cdxj-indexer lines={fx.get('cdxj_indexer', {}).get('lines', '-')}"
+            if moon.get("parse") == "err":
+                moon_s = f"parse err: {moon.get('parse_error', '')[:22]}"
+            else:
+                moon_s = f"cdxj lines={moon.get('cdxj_count', '-')}"
+            compat_s = "-"
+            ref_lines = fx.get("reference_lines", "-")
+            ref_s = f"cdxj-indexer lines={ref_lines}"
         status = fx["status"]
         if status == "PASS" and fx.get("diffs"):
             status = "PASS*"
         print(
-            f"{fx['path']:<52} {fx['kind']:<8} {moon_s[:34]:<34} {ref_s[:30]:<30} {status}"
+            f"{fx['path']:<50} {fx['kind']:<8} {moon_s[:30]:<30} {compat_s[:30]:<30} "
+            f"{ref_s[:30]:<30} {status}"
         )
         if args.verbose:
             for chk in fx["checks"]:
