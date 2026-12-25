@@ -1,6 +1,5 @@
 import {
   "XinOrigin/moon_warc" @warc,
-  "XinOrigin/moon_warc/cdxj",
   "XinOrigin/moon_warc/codec",
   "XinOrigin/moon_warc/corpus",
   "XinOrigin/moon_warc/digest",

@@ -254,6 +254,49 @@ test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
 }
 
 ///|
+test "v09 snapshot: malformed dates only qualify for URL fallback" {
+  let url = "https://example.org/bad-date"
+  let payload = v09_http_payload("200 OK", [], b"capture")
+  let invalid = v09_resp_record(
+    "invalid", url, "2026-02-30T00:00:00Z", payload, 100L, 100L,
+  )
+  let valid = v09_resp_record(
+    "valid", url, "2025-12-31T00:00:00Z", payload, 0L, 100L,
+  )
+  let request = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Target-URI", url),
+      ("WARC-Date", "2026-01-01T00:00:00Z"),
+      ("Content-Length", "0"),
+    ],
+    b"",
+  )
+  let q = v09_query(Some(url))
+  let (_, fallback) = select_snapshot_record([request, invalid], [0L, 100L], q)
+  let info = snapshot_info_from_record(fallback, "bad-date.warc", q)
+  assert_eq(info.timestamp, "2026-02-30T00:00:00Z")
+  for records in [[valid, invalid], [invalid, valid]] {
+    let (_, latest) = select_snapshot_record(
+      records,
+      logical_offsets(records),
+      q,
+    )
+    assert_eq(latest.header.record_id(), valid.header.record_id())
+  }
+  let filtered = { ..q, timestamp: Some("2026"), }
+  let missed = try {
+    ignore(select_snapshot_record([invalid], [0L], filtered))
+    false
+  } catch {
+    Data(_) => true
+    _ => false
+  }
+  assert_true(missed)
+}
+
+///|
 test "v09 snapshot: non-http records report header mime and svg auto-encodes utf8" {
   let dns_payload = b"\x00\x01\x81\x80dns-message"
   let dns_base = @codec.make_record(
