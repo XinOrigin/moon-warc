@@ -3,8 +3,6 @@ import { computeSurt } from "../archive.js";
 import type { ServerConfig } from "../config.js";
 import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { sha256Prefixed } from "../ids.js";
-import type { Logger } from "../log.js";
-import { extractSnapshotFromArchive } from "../snapshot.js";
 import type { ArchiveRow, SnapshotRow, SqliteMetadataStore } from "../store/sqlite.js";
 import { authorizeArchive, ensureBlob, requireScope } from "./helpers.js";
 import type { SearchServiceImpl } from "./search.js";
@@ -112,7 +110,7 @@ function mapCliSnapshot(output: SnapshotOutput, row: SnapshotRow): SnapshotConte
   return {
     url: output.url ?? row.url,
     surt: output.surt ?? row.surt,
-    timestamp: output.timestamp ?? row.timestamp,
+    timestamp: (output.timestamp ?? row.timestamp).padEnd(17, "0"),
     record_type: output.record_type ?? row.record_type,
     http_status: output.http_status ?? row.http_status,
     mime: output.mime ?? row.mime,
@@ -364,7 +362,6 @@ export class ReplayServiceImpl implements ReplayService {
     private readonly adapter: ExecutionAdapter,
     private readonly search: SearchServiceImpl,
     private readonly clock: () => Date,
-    private readonly logger: Logger,
   ) {}
 
   private async resolveSnapshot(
@@ -421,65 +418,26 @@ export class ReplayServiceImpl implements ReplayService {
     snapshot: SnapshotRow,
     options: {
       cliMaxBodyBytes: number;
-      fallbackMaxBodyBytes: number;
-      limitName: string;
       includeBody: boolean;
       bodyEncoding: "auto" | "utf8" | "base64";
       signal?: AbortSignal;
     },
   ): Promise<SnapshotContent> {
     const blobPath = await ensureBlob(this.config.homeDir, archive.tenant_id, archive.sha256);
-    try {
-      const output = await this.adapter.snapshot(
-        {
-          path: blobPath,
-          snapshotId: snapshot.snapshot_id,
-          archiveId: archive.archive_id,
-          url: snapshot.url,
-          timestamp: snapshot.timestamp,
-          maxBodyBytes: options.includeBody ? options.cliMaxBodyBytes : 1,
-          includeBody: options.includeBody,
-          bodyEncoding: options.bodyEncoding,
-        },
-        { signal: options.signal },
-      );
-      return mapCliSnapshot(output, snapshot);
-    } catch (err) {
-      if (!(err instanceof AppError) || err.code !== "E_NOT_IMPLEMENTED") {
-        throw err;
-      }
-      this.logger.debug("CLI snapshot unavailable; using engine fallback extractor", {
-        archive_id: archive.archive_id,
-        snapshot_id: snapshot.snapshot_id,
-      });
-    }
-    const extracted = await extractSnapshotFromArchive(blobPath, archive.format, snapshot, {
-      maxBodyBytes: options.fallbackMaxBodyBytes,
-      limitName: options.limitName,
-    });
-    return {
-      url: extracted.url,
-      surt: extracted.surt,
-      timestamp: extracted.timestamp,
-      record_type: extracted.record_type,
-      http_status: extracted.http_status,
-      mime: extracted.mime,
-      record_id: extracted.record_id,
-      offset: extracted.offset,
-      length: extracted.length,
-      digest: extracted.digest,
-      headers: extracted.headers,
-      body: options.includeBody
-        ? {
-            bytes: extracted.body_bytes,
-            total_bytes: extracted.body_bytes.length,
-            sha256: sha256Prefixed(extracted.body_bytes),
-            decoded: extracted.decoded,
-            content_encoding: extracted.content_encoding,
-            truncated: false,
-          }
-        : null,
-    };
+    const output = await this.adapter.snapshot(
+      {
+        path: blobPath,
+        snapshotId: snapshot.snapshot_id,
+        archiveId: archive.archive_id,
+        url: snapshot.url,
+        timestamp: snapshot.timestamp,
+        maxBodyBytes: options.includeBody ? options.cliMaxBodyBytes : 1,
+        includeBody: options.includeBody,
+        bodyEncoding: options.bodyEncoding,
+      },
+      { signal: options.signal },
+    );
+    return mapCliSnapshot(output, snapshot);
   }
 
   async getSnapshot(input: GetSnapshotInput, ctx: ServiceContext): Promise<SnapshotDetail> {
@@ -501,8 +459,6 @@ export class ReplayServiceImpl implements ReplayService {
     const bodyEncoding = input.body_encoding ?? "auto";
     const content = await this.extractContent(archive, snapshot, {
       cliMaxBodyBytes: includeBody ? maxBodyBytes : 1,
-      fallbackMaxBodyBytes: this.config.maxSnapshotBodyBytes,
-      limitName: "MAX_SNAPSHOT_BODY_BYTES",
       includeBody,
       bodyEncoding,
       signal: ctx.signal,
@@ -545,16 +501,12 @@ export class ReplayServiceImpl implements ReplayService {
     const maxCompare = this.config.maxCompareBodyBytes;
     const leftContent = await this.extractContent(leftResolved.archive, leftResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
-      fallbackMaxBodyBytes: maxCompare,
-      limitName: "MAX_COMPARE_BODY_BYTES",
       includeBody: true,
       bodyEncoding: "base64",
       signal: ctx.signal,
     });
     const rightContent = await this.extractContent(rightResolved.archive, rightResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
-      fallbackMaxBodyBytes: maxCompare,
-      limitName: "MAX_COMPARE_BODY_BYTES",
       includeBody: true,
       bodyEncoding: "base64",
       signal: ctx.signal,
