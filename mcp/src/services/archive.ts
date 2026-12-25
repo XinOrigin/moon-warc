@@ -16,6 +16,7 @@ import type { Logger } from "../log.js";
 import type { JobHandle, Progress } from "../result.js";
 import type { ArchiveRow, JobRow, SqliteMetadataStore } from "../store/sqlite.js";
 import type { ArtifactServiceImpl } from "./artifacts.js";
+import type { DecompressionBudget } from "./decompression.js";
 import {
   archiveRowToRecord,
   artifactRecordToRef,
@@ -96,6 +97,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     private readonly jobs: JobServiceImpl,
     private readonly clock: () => Date,
     private readonly logger: Logger,
+    private readonly decompression: DecompressionBudget,
   ) {}
 
   async register(input: RegisterArchiveInput, ctx: ServiceContext): Promise<ArchiveRecord> {
@@ -402,6 +404,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     requireScope(ctx, "read");
     const row = authorizeArchive(this.store.getArchive(input.archive_id), input.archive_id, ctx);
     const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
+    await this.decompression.consume(ctx.request_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
     const output = await this.adapter.inspect(blobPath, { signal: ctx.signal });
     const format = normalizeFormat(output.format) ?? row.format;
     const includeWacz = input.include_wacz !== false;
@@ -635,6 +638,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     const { attempt } = this.jobs.startSync(job.job_id, ctx);
     try {
       const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
+      await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
       const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
       const allDiagnostics: ValidateDiagnostic[] = [];
       if (Array.isArray(output.diagnostics)) {

@@ -47,26 +47,30 @@ function assertSidecarMatchesEnvelope(home, ref, envelope, options = {}) {
   assert.equal(payload.bytes.length, ref.size_bytes);
   assert.equal(payload.sidecar.schema, "moon-warc.provenance/1");
   assert.equal(payload.sidecar.tool, envelope.provenance.tool);
-  for (const key of [
+  const keys = [
     "schema",
     "tool",
     "contract_version",
     "tenant_id",
     "agent_id",
     "content_trust",
-    "archive_id",
-    "archive_sha256",
     "job_id",
     "source_commit",
     "request_id",
     "inputs_hash",
-  ]) {
+  ];
+  if (options.expectArchive !== false) {
+    keys.push("archive_id", "archive_sha256");
+  }
+  for (const key of keys) {
     assert.deepEqual(payload.sidecar[key], envelope.provenance[key], `sidecar ${key} mismatch`);
   }
   assert.equal(payload.sidecar.generated_at, envelope.provenance.generated_at);
   if (options.expectArchive === false) {
-    assert.equal(payload.sidecar.archive_id, undefined);
     assert.equal(envelope.provenance.archive_id, undefined);
+    assert.equal(envelope.provenance.archive_sha256, undefined);
+    assert.equal(payload.sidecar.archive_id, options.sidecarArchiveId ?? archive.archive_id);
+    assert.equal(payload.sidecar.archive_sha256, options.sidecarArchiveSha256 ?? archive.sha256);
   }
   if (options.expectArchive === true) {
     assert.equal(payload.sidecar.archive_id, envelope.provenance.archive_id);
@@ -460,7 +464,8 @@ test("export_dataset writes parts, manifest artifact, and per-record provenance"
   const manifestSidecar = JSON.parse(readFileSync(path.join(manifestDir, "provenance.json"), "utf8"));
   assert.equal(manifestSidecar.tool, "export_dataset");
   assert.equal(manifestSidecar.job_id, sc.provenance.job_id);
-  assert.equal(manifestSidecar.archive_id, undefined);
+  assert.equal(manifestSidecar.archive_id, archive.archive_id);
+  assert.equal(manifestSidecar.archive_sha256, archive.sha256);
 
   const split = await host.call("export_dataset", {
     corpus_artifact_id: extractResult.result.artifact.artifact_id,

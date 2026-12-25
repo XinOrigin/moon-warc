@@ -7,6 +7,7 @@ import type { ServerConfig } from "../config.js";
 import { AppError, isAppError } from "../errors.js";
 import type { Logger } from "../log.js";
 import type { SnapshotRow, SqliteMetadataStore, SnapshotFilter, SnapshotSort } from "../store/sqlite.js";
+import type { DecompressionBudget } from "./decompression.js";
 import {
   authorizeArchive,
   ensureBlob,
@@ -112,6 +113,7 @@ export class SearchServiceImpl implements SearchService {
     private readonly adapter: ExecutionAdapter,
     private readonly clock: () => Date,
     private readonly logger: Logger,
+    private readonly decompression: DecompressionBudget,
   ) {}
 
   async ensureIndex(input: { archive_id: string }, ctx: ServiceContext): Promise<IndexStatus> {
@@ -131,6 +133,7 @@ export class SearchServiceImpl implements SearchService {
       };
     }
     const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
+    await this.decompression.consume(ctx.request_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
     const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, ctx.request_id);
     await mkdir(tmpDir, { recursive: true, mode: 0o700 });
     const outPath = path.join(tmpDir, "index.jsonl");

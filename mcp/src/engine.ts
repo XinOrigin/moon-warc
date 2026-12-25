@@ -8,6 +8,7 @@ import type { Logger } from "./log.js";
 import { ArchiveServiceImpl } from "./services/archive.js";
 import { ArtifactServiceImpl } from "./services/artifacts.js";
 import { CorpusServiceImpl } from "./services/corpus.js";
+import { DecompressionBudget } from "./services/decompression.js";
 import { JobServiceImpl } from "./services/jobs.js";
 import { ReplayServiceImpl } from "./services/replay.js";
 import { SearchServiceImpl } from "./services/search.js";
@@ -42,6 +43,7 @@ export class Engine {
   readonly corpus: CorpusService;
   readonly jobs: JobService;
   readonly artifacts: ArtifactService;
+  readonly decompression: DecompressionBudget;
   private readonly jobsImpl: JobServiceImpl;
   private readonly artifactsImpl: ArtifactServiceImpl;
   private reaperTimer: NodeJS.Timeout | undefined;
@@ -61,6 +63,7 @@ export class Engine {
     this.artifacts = this.artifactsImpl;
     this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger, this.artifactsImpl);
     this.jobs = this.jobsImpl;
+    this.decompression = new DecompressionBudget(this.config.maxDecompressedBytes);
     this.archive = new ArchiveServiceImpl(
       store,
       this.config,
@@ -69,10 +72,25 @@ export class Engine {
       this.jobsImpl,
       this.clock,
       this.logger,
+      this.decompression,
     );
-    const searchImpl = new SearchServiceImpl(store, this.config, this.adapter, this.clock, this.logger);
+    const searchImpl = new SearchServiceImpl(
+      store,
+      this.config,
+      this.adapter,
+      this.clock,
+      this.logger,
+      this.decompression,
+    );
     this.search = searchImpl;
-    this.replay = new ReplayServiceImpl(store, this.config, this.adapter, searchImpl, this.clock);
+    this.replay = new ReplayServiceImpl(
+      store,
+      this.config,
+      this.adapter,
+      searchImpl,
+      this.clock,
+      this.decompression,
+    );
     this.corpus = new CorpusServiceImpl(
       store,
       this.config,
@@ -81,6 +99,7 @@ export class Engine {
       this.jobsImpl,
       this.clock,
       this.logger,
+      this.decompression,
     );
   }
 
