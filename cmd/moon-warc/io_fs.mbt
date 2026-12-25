@@ -40,6 +40,18 @@ async fn write_file_bytes(path : String, data : Bytes) -> Unit raise CliError {
 }
 
 ///|
+async fn file_mtime_ms(path : String) -> UInt64 raise CliError {
+  let ms = @fs.mtime(path).msec() catch {
+    err => raise Io("failed to stat '\{path}': \{err.to_string()}")
+  }
+  if ms <= 0L {
+    0UL
+  } else {
+    ms.reinterpret_as_uint64()
+  }
+}
+
+///|
 async fn ensure_dir(path : String) -> Unit raise CliError {
   @fs.mkdir(path, recursive=true, allow_existing=true) catch {
     err => raise Io("failed to create directory '\{path}': \{err.to_string()}")

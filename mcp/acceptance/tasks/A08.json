@@ -4,7 +4,7 @@
   "title": "Duplicate registration",
   "tool": "register_archive",
   "status": "passed",
-  "duration_ms": 13,
+  "duration_ms": 8,
   "steps": [
     {
       "tool": "register_archive",
@@ -15,12 +15,12 @@
           "path": "$SERVER/docs/sample-cli.warc"
         }
       },
-      "duration_ms": 10,
+      "duration_ms": 4,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+          "archive_id": "arc_06HARNKNV0DEREVSNZMD21TKEM",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -33,7 +33,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:04:57.743Z",
+          "created_at": "2026-12-25T08:34:37.142Z",
           "deduplicated": false
         },
         "job": null,
@@ -45,15 +45,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HARETF1XN9Y0EX9E6ZSHJNG4",
+          "request_id": "req_06HARNKNTSE5M1J873YT35PT14",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:a3b24c316ccfa17e3f5545667c3ed16ab9827cd3467610a4e082d8893e7d4540",
-          "generated_at": "2026-12-25T08:04:57.743Z",
+          "inputs_hash": "sha256:2646ae45cc933ae93d17cc3bdd64b7e37b421c5dcb7afa2293e094547d3846d4",
+          "generated_at": "2026-12-25T08:34:37.142Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+          "archive_id": "arc_06HARNKNV0DEREVSNZMD21TKEM",
           "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
-          "source_commit": "cc7560d"
+          "source_commit": "d8fa607"
         },
         "warnings": []
       },
@@ -73,12 +73,12 @@
           "path": "$SERVER/docs/sample-cli.warc"
         }
       },
-      "duration_ms": 3,
+      "duration_ms": 4,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+          "archive_id": "arc_06HARNKNV0DEREVSNZMD21TKEM",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -91,7 +91,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:04:57.743Z",
+          "created_at": "2026-12-25T08:34:37.142Z",
           "deduplicated": true
         },
         "job": null,
@@ -103,15 +103,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HARETF35Q9P74BCA3NV9FAMG",
+          "request_id": "req_06HARNKNVAWP78A4XMV7TH93A4",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:a3b24c316ccfa17e3f5545667c3ed16ab9827cd3467610a4e082d8893e7d4540",
-          "generated_at": "2026-12-25T08:04:57.753Z",
+          "inputs_hash": "sha256:2646ae45cc933ae93d17cc3bdd64b7e37b421c5dcb7afa2293e094547d3846d4",
+          "generated_at": "2026-12-25T08:34:37.146Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+          "archive_id": "arc_06HARNKNV0DEREVSNZMD21TKEM",
           "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
-          "source_commit": "cc7560d"
+          "source_commit": "d8fa607"
         },
         "warnings": []
       },
@@ -161,7 +161,7 @@
       "path": "result.archive_id",
       "op": "eq",
       "expected": "$first.result.archive_id",
-      "actual": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+      "actual": "arc_06HARNKNV0DEREVSNZMD21TKEM",
       "ok": true
     },
     {
@@ -185,7 +185,7 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "expected": "$first.result.archive_id",
-      "actual": "arc_06HARETF31SGZW1KRW2K2WY4X4",
+      "actual": "arc_06HARNKNV0DEREVSNZMD21TKEM",
       "ok": true
     },
     {

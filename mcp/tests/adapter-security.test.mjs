@@ -236,9 +236,149 @@ test("CliExecutionAdapter sanitizes stderr tails and maps exit codes 0/1/2", asy
     assert.equal(invalid.valid, false);
     assert.equal(invalid.diagnostics[0].code, "X");
     await assert.rejects(
-      () => adapter.index("/x", path.join(tmp.dir, "out.cdxj")),
+      () => adapter.index("/x", path.join(tmp.dir, "out.jsonl"), `arc_${"0".repeat(26)}`),
       (err) => err.code === "E_PATH_NOT_FOUND",
     );
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("CliExecutionAdapter consumes index --format jsonl with --archive-id and parses records", async () => {
+  const tmp = makeTempDir("moon-warc-index-jsonl-");
+  try {
+    const archiveId = `arc_${"0".repeat(26)}`;
+    const argsFile = path.join(tmp.dir, "index-args.txt");
+    const fixture = path.join(tmp.dir, "index.jsonl");
+    writeFileSync(
+      fixture,
+      [
+        JSON.stringify({
+          snapshot_id: `snap_${"0".repeat(26)}`,
+          record_id: "<urn:uuid:test-1>",
+          offset: 431,
+          length: 1622,
+          url: "https://example.test/page",
+          surt: "test,example)/page",
+          timestamp: "20261001080000",
+          mime: "text/html",
+          status: 200,
+          digest: "sha256:abc",
+          record_type: "response",
+          filename: "member.warc.gz",
+        }),
+        JSON.stringify({
+          snapshot_id: `snap_${"1".repeat(26)}`,
+          record_id: null,
+          offset: 0,
+          length: 100,
+          url: "",
+          surt: "",
+          timestamp: "20261001080000",
+          mime: "application/warc-fields",
+          status: null,
+          digest: null,
+          record_type: "warcinfo",
+          filename: "member.warc.gz",
+        }),
+      ].join("\n") + "\n",
+    );
+    const script = path.join(tmp.dir, "index-cli.sh");
+    writeFileSync(
+      script,
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-jsonl'; exit 0; fi\nif [ "$1" = "index" ]; then\n  printf '%s\\n' "$@" > '${argsFile}'\n  out=""\n  prev=""\n  for arg in "$@"; do\n    if [ "$prev" = "-o" ]; then out="$arg"; fi\n    prev="$arg"\n  done\n  cp '${fixture}' "$out"\n  echo "Wrote jsonl index (2 records) to $out"\n  exit 0\nfi\nexit 2\n`,
+    );
+    chmodSync(script, 0o755);
+    const config = loadConfig({
+      MOON_WARC_HOME: tmp.dir,
+      MOON_WARC_BIN: script,
+      MOON_WARC_MCP_LOG_LEVEL: "silent",
+    });
+    const adapter = new CliExecutionAdapter(config, new Logger("silent"));
+    const outPath = path.join(tmp.dir, "out.jsonl");
+    const weirdPath = path.join(tmp.dir, "a b; $(touch pwned) 'quoted'.warc");
+    const output = await adapter.index(weirdPath, outPath, archiveId);
+    const args = (await import("node:fs")).readFileSync(argsFile, "utf8").trim().split("\n");
+    assert.deepEqual(args, [
+      "index",
+      "--format",
+      "jsonl",
+      "--archive-id",
+      archiveId,
+      "-o",
+      outPath,
+      "--",
+      weirdPath,
+    ]);
+    assert.equal(output.records.length, 2);
+    assert.deepEqual(output.records[0], {
+      snapshot_id: `snap_${"0".repeat(26)}`,
+      record_id: "<urn:uuid:test-1>",
+      offset: 431,
+      length: 1622,
+      url: "https://example.test/page",
+      surt: "test,example)/page",
+      timestamp: "20261001080000",
+      mime: "text/html",
+      status: 200,
+      digest: "sha256:abc",
+      record_type: "response",
+      filename: "member.warc.gz",
+    });
+    assert.equal(output.records[1].record_id, null);
+    assert.equal(output.records[1].status, null);
+    assert.equal(output.records[1].mime, "application/warc-fields");
+    assert.equal(output.records[1].filename, "member.warc.gz");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("CliExecutionAdapter maps malformed JSONL index output to E_ARCHIVE_CORRUPT", async () => {
+  const tmp = makeTempDir("moon-warc-index-bad-");
+  try {
+    const validId = `snap_${"0".repeat(26)}`;
+    const cases = [
+      ["not json\n", /invalid JSON/],
+      [
+        `${JSON.stringify({ snapshot_id: validId, offset: -1, length: 2, url: "", surt: "", timestamp: "", record_type: "response" })}\n`,
+        /invalid offset or length/,
+      ],
+      [
+        `${JSON.stringify({ snapshot_id: "snap_bad", offset: 0, length: 2, url: "", surt: "", timestamp: "", record_type: "response" })}\n`,
+        /invalid snapshot_id/,
+      ],
+      [
+        `${JSON.stringify({ snapshot_id: validId, offset: 0, length: 2, url: 5, surt: "", timestamp: "", record_type: "response" })}\n`,
+        /missing required string fields/,
+      ],
+    ];
+    for (const [index, [body, pattern]] of cases.entries()) {
+      const fixture = path.join(tmp.dir, `bad-${index}.jsonl`);
+      writeFileSync(fixture, body);
+      const script = path.join(tmp.dir, `bad-${index}.sh`);
+      writeFileSync(
+        script,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-jsonl'; exit 0; fi\nif [ "$1" = "index" ]; then\n  out=""\n  prev=""\n  for arg in "$@"; do\n    if [ "$prev" = "-o" ]; then out="$arg"; fi\n    prev="$arg"\n  done\n  cp '${fixture}' "$out"\n  exit 0\nfi\nexit 2\n`,
+      );
+      chmodSync(script, 0o755);
+      const config = loadConfig({
+        MOON_WARC_HOME: tmp.dir,
+        MOON_WARC_BIN: script,
+        MOON_WARC_MCP_LOG_LEVEL: "silent",
+      });
+      const adapter = new CliExecutionAdapter(config, new Logger("silent"));
+      await assert.rejects(
+        () => adapter.index("/x", path.join(tmp.dir, `out-${index}.jsonl`), `arc_${"0".repeat(26)}`),
+        (err) => {
+          assert.equal(err.code, "E_ARCHIVE_CORRUPT");
+          assert.equal(err.source, "cli");
+          assert.equal(err.details.stage, "index");
+          assert.match(err.message, pattern);
+          return true;
+        },
+      );
+    }
   } finally {
     tmp.cleanup();
   }

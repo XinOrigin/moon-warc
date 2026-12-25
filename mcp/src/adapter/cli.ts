@@ -11,6 +11,7 @@ import type {
   AdapterRunResult,
   ExecutionAdapter,
   IndexOutput,
+  IndexRecord,
   InspectOutput,
   SnapshotOutput,
   SnapshotRequest,
@@ -115,6 +116,73 @@ function parseJsonOutput(stdout: string): { data: Record<string, unknown> | null
     }
   }
   return { data: null, noiseLines: lines.filter((entry) => entry.trim().length > 0).length };
+}
+
+function corruptIndex(message: string): AppError {
+  return new AppError("E_ARCHIVE_CORRUPT", message, {
+    source: "cli",
+    details: { stage: "index" },
+  });
+}
+
+function parseIndexJsonl(raw: string): IndexRecord[] {
+  const records: IndexRecord[] = [];
+  const lines = raw.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      continue;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      throw corruptIndex("JSONL index line contains invalid JSON.");
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw corruptIndex("JSONL index line is not a JSON object.");
+    }
+    const obj = parsed as Record<string, unknown>;
+    const offset = Number(obj.offset);
+    const length = Number(obj.length);
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(length) || length < 0) {
+      throw corruptIndex("JSONL index line has invalid offset or length.");
+    }
+    const snapshotId = obj.snapshot_id;
+    if (typeof snapshotId !== "string" || !/^snap_[0-9A-HJKMNP-TV-Z]{26}$/.test(snapshotId)) {
+      throw corruptIndex("JSONL index line has an invalid snapshot_id.");
+    }
+    if (
+      typeof obj.url !== "string" ||
+      typeof obj.surt !== "string" ||
+      typeof obj.timestamp !== "string" ||
+      typeof obj.record_type !== "string"
+    ) {
+      throw corruptIndex("JSONL index line is missing required string fields.");
+    }
+    let status: number | null = null;
+    if (typeof obj.status === "number" && Number.isInteger(obj.status)) {
+      status = obj.status;
+    } else if (typeof obj.status === "string" && obj.status.trim() !== "") {
+      const parsedStatus = Number(obj.status);
+      status = Number.isInteger(parsedStatus) ? parsedStatus : null;
+    }
+    records.push({
+      snapshot_id: snapshotId,
+      record_id: typeof obj.record_id === "string" ? obj.record_id : null,
+      offset,
+      length,
+      url: obj.url,
+      surt: obj.surt,
+      timestamp: obj.timestamp,
+      mime: typeof obj.mime === "string" ? obj.mime : null,
+      status,
+      digest: typeof obj.digest === "string" ? obj.digest : null,
+      record_type: obj.record_type,
+      filename: typeof obj.filename === "string" ? obj.filename : "",
+    });
+  }
+  return records;
 }
 
 function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.Signals | null, command: string): AppError {
@@ -546,9 +614,14 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     throw classifyStderr(run.stderr, run.exitCode, run.signal, "validate");
   }
 
-  async index(filePath: string, outPath: string, options: { signal?: AbortSignal } = {}): Promise<IndexOutput> {
+  async index(
+    filePath: string,
+    outPath: string,
+    archiveId: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<IndexOutput> {
     const run = await this.runChecked(
-      ["index", "--format", "cdxj", "-o", outPath, "--", filePath],
+      ["index", "--format", "jsonl", "--archive-id", archiveId, "-o", outPath, "--", filePath],
       "index",
       options,
     );
@@ -566,16 +639,12 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     try {
       raw = readFileSync(outPath, "utf8");
     } catch {
-      throw new AppError("E_ADAPTER_ERROR", "moon-warc index exited 0 but did not write the CDXJ output file.", {
+      throw new AppError("E_ADAPTER_ERROR", "moon-warc index exited 0 but did not write the JSONL output file.", {
         source: "cli",
         details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
       });
     }
-    const lines = raw
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    return { lines, raw };
+    return { records: parseIndexJsonl(raw), raw };
   }
 
   async snapshot(request: SnapshotRequest, options: { signal?: AbortSignal } = {}): Promise<SnapshotOutput> {
