@@ -1,0 +1,16 @@
+{
+  "id": "C07",
+  "workflow": "archive-to-corpus",
+  "title": "Keep policy",
+  "tool": "deduplicate_corpus",
+  "status": "pending",
+  "duration_ms": 0,
+  "steps": [],
+  "assertions": [],
+  "failures": [],
+  "pending_reason": "missing_tools: extract_content, deduplicate_corpus",
+  "missing_tools": [
+    "extract_content",
+    "deduplicate_corpus"
+  ]
+}

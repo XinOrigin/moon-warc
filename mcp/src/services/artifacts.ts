@@ -9,6 +9,7 @@ import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
 import {
   artifactDirFor,
   artifactRowToRecord,
+  assertQuota,
   authorizeArtifact,
   expiryForRetention,
   nowIso,
@@ -135,6 +136,12 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { resource: "artifact_source" },
       });
     }
+    assertQuota(
+      this.store,
+      ctx,
+      { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
+      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+    );
     const sha256 = sourceHash.sha256;
     const artifactId = newArtifactId();
     const createdAt = nowIso(this.clock);

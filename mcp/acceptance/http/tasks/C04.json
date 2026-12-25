@@ -1,0 +1,16 @@
+{
+  "id": "C04",
+  "workflow": "archive-to-corpus",
+  "title": "Quality analysis on corpus artifact",
+  "tool": "analyze_corpus_quality",
+  "status": "pending",
+  "duration_ms": 0,
+  "steps": [],
+  "assertions": [],
+  "failures": [],
+  "pending_reason": "missing_tools: extract_content, analyze_corpus_quality",
+  "missing_tools": [
+    "extract_content",
+    "analyze_corpus_quality"
+  ]
+}

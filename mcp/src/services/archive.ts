@@ -19,6 +19,7 @@ import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
   archiveRowToRecord,
   artifactRecordToRef,
+  assertQuota,
   authorizeArchive,
   blobPathFor,
   checkIdempotency,
@@ -228,10 +229,21 @@ export class ArchiveServiceImpl implements ArchiveService {
         const deleted = this.store.findDeletedArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
         if (deleted) {
           const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-          let blobCreated = false;
+          let blobExists = false;
           try {
             await stat(blobPath);
+            blobExists = true;
           } catch {
+            blobExists = false;
+          }
+          assertQuota(
+            this.store,
+            ctx,
+            { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+            { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+          );
+          let blobCreated = false;
+          if (!blobExists) {
             await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
             await rename(tmpFile, blobPath);
             blobCreated = true;
@@ -292,10 +304,21 @@ export class ArchiveServiceImpl implements ArchiveService {
           archiveId = newArchiveId(this.clock().getTime());
         }
         const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-        let blobCreated = false;
+        let blobExists = false;
         try {
           await stat(blobPath);
+          blobExists = true;
         } catch {
+          blobExists = false;
+        }
+        assertQuota(
+          this.store,
+          ctx,
+          { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+          { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+        );
+        let blobCreated = false;
+        if (!blobExists) {
           await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
           await rename(tmpFile, blobPath);
           blobCreated = true;

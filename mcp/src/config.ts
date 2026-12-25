@@ -8,6 +8,7 @@ import { TENANT_ID_PATTERN } from "./ids.js";
 export type EngineMode = "auto" | "binary" | "moon-run";
 export type AdapterKind = "cli" | "native";
 export type Scope = "read" | "write" | "run" | "cancel" | "admin";
+export type TransportKind = "stdio" | "http";
 
 export interface ServerConfig {
   serverVersion: string;
@@ -43,6 +44,19 @@ export interface ServerConfig {
   scopes: Scope[];
   sourceCommit: string | null;
   logLevel: LogLevel;
+  transport: TransportKind;
+  httpHost: string;
+  httpPort: number;
+  httpPublicHosts: string[];
+  httpAllowedOrigins: string[];
+  httpTrustedProxy: boolean;
+  httpAllowInsecureBind: boolean;
+  httpToken: string | null;
+  rateLimitRpm: number;
+  jobSubmitRpm: number;
+  maxRequestBodyBytes: number;
+  tenantQuotaBytes: number;
+  agentQuotaBytes: number;
   warnings: string[];
 }
 
@@ -65,6 +79,17 @@ export const DEFAULT_MAX_JOB_SECONDS = 900;
 export const DEFAULT_MAX_URL_FETCH_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_URL_FETCH_TIMEOUT_MS = 300_000;
 export const DEFAULT_MAX_REDIRECTS = 5;
+export const DEFAULT_HTTP_HOST = "127.0.0.1";
+export const DEFAULT_HTTP_PORT = 8787;
+export const DEFAULT_RATE_LIMIT_RPM = 120;
+export const MAX_RATE_LIMIT_RPM = 600;
+export const DEFAULT_JOB_SUBMIT_RPM = 20;
+export const MAX_JOB_SUBMIT_RPM = 120;
+export const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+export const DEFAULT_TENANT_QUOTA_BYTES = 10 * 1024 * 1024 * 1024;
+export const DEFAULT_AGENT_QUOTA_BYTES = 4 * 1024 * 1024 * 1024;
+export const MAX_CONCURRENT_JOBS_PER_TENANT = 4;
+export const MAX_CONCURRENT_JOBS_PER_AGENT = 2;
 
 const ALL_SCOPES: Scope[] = ["read", "write", "run", "cancel"];
 
@@ -103,6 +128,50 @@ function parsePositiveInt(
     return hardCap;
   }
   return value;
+}
+
+function parseTransport(env: NodeJS.ProcessEnv, warnings: string[]): TransportKind {
+  const raw = env.MOON_WARC_TRANSPORT?.trim().toLowerCase();
+  if (raw === undefined || raw === "" || raw === "stdio") {
+    return "stdio";
+  }
+  if (raw === "http") {
+    return "http";
+  }
+  warnings.push(`MOON_WARC_TRANSPORT=${JSON.stringify(env.MOON_WARC_TRANSPORT)} is not stdio|http; using stdio`);
+  return "stdio";
+}
+
+function parsePort(env: NodeJS.ProcessEnv, warnings: string[]): number {
+  const raw = env.MOON_WARC_HTTP_PORT?.trim();
+  if (raw === undefined || raw === "") {
+    return DEFAULT_HTTP_PORT;
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0 || value > 65535) {
+    warnings.push(`MOON_WARC_HTTP_PORT=${JSON.stringify(raw)} is not a port number; using ${DEFAULT_HTTP_PORT}`);
+    return DEFAULT_HTTP_PORT;
+  }
+  return value;
+}
+
+function parseList(env: NodeJS.ProcessEnv, name: string): string[] {
+  const raw = env[name]?.trim();
+  if (raw === undefined || raw === "") {
+    return [];
+  }
+  const seen: string[] = [];
+  for (const entry of raw.split(",").map((item) => item.trim()).filter(Boolean)) {
+    if (!seen.includes(entry)) {
+      seen.push(entry);
+    }
+  }
+  return seen;
+}
+
+function parseBool(env: NodeJS.ProcessEnv, name: string): boolean {
+  const raw = env[name]?.trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes";
 }
 
 function parseEngineMode(env: NodeJS.ProcessEnv, warnings: string[]): EngineMode {
@@ -269,6 +338,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     scopes: parseScopes(env, warnings),
     sourceCommit,
     logLevel,
+    transport: parseTransport(env, warnings),
+    httpHost: env.MOON_WARC_HTTP_HOST?.trim() || DEFAULT_HTTP_HOST,
+    httpPort: parsePort(env, warnings),
+    httpPublicHosts: parseList(env, "MOON_WARC_HTTP_PUBLIC_HOSTS"),
+    httpAllowedOrigins: parseList(env, "MOON_WARC_HTTP_ALLOWED_ORIGINS"),
+    httpTrustedProxy: parseBool(env, "MOON_WARC_HTTP_TRUSTED_PROXY"),
+    httpAllowInsecureBind: parseBool(env, "MOON_WARC_HTTP_ALLOW_INSECURE_BIND"),
+    httpToken: env.MOON_WARC_HTTP_TOKEN?.trim() || null,
+    rateLimitRpm: parsePositiveInt(env, "MOON_WARC_HTTP_RATE_LIMIT_RPM", DEFAULT_RATE_LIMIT_RPM, warnings, MAX_RATE_LIMIT_RPM),
+    jobSubmitRpm: parsePositiveInt(env, "MOON_WARC_HTTP_JOB_SUBMIT_RPM", DEFAULT_JOB_SUBMIT_RPM, warnings, MAX_JOB_SUBMIT_RPM),
+    maxRequestBodyBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_HTTP_MAX_BODY_BYTES",
+      DEFAULT_MAX_REQUEST_BODY_BYTES,
+      warnings,
+      DEFAULT_MAX_REQUEST_BODY_BYTES,
+    ),
+    tenantQuotaBytes: parsePositiveInt(env, "MOON_WARC_TENANT_QUOTA_BYTES", DEFAULT_TENANT_QUOTA_BYTES, warnings),
+    agentQuotaBytes: parsePositiveInt(env, "MOON_WARC_AGENT_QUOTA_BYTES", DEFAULT_AGENT_QUOTA_BYTES, warnings),
     warnings,
   };
 }
