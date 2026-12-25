@@ -281,10 +281,14 @@ Rules:
 
 #### 4.2.1 `dedup_report` schema (`moon-warc.dedup/1`)
 
+This is the JSON emitted by `moon-warc dedup ... --report <report.json>` (and by `--json` on stdout, with `clusters` capped by `--preview-clusters`):
+
 ```json
 {
   "schema": "moon-warc.dedup/1",
-  "input_artifact_id": "art_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
+  "input": "/tmp/job/corpus.jsonl",
+  "output": "/tmp/job/kept.jsonl",
+  "report": "/tmp/job/report.json",
   "method": "hybrid",
   "simhash_max_hamming": 3,
   "minhash_threshold": 0.8,
@@ -296,18 +300,28 @@ Rules:
   "clusters": [
     {
       "cluster_id": "clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
-      "kept_document": { "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "sha256:4a1b..." },
+      "kept_document": { "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "4a1b..." },
       "duplicates": [
-        { "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "sha256:4a1c...", "reason": "simhash", "distance": 2 }
+        { "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "4a1c...", "reason": "simhash", "distance": 2 }
       ],
       "size": 2
     }
   ],
-  "provenance": { "...": "Provenance" }
+  "clusters_truncated": false,
+  "mapping": [
+    { "index": 0, "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "4a1b...", "kept": true, "reason": "kept", "cluster_id": "clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0" },
+    { "index": 1, "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "4a1c...", "kept": false, "reason": "simhash", "cluster_id": "clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0", "kept_record_id": "<urn:uuid:...0001>", "distance": 2 }
+  ]
 }
 ```
 
-`clusters` contains every cluster (not only the preview returned inline by `deduplicate_corpus`); `kept_document`/`duplicates` fields match the `DedupResult` cluster shape in [tools.md](tools.md) §11. `provenance` is the `moon-warc.provenance/1` object of the producing job.
+- `input`, `output`, and `report` are the paths passed to the CLI (`<corpus.jsonl>`, `-o <out.jsonl>`, `--report <report.json>`).
+- `clusters` in the `--report` file contains every cluster (`clusters_truncated: false`); `--json` stdout uses the same shape with `clusters` capped by `--preview-clusters` and `clusters_truncated: true` when capped.
+- Each cluster has `cluster_id`, `kept_document` (`record_id`, `url`, `content_sha256`), `duplicates` (`record_id`, `url`, `content_sha256`, `reason`, plus `distance` for `simhash` or `similarity` for `minhash`), and `size` (member count including the kept document). `kept_document`/`duplicates` match the `DedupResult` cluster shape in [tools.md](tools.md) §11.
+- `mapping` has one entry per input document in input order: `index`, `record_id`, `url`, `content_sha256`, `kept`, `reason` (`kept` or the duplicate reason), `cluster_id`, plus `kept_record_id` and `distance`/`similarity` for dropped documents.
+- `content_sha256` is lowercase hex without the `sha256:` prefix (the CLI normalizes it).
+- The CLI's internal `DedupCluster`/`DedupDuplicate` structs use indices (`kept_index`, `members`, `doc_index`), but the serialized report expands them to the `kept_document`/`duplicates`/`mapping` objects above.
+- Engine extensions: the Engine MAY add optional `input_artifact_id`, `output_artifact_id` (the `deduplicated_corpus` artifact), and `provenance` (`moon-warc.provenance/1` of the producing job) fields to the stored `dedup_report` artifact; these are additive optional extensions and are not emitted by the CLI.
 
 ### 4.3 Immutability and atomic writes
 
