@@ -317,7 +317,7 @@ fn build_export_dataset(
         }
         if !cur_lines.is_empty() && cur_bytes + lb > budget {
           if part_no > 64 {
-            raise Data("dataset exceeds 64 parts")
+            raise Data("dataset exceeds 64 parts (actual \{part_no})")
           }
           parts.push(flush(cur_lines, cur_docs, part_no))
           cur_lines.clear()
@@ -331,7 +331,7 @@ fn build_export_dataset(
       }
       if !cur_lines.is_empty() || parts.is_empty() {
         if part_no > 64 {
-          raise Data("dataset exceeds 64 parts")
+          raise Data("dataset exceeds 64 parts (actual \{part_no})")
         }
         parts.push(flush(cur_lines, cur_docs, part_no))
       }

@@ -148,7 +148,7 @@ export class JobServiceImpl implements JobService {
   private readonly activeRuns = new Map<string, { abort: AbortController; workerId: string; cancelRequested: boolean }>();
   private readonly submitLimiter: SlidingWindowLimiter;
   private readonly syncHeartbeats = new Map<string, NodeJS.Timeout>();
-  private workerRunning = false;
+  private activeWorkers = 0;
   private stopped = false;
   private stopping = false;
   private wakeResolvers: Array<() => void> = [];
@@ -179,18 +179,25 @@ export class JobServiceImpl implements JobService {
     if (this.stopped) {
       return;
     }
-    if (this.workerRunning) {
-      const resolvers = this.wakeResolvers;
-      this.wakeResolvers = [];
-      for (const resolve of resolvers) {
-        resolve();
-      }
+    const resolvers = this.wakeResolvers;
+    this.wakeResolvers = [];
+    for (const resolve of resolvers) {
+      resolve();
+    }
+    const toolNames = [...this.executors.keys()];
+    if (!this.store.hasQueuedJobs(toolNames)) {
       return;
     }
-    this.workerRunning = true;
-    void this.workerLoop().finally(() => {
-      this.workerRunning = false;
-    });
+    const target = Math.max(1, this.config.workers ?? 1);
+    while (this.activeWorkers < target) {
+      this.activeWorkers += 1;
+      void this.workerLoop().finally(() => {
+        this.activeWorkers -= 1;
+        if (!this.stopped && this.activeWorkers === 0 && this.store.hasQueuedJobs([...this.executors.keys()])) {
+          this.wake();
+        }
+      });
+    }
   }
 
   stop(): void {

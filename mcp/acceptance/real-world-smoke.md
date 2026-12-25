@@ -630,3 +630,101 @@ CLI `index --format jsonl` and `snapshot` emit 14-digit timestamps (e.g., `20261
 - The 34 MB synthetic `large.warc.gz` and generated `big.warc`/`split.warc` fixtures are covered by the 30-task acceptance suite; this smoke uses the committed real fixtures only.
 - No independent MCP host (G2) was exercised; stdio uses the official SDK client and HTTP uses the server's JSON-RPC endpoint.
 - The URL-selector finding is nondeterministic across archive IDs; the exact fixture/transport mismatch counts in the tables reflect this run's archive IDs. The 10-registration probe (6 response / 4 request) is the stability evidence.
+
+## 8. Mismatch classification
+
+Added as a docs-only follow-up to the report above (no `mcp/src/` or CLI changes). Re-ran the smoke on current `main` (`992235d`):
+
+```bash
+moon build cmd/moon-warc --target native --release
+cd mcp && npm ci && npm run build
+cd ..
+node mcp/scripts/real-world-smoke.mjs --out /tmp/rws.json
+```
+
+Re-run result: **906 cases — 790 pass, 35 expected errors, 51 mismatches, 0 schema-validation errors, 0 unexpected errors, 30 skipped**. The 2 schema-validation errors from the report are gone because PR #82 (D1) is on main; the 51 vs 47 mismatch count is F1's nondeterministic `snapshot_id` tie-break (23 `url+timestamp` + 17 `url` cases on this run vs 21 + 15 in the report).
+
+### 8.1 Classification of the 47 mismatches and 2 schema-validation errors (report run)
+
+| Finding | Kind | Cases | Tool | Classification | Severity | Root cause | Disposition on main (`992235d`) |
+| --- | --- | ---: | --- | --- | --- | --- | --- |
+| F1 | `get_snapshot` URL+timestamp selector returns `request`/`metadata` instead of `response`/`revisit` | 21 | MCP `get_snapshot` | Product bug (MCP) | P1 | `mcp/src/store/sqlite.ts:673`: `findSnapshotByUrl` uses `ORDER BY timestamp DESC, snapshot_id DESC LIMIT 1` over all snapshot rows; `snapshot_id` is a hash of `(archive_id, offset, length)`, so the tie-break among same-timestamp records is effectively random. CLI `select_snapshot_record` (`cmd/moon-warc/snapshot.mbt:186`) scores candidates via `@cdxj.from_record`, which only emits `response`/`resource`/`revisit`/`conversion` records (`cdxj/cdxj.mbt:104-108`); a `request`/`metadata` row is never a URL candidate. | Open on main; covered by F1 fix thread (snapshot selection). Re-run: 23 cases. |
+| F1 | `get_snapshot` URL selector returns `request`/`metadata` | 15 | MCP `get_snapshot` | Product bug (MCP) | P1 | Same as above (`mcp/src/store/sqlite.ts:673`). | Open on main; covered by F1 fix thread. Re-run: 17 cases. |
+| F1 | `compare_snapshots` URL selector selects `request` instead of `response` | 1 | MCP `compare_snapshots` | Product bug (MCP) | P1 | Same `resolveSnapshot` -> `findSnapshotByUrl` path (`mcp/src/services/replay.ts:409`, `mcp/src/store/sqlite.ts:673`). | Open on main; covered by F1 fix thread. Re-run: 1 case (`docs/sample-cli.warc`, HTTP). |
+| F2 | `get_snapshot` MIME (`cli-snapshot-index-mime`) | 2 | MCP vs CLI `snapshot` | Product bug (CLI metadata inconsistency) | P2 | `cmd/moon-warc/snapshot.mbt:437-441`: `snapshot_payload` only sets `mime` for resource/conversion records or a successfully parsed HTTP payload; DNS `response` and non-HTTP `request` records fall through to `None`. CLI `index` emits the WARC Content-Type; MCP `mapCliSnapshot` (`mcp/src/services/replay.ts:117`) falls back to the index row, so MCP is internally consistent. | Open on main; covered by F2 fix thread (mime). Re-run: 2 cases (`example-digest.warc`, stdio+http). |
+| F2 | `compare_snapshots` MIME (`cli-snapshot-index-mime`) | 4 | MCP vs CLI `snapshot` | Product bug (CLI metadata inconsistency) | P2 | Same as above (`cmd/moon-warc/snapshot.mbt:437`), surfaced through `compare_snapshots` summaries. | Open on main; covered by F2 fix thread. Re-run: 4 cases (`ia-blackbook-excerpt.warc.gz`, `example-digest.warc`, both transports). |
+| F3 | `get_snapshot` SVG auto body encoding (`image/svg+xml` returned as `base64` instead of `utf8`) | 4 | MCP `get_snapshot` | Product bug (MCP) | P2 | `mcp/src/services/replay.ts:44-59`: `TEXTUAL_MIME_EXACT` omits `image/svg+xml`, and `isTextualMime` only accepts `text/*` plus that set. CLI `is_text_mime` (`cmd/moon-warc/replay.mbt:251-256`) treats any MIME containing `xml` as text. Body bytes are identical; only `body.encoding` differs. | Open on main; covered by F3 fix thread (svg encoding). Re-run: 4 cases (`replayweb/example.wacz`). |
+| F4 (D1) | `export_dataset` schema validation (2 schema-validation errors, not mismatches) | 2 | MCP `export_dataset` | Product bug (MCP) | P1 | SDK Zod validation rejected `fields: ["url", "bogus"]` before the handler, returning bare `MCP error -32602` with no `structuredContent`/provenance. | **Fixed on main by #82** (commit `9375b81`; `mcp/src/tools/registry.ts:952-959` wraps schema failures in the `E_INVALID_ARGUMENT` envelope). Re-run: 0 schema errors; both transports record `expected-error` `E_INVALID_ARGUMENT`. |
+
+Totals: 37 F1 + 6 F2 + 4 F3 = **47 mismatches**, plus 2 F4 schema-validation errors. No report mismatch is classified as expected behavior; all 49 are product bugs: 39 MCP P1 (37 F1 + 2 F4, the latter fixed by #82), 4 MCP P2 (F3), and 6 CLI P2 (F2). The only behavior in the report that is intentionally different from the CLI and not counted as a mismatch is the 17-digit timestamp padding (F6 in section 5).
+
+### 8.2 Related defect not counted in the 47
+
+| Finding | Kind | Cases | Tool | Classification | Severity | Root cause | Disposition on main (`992235d`) |
+| --- | --- | ---: | --- | --- | --- | --- | --- |
+| F5 (D5) | `export_dataset` `max_documents=1` reports `details.limit: "--max-documents"` with no `max`/`actual` (recorded as expected-error) | 2 | MCP `export_dataset` | Product bug (MCP) | P2 | `mcp/src/adapter/cli.ts:274-279` builds `details.limit` from the regex capture (`--max-documents`) and never parses `max`/`actual`. | Open on main; fix is in open PR #83 (commit `2af193a` adds `limitDetailsFromMessage`, mapping it to `limit: "MAX_EXPORT_DOCUMENTS", max, actual`). |
+
+### 8.3 Per-case classification (current-main re-run)
+
+Every mismatch from the `992235d` re-run (`/tmp/rws.json`, 51 cases), classified against the same root causes. Selector values are the variant label from the mismatch detail (`url` or `url+timestamp=<ts>` for `get_snapshot`/`compare_snapshots`, `snapshot_id`, `svg-auto`).
+
+| # | Tool | Transport | Fixture | Selector/variant | Finding (kind) | Classification | Severity | Root cause |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | get_snapshot | stdio | fixtures/interop/warcio/example.warc | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 2 | get_snapshot | stdio | fixtures/interop/warcio/example.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 3 | get_snapshot | stdio | fixtures/interop/warcio/example.warc.gz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 4 | get_snapshot | stdio | fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 5 | get_snapshot | stdio | fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz | url+timestamp=20250905130728000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 6 | get_snapshot | stdio | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 7 | get_snapshot | stdio | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url+timestamp=20080430204825000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 8 | compare_snapshots | stdio | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 9 | get_snapshot | stdio | fixtures/interop/py-wacz/valid_example_2.wacz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 10 | get_snapshot | stdio | fixtures/interop/py-wacz/valid_example_2.wacz | url+timestamp=20201007212236000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 11 | get_snapshot | stdio | fixtures/interop/py-wacz/generated-example.wacz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 12 | get_snapshot | stdio | fixtures/interop/py-wacz/generated-example.wacz | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 13 | get_snapshot | stdio | fixtures/interop/py-wacz/generated-example.wacz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 14 | get_snapshot | stdio | fixtures/interop/replayweb/example.wacz | url | F3 (cli-snapshot-body-encoding) | Product bug (MCP) | P2 | mcp/src/services/replay.ts:44 |
+| 15 | get_snapshot | stdio | fixtures/interop/replayweb/example.wacz | url+timestamp=20220916191507000 | F3 (cli-snapshot-body-encoding) | Product bug (MCP) | P2 | mcp/src/services/replay.ts:44 |
+| 16 | get_snapshot | stdio | fixtures/interop/warcio/example-iana.org-chunked.warc | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 17 | get_snapshot | stdio | fixtures/interop/warcio/example-iana.org-chunked.warc | url+timestamp=20170306165409000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 18 | get_snapshot | stdio | fixtures/interop/warcio/example-digest.warc | snapshot_id | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 19 | compare_snapshots | stdio | fixtures/interop/warcio/example-digest.warc | url | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 20 | get_snapshot | stdio | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 21 | get_snapshot | stdio | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 22 | get_snapshot | stdio | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 23 | get_snapshot | stdio | fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 24 | get_snapshot | stdio | fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz | url+timestamp=20180209151211000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 25 | get_snapshot | stdio | fixtures/interop/replayweb/example.wacz | svg-auto | F3 (cli-snapshot-body-encoding) | Product bug (MCP) | P2 | mcp/src/services/replay.ts:44 |
+| 26 | get_snapshot | http | fixtures/interop/warcio/example.warc | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 27 | get_snapshot | http | fixtures/interop/warcio/example.warc | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 28 | get_snapshot | http | fixtures/interop/warcio/example.warc | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 29 | get_snapshot | http | fixtures/interop/warcio/example.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 30 | get_snapshot | http | fixtures/interop/warcio/example.warc.gz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 31 | get_snapshot | http | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 32 | get_snapshot | http | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url+timestamp=20080430204825000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 33 | compare_snapshots | http | fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz | url | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 34 | get_snapshot | http | fixtures/interop/py-wacz/generated-example.wacz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 35 | get_snapshot | http | fixtures/interop/py-wacz/generated-example.wacz | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 36 | get_snapshot | http | fixtures/interop/py-wacz/generated-example.wacz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 37 | get_snapshot | http | fixtures/interop/replayweb/example.wacz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 38 | get_snapshot | http | fixtures/interop/replayweb/example.wacz | url+timestamp=20220916191507000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 39 | get_snapshot | http | fixtures/interop/replayweb/iframetest.wacz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 40 | get_snapshot | http | fixtures/interop/replayweb/iframetest.wacz | url+timestamp=20250508195248000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 41 | get_snapshot | http | fixtures/interop/warcio/example-iana.org-chunked.warc | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 42 | get_snapshot | http | fixtures/interop/warcio/example-iana.org-chunked.warc | url+timestamp=20170306165409000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 43 | get_snapshot | http | fixtures/interop/warcio/example-digest.warc | snapshot_id | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 44 | compare_snapshots | http | fixtures/interop/warcio/example-digest.warc | url | F2 (cli-snapshot-index-mime) | Product bug (CLI) | P2 | cmd/moon-warc/snapshot.mbt:437 |
+| 45 | get_snapshot | http | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 46 | get_snapshot | http | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url+timestamp=20170306040206000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 47 | get_snapshot | http | fixtures/interop/warcio/example-bad-non-chunked.warc.gz | url+timestamp=20170306040348000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 48 | get_snapshot | http | fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 49 | get_snapshot | http | fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz | url+timestamp=20180209151211000 | F1 (url-timestamp-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 50 | compare_snapshots | http | docs/sample-cli.warc | url | F1 (url-selector-record-mismatch) | Product bug (MCP) | P1 | mcp/src/store/sqlite.ts:673 |
+| 51 | get_snapshot | http | fixtures/interop/replayweb/example.wacz | svg-auto | F3 (cli-snapshot-body-encoding) | Product bug (MCP) | P2 | mcp/src/services/replay.ts:44 |
+
+Current-main counts by finding: F1 = 41 (23 `get_snapshot` `url+timestamp`, 17 `get_snapshot` `url`, 1 `compare_snapshots` `url`), F2 = 6 (rows 8, 18, 19, 33, 43, 44), F3 = 4 (rows 14, 15, 25, 51); total 51.
+
+Three notes for the fix threads:
+- Row 14/15/25/51 (F3): on the report run these were 4 cases on `replayweb/example.wacz`; the selector variant mix shifts between runs as F1 changes which record a URL selector picks.
+- Rows 18/43 and 19/44 (F2): MCP `get_snapshot`/`compare_snapshots` return `application/http` / `text/dns` (index row fallback at `mcp/src/services/replay.ts:117`) while CLI `snapshot` returns `mime: null`.
+- Rows 37/38 (F1) and 14/15/25/51 (F3) overlap on `replayweb/example.wacz`; a fix for F1 alone still leaves the SVG F3 mismatch, and vice versa.

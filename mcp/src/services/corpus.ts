@@ -768,6 +768,7 @@ export class CorpusServiceImpl implements CorpusService {
             details: {
               top_codes: topCodes,
               error_count: toInt(validation.error_count, codes.length),
+              warning_count: toInt(validation.warning_count, 0),
             },
           });
         }
@@ -796,11 +797,16 @@ export class CorpusServiceImpl implements CorpusService {
         },
         { signal },
       );
+      const recordsScanned = toInt(output.records);
+      if (recordsScanned > this.config.maxRecords) {
+        throw new AppError("E_LIMIT_EXCEEDED", `Archive exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
+          details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: recordsScanned },
+        });
+      }
       const dropped = normalizeDropped(output.dropped);
       const documentsExtracted = toInt(output.kept_documents);
       const documentsDropped = postDropSum(dropped);
       const htmlCandidates = toInt(output.html_candidates, documentsExtracted + documentsDropped);
-      const recordsScanned = toInt(output.records);
       const previewLimit = Math.min(Math.max(input.preview_documents ?? 10, 0), 50);
       let previewTruncated = documentsExtracted > previewLimit;
       const documentsPreview: ExtractPreviewDocument[] = [];

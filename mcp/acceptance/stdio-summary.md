@@ -1,8 +1,8 @@
 # MCP v0.9 Acceptance Summary
 
-- Generated: 2026-12-25T12:34:43.350Z
+- Generated: 2026-12-25T12:46:39.942Z
 - Transport: stdio
-- Server commit: 992235d
+- Server commit: cc466bf
 - CLI version: 0.9.0
 - Node: v24.24.0
 - Protocol: requested 2026-07-28, negotiated 2025-11-25
@@ -21,36 +21,36 @@
 
 | ID | Workflow | Status | Duration (ms) | Note |
 | --- | --- | --- | --- | --- |
-| [A01](tasks/A01.json) | archive-audit | passed | 31 |  |
-| [A02](tasks/A02.json) | archive-audit | passed | 15 |  |
-| [A03](tasks/A03.json) | archive-audit | passed | 7 |  |
-| [A04](tasks/A04.json) | archive-audit | passed | 21 |  |
-| [A05](tasks/A05.json) | archive-audit | passed | 12 |  |
-| [A06](tasks/A06.json) | archive-audit | passed | 8 |  |
-| [A07](tasks/A07.json) | archive-audit | passed | 7 |  |
-| [A08](tasks/A08.json) | archive-audit | passed | 9 |  |
+| [A01](tasks/A01.json) | archive-audit | passed | 40 |  |
+| [A02](tasks/A02.json) | archive-audit | passed | 24 |  |
+| [A03](tasks/A03.json) | archive-audit | passed | 13 |  |
+| [A04](tasks/A04.json) | archive-audit | passed | 25 |  |
+| [A05](tasks/A05.json) | archive-audit | passed | 17 |  |
+| [A06](tasks/A06.json) | archive-audit | passed | 13 |  |
+| [A07](tasks/A07.json) | archive-audit | passed | 13 |  |
+| [A08](tasks/A08.json) | archive-audit | passed | 17 |  |
 | [A09](tasks/A09.json) | archive-audit | passed | 17 |  |
-| [A10](tasks/A10.json) | archive-audit | passed | 1052 | adapted fixture |
-| [C01](tasks/C01.json) | archive-to-corpus | passed | 160 |  |
-| [C02](tasks/C02.json) | archive-to-corpus | passed | 157 |  |
+| [A10](tasks/A10.json) | archive-audit | passed | 1106 | adapted fixture |
+| [C01](tasks/C01.json) | archive-to-corpus | passed | 159 |  |
+| [C02](tasks/C02.json) | archive-to-corpus | passed | 158 |  |
 | [C03](tasks/C03.json) | archive-to-corpus | passed | 309 |  |
 | [C04](tasks/C04.json) | archive-to-corpus | passed | 311 |  |
 | [C05](tasks/C05.json) | archive-to-corpus | passed | 157 |  |
-| [C06](tasks/C06.json) | archive-to-corpus | passed | 360 |  |
-| [C07](tasks/C07.json) | archive-to-corpus | passed | 461 |  |
-| [C08](tasks/C08.json) | archive-to-corpus | passed | 310 |  |
-| [C09](tasks/C09.json) | archive-to-corpus | passed | 525 |  |
-| [C10](tasks/C10.json) | archive-to-corpus | passed | 315 |  |
-| [H01](tasks/H01.json) | historical-change-analysis | passed | 18 |  |
-| [H02](tasks/H02.json) | historical-change-analysis | passed | 5 |  |
-| [H03](tasks/H03.json) | historical-change-analysis | passed | 4 |  |
-| [H04](tasks/H04.json) | historical-change-analysis | passed | 29 |  |
-| [H05](tasks/H05.json) | historical-change-analysis | passed | 7 |  |
-| [H06](tasks/H06.json) | historical-change-analysis | passed | 10 |  |
-| [H07](tasks/H07.json) | historical-change-analysis | passed | 10 |  |
-| [H08](tasks/H08.json) | historical-change-analysis | passed | 18 |  |
-| [H09](tasks/H09.json) | historical-change-analysis | passed | 31 |  |
-| [H10](tasks/H10.json) | historical-change-analysis | passed | 385 |  |
+| [C06](tasks/C06.json) | archive-to-corpus | passed | 312 |  |
+| [C07](tasks/C07.json) | archive-to-corpus | passed | 482 |  |
+| [C08](tasks/C08.json) | archive-to-corpus | passed | 367 |  |
+| [C09](tasks/C09.json) | archive-to-corpus | passed | 626 |  |
+| [C10](tasks/C10.json) | archive-to-corpus | passed | 381 |  |
+| [H01](tasks/H01.json) | historical-change-analysis | passed | 35 |  |
+| [H02](tasks/H02.json) | historical-change-analysis | passed | 15 |  |
+| [H03](tasks/H03.json) | historical-change-analysis | passed | 8 |  |
+| [H04](tasks/H04.json) | historical-change-analysis | passed | 113 |  |
+| [H05](tasks/H05.json) | historical-change-analysis | passed | 19 |  |
+| [H06](tasks/H06.json) | historical-change-analysis | passed | 35 |  |
+| [H07](tasks/H07.json) | historical-change-analysis | passed | 24 |  |
+| [H08](tasks/H08.json) | historical-change-analysis | passed | 40 |  |
+| [H09](tasks/H09.json) | historical-change-analysis | passed | 81 |  |
+| [H10](tasks/H10.json) | historical-change-analysis | passed | 607 |  |
 
 ## Commands
 
