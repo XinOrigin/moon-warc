@@ -1,0 +1,69 @@
+{
+  "schema": "moon-warc.throughput/1",
+  "gate": "G17",
+  "generated_at": "2026-12-25T09:25:28.556Z",
+  "source_commit": "cf6be0f",
+  "cli_version": "0.8.8",
+  "node_version": "v24.24.0",
+  "environment": {
+    "platform": "linux",
+    "release": "5.4.241-1-tlinux4-0025.20",
+    "arch": "x64",
+    "cpu_model": "AMD EPYC 9K65 192-Core Processor",
+    "cpu_count": 8,
+    "total_memory_bytes": 17179869184,
+    "loadavg_start": [
+      2.47,
+      2.28,
+      2.71
+    ],
+    "loadavg_end": [
+      2.59,
+      2.31,
+      2.72
+    ]
+  },
+  "jobs": {
+    "fixture": "mcp/acceptance/fixtures/corpus.warc",
+    "tool": "extract_content",
+    "async": true,
+    "jobs_submitted": 5,
+    "jobs_completed": 5,
+    "job_states": [
+      "succeeded",
+      "succeeded",
+      "succeeded",
+      "succeeded",
+      "succeeded"
+    ],
+    "elapsed_ms": 774.274,
+    "per_job_ms": [
+      156.833,
+      155.223,
+      153.353,
+      153.992,
+      154.807
+    ],
+    "jobs_per_10s": 64.577,
+    "target_jobs_per_10s": 1,
+    "pass": true
+  },
+  "large_index": {
+    "fixture": "generated large.warc.gz (34 MB synthetic WARC.GZ; 31.5 MB Common Crawl excerpt absent)",
+    "fixture_generated_ms": 745.798,
+    "size_bytes": 34020406,
+    "sha256": "sha256:cc9bcf2ec0b26045294b6ec5fd0d6c43187c4e1df6b430a32c0e7a782e601b4c",
+    "target_min_bytes": 31500000,
+    "records": 35,
+    "mcp_search_snapshots_cold_ms": 812.743,
+    "cli_index_jsonl_ms": 659.841,
+    "cli_index_records": 35,
+    "target_ms": 30000,
+    "pass": true
+  },
+  "summary": {
+    "jobs_pass": true,
+    "large_index_pass": true,
+    "all_pass": true
+  }
+}

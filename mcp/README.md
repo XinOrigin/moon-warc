@@ -342,7 +342,7 @@ node mcp/scripts/core-regression.mjs  # G13 -> mcp/acceptance/core-regression.js
 node mcp/scripts/hosts.mjs            # G2  -> mcp/acceptance/hosts.json
 ```
 
-Current evidence: stdio acceptance **30/30** (`mcp/acceptance/summary.json`); HTTP acceptance **30/30** refreshed in PR #78; MCP tests **111/111**; G16 latency p95 all within targets; G17 5/5 jobs in 777 ms (64.33 jobs/10 s) and 34 MB synthetic index in 496.75 ms; G13 core regression green (732/688 four-target tests, interop 24/24, gates); G7 defects 0 open P0/P1; G2 hosts blocked (no independent host installed; raw JSON-RPC + official SDK client runs pass as validators).
+Current evidence: stdio acceptance **30/30** (`mcp/acceptance/summary.json`); HTTP acceptance **30/30** refreshed in PR #78; MCP tests **111/111**; G16 latency p95 all within targets; G17 5/5 jobs in 774.27 ms (64.58 jobs/10 s) and 34 MB synthetic index in 812.74 ms MCP cold search / 659.84 ms CLI; G13 core regression green (732/688 four-target tests, interop 24/24, gates); G7 defects 0 open P0/P1; G2 hosts blocked (no independent host installed; raw JSON-RPC + official SDK client runs pass as validators).
 
 ## Known limitations / next milestones
 

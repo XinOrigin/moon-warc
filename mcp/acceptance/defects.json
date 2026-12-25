@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T09:20:46.467Z",
-  "source_commit": "a1ed1d3",
+  "generated_at": "2026-12-25T09:26:41.000Z",
+  "source_commit": "cf6be0f",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,
@@ -277,7 +277,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md §8.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
+      "title": "application-api.md \u00a78.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
       "source": "MOON-104 report",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -286,7 +286,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md §8.1 export row omitted required --corpus-artifact-id and other CLI flags",
+      "title": "application-api.md \u00a78.1 export row omitted required --corpus-artifact-id and other CLI flags",
       "source": "MOON-99 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -295,7 +295,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md §8.1 snapshot row said body_sha256 while CLI emits body.sha256",
+      "title": "application-api.md \u00a78.1 snapshot row said body_sha256 while CLI emits body.sha256",
       "source": "MOON-98 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -358,7 +358,7 @@
       "severity": "P2",
       "status": "open",
       "component": "docs/mcp",
-      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2",
+      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md \u00a72",
       "source": "MOON-99 P2-1",
       "resolution": "Implementation concatenates in datapackage resource order; contract clarification pending"
     },
@@ -369,7 +369,7 @@
       "component": "mcp/schema",
       "title": "Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope",
       "source": "PR #75 contract note",
-      "resolution": "Accepted: matches application-api §3 transport mapping; acceptance-metrics §6.2 wording could be clarified"
+      "resolution": "Accepted: matches application-api \u00a73 transport mapping; acceptance-metrics \u00a76.2 wording could be clarified"
     },
     {
       "id": "D-039",
