@@ -624,8 +624,8 @@ async fn cmd_dedup(path : String, opts : Options) -> Int32 raise CliError {
   let params = dedup_params_from_options(opts)
   let out_path = require_output(opts, "dedup requires -o <out.jsonl>")
   let report_path = match opts.report {
-    Some(p) => p
-    None => raise Usage("dedup requires --report <report.json>")
+    Some(p) if !p.is_empty() => p
+    _ => raise Usage("dedup requires --report <report.json>")
   }
   let docs = load_corpus_docs(path) catch {
     Data(msg) => return report_data_error(opts.json, msg)
