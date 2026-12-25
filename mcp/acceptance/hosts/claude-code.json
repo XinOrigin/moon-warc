@@ -1,0 +1,300 @@
+{
+  "schema": "moon-warc.host-run/1",
+  "host": "Claude Code",
+  "host_id": "claude-code",
+  "version": "2.1.358",
+  "version_raw": "2.1.358 (Claude Code)",
+  "host_kind": "independent_host",
+  "counts_toward_g2": true,
+  "transport": "stdio",
+  "server": {
+    "name": "moon-warc-mcp",
+    "version": "0.9.0",
+    "moon_warc_version": "0.9.0"
+  },
+  "source_commit": "1a3662e",
+  "generated_at": "2026-12-25T11:02:07.775Z",
+  "workflow": "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+  "workflow_completed": true,
+  "pass": true,
+  "model_backend": {
+    "kind": "local_stub",
+    "api": "anthropic-messages",
+    "endpoint": "http://127.0.0.1:<ephemeral>",
+    "script": "mcp/acceptance/hosts/mock-llm.mjs",
+    "note": "Deterministic scripted stub; no external LLM account or API key was used. The host's own MCP client stack spawned the server and executed the tool calls."
+  },
+  "credentials_required": false,
+  "tools_count": 12,
+  "tools": [
+    "analyze_corpus_quality",
+    "cancel_job",
+    "compare_snapshots",
+    "deduplicate_corpus",
+    "export_dataset",
+    "extract_content",
+    "get_job_status",
+    "get_snapshot",
+    "inspect_archive",
+    "register_archive",
+    "search_snapshots",
+    "validate_archive"
+  ],
+  "calls": [
+    {
+      "tool": "register_archive",
+      "arguments": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-timemachine.wacz"
+        }
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1DC71XQ0EKKY23NJ1JW",
+      "result_summary": {
+        "format": "wacz",
+        "sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
+        "size_bytes": 56113
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "register_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC1C6C4X7JEVH3SYECP5R",
+        "content_trust": "mixed"
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC1DC71XQ0EKKY23NJ1JW"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1DC71XQ0EKKY23NJ1JW",
+      "result_summary": {
+        "format": "wacz",
+        "records": 5
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "inspect_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC1H0H4H1X274QG1XM7DR",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC1DC71XQ0EKKY23NJ1JW",
+        "mode": "strict"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1DC71XQ0EKKY23NJ1JW",
+      "result_summary": {
+        "mode": "strict",
+        "valid": true,
+        "record_count": 5,
+        "error_count": 0,
+        "warning_count": 0
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "validate_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC1KV3RZ0XNYMZFTYFT4C",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "register_archive",
+      "arguments": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-cli.warc"
+        }
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1VVAC80AG5321TSP49R",
+      "result_summary": {
+        "format": "warc",
+        "sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+        "size_bytes": 2419
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "register_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC1V6A8640541FXJCWA84",
+        "content_trust": "mixed"
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC1VVAC80AG5321TSP49R"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1VVAC80AG5321TSP49R",
+      "result_summary": {
+        "format": "warc",
+        "records": 4
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "inspect_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC1Y9HKKJMR7DQQ3HV90R",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC1VVAC80AG5321TSP49R",
+        "mode": "strict"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC1VVAC80AG5321TSP49R",
+      "result_summary": {
+        "mode": "strict",
+        "valid": true,
+        "record_count": 4,
+        "error_count": 0,
+        "warning_count": 0
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "validate_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC2526JWSEJ0GYTR9VPFC",
+        "content_trust": "untrusted"
+      }
+    }
+  ],
+  "final_message": "Archive Audit complete: registered, inspected, and strictly validated both sample-timemachine.wacz and sample-cli.warc via the moon-warc MCP server.",
+  "host_events": [
+    {
+      "type": "system.init",
+      "mcp_servers": [
+        {
+          "name": "moon-warc",
+          "status": "connected",
+          "source": "dynamic"
+        }
+      ],
+      "mcp_tools": 12,
+      "claude_code_version": "2.1.358",
+      "model": "claude-sonnet-4-5",
+      "api_key_source": "ANTHROPIC_API_KEY"
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8jz2",
+      "name": "mcp__moon-warc__register_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8jz2",
+      "is_error": false
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8le4",
+      "name": "mcp__moon-warc__inspect_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8le4",
+      "is_error": false
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8m16",
+      "name": "mcp__moon-warc__validate_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8m16",
+      "is_error": false
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8nn8",
+      "name": "mcp__moon-warc__register_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8nn8",
+      "is_error": false
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8o6a",
+      "name": "mcp__moon-warc__inspect_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8o6a",
+      "is_error": false
+    },
+    {
+      "type": "assistant.tool_use",
+      "id": "toolu_my2vs8pvc",
+      "name": "mcp__moon-warc__validate_archive"
+    },
+    {
+      "type": "user.tool_result",
+      "tool_use_id": "toolu_my2vs8pvc",
+      "is_error": false
+    },
+    {
+      "type": "assistant.text",
+      "text": "Archive Audit complete: registered, inspected, and strictly validated both sample-timemachine.wacz and sample-cli.warc via the moon-warc MCP server."
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "num_turns": 7,
+      "duration_ms": 293
+    }
+  ],
+  "host_warnings": [],
+  "command": "claude -p <prompt> --bare --mcp-config $WORK/mcp.json --strict-mcp-config --allowedTools mcp__moon-warc__register_archive,mcp__moon-warc__inspect_archive,mcp__moon-warc__validate_archive --output-format stream-json --verbose --model claude-sonnet-4-5 --no-session-persistence",
+  "environment": {
+    "platform": "linux",
+    "release": "5.4.241-1-tlinux4-0025.20",
+    "arch": "x64",
+    "hostname": "4cd71187fc67",
+    "node": "v24.24.0"
+  },
+  "duration_ms": 1344,
+  "exit_code": 0,
+  "timed_out": false,
+  "mock_requests": 7,
+  "notes": [
+    "Claude Code ran with --bare (ANTHROPIC_API_KEY only, no OAuth/keychain) and --strict-mcp-config.",
+    "MCP tools were exposed as mcp__moon-warc__<tool>; the host spawned the stdio server and reported mcp_servers status connected.",
+    "Host completed the Archive Audit workflow over stdio against moon-warc-mcp 0.9.0.",
+    "Model backend was the local deterministic stub (mcp/acceptance/hosts/mock-llm.mjs); no external account or API key was used."
+  ]
+}
