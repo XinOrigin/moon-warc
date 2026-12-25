@@ -1,15 +1,15 @@
 {
   "schema": "moon-warc.acceptance/1",
-  "generated_at": "2026-12-25T08:25:49.119Z",
+  "generated_at": "2026-12-25T08:33:11.655Z",
   "transport": "http",
   "server_dir": "$SERVER",
-  "server_commit": "f933d8b",
+  "server_commit": "b251488",
   "cli_version": "0.8.8",
   "node_version": "v24.24.0",
   "protocol_version_requested": "2026-07-28",
   "protocol_version_negotiated": "2025-11-25",
   "adaptations": [
-    "register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:32783) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS"
+    "register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:41661) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS"
   ],
   "tools_expected": 12,
   "tools_available": [
@@ -145,56 +145,56 @@
       "id": "A01",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 57,
+      "duration_ms": 185,
       "adapted": true
     },
     {
       "id": "A02",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 30,
+      "duration_ms": 137,
       "adapted": true
     },
     {
       "id": "A03",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 15,
+      "duration_ms": 78,
       "adapted": true
     },
     {
       "id": "A04",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 34,
+      "duration_ms": 208,
       "adapted": true
     },
     {
       "id": "A05",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 26,
+      "duration_ms": 120,
       "adapted": true
     },
     {
       "id": "A06",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 15,
+      "duration_ms": 66,
       "adapted": true
     },
     {
       "id": "A07",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 13,
+      "duration_ms": 37,
       "adapted": true
     },
     {
       "id": "A08",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 13,
+      "duration_ms": 28,
       "adapted": true
     },
     {
@@ -211,7 +211,7 @@
       "id": "A10",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 1386,
+      "duration_ms": 3008,
       "adapted": true
     },
     {
@@ -325,70 +325,70 @@
       "id": "H01",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 25,
+      "duration_ms": 66,
       "adapted": true
     },
     {
       "id": "H02",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 16,
+      "duration_ms": 69,
       "adapted": true
     },
     {
       "id": "H03",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 10,
+      "duration_ms": 69,
       "adapted": true
     },
     {
       "id": "H04",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 30,
+      "duration_ms": 114,
       "adapted": true
     },
     {
       "id": "H05",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 21,
+      "duration_ms": 52,
       "adapted": true
     },
     {
       "id": "H06",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 28,
+      "duration_ms": 140,
       "adapted": true
     },
     {
       "id": "H07",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 21,
+      "duration_ms": 147,
       "adapted": true
     },
     {
       "id": "H08",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 41,
+      "duration_ms": 297,
       "adapted": true
     },
     {
       "id": "H09",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 33,
+      "duration_ms": 323,
       "adapted": true
     },
     {
       "id": "H10",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 458,
+      "duration_ms": 1770,
       "adapted": true
     }
   ],
