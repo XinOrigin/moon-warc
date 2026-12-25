@@ -80,6 +80,10 @@ function cell(value) {
     .trim();
 }
 
+function sanitizeCommand(command) {
+  return String(command ?? "").replace(/(^|\s)\S*\/python3?(?=\s)/g, "$1<python>");
+}
+
 function table(headers, rows) {
   const lines = [`| ${headers.join(" | ")} |`, `| ${headers.map(() => "---").join(" | ")} |`];
   for (const row of rows) lines.push(`| ${row.map(cell).join(" | ")} |`);
@@ -245,6 +249,24 @@ function buildGates(ctx) {
       details.push(`- Gate status: \`${hosts.gate_status}\`; gate pass: \`${hosts.gate_pass}\``);
       details.push("");
       details.push(...table(["Host", "Detected"], (hosts.host_detection ?? []).map((host) => [host.name, host.detected ? "yes" : "no"])));
+      if ((hosts.host_runs ?? []).length > 0) {
+        details.push("");
+        details.push("Host workflow runs recorded in `hosts.json`:", "");
+        details.push(
+          ...table(
+            ["Host", "Version", "Transport", "Workflow completed", "Pass", "Counts toward G2", "Model backend"],
+            hosts.host_runs.map((run) => [
+              run.host,
+              run.version ?? "n/a",
+              run.transport ?? "n/a",
+              run.workflow_completed ? "yes" : "no",
+              run.pass ? "yes" : "no",
+              run.counts_toward_g2 ? "yes" : "no",
+              run.model_backend?.kind ?? "n/a",
+            ]),
+          ),
+        );
+      }
       if (validators.length > 0) {
         details.push("");
         details.push("Local validators (protocol-level checks; do not count toward G2):", "");
@@ -275,7 +297,7 @@ function buildGates(ctx) {
       type: "Blocking",
       status,
       result: hosts
-        ? `independent hosts verified ${hosts.independent_hosts_verified ?? 0}/${hosts.requirement?.independent_hosts_required ?? 2}; validators pass but do not count; ${hosts.gate_status}`
+        ? `independent hosts verified ${hosts.independent_hosts_verified ?? 0}/${hosts.requirement?.independent_hosts_required ?? 2}${(hosts.verified_hosts ?? []).length > 0 ? ` (${hosts.verified_hosts.join(", ")})` : ""}; validators pass but do not count; ${hosts.gate_status}`
         : "evidence missing",
       evidence: [link("hosts.json")],
       details,
@@ -752,7 +774,7 @@ function buildGates(ctx) {
             if (result.fixtures) detail = `${result.fixtures.passed}/${result.fixtures.total} fixtures`;
             else if (typeof result.targets === "string") detail = `targets ${result.targets}`;
             else if (result.targets && typeof result.targets === "object") detail = `${Object.keys(result.targets).length} targets`;
-            return [key, result.command ?? "", result.pass ? "pass" : "fail", detail];
+            return [key, sanitizeCommand(result.command), result.pass ? "pass" : "fail", detail];
           }),
         ),
       );
@@ -1150,9 +1172,19 @@ function buildKnownGaps(ctx, gates) {
     lines.push(`- **Blocking gates not passing:** ${failing.map((gate) => `${gate.id} (${gate.status})`).join(", ")}. See per-gate details for failing checks.`);
   }
   if (hosts) {
-    lines.push(
-      `- **G2 blocked_external:** ${hosts.independent_hosts_verified ?? 0}/${hosts.requirement?.independent_hosts_required ?? 2} independent hosts verified; no host from the G2 list was detected on the evidence machine. Raw JSON-RPC and official SDK client runs complete the Archive Audit workflow as protocol validators, but they do not count toward G2. Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed.`,
-    );
+    const required = hosts.requirement?.independent_hosts_required ?? 2;
+    const verified = hosts.independent_hosts_verified ?? 0;
+    const verifiedHosts = (hosts.verified_hosts ?? []).join(", ") || "none";
+    const g2Passed = hosts.gate_status === "passed" || hosts.gate_pass === true;
+    if (g2Passed) {
+      lines.push(
+        `- **G2 host runs (local stub model backend):** ${verified}/${required} independent hosts verified (${verifiedHosts}) completed the Archive Audit workflow over stdio; gate status \`${hosts.gate_status ?? "passed"}\`. Host runs used the deterministic local LLM API stub (\`mcp/acceptance/hosts/mock-llm.mjs\`) as the model backend — no external LLM account or API key was used; each host's own MCP client stack loaded its config, spawned the stdio server, discovered tools, and executed the tool calls. Raw JSON-RPC and official SDK client runs complete the workflow as protocol validators only and do not count toward G2.`,
+      );
+    } else {
+      lines.push(
+        `- **G2 blocked_external:** ${verified}/${required} independent hosts verified; no host from the G2 list was detected on the evidence machine. Raw JSON-RPC and official SDK client runs complete the Archive Audit workflow as protocol validators, but they do not count toward G2. Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed.`,
+      );
+    }
   }
   const gateDefects = collectGateDefects(evidence);
   const openP1 = gateDefects.filter((defect) => defect.severity === "P0" || defect.severity === "P1");
@@ -1169,8 +1201,14 @@ function buildKnownGaps(ctx, gates) {
     if (value) commits.add(String(value).slice(0, 7));
   }
   if (commits.size > 1) {
+    const baseline = ctx.commit ? String(ctx.commit).slice(0, 7) : null;
+    const defectsCommit = evidence.defects.data?.source_commit ? String(evidence.defects.data.source_commit).slice(0, 7) : null;
+    const aligned =
+      baseline && defectsCommit === baseline
+        ? ` \`defects.json\` and this report are regenerated at the release-closure baseline \`${baseline}\`; the other evidence JSONs keep their capture commits and were not re-run by this report.`
+        : "";
     lines.push(
-      `- **Evidence drift:** evidence JSONs were captured at different commits (${[...commits].sort().join(", ")}) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.`,
+      `- **Evidence drift:** evidence JSONs were captured at different commits (${[...commits].sort().join(", ")}) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries.${aligned} Regenerate all evidence on the release commit before tagging.`,
     );
   }
   const ci = evidence.ci.data;
@@ -1223,7 +1261,7 @@ function buildCommands(ctx) {
   lines.push("node mcp/scripts/acceptance-report.mjs     # G18 -> mcp/acceptance/summary.md");
   lines.push("```", "");
   const coreCommands = Object.values(core?.results ?? {})
-    .map((result) => result.command)
+    .map((result) => sanitizeCommand(result.command))
     .filter(Boolean);
   if (coreCommands.length > 0) {
     lines.push("Core gates recorded in `core-regression.json`:", "", "```bash", ...coreCommands, "```", "");

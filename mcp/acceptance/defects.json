@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T10:12:00.000Z",
-  "source_commit": "39539c0",
+  "generated_at": "2026-12-25T17:45:47.118Z",
+  "source_commit": "48446d2",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,

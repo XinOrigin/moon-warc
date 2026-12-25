@@ -2,7 +2,7 @@
 
 Status: **v0.9.0 implementation + release prep (2026-12-25)**  
 Scope: `XinOrigin/moon-warc` v0.9–v1.0, AI-native Web Archive & Data Infrastructure, MCP-first.  
-Baseline: v0.8.8 (`309858d`) stable library + CLI; v0.9.0 implementation on `main` at `a1ed1d3` (12 tools, stdio + Streamable HTTP, durable jobs/artifacts, 30/30 stdio acceptance).  
+Baseline: v0.8.8 (`309858d`) stable library + CLI; v0.9.0 implementation on `main` at `48446d2` (12 tools, stdio + Streamable HTTP, durable jobs/artifacts, 30/30 stdio acceptance; evidence JSONs captured at `a1ed1d3`–`d73316b`, `defects.json` and `summary.md` regenerated at `48446d2`).  
 Contract version: `moon-warc.mcp/1` · API version: `moon-warc.api/1` · Job/Artifact schema: `moon-warc.jobs/1` · Provenance schema: `moon-warc.provenance/1`.
 
 This directory is the normative architecture freeze for the MCP product line. It contains no code changes; implementation workstreams consume these contracts. Every relative link in this directory resolves to an existing file in the repository.
@@ -10,7 +10,7 @@ This directory is the normative architecture freeze for the MCP product line. It
 ## 0. v0.9.0 implementation status
 
 - **Delivered**: 12/12 tools over stdio and Streamable HTTP; SQLite metadata (WAL, migrations); durable job worker (leases, heartbeat, cancel/resume, idempotency, reaper); immutable artifacts with SHA-256 verification and provenance sidecars; bearer auth, Host/Origin allowlists, rate limits, quotas, audit rows, and 3-agent isolation; CLI v0.9 subcommands (`snapshot`, `dedup`, `quality`, `export`, `extract`, `index --format jsonl` with logical WARC offsets).
-- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 202/202 (the `suite` totals in [security.json](../../mcp/acceptance/security.json) postdate the G1 transport run).
+- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; defects 136 triaged / 131 fixed / 5 open P2 (0 open P0/P1); real-world smoke 906 cases / 0 mismatches ([real-world-smoke.md](../../mcp/acceptance/real-world-smoke.md)); MCP tests 202/202 (the `suite` totals in [security.json](../../mcp/acceptance/security.json) postdate the G1 transport run).
 - **Gate status**: The [G18 report](../../mcp/acceptance/summary.md#gate-summary) records **16/16 blocking gates passed** (G1–G15 and G18) and **2/2 targets met** (G16 and G17). G2 passed with 3 independent hosts (minimum 2). Raw JSON-RPC and official SDK clients count only as protocol validators.
 - **Version note**: `moon.mod`, `mcp/package.json`, core `library_version()`, and sample archive headers are `0.9.0` (CLI `--version` reports `moon-warc 0.9.0`).
 
