@@ -2,7 +2,7 @@
 
 Status: **Architecture Freeze — Week 1 deliverable (2026-12-24)**  
 Scope: `XinOrigin/moon-warc` v0.9–v1.0, AI-native Web Archive & Data Infrastructure, MCP-first.  
-Baseline: v0.8.8 (`309858d`) stable library + CLI; `main` after the MOON-46 compile fix.  
+Baseline: v0.8.8 (`309858d`) stable library + CLI; `main` at `f933d8b` (v0.9 CLI subcommands, MCP Week 2 engine, 30-task acceptance suite).  
 Contract version: `moon-warc.mcp/1` · API version: `moon-warc.api/1` · Job/Artifact schema: `moon-warc.jobs/1` · Provenance schema: `moon-warc.provenance/1`.
 
 This directory is the normative architecture freeze for the MCP product line. It contains no code changes; implementation workstreams consume these contracts. Every relative link in this directory resolves to an existing file in the repository.
