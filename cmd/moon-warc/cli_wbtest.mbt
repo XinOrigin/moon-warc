@@ -19,6 +19,51 @@ test "parse_options rejects unknown option" {
 }
 
 ///|
+// The help branch prints without suspending. Intercept println only for that
+// call in the white-box test build and forward all other output as usual.
+let help_stdout : Ref[StringBuilder?] = Ref(None)
+
+///|
+fn[T : Show] println(value : T) -> Unit {
+  match help_stdout.val {
+    Some(out) => {
+      out.write_string(value.to_string())
+      out.write_char('\n')
+    }
+    None => @moonbitlang/core/prelude.println(value)
+  }
+}
+
+///|
+async fn help_output(args : Array[String]) -> String {
+  let out = StringBuilder()
+  help_stdout.val = Some(out)
+  defer {
+    help_stdout.val = None
+  }
+  let code = run_cli(args)
+  assert_eq(code, 0)
+  out.to_string()
+}
+
+///|
+async test "run_cli help prints subcommand help" {
+  let replay = help_output(["help", "replay"])
+  assert_true(replay.has_prefix("Usage: moon-warc replay <wacz-url>"))
+  assert_true(replay.contains("Without --url, replays the first page"))
+  let inspect = help_output(["help", "inspect"])
+  assert_true(inspect.has_prefix("Usage: moon-warc inspect <file-or-dir>"))
+  assert_true(inspect.contains("streamed in 64 KiB chunks"))
+}
+
+///|
+async test "run_cli help unknown keeps generic help behavior" {
+  let generic = help_output(["help"])
+  assert_true(generic.contains("moon-warc <command> [options]"))
+  assert_eq(help_output(["help", "unknown"]), generic)
+}
+
+///|
 test "basename handles unix and windows separators" {
   assert_eq(basename("a/b/c.warc.gz"), "c.warc.gz")
   assert_eq(basename("a\\b\\c.warc"), "c.warc")

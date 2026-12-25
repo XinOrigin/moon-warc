@@ -334,7 +334,12 @@ async fn run_cli(args : Array[String]) -> Int32 raise CliError {
     return 0
   }
   let first = args[0]
-  if first == "--help" || first == "-h" || first == "help" {
+  if first == "help" {
+    let cmd = if args.length() > 1 { args[1] } else { "" }
+    print_help(cmd)
+    return 0
+  }
+  if first == "--help" || first == "-h" {
     print_help("")
     return 0
   }
