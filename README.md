@@ -43,7 +43,7 @@ moon run cmd/moon-warc --target native -- validate docs/ --compat --json
 | 主张 | 复现命令 | 证据 / 夹具 |
 | --- | --- | --- |
 | 四端测试（732 项；wasm-gc 688，main `a1ed1d3`） | `moon test --warn-list '@a' --target all` | CI 3 OS；[docs/EVIDENCE.md] |
-| MCP v0.9（12 工具 / stdio+HTTP） | `node mcp/acceptance/runner.mjs --transport stdio` | 30/30 stdio；111/111 测试；`mcp/acceptance/summary.json` |
+| MCP v0.9（12 工具 / stdio+HTTP） | `node mcp/acceptance/runner.mjs --transport stdio` | 30/30 stdio；202/202 测试；`mcp/acceptance/summary.json` |
 | 真实互操作 24 夹具 + 3 反向 | `python3 scripts/verify_interop.py` | `fixtures/interop/`、[docs/INTEROP.md] |
 | 真实文件 CLI（replay/批处理/compat） | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`、`docs/sample-timemachine.wacz` |
 | 10 项原生微基准 | `moon bench --release --target native` | `moon_warc_bench_test.mbt`；见 [BENCHMARKS] |
@@ -140,7 +140,7 @@ test "readme: streaming .warc.gz, HTTP capture, WACZ 1.1.1" {
 ## 生态与文档
 
 - 对比 `xiaojing012/moon-warc@0.1.0`：补齐 `.warc.gz`、5 摘要、HTTP、SURT/CDXJ、WACZ、远程 206、`corpus/` 与 CLI；边界见 [docs/FAQ.md]。
-- **MCP-first v0.9**：12 工具（stdio + Streamable HTTP）、Job/Artifact、SQLite 元数据、30/30 stdio 验收（111 测试）；`docs/mcp/` 契约与 `mcp/` 实现；核心纯 MoonBit，CLI 为第一阶段适配器。
+- **MCP-first v0.9**：12 工具（stdio + Streamable HTTP）、Job/Artifact、SQLite 元数据。MCP 测试通过 202/202，stdio 和 HTTP 各通过 30/30 项验收任务。G2 已通过（3 个独立宿主）。`docs/mcp/` 契约与 `mcp/` 实现；核心纯 MoonBit，CLI 为第一阶段适配器。
 - **验证与门禁**：`verification/{formal,concurrency,invariants}/` 可执行模型；`tools/gates/`（docs/notice/package/bench/mutation）与 nightly。
 - 文档：[ARCHITECTURE](https://github.com/XinOrigin/moon-warc/blob/main/docs/ARCHITECTURE.md) · [FAQ](https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md) · [EVIDENCE](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) · [LIMITATIONS](https://github.com/XinOrigin/moon-warc/blob/main/docs/LIMITATIONS.md) · [INTEROP](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) · [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) · [Q2_JUDGING_DOSSIER](https://github.com/XinOrigin/moon-warc/blob/main/docs/Q2_JUDGING_DOSSIER.md) · [CHANGELOG] · [AI_USAGE](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md)
 - 在线演示：<https://xinorigin.github.io/moon-warc/> · [Apache-2.0](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE) · [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) / [docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE)

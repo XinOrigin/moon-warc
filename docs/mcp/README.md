@@ -10,8 +10,8 @@ This directory is the normative architecture freeze for the MCP product line. It
 ## 0. v0.9.0 implementation status
 
 - **Delivered**: 12/12 tools over stdio and Streamable HTTP; SQLite metadata (WAL, migrations); durable job worker (leases, heartbeat, cancel/resume, idempotency, reaper); immutable artifacts with SHA-256 verification and provenance sidecars; bearer auth, Host/Origin allowlists, rate limits, quotas, audit rows, and 3-agent isolation; CLI v0.9 subcommands (`snapshot`, `dedup`, `quality`, `export`, `extract`, `index --format jsonl` with logical WARC offsets).
-- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 111/111.
-- **Gate status**: G1/G3/G4/G5 (stdio)/G6/G7/G13/G14/G16/G17 evidence present; **G2 (>=2 independent hosts) is blocked/external on this device** (no independent host installed; raw JSON-RPC + official SDK client runs are validators only); G8-G12/G15 evidence is tracked by separate threads; G18 final report follows after all evidence lands.
+- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 202/202 (the `suite` totals in [security.json](../../mcp/acceptance/security.json) postdate the G1 transport run).
+- **Gate status**: The [G18 report](../../mcp/acceptance/summary.md#gate-summary) records **16/16 blocking gates passed** (G1–G15 and G18) and **2/2 targets met** (G16 and G17). G2 passed with 3 independent hosts (minimum 2). Raw JSON-RPC and official SDK clients count only as protocol validators.
 - **Version note**: `moon.mod`, `mcp/package.json`, core `library_version()`, and sample archive headers are `0.9.0` (CLI `--version` reports `moon-warc 0.9.0`).
 
 ## 1. What is frozen
@@ -92,7 +92,7 @@ The three end-to-end workflows are:
 - **Jobs and artifacts are first-class.** Long operations return a `job_id`; results and derived files are immutable artifacts with SHA-256, provenance, retention class, and tenant/agent ownership.
 - **SQLite is the only metadata store in v0.9.** WAL mode, versioned migrations, no external database or queue service.
 - **Security is a release gate, not a follow-up.** Path jail, SSRF guard, resource budgets, tenant/agent isolation, idempotency, prompt-injection labeling, bearer auth, and DNS-rebinding defenses are specified in [threat-model.md](threat-model.md) and measured in [acceptance-metrics.md](acceptance-metrics.md).
-- **No overclaiming.** v0.9.0 ships the MCP layer (12 tools, stdio + HTTP, jobs/artifacts) with 30/30 stdio acceptance; HTTP 30/30 evidence is committed in `mcp/acceptance/http/`, G2 hosts are not verified on this device, and G8-G12/G15 evidence is tracked separately. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
+- **No overclaiming.** v0.9.0 ships the MCP layer (12 tools, stdio + HTTP, jobs/artifacts) with 30/30 stdio acceptance; HTTP 30/30 evidence is committed in `mcp/acceptance/http/`. G2 (3 independent hosts), G8–G12 and G15 all passed. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
 
 ## 5. Reading order
 
@@ -126,4 +126,4 @@ The three end-to-end workflows are:
 
 ## 8. 摘要（中文）
 
-本目录是 moon-warc v0.9–v1.0 的 **契约冻结 + v0.9.0 实现状态**：以 MCP 为第一产品界面，TypeScript 官方 MCP SDK 实现服务端，本地 stdio 与远程 Streamable HTTP 共用同一套 Engine、Application API 与 12 个工具契约；MoonBit Core 保持纯 MoonBit，第一阶段由 `moon-warc` CLI 作为执行适配器；长任务统一进入 Job/Artifact 模型（SQLite 元数据、幂等键、取消/恢复、不可变 Artifact 与 provenance）；安全边界覆盖路径越权、SSRF、恶意归档/压缩炸弹、多 Agent 越权、重复执行、Prompt Injection、未授权远程访问与 DNS rebinding；验收指标覆盖 stdio+HTTP、≥2 个宿主、12 工具、3 个工作流、30 任务 ≥90%、3 Agent 隔离、P0/P1 清零与 provenance 全覆盖。v0.9.0 已交付 12 工具、stdio + HTTP、Job/Artifact 与 30/30 stdio 验收；G2 宿主本机无独立宿主、外部阻塞，G8–G12/G15 证据另线程，G16/G17/G13/G7 证据见 `mcp/acceptance/`。
+本目录是 moon-warc v0.9–v1.0 的 **契约冻结 + v0.9.0 实现状态**：以 MCP 为第一产品界面，TypeScript 官方 MCP SDK 实现服务端，本地 stdio 与远程 Streamable HTTP 共用同一套 Engine、Application API 与 12 个工具契约；MoonBit Core 保持纯 MoonBit，第一阶段由 `moon-warc` CLI 作为执行适配器；长任务统一进入 Job/Artifact 模型（SQLite 元数据、幂等键、取消/恢复、不可变 Artifact 与 provenance）；安全边界覆盖路径越权、SSRF、恶意归档/压缩炸弹、多 Agent 越权、重复执行、Prompt Injection、未授权远程访问与 DNS rebinding；验收指标覆盖 stdio+HTTP、≥2 个宿主、12 工具、3 个工作流、30 任务 ≥90%、3 Agent 隔离、P0/P1 清零与 provenance 全覆盖。v0.9.0 已交付 12 工具、stdio + HTTP、Job/Artifact，stdio 和 HTTP 各通过 30/30 项验收任务。G2 已通过（3 个独立宿主，要求至少 2 个），G8–G12 和 G15 均已通过，G16/G17/G13/G7 证据见 `mcp/acceptance/`。
