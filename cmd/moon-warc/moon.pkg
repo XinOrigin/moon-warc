@@ -1,15 +1,20 @@
 import {
   "XinOrigin/moon_warc" @warc,
+  "XinOrigin/moon_warc/cdxj",
   "XinOrigin/moon_warc/codec",
   "XinOrigin/moon_warc/corpus",
+  "XinOrigin/moon_warc/digest",
   "XinOrigin/moon_warc/header",
   "XinOrigin/moon_warc/gzip",
+  "XinOrigin/moon_warc/http_payload",
   "XinOrigin/moon_warc/pipeline",
+  "XinOrigin/moon_warc/surt",
   "XinOrigin/moon_warc/validate",
   "XinOrigin/moon_warc/zip",
   "moonbitlang/core/async/http",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
 
@@ -22,11 +27,6 @@ import {
 import {
   "moonbitlang/core/async",
 }
-
-import {
-  "XinOrigin/moon_warc/digest",
-  "moonbitlang/core/json",
-} for "wbtest"
 
 pkgtype(kind: "executable")
 

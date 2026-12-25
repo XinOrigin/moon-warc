@@ -40,6 +40,13 @@ async fn write_file_bytes(path : String, data : Bytes) -> Unit raise CliError {
 }
 
 ///|
+async fn ensure_dir(path : String) -> Unit raise CliError {
+  @fs.mkdir(path, recursive=true, allow_existing=true) catch {
+    err => raise Io("failed to create directory '\{path}': \{err.to_string()}")
+  }
+}
+
+///|
 #trust_unsafe
 async fn read_prefix(path : String, max_len : Int32) -> Bytes raise CliError {
   try {
