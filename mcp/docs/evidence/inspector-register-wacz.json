@@ -1,0 +1,49 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"tenant_id\":\"local\",\"owner_agent_id\":\"local\",\"visibility\":\"private\",\"sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"size_bytes\":56113,\"format\":\"wacz\",\"source\":{\"kind\":\"path\",\"path\":\"/root/.capy/worktrees/jam_01MAMF8CQWBXJBVB4M5MGQXT2N/moon-warc/docs/sample-timemachine.wacz\"},\"title\":null,\"metadata\":{},\"created_at\":\"2026-12-24T19:57:15.436Z\",\"deduplicated\":false},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"register_archive\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HAK88K5A2KP9W2RQGCKV7P5R\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:ebc62ec713bed9f2b8660d4e7cb77a100e6ecf62e1dbef3c439c005f4cacdc1e\",\"generated_at\":\"2026-12-24T19:57:15.435Z\",\"content_trust\":\"mixed\",\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\"},\"warnings\":[]}"
+    }
+  ],
+  "structuredContent": {
+    "ok": true,
+    "status": "completed",
+    "result": {
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "tenant_id": "local",
+      "owner_agent_id": "local",
+      "visibility": "private",
+      "sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
+      "size_bytes": 56113,
+      "format": "wacz",
+      "source": {
+        "kind": "path",
+        "path": "/root/.capy/worktrees/jam_01MAMF8CQWBXJBVB4M5MGQXT2N/moon-warc/docs/sample-timemachine.wacz"
+      },
+      "title": null,
+      "metadata": {},
+      "created_at": "2026-12-24T19:57:15.436Z",
+      "deduplicated": false
+    },
+    "job": null,
+    "provenance": {
+      "schema": "moon-warc.provenance/1",
+      "tool": "register_archive",
+      "tool_version": "0.9.0",
+      "contract_version": "moon-warc.mcp/1",
+      "engine_version": "0.9.0",
+      "moon_warc_version": "0.8.8",
+      "adapter": "cli",
+      "request_id": "req_06HAK88K5A2KP9W2RQGCKV7P5R",
+      "tenant_id": "local",
+      "agent_id": "local",
+      "inputs_hash": "sha256:ebc62ec713bed9f2b8660d4e7cb77a100e6ecf62e1dbef3c439c005f4cacdc1e",
+      "generated_at": "2026-12-24T19:57:15.435Z",
+      "content_trust": "mixed",
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "archive_sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e"
+    },
+    "warnings": []
+  },
+  "isError": false
+}

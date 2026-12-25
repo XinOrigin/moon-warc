@@ -1,25 +1,72 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isLogLevel, type LogLevel } from "./log.js";
+import { TENANT_ID_PATTERN } from "./ids.js";
 
 export type EngineMode = "auto" | "binary" | "moon-run";
+export type AdapterKind = "cli" | "native";
+export type Scope = "read" | "write" | "run" | "cancel" | "admin";
 
 export interface ServerConfig {
   serverVersion: string;
+  engineVersion: string;
   rootDir: string;
+  homeDir: string;
+  roots: string[];
   engineMode: EngineMode;
+  adapter: AdapterKind;
   binaryPath: string | null;
   timeoutMs: number;
   maxOutputBytes: number;
   maxStderrBytes: number;
+  maxArchiveBytes: number;
+  maxRecords: number;
+  maxInlineBytes: number;
+  maxBodyPreviewBytes: number;
+  maxSnapshotBodyBytes: number;
+  maxCompareBodyBytes: number;
+  maxDiffBytes: number;
+  maxDiagnostics: number;
+  maxSearchLimit: number;
+  maxMetadataKeys: number;
+  maxTitleChars: number;
+  maxArtifactBytes: number;
+  maxJobSeconds: number;
+  maxUrlFetchBytes: number;
+  urlFetchTimeoutMs: number;
+  maxRedirects: number;
+  testAllowOrigin: string | null;
+  tenantId: string;
+  agentId: string;
+  scopes: Scope[];
+  sourceCommit: string | null;
   logLevel: LogLevel;
   warnings: string[];
 }
 
-export const DEFAULT_TIMEOUT_MS = 30_000;
-export const DEFAULT_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+export const DEFAULT_TIMEOUT_MS = 120_000;
+export const DEFAULT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 export const DEFAULT_MAX_STDERR_BYTES = 1024 * 1024;
+export const DEFAULT_MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024;
+export const DEFAULT_MAX_RECORDS = 2_000_000;
+export const DEFAULT_MAX_INLINE_BYTES = 262_144;
+export const DEFAULT_MAX_BODY_PREVIEW_BYTES = 262_144;
+export const DEFAULT_MAX_SNAPSHOT_BODY_BYTES = 64 * 1024 * 1024;
+export const DEFAULT_MAX_COMPARE_BODY_BYTES = 8 * 1024 * 1024;
+export const DEFAULT_MAX_DIFF_BYTES = 131_072;
+export const DEFAULT_MAX_DIAGNOSTICS = 1_000;
+export const DEFAULT_MAX_SEARCH_LIMIT = 500;
+export const DEFAULT_MAX_METADATA_KEYS = 32;
+export const DEFAULT_MAX_TITLE_CHARS = 256;
+export const DEFAULT_MAX_ARTIFACT_BYTES = 1024 * 1024 * 1024;
+export const DEFAULT_MAX_JOB_SECONDS = 900;
+export const DEFAULT_MAX_URL_FETCH_BYTES = 2 * 1024 * 1024 * 1024;
+export const DEFAULT_URL_FETCH_TIMEOUT_MS = 300_000;
+export const DEFAULT_MAX_REDIRECTS = 5;
+
+const ALL_SCOPES: Scope[] = ["read", "write", "run", "cancel"];
 
 function readServerVersion(): string {
   try {
@@ -32,7 +79,7 @@ function readServerVersion(): string {
   } catch {
     // Fall through to the hard-coded fallback.
   }
-  return "0.1.0";
+  return "0.9.0";
 }
 
 function parsePositiveInt(
@@ -40,6 +87,7 @@ function parsePositiveInt(
   name: string,
   fallback: number,
   warnings: string[],
+  hardCap?: number,
 ): number {
   const raw = env[name];
   if (raw === undefined || raw.trim() === "") {
@@ -49,6 +97,10 @@ function parsePositiveInt(
   if (!Number.isSafeInteger(value) || value < 1) {
     warnings.push(`${name}=${JSON.stringify(raw)} is not a positive integer; using default ${fallback}`);
     return fallback;
+  }
+  if (hardCap !== undefined && value > hardCap) {
+    warnings.push(`${name}=${value} exceeds hard cap ${hardCap}; using ${hardCap}`);
+    return hardCap;
   }
   return value;
 }
@@ -65,10 +117,94 @@ function parseEngineMode(env: NodeJS.ProcessEnv, warnings: string[]): EngineMode
   return "auto";
 }
 
+function parseAdapter(env: NodeJS.ProcessEnv, warnings: string[]): AdapterKind {
+  const raw = env.MOON_WARC_ADAPTER?.trim().toLowerCase();
+  if (raw === undefined || raw === "" || raw === "cli") {
+    return "cli";
+  }
+  if (raw === "native") {
+    warnings.push("MOON_WARC_ADAPTER=native is not implemented in v0.9; using cli");
+    return "cli";
+  }
+  warnings.push(`MOON_WARC_ADAPTER=${JSON.stringify(env.MOON_WARC_ADAPTER)} is not cli|native; using cli`);
+  return "cli";
+}
+
+function canonicalRoot(candidate: string): string {
+  const resolved = path.resolve(candidate);
+  try {
+    return realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function parseRoots(env: NodeJS.ProcessEnv, rootDir: string, warnings: string[]): string[] {
+  const raw = env.MOON_WARC_ROOTS?.trim();
+  const candidates =
+    raw !== undefined && raw !== ""
+      ? raw.split(path.delimiter).map((entry) => entry.trim()).filter((entry) => entry.length > 0)
+      : [process.cwd(), rootDir];
+  if (candidates.length === 0) {
+    warnings.push("MOON_WARC_ROOTS is empty; using the server working directory");
+    return [canonicalRoot(process.cwd())];
+  }
+  const roots: string[] = [];
+  for (const candidate of candidates) {
+    const canonical = canonicalRoot(candidate);
+    if (!roots.includes(canonical)) {
+      roots.push(canonical);
+    }
+  }
+  return roots;
+}
+
+function parseIdentity(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: string,
+  warnings: string[],
+): string {
+  const raw = env[name]?.trim();
+  if (raw === undefined || raw === "") {
+    return fallback;
+  }
+  if (!TENANT_ID_PATTERN.test(raw)) {
+    warnings.push(`${name}=${JSON.stringify(raw)} does not match ^[a-z0-9][a-z0-9_-]{1,63}$; using ${fallback}`);
+    return fallback;
+  }
+  return raw;
+}
+
+function parseScopes(env: NodeJS.ProcessEnv, warnings: string[]): Scope[] {
+  const raw = env.MOON_WARC_SCOPES?.trim();
+  if (raw === undefined || raw === "") {
+    return [...ALL_SCOPES];
+  }
+  const allowed: Scope[] = ["read", "write", "run", "cancel", "admin"];
+  const scopes: Scope[] = [];
+  for (const entry of raw.split(",").map((item) => item.trim()).filter(Boolean)) {
+    if (!(allowed as string[]).includes(entry)) {
+      warnings.push(`MOON_WARC_SCOPES contains unknown scope ${JSON.stringify(entry)}; ignoring it`);
+      continue;
+    }
+    if (!scopes.includes(entry as Scope)) {
+      scopes.push(entry as Scope);
+    }
+  }
+  if (scopes.length === 0) {
+    warnings.push("MOON_WARC_SCOPES has no valid scopes; using read,write,run,cancel");
+    return [...ALL_SCOPES];
+  }
+  return scopes;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const warnings: string[] = [];
   const defaultRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const rootDir = env.MOON_WARC_ROOT?.trim() ? path.resolve(env.MOON_WARC_ROOT) : defaultRoot;
+  const homeRaw = env.MOON_WARC_HOME?.trim();
+  const homeDir = homeRaw ? path.resolve(homeRaw) : path.join(homedir(), ".moon-warc");
   const binaryPath = env.MOON_WARC_BIN?.trim() ? path.resolve(env.MOON_WARC_BIN) : null;
   const logLevelRaw = env.MOON_WARC_MCP_LOG_LEVEL?.trim().toLowerCase();
   let logLevel: LogLevel = "info";
@@ -79,14 +215,59 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       warnings.push(`MOON_WARC_MCP_LOG_LEVEL=${JSON.stringify(env.MOON_WARC_MCP_LOG_LEVEL)} is not debug|info|warn|error|silent; using info`);
     }
   }
+  const serverVersion = readServerVersion();
+  const sourceCommit = env.MOON_WARC_SOURCE_COMMIT?.trim() || null;
   return {
-    serverVersion: readServerVersion(),
+    serverVersion,
+    engineVersion: serverVersion,
     rootDir,
+    homeDir,
+    roots: parseRoots(env, rootDir, warnings),
     engineMode: parseEngineMode(env, warnings),
+    adapter: parseAdapter(env, warnings),
     binaryPath,
     timeoutMs: parsePositiveInt(env, "MOON_WARC_MCP_TIMEOUT_MS", DEFAULT_TIMEOUT_MS, warnings),
     maxOutputBytes: parsePositiveInt(env, "MOON_WARC_MCP_MAX_OUTPUT_BYTES", DEFAULT_MAX_OUTPUT_BYTES, warnings),
     maxStderrBytes: parsePositiveInt(env, "MOON_WARC_MCP_MAX_STDERR_BYTES", DEFAULT_MAX_STDERR_BYTES, warnings),
+    maxArchiveBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_MCP_MAX_ARCHIVE_BYTES",
+      DEFAULT_MAX_ARCHIVE_BYTES,
+      warnings,
+      DEFAULT_MAX_ARCHIVE_BYTES,
+    ),
+    maxRecords: parsePositiveInt(env, "MOON_WARC_MCP_MAX_RECORDS", DEFAULT_MAX_RECORDS, warnings, DEFAULT_MAX_RECORDS),
+    maxInlineBytes: DEFAULT_MAX_INLINE_BYTES,
+    maxBodyPreviewBytes: DEFAULT_MAX_BODY_PREVIEW_BYTES,
+    maxSnapshotBodyBytes: DEFAULT_MAX_SNAPSHOT_BODY_BYTES,
+    maxCompareBodyBytes: DEFAULT_MAX_COMPARE_BODY_BYTES,
+    maxDiffBytes: DEFAULT_MAX_DIFF_BYTES,
+    maxDiagnostics: DEFAULT_MAX_DIAGNOSTICS,
+    maxSearchLimit: DEFAULT_MAX_SEARCH_LIMIT,
+    maxMetadataKeys: DEFAULT_MAX_METADATA_KEYS,
+    maxTitleChars: DEFAULT_MAX_TITLE_CHARS,
+    maxArtifactBytes: DEFAULT_MAX_ARTIFACT_BYTES,
+    maxJobSeconds: DEFAULT_MAX_JOB_SECONDS,
+    maxUrlFetchBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_MCP_MAX_URL_FETCH_BYTES",
+      DEFAULT_MAX_URL_FETCH_BYTES,
+      warnings,
+      DEFAULT_MAX_URL_FETCH_BYTES,
+    ),
+    urlFetchTimeoutMs: parsePositiveInt(
+      env,
+      "MOON_WARC_MCP_URL_FETCH_TIMEOUT_MS",
+      DEFAULT_URL_FETCH_TIMEOUT_MS,
+      warnings,
+      DEFAULT_URL_FETCH_TIMEOUT_MS,
+    ),
+    maxRedirects: parsePositiveInt(env, "MOON_WARC_MCP_MAX_REDIRECTS", DEFAULT_MAX_REDIRECTS, warnings, DEFAULT_MAX_REDIRECTS),
+    testAllowOrigin: env.MOON_WARC_TEST_ALLOW_ORIGIN?.trim() || null,
+    tenantId: parseIdentity(env, "MOON_WARC_TENANT_ID", "local", warnings),
+    agentId: parseIdentity(env, "MOON_WARC_AGENT_ID", "local", warnings),
+    scopes: parseScopes(env, warnings),
+    sourceCommit,
     logLevel,
     warnings,
   };

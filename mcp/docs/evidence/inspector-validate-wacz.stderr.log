@@ -1,4 +1,2 @@
-[moon-warc-mcp] INFO server started version=0.1.0 root=/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike engine_mode=auto timeout_ms=30000 max_output_bytes=4194304 max_stderr_bytes=1048576
-[moon-warc-mcp] INFO engine resolved mode=binary file=/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe
-[moon-warc-mcp] INFO cli invocation finished tool=validate_archive exit_code=0 signal=null duration_ms=4 timed_out=false output_limit=null stdout_bytes=260 stderr_bytes=0
-[moon-warc-mcp] INFO shutting down reason="stdin end" code=0
+(node:2708442) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

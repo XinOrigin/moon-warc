@@ -14,32 +14,67 @@ INSPECTOR_VERSION="${INSPECTOR_VERSION:-2.20.0}"
 OUT_DIR="${1:-$ROOT/docs/evidence}"
 mkdir -p "$OUT_DIR"
 
+TMP_HOME="$(mktemp -d)"
+trap 'rm -rf "$TMP_HOME"' EXIT
+
+NODE_FLAGS=()
+if ! node -e "require('node:sqlite')" >/dev/null 2>&1; then
+  NODE_FLAGS+=(--experimental-sqlite)
+fi
+
 run_inspector() {
-  npx --yes "@modelcontextprotocol/inspector@${INSPECTOR_VERSION}" --cli node dist/index.js "$@"
+  npx --yes "@modelcontextprotocol/inspector@${INSPECTOR_VERSION}" --cli \
+    node "${NODE_FLAGS[@]}" dist/index.js \
+    -e "MOON_WARC_HOME=${TMP_HOME}" \
+    -e "MOON_WARC_ROOTS=${REPO_ROOT}" \
+    -e "MOON_WARC_MCP_LOG_LEVEL=error" \
+    "$@"
 }
 
 echo "== Inspector CLI: tools/list =="
 run_inspector --method tools/list >"$OUT_DIR/inspector-tools-list.json" 2>"$OUT_DIR/inspector-tools-list.stderr.log"
 
+echo "== Inspector CLI: register_archive (WACZ) =="
+run_inspector --method tools/call --tool-name register_archive \
+  --tool-arg "source={\"kind\":\"path\",\"path\":\"${REPO_ROOT}/docs/sample-timemachine.wacz\"}" \
+  >"$OUT_DIR/inspector-register-wacz.json" 2>"$OUT_DIR/inspector-register-wacz.stderr.log"
+
+ARCHIVE_ID="$(node -e "const j=require(process.argv[1]); console.log(j.structuredContent.result.archive_id)" "$OUT_DIR/inspector-register-wacz.json")"
+
 echo "== Inspector CLI: inspect_archive (WACZ) =="
 run_inspector --method tools/call --tool-name inspect_archive \
-  --tool-arg "path=$REPO_ROOT/docs/sample-timemachine.wacz" \
+  --tool-arg "archive_id=${ARCHIVE_ID}" \
   >"$OUT_DIR/inspector-inspect-wacz.json" 2>"$OUT_DIR/inspector-inspect-wacz.stderr.log"
 
 echo "== Inspector CLI: validate_archive (WACZ) =="
 run_inspector --method tools/call --tool-name validate_archive \
-  --tool-arg "path=$REPO_ROOT/docs/sample-timemachine.wacz" \
+  --tool-arg "archive_id=${ARCHIVE_ID}" \
   >"$OUT_DIR/inspector-validate-wacz.json" 2>"$OUT_DIR/inspector-validate-wacz.stderr.log"
 
-echo "== Inspector CLI: inspect_archive (WARC) =="
-run_inspector --method tools/call --tool-name inspect_archive \
-  --tool-arg "path=$REPO_ROOT/docs/sample-cli.warc" \
-  >"$OUT_DIR/inspector-inspect-warc.json" 2>"$OUT_DIR/inspector-inspect-warc.stderr.log"
+echo "== Inspector CLI: search_snapshots (WACZ) =="
+run_inspector --method tools/call --tool-name search_snapshots \
+  --tool-arg "archive_id=${ARCHIVE_ID}" \
+  >"$OUT_DIR/inspector-search-wacz.json" 2>"$OUT_DIR/inspector-search-wacz.stderr.log"
 
-echo "== Inspector CLI: error case (missing file) =="
+SNAPSHOT_ID="$(node -e "const j=require(process.argv[1]); const item=j.structuredContent.result.items.find((entry)=>entry.url.endsWith('index.html')); console.log(item.snapshot_id)" "$OUT_DIR/inspector-search-wacz.json")"
+
+echo "== Inspector CLI: get_snapshot (WACZ) =="
+run_inspector --method tools/call --tool-name get_snapshot \
+  --tool-arg "archive_id=${ARCHIVE_ID}" \
+  --tool-arg "snapshot_id=${SNAPSHOT_ID}" \
+  --tool-arg "max_body_bytes=64" \
+  >"$OUT_DIR/inspector-get-snapshot-wacz.json" 2>"$OUT_DIR/inspector-get-snapshot-wacz.stderr.log"
+
+echo "== Inspector CLI: compare_snapshots (WACZ) =="
+run_inspector --method tools/call --tool-name compare_snapshots \
+  --tool-arg "left={\"archive_id\":\"${ARCHIVE_ID}\",\"url\":\"https://moonbit-archive.org/index.html\",\"timestamp\":\"20261001\"}" \
+  --tool-arg "right={\"archive_id\":\"${ARCHIVE_ID}\",\"url\":\"https://moonbit-archive.org/index.html\",\"timestamp\":\"20261204\"}" \
+  >"$OUT_DIR/inspector-compare-wacz.json" 2>"$OUT_DIR/inspector-compare-wacz.stderr.log"
+
+echo "== Inspector CLI: error case (missing archive) =="
 set +e
 run_inspector --method tools/call --tool-name inspect_archive \
-  --tool-arg "path=/nonexistent/moon-warc-missing.wacz" \
+  --tool-arg "archive_id=arc_00000000000000000000000000" \
   >"$OUT_DIR/inspector-error-missing.json" 2>"$OUT_DIR/inspector-error-missing.stderr.log"
 ERROR_EXIT=$?
 set -e
@@ -66,40 +101,82 @@ const assert = (condition, message) => {
 
 const list = readJson("inspector-tools-list.json");
 const names = list.tools.map((tool) => tool.name).sort();
-assert(JSON.stringify(names) === JSON.stringify(["inspect_archive", "validate_archive"]), "tools/list names: " + names);
+assert(
+  JSON.stringify(names) ===
+    JSON.stringify([
+      "compare_snapshots",
+      "get_snapshot",
+      "inspect_archive",
+      "register_archive",
+      "search_snapshots",
+      "validate_archive",
+    ]),
+  "tools/list names: " + names,
+);
+const registerTool = list.tools.find((tool) => tool.name === "register_archive");
+assert(registerTool.inputSchema.additionalProperties === false, "register input schema must be strict");
+assert(JSON.stringify(registerTool.inputSchema.required) === JSON.stringify(["source"]), "register required source");
 const inspectTool = list.tools.find((tool) => tool.name === "inspect_archive");
 assert(inspectTool.inputSchema.additionalProperties === false, "inspect input schema must be strict");
-assert(JSON.stringify(inspectTool.inputSchema.required) === JSON.stringify(["path"]), "inspect required path");
+assert(JSON.stringify(inspectTool.inputSchema.required) === JSON.stringify(["archive_id"]), "inspect required archive_id");
 const validateTool = list.tools.find((tool) => tool.name === "validate_archive");
 assert(
   JSON.stringify(validateTool.inputSchema.properties.mode.enum) === JSON.stringify(["strict", "compat"]),
   "validate mode enum",
 );
 
+const register = readJson("inspector-register-wacz.json");
+assert(register.isError === false, "register isError");
+assert(register.structuredContent.ok === true, "register ok");
+assert(register.structuredContent.status === "completed", "register status");
+assert(register.structuredContent.job === null, "register job");
+assert(JSON.stringify(Object.keys(register.structuredContent).sort()) === JSON.stringify(["job", "ok", "provenance", "result", "status", "warnings"]), "register envelope keys");
+assert(register.content[0].text === JSON.stringify(register.structuredContent), "register content is compact envelope JSON");
+assert(/^arc_[0-9A-HJKMNP-TV-Z]{26}$/.test(register.structuredContent.result.archive_id), "register archive_id");
+assert(/^sha256:[0-9a-f]{64}$/.test(register.structuredContent.result.sha256), "register sha256");
+assert(register.structuredContent.provenance.archive_id === register.structuredContent.result.archive_id, "register provenance archive_id");
+assert(register.structuredContent.provenance.archive_sha256 === register.structuredContent.result.sha256, "register provenance archive_sha256");
+assert(register.structuredContent.provenance.content_trust === "mixed", "register content_trust");
+
 const inspectWacz = readJson("inspector-inspect-wacz.json");
 assert(inspectWacz.isError === false, "inspect wacz isError");
-assert(inspectWacz.structuredContent.status === "ok", "inspect wacz status");
-assert(inspectWacz.structuredContent.data.format === "wacz", "inspect wacz format");
-assert(inspectWacz.structuredContent.data.records === 5, "inspect wacz records");
-assert(inspectWacz.structuredContent.provenance.engine_version === "0.8.8", "inspect wacz engine_version");
-assert(inspectWacz.structuredContent.provenance.client_name.length > 0, "inspect wacz client_name");
-assert(inspectWacz.structuredContent.provenance.archive_id.startsWith("sha256:"), "inspect wacz archive_id");
+assert(inspectWacz.structuredContent.ok === true, "inspect wacz ok");
+assert(inspectWacz.structuredContent.status === "completed", "inspect wacz status");
+assert(inspectWacz.structuredContent.result.format === "wacz", "inspect wacz format");
+assert(inspectWacz.structuredContent.result.records === 5, "inspect wacz records");
+assert(inspectWacz.structuredContent.provenance.moon_warc_version === "0.8.8", "inspect wacz moon_warc_version");
+assert(inspectWacz.structuredContent.provenance.content_trust === "untrusted", "inspect content_trust");
 
 const validateWacz = readJson("inspector-validate-wacz.json");
 assert(validateWacz.isError === false, "validate wacz isError");
-assert(validateWacz.structuredContent.status === "valid", "validate wacz status");
-assert(validateWacz.structuredContent.data.valid === true, "validate wacz valid");
-assert(validateWacz.structuredContent.data.wacz_verified === true, "validate wacz verified");
-assert(validateWacz.structuredContent.provenance.exit_code === 0, "validate wacz exit_code");
+assert(validateWacz.structuredContent.ok === true, "validate wacz ok");
+assert(validateWacz.structuredContent.status === "completed", "validate wacz status");
+assert(validateWacz.structuredContent.result.valid === true, "validate wacz valid");
+assert(validateWacz.structuredContent.result.wacz_verified === true, "validate wacz verified");
 
-const inspectWarc = readJson("inspector-inspect-warc.json");
-assert(inspectWarc.structuredContent.status === "ok", "inspect warc status");
-assert(inspectWarc.structuredContent.data.format === "warc", "inspect warc format");
-assert(inspectWarc.structuredContent.data.records === 4, "inspect warc records");
+const searchWacz = readJson("inspector-search-wacz.json");
+assert(searchWacz.isError === false, "search wacz isError");
+assert(searchWacz.structuredContent.result.items.length === 4, "search wacz items");
+assert(searchWacz.structuredContent.result.total_estimate === 4, "search wacz total");
+
+const getSnapshot = readJson("inspector-get-snapshot-wacz.json");
+assert(getSnapshot.isError === false, "get snapshot isError");
+assert(getSnapshot.structuredContent.result.http_status === 200, "get snapshot status");
+assert(getSnapshot.structuredContent.result.body.bytes === 64, "get snapshot preview bytes");
+assert(getSnapshot.structuredContent.result.body.truncated === true, "get snapshot truncated");
+
+const compare = readJson("inspector-compare-wacz.json");
+assert(compare.isError === false, "compare isError");
+assert(compare.structuredContent.result.body.mode === "text", "compare mode");
+assert(compare.structuredContent.result.body.equal === false, "compare equal");
+assert(compare.structuredContent.result.body.lines_added > 0, "compare lines_added");
 
 const errorMissing = readJson("inspector-error-missing.json");
 assert(errorMissing.isError === true, "error case isError");
-assert(errorMissing.structuredContent.errors[0].code === "FILE_NOT_FOUND", "error case code");
+assert(errorMissing.structuredContent.ok === false, "error case ok");
+assert(JSON.stringify(Object.keys(errorMissing.structuredContent).sort()) === JSON.stringify(["error", "ok", "provenance"]), "error envelope keys");
+assert(errorMissing.structuredContent.error.code === "E_NOT_FOUND", "error case code");
+assert(errorMissing.structuredContent.error.request_id === errorMissing.structuredContent.provenance.request_id, "error request_id matches provenance");
 
-console.log("Inspector CLI assertions passed: tools/list + 3 calls + 1 error case");
+console.log("Inspector CLI assertions passed: tools/list + 6 tool calls + 1 error case");
 NODE

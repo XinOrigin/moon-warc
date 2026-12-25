@@ -1,0 +1,862 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
+import type { ArchiveFormat } from "../archive.js";
+import { AppError } from "../errors.js";
+import { MIGRATIONS } from "./migrations.js";
+
+export type Visibility = "private" | "tenant";
+export type RetentionClass = "ephemeral" | "standard" | "pinned";
+export type JobState =
+  | "queued"
+  | "running"
+  | "cancelling"
+  | "interrupted"
+  | "succeeded"
+  | "failed"
+  | "cancelled";
+
+export interface ArchiveRow {
+  archive_id: string;
+  tenant_id: string;
+  owner_agent_id: string;
+  visibility: Visibility;
+  sha256: string;
+  size_bytes: number;
+  format: ArchiveFormat;
+  source_kind: "path" | "url";
+  source_json: string;
+  title: string | null;
+  metadata_json: string;
+  indexed_at: string | null;
+  indexed_sha256: string | null;
+  indexed_records: number | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface SnapshotRow {
+  archive_id: string;
+  snapshot_id: string;
+  surt: string;
+  url: string;
+  timestamp: string;
+  record_type: string;
+  http_status: number | null;
+  mime: string | null;
+  digest: string | null;
+  offset: number;
+  length: number;
+  record_id: string | null;
+}
+
+export interface JobRow {
+  job_id: string;
+  tenant_id: string;
+  agent_id: string;
+  tool_name: string;
+  archive_id: string | null;
+  state: JobState;
+  attempt: number;
+  max_attempts: number;
+  priority: number;
+  progress_json: string;
+  request_json: string;
+  request_hash: string;
+  idempotency_key: string | null;
+  checkpoint_json: string | null;
+  result_json: string | null;
+  error_json: string | null;
+  cancel_requested_at: string | null;
+  cancel_reason: string | null;
+  lease_owner: string | null;
+  lease_expires_at: string | null;
+  heartbeat_at: string | null;
+  created_at: string;
+  started_at: string | null;
+  updated_at: string;
+  finished_at: string | null;
+}
+
+export interface JobAttemptRow {
+  job_id: string;
+  attempt: number;
+  state: string;
+  worker_id: string | null;
+  started_at: string;
+  finished_at: string | null;
+  error_json: string | null;
+}
+
+export interface ArtifactRow {
+  artifact_id: string;
+  tenant_id: string;
+  agent_id: string;
+  job_id: string | null;
+  archive_id: string | null;
+  kind: string;
+  media_type: string;
+  encoding: "identity" | "gzip";
+  filename: string;
+  storage_key: string;
+  size_bytes: number;
+  sha256: string;
+  retention_class: RetentionClass;
+  visibility: Visibility;
+  partial: number;
+  provenance_json: string;
+  created_at: string;
+  expires_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface IdempotencyRow {
+  tenant_id: string;
+  agent_id: string;
+  tool_name: string;
+  idempotency_key: string;
+  request_hash: string;
+  job_id: string | null;
+  response_json: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface AuditRow {
+  event_id: string;
+  tenant_id: string;
+  agent_id: string;
+  request_id: string | null;
+  tool_name: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  outcome: string;
+  error_code: string | null;
+  detail_json: string | null;
+  created_at: string;
+}
+
+export interface SnapshotFilter {
+  url?: string;
+  surt?: string;
+  url_prefix?: string;
+  surt_prefix?: string;
+  text?: string;
+  from?: string;
+  to?: string;
+  mime?: string;
+  status?: number;
+  record_type?: string;
+}
+
+export type SnapshotSort = "surt_time" | "time_asc" | "time_desc";
+
+export interface SnapshotQuery {
+  archiveId: string;
+  filter: SnapshotFilter;
+  sort: SnapshotSort;
+  limit: number;
+  cursorKey?: [string, string, string];
+}
+
+function prefixCondition(column: string, prefix: string, params: unknown[]): string {
+  if (prefix.length === 0) {
+    return "1 = 1";
+  }
+  const last = prefix.charCodeAt(prefix.length - 1);
+  if (last < 0xffff) {
+    const upper = `${prefix.slice(0, -1)}${String.fromCharCode(last + 1)}`;
+    params.push(prefix, upper);
+    return `(${column} >= ? AND ${column} < ?)`;
+  }
+  const escaped = prefix.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  params.push(`${escaped}%`);
+  return `(${column} LIKE ? ESCAPE '\\')`;
+}
+
+function buildSnapshotWhere(query: SnapshotQuery, includeCursor: boolean): { sql: string; params: unknown[] } {
+  const params: unknown[] = [query.archiveId];
+  const clauses: string[] = ["archive_id = ?"];
+  const { filter } = query;
+  if (filter.url !== undefined) {
+    if (filter.surt !== undefined) {
+      clauses.push("(surt = ? OR url = ?)");
+      params.push(filter.surt, filter.url);
+    } else {
+      clauses.push("url = ?");
+      params.push(filter.url);
+    }
+  }
+  if (filter.url_prefix !== undefined) {
+    clauses.push(prefixCondition("url", filter.url_prefix, params));
+  }
+  if (filter.surt_prefix !== undefined) {
+    clauses.push(prefixCondition("surt", filter.surt_prefix, params));
+  }
+  if (filter.text !== undefined) {
+    clauses.push("instr(lower(url), lower(?)) > 0");
+    params.push(filter.text);
+  }
+  if (filter.from !== undefined) {
+    clauses.push("timestamp >= ?");
+    params.push(filter.from);
+  }
+  if (filter.to !== undefined) {
+    clauses.push("timestamp <= ?");
+    params.push(filter.to);
+  }
+  if (filter.mime !== undefined) {
+    if (filter.mime.endsWith("*")) {
+      clauses.push(prefixCondition("mime", filter.mime.slice(0, -1), params));
+    } else {
+      clauses.push("mime = ?");
+      params.push(filter.mime);
+    }
+  }
+  if (filter.status !== undefined) {
+    clauses.push("http_status = ?");
+    params.push(filter.status);
+  }
+  if (filter.record_type !== undefined) {
+    clauses.push("record_type = ?");
+    params.push(filter.record_type);
+  }
+  if (includeCursor && query.cursorKey) {
+    const [a, b, c] = query.cursorKey;
+    if (query.sort === "surt_time") {
+      clauses.push("(surt > ? OR (surt = ? AND (timestamp > ? OR (timestamp = ? AND snapshot_id > ?))))");
+      params.push(a, a, b, b, c);
+    } else if (query.sort === "time_asc") {
+      clauses.push("(timestamp > ? OR (timestamp = ? AND (surt > ? OR (surt = ? AND snapshot_id > ?))))");
+      params.push(a, a, b, b, c);
+    } else {
+      clauses.push("(timestamp < ? OR (timestamp = ? AND (surt < ? OR (surt = ? AND snapshot_id < ?))))");
+      params.push(a, a, b, b, c);
+    }
+  }
+  return { sql: clauses.join(" AND "), params };
+}
+
+function orderBy(sort: SnapshotSort): string {
+  if (sort === "surt_time") {
+    return "surt ASC, timestamp ASC, snapshot_id ASC";
+  }
+  if (sort === "time_asc") {
+    return "timestamp ASC, surt ASC, snapshot_id ASC";
+  }
+  return "timestamp DESC, surt DESC, snapshot_id DESC";
+}
+
+export class SqliteMetadataStore {
+  private readonly statements = new Map<string, StatementSync>();
+  private txDepth = 0;
+
+  private constructor(
+    private readonly db: DatabaseSync,
+    readonly dbPath: string,
+  ) {}
+
+  static async open(dbPath: string): Promise<SqliteMetadataStore> {
+    let sqlite: typeof import("node:sqlite");
+    try {
+      sqlite = await import("node:sqlite");
+    } catch (err) {
+      throw new AppError(
+        "E_INTERNAL",
+        `node:sqlite is unavailable on Node ${process.version}. moon-warc MCP requires Node.js >= 22.13 (or --experimental-sqlite on Node 22.5-22.12).`,
+        { cause: err },
+      );
+    }
+    if (dbPath !== ":memory:") {
+      mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
+    }
+    const db = new sqlite.DatabaseSync(dbPath);
+    const store = new SqliteMetadataStore(db, dbPath);
+    store.configure();
+    store.migrate();
+    return store;
+  }
+
+  private configure(): void {
+    this.db.exec("PRAGMA journal_mode = WAL;");
+    this.db.exec("PRAGMA foreign_keys = ON;");
+    this.db.exec("PRAGMA busy_timeout = 5000;");
+    this.db.exec("PRAGMA synchronous = NORMAL;");
+    this.db.exec("PRAGMA temp_store = MEMORY;");
+  }
+
+  private migrate(): void {
+    this.db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);");
+    const row = this.db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").get() as
+      | { version: number }
+      | undefined;
+    let current = row?.version ?? 0;
+    for (const migration of MIGRATIONS) {
+      if (migration.version <= current) {
+        continue;
+      }
+      this.transaction(() => {
+        this.db.exec(migration.sql);
+        this.db
+          .prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)")
+          .run(migration.version, new Date().toISOString());
+      });
+      current = migration.version;
+    }
+  }
+
+  close(): void {
+    this.statements.clear();
+    this.db.close();
+  }
+
+  private stmt(sql: string): StatementSync {
+    let statement = this.statements.get(sql);
+    if (!statement) {
+      statement = this.db.prepare(sql);
+      this.statements.set(sql, statement);
+    }
+    return statement;
+  }
+
+  transaction<T>(fn: () => T): T {
+    if (this.txDepth > 0) {
+      return fn();
+    }
+    this.db.exec("BEGIN IMMEDIATE");
+    this.txDepth += 1;
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // Ignore rollback errors.
+      }
+      throw err;
+    } finally {
+      this.txDepth -= 1;
+    }
+  }
+
+  ensureAgent(tenantId: string, agentId: string, now: string): void {
+    this.transaction(() => {
+      this.stmt(
+        "INSERT OR IGNORE INTO tenants (tenant_id, display_name, quota_bytes, created_at) VALUES (?, NULL, 10737418240, ?)",
+      ).run(tenantId, now);
+      this.stmt(
+        "INSERT OR IGNORE INTO agents (tenant_id, agent_id, display_name, quota_bytes, created_at) VALUES (?, ?, NULL, 4294967296, ?)",
+      ).run(tenantId, agentId, now);
+    });
+  }
+
+  getArchive(archiveId: string): ArchiveRow | null {
+    const row = this.stmt("SELECT * FROM archives WHERE archive_id = ?").get(archiveId) as ArchiveRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  findArchiveByContent(
+    tenantId: string,
+    ownerAgentId: string,
+    sha256: string,
+    sizeBytes: number,
+  ): ArchiveRow | null {
+    const row = this.stmt(
+      "SELECT * FROM archives WHERE tenant_id = ? AND owner_agent_id = ? AND sha256 = ? AND size_bytes = ? AND deleted_at IS NULL",
+    ).get(tenantId, ownerAgentId, sha256, sizeBytes) as ArchiveRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  findDeletedArchiveByContent(
+    tenantId: string,
+    ownerAgentId: string,
+    sha256: string,
+    sizeBytes: number,
+  ): ArchiveRow | null {
+    const row = this.stmt(
+      "SELECT * FROM archives WHERE tenant_id = ? AND owner_agent_id = ? AND sha256 = ? AND size_bytes = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1",
+    ).get(tenantId, ownerAgentId, sha256, sizeBytes) as ArchiveRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  restoreArchive(row: ArchiveRow): void {
+    this.stmt(
+      `UPDATE archives SET visibility = ?, format = ?, source_kind = ?, source_json = ?, title = ?,
+        metadata_json = ?, indexed_at = ?, indexed_sha256 = ?, indexed_records = ?, created_at = ?, deleted_at = ?
+       WHERE archive_id = ?`,
+    ).run(
+      row.visibility,
+      row.format,
+      row.source_kind,
+      row.source_json,
+      row.title,
+      row.metadata_json,
+      row.indexed_at,
+      row.indexed_sha256,
+      row.indexed_records,
+      row.created_at,
+      row.deleted_at,
+      row.archive_id,
+    );
+  }
+
+  insertArchive(row: ArchiveRow): void {
+    this.stmt(
+      `INSERT INTO archives (
+        archive_id, tenant_id, owner_agent_id, visibility, sha256, size_bytes, format,
+        source_kind, source_json, title, metadata_json, indexed_at, indexed_sha256,
+        indexed_records, created_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      row.archive_id,
+      row.tenant_id,
+      row.owner_agent_id,
+      row.visibility,
+      row.sha256,
+      row.size_bytes,
+      row.format,
+      row.source_kind,
+      row.source_json,
+      row.title,
+      row.metadata_json,
+      row.indexed_at,
+      row.indexed_sha256,
+      row.indexed_records,
+      row.created_at,
+      row.deleted_at,
+    );
+  }
+
+  updateArchiveIndex(archiveId: string, indexedAt: string, indexedSha256: string, records: number): void {
+    this.stmt(
+      "UPDATE archives SET indexed_at = ?, indexed_sha256 = ?, indexed_records = ? WHERE archive_id = ?",
+    ).run(indexedAt, indexedSha256, records, archiveId);
+  }
+
+  listArchives(
+    tenantId: string,
+    agentId: string,
+    visibility: "private" | "tenant" | "all",
+    limit: number,
+  ): ArchiveRow[] {
+    const params: unknown[] = [tenantId];
+    let sql = "SELECT * FROM archives WHERE tenant_id = ? AND deleted_at IS NULL";
+    if (visibility === "private") {
+      sql += " AND owner_agent_id = ?";
+      params.push(agentId);
+    } else if (visibility === "tenant") {
+      sql += " AND visibility = 'tenant'";
+    } else {
+      sql += " AND (owner_agent_id = ? OR visibility = 'tenant')";
+      params.push(agentId);
+    }
+    sql += " ORDER BY created_at DESC, archive_id ASC LIMIT ?";
+    params.push(limit);
+    const rows = this.db.prepare(sql).all(...(params as never[])) as unknown as ArchiveRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  softDeleteArchive(archiveId: string, deletedAt: string): void {
+    this.stmt("UPDATE archives SET deleted_at = ? WHERE archive_id = ? AND deleted_at IS NULL").run(
+      deletedAt,
+      archiveId,
+    );
+  }
+
+  ensureBlobRow(tenantId: string, sha256: string, sizeBytes: number, now: string): void {
+    this.stmt(
+      `INSERT INTO blobs (tenant_id, sha256, size_bytes, refcount, created_at)
+       VALUES (?, ?, ?, 1, ?)
+       ON CONFLICT(tenant_id, sha256) DO UPDATE SET size_bytes = excluded.size_bytes`,
+    ).run(tenantId, sha256, sizeBytes, now);
+  }
+
+  upsertBlob(tenantId: string, sha256: string, sizeBytes: number, now: string): void {
+    this.stmt(
+      `INSERT INTO blobs (tenant_id, sha256, size_bytes, refcount, created_at)
+       VALUES (?, ?, ?, 1, ?)
+       ON CONFLICT(tenant_id, sha256) DO UPDATE SET refcount = refcount + 1`,
+    ).run(tenantId, sha256, sizeBytes, now);
+  }
+
+  replaceSnapshots(
+    archiveId: string,
+    rows: SnapshotRow[],
+    indexedAt: string,
+    indexedSha256: string,
+  ): void {
+    this.transaction(() => {
+      this.stmt("DELETE FROM snapshots WHERE archive_id = ?").run(archiveId);
+      const insert = this.stmt(
+        `INSERT INTO snapshots (
+          archive_id, snapshot_id, surt, url, timestamp, record_type, http_status,
+          mime, digest, offset, length, record_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (const row of rows) {
+        insert.run(
+          row.archive_id,
+          row.snapshot_id,
+          row.surt,
+          row.url,
+          row.timestamp,
+          row.record_type,
+          row.http_status,
+          row.mime,
+          row.digest,
+          row.offset,
+          row.length,
+          row.record_id,
+        );
+      }
+      this.updateArchiveIndex(archiveId, indexedAt, indexedSha256, rows.length);
+    });
+  }
+
+  getSnapshot(archiveId: string, snapshotId: string): SnapshotRow | null {
+    const row = this.stmt("SELECT * FROM snapshots WHERE archive_id = ? AND snapshot_id = ?").get(
+      archiveId,
+      snapshotId,
+    ) as SnapshotRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  findSnapshotByUrl(
+    archiveId: string,
+    url: string,
+    surt: string | null,
+    timestampRange: { from: string; to: string } | null,
+  ): SnapshotRow | null {
+    const params: unknown[] = [archiveId];
+    let sql = "SELECT * FROM snapshots WHERE archive_id = ?";
+    if (surt !== null) {
+      sql += " AND (url = ? OR surt = ?)";
+      params.push(url, surt);
+    } else {
+      sql += " AND url = ?";
+      params.push(url);
+    }
+    if (timestampRange) {
+      sql += " AND timestamp >= ? AND timestamp <= ?";
+      params.push(timestampRange.from, timestampRange.to);
+    }
+    sql += " ORDER BY timestamp DESC, snapshot_id DESC LIMIT 1";
+    const row = this.db.prepare(sql).get(...(params as never[])) as SnapshotRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  searchSnapshots(query: SnapshotQuery): SnapshotRow[] {
+    const where = buildSnapshotWhere(query, true);
+    const sql = `SELECT * FROM snapshots WHERE ${where.sql} ORDER BY ${orderBy(query.sort)} LIMIT ?`;
+    const rows = this.db
+      .prepare(sql)
+      .all(...([...where.params, query.limit] as never[])) as unknown as SnapshotRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  countSnapshots(query: SnapshotQuery): number {
+    const where = buildSnapshotWhere(query, false);
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS count FROM snapshots WHERE ${where.sql}`)
+      .get(...(where.params as never[])) as { count: number } | undefined;
+    return row?.count ?? 0;
+  }
+
+  insertJob(row: JobRow): void {
+    this.stmt(
+      `INSERT INTO jobs (
+        job_id, tenant_id, agent_id, tool_name, archive_id, state, attempt, max_attempts,
+        priority, progress_json, request_json, request_hash, idempotency_key, checkpoint_json,
+        result_json, error_json, cancel_requested_at, cancel_reason, lease_owner,
+        lease_expires_at, heartbeat_at, created_at, started_at, updated_at, finished_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      row.job_id,
+      row.tenant_id,
+      row.agent_id,
+      row.tool_name,
+      row.archive_id,
+      row.state,
+      row.attempt,
+      row.max_attempts,
+      row.priority,
+      row.progress_json,
+      row.request_json,
+      row.request_hash,
+      row.idempotency_key,
+      row.checkpoint_json,
+      row.result_json,
+      row.error_json,
+      row.cancel_requested_at,
+      row.cancel_reason,
+      row.lease_owner,
+      row.lease_expires_at,
+      row.heartbeat_at,
+      row.created_at,
+      row.started_at,
+      row.updated_at,
+      row.finished_at,
+    );
+  }
+
+  getJob(jobId: string): JobRow | null {
+    const row = this.stmt("SELECT * FROM jobs WHERE job_id = ?").get(jobId) as JobRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  listJobs(tenantId: string, agentId: string, state: JobState | undefined, limit: number): JobRow[] {
+    const params: unknown[] = [tenantId, agentId];
+    let sql = "SELECT * FROM jobs WHERE tenant_id = ? AND agent_id = ?";
+    if (state !== undefined) {
+      sql += " AND state = ?";
+      params.push(state);
+    }
+    sql += " ORDER BY created_at DESC, job_id DESC LIMIT ?";
+    params.push(limit);
+    const rows = this.db.prepare(sql).all(...(params as never[])) as unknown as JobRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  updateJob(
+    jobId: string,
+    patch: Partial<
+      Pick<
+        JobRow,
+        | "state"
+        | "attempt"
+        | "progress_json"
+        | "checkpoint_json"
+        | "result_json"
+        | "error_json"
+        | "cancel_requested_at"
+        | "cancel_reason"
+        | "lease_owner"
+        | "lease_expires_at"
+        | "heartbeat_at"
+        | "started_at"
+        | "updated_at"
+        | "finished_at"
+      >
+    >,
+  ): void {
+    const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
+    if (entries.length === 0) {
+      return;
+    }
+    const assignments = entries.map(([key]) => `${key} = ?`).join(", ");
+    const values = entries.map(([, value]) => value);
+    this.stmt(`UPDATE jobs SET ${assignments} WHERE job_id = ?`).run(...([...values, jobId] as never[]));
+  }
+
+  insertJobAttempt(row: JobAttemptRow): void {
+    this.stmt(
+      `INSERT INTO job_attempts (job_id, attempt, state, worker_id, started_at, finished_at, error_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.job_id, row.attempt, row.state, row.worker_id, row.started_at, row.finished_at, row.error_json);
+  }
+
+  updateJobAttempt(jobId: string, attempt: number, state: string, finishedAt: string, errorJson: string | null): void {
+    this.stmt(
+      "UPDATE job_attempts SET state = ?, finished_at = ?, error_json = ? WHERE job_id = ? AND attempt = ?",
+    ).run(state, finishedAt, errorJson, jobId, attempt);
+  }
+
+  insertArtifact(row: ArtifactRow): void {
+    this.stmt(
+      `INSERT INTO artifacts (
+        artifact_id, tenant_id, agent_id, job_id, archive_id, kind, media_type, encoding,
+        filename, storage_key, size_bytes, sha256, retention_class, visibility, partial,
+        provenance_json, created_at, expires_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      row.artifact_id,
+      row.tenant_id,
+      row.agent_id,
+      row.job_id,
+      row.archive_id,
+      row.kind,
+      row.media_type,
+      row.encoding,
+      row.filename,
+      row.storage_key,
+      row.size_bytes,
+      row.sha256,
+      row.retention_class,
+      row.visibility,
+      row.partial,
+      row.provenance_json,
+      row.created_at,
+      row.expires_at,
+      row.deleted_at,
+    );
+  }
+
+  getArtifact(artifactId: string): ArtifactRow | null {
+    const row = this.stmt("SELECT * FROM artifacts WHERE artifact_id = ?").get(artifactId) as
+      | ArtifactRow
+      | undefined;
+    return row ? { ...row } : null;
+  }
+
+  listArtifactsByJob(jobId: string): ArtifactRow[] {
+    const rows = this.stmt(
+      "SELECT * FROM artifacts WHERE job_id = ? AND deleted_at IS NULL ORDER BY created_at ASC, artifact_id ASC",
+    ).all(jobId) as unknown as ArtifactRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  listArtifacts(filters: {
+    tenantId: string;
+    agentId: string;
+    jobId?: string;
+    archiveId?: string;
+    kind?: string;
+    limit: number;
+  }): ArtifactRow[] {
+    const params: unknown[] = [filters.tenantId];
+    const clauses = ["tenant_id = ?", "deleted_at IS NULL", "(agent_id = ? OR visibility = 'tenant')"];
+    params.push(filters.agentId);
+    if (filters.jobId !== undefined) {
+      clauses.push("job_id = ?");
+      params.push(filters.jobId);
+    }
+    if (filters.archiveId !== undefined) {
+      clauses.push("archive_id = ?");
+      params.push(filters.archiveId);
+    }
+    if (filters.kind !== undefined) {
+      clauses.push("kind = ?");
+      params.push(filters.kind);
+    }
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM artifacts WHERE ${clauses.join(" AND ")} ORDER BY created_at ASC, artifact_id ASC LIMIT ?`,
+      )
+      .all(...([...params, filters.limit] as never[])) as unknown as ArtifactRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  markArtifactDeleted(artifactId: string, deletedAt: string): void {
+    this.stmt("UPDATE artifacts SET deleted_at = ? WHERE artifact_id = ? AND deleted_at IS NULL").run(
+      deletedAt,
+      artifactId,
+    );
+  }
+
+  listExpiredArtifacts(now: string, limit = 100): ArtifactRow[] {
+    const rows = this.stmt(
+      "SELECT * FROM artifacts WHERE deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ? ORDER BY expires_at ASC LIMIT ?",
+    ).all(now, limit) as unknown as ArtifactRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  getIdempotency(
+    tenantId: string,
+    agentId: string,
+    toolName: string,
+    key: string,
+  ): IdempotencyRow | null {
+    const row = this.stmt(
+      "SELECT * FROM idempotency_keys WHERE tenant_id = ? AND agent_id = ? AND tool_name = ? AND idempotency_key = ?",
+    ).get(tenantId, agentId, toolName, key) as IdempotencyRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  putIdempotency(row: IdempotencyRow): void {
+    this.stmt(
+      `INSERT INTO idempotency_keys (
+        tenant_id, agent_id, tool_name, idempotency_key, request_hash, job_id, response_json, created_at, expires_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(tenant_id, agent_id, tool_name, idempotency_key) DO UPDATE SET
+        request_hash = excluded.request_hash,
+        job_id = excluded.job_id,
+        response_json = excluded.response_json,
+        created_at = excluded.created_at,
+        expires_at = excluded.expires_at`,
+    ).run(
+      row.tenant_id,
+      row.agent_id,
+      row.tool_name,
+      row.idempotency_key,
+      row.request_hash,
+      row.job_id,
+      row.response_json,
+      row.created_at,
+      row.expires_at,
+    );
+  }
+
+  setIdempotencyResponse(
+    tenantId: string,
+    agentId: string,
+    toolName: string,
+    key: string,
+    responseJson: string,
+  ): void {
+    this.stmt(
+      "UPDATE idempotency_keys SET response_json = ? WHERE tenant_id = ? AND agent_id = ? AND tool_name = ? AND idempotency_key = ?",
+    ).run(responseJson, tenantId, agentId, toolName, key);
+  }
+
+  deleteIdempotency(tenantId: string, agentId: string, toolName: string, key: string): void {
+    this.stmt(
+      "DELETE FROM idempotency_keys WHERE tenant_id = ? AND agent_id = ? AND tool_name = ? AND idempotency_key = ?",
+    ).run(tenantId, agentId, toolName, key);
+  }
+
+  deleteExpiredIdempotency(now: string): number {
+    const result = this.stmt("DELETE FROM idempotency_keys WHERE expires_at <= ?").run(now);
+    return Number(result.changes);
+  }
+
+  insertAudit(row: AuditRow): void {
+    this.stmt(
+      `INSERT INTO audit_events (
+        event_id, tenant_id, agent_id, request_id, tool_name, action, target_type,
+        target_id, outcome, error_code, detail_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      row.event_id,
+      row.tenant_id,
+      row.agent_id,
+      row.request_id,
+      row.tool_name,
+      row.action,
+      row.target_type,
+      row.target_id,
+      row.outcome,
+      row.error_code,
+      row.detail_json,
+      row.created_at,
+    );
+  }
+
+  listAuditEvents(tenantId: string, limit = 100): AuditRow[] {
+    const rows = this.stmt(
+      "SELECT * FROM audit_events WHERE tenant_id = ? ORDER BY created_at DESC, event_id DESC LIMIT ?",
+    ).all(tenantId, limit) as unknown as AuditRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  reapExpiredLeases(now: string): number {
+    const result = this.stmt(
+      "UPDATE jobs SET state = 'interrupted', lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
+    ).run(now, now);
+    return Number(result.changes);
+  }
+
+  markStuckCancelling(now: string, cutoff: string): number {
+    const result = this.stmt(
+      "UPDATE jobs SET state = 'cancelled', finished_at = ?, updated_at = ? WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
+    ).run(now, now, cutoff);
+    return Number(result.changes);
+  }
+
+  deleteExpiredAudit(cutoff: string): number {
+    const result = this.stmt("DELETE FROM audit_events WHERE created_at < ?").run(cutoff);
+    return Number(result.changes);
+  }
+}

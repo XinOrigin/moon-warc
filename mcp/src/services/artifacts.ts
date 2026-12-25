@@ -1,0 +1,347 @@
+import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import path from "node:path";
+import { hashFile } from "../archive.js";
+import type { ServerConfig } from "../config.js";
+import { AppError } from "../errors.js";
+import { newArtifactId, sha256Prefixed } from "../ids.js";
+import type { Logger } from "../log.js";
+import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
+import {
+  artifactDirFor,
+  artifactRowToRecord,
+  authorizeArtifact,
+  expiryForRetention,
+  nowIso,
+  requireScope,
+  writeAudit,
+} from "./helpers.js";
+import type {
+  ArtifactKind,
+  ArtifactPutInput,
+  ArtifactRecord,
+  ArtifactService,
+  Page,
+  ServiceContext,
+} from "./types.js";
+
+const FILENAME_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+async function copyFileWithFsync(source: string, dest: string): Promise<void> {
+  const src = await open(source, "r");
+  let dst;
+  try {
+    dst = await open(dest, "w", 0o600);
+    const buffer = Buffer.alloc(64 * 1024);
+    let position = 0;
+    for (;;) {
+      const { bytesRead } = await src.read(buffer, 0, buffer.length, position);
+      if (bytesRead === 0) {
+        break;
+      }
+      let written = 0;
+      while (written < bytesRead) {
+        const result = await dst.write(buffer, written, bytesRead - written);
+        written += result.bytesWritten;
+      }
+      position += bytesRead;
+    }
+    await dst.sync();
+  } finally {
+    await src.close().catch(() => undefined);
+    if (dst) {
+      await dst.close().catch(() => undefined);
+    }
+  }
+}
+
+async function writeFileAtomic(dest: string, content: string): Promise<void> {
+  const tmp = `${dest}.tmp`;
+  const handle = await open(tmp, "w", 0o600);
+  try {
+    await handle.writeFile(content, "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+  await rename(tmp, dest);
+  await chmod(dest, 0o600);
+}
+
+export class ArtifactServiceImpl implements ArtifactService {
+  constructor(
+    private readonly store: SqliteMetadataStore,
+    private readonly config: ServerConfig,
+    private readonly clock: () => Date,
+    private readonly logger: Logger,
+  ) {}
+
+  private loadArtifact(artifactId: string, ctx: ServiceContext): ArtifactRow {
+    const row = this.store.getArtifact(artifactId);
+    if (!row) {
+      throw new AppError("E_NOT_FOUND", "Artifact not found.", {
+        details: { resource: "artifact", id: artifactId },
+      });
+    }
+    if (row.tenant_id !== ctx.tenant_id) {
+      throw new AppError("E_NOT_FOUND", "Artifact not found.", {
+        details: { resource: "artifact", id: artifactId },
+      });
+    }
+    if (row.agent_id !== ctx.agent_id && row.visibility !== "tenant" && !ctx.scopes.includes("admin")) {
+      throw new AppError("E_FORBIDDEN", "Artifact is private to another agent.", {
+        details: { reason: "private_artifact" },
+      });
+    }
+    const now = nowIso(this.clock);
+    if (row.deleted_at !== null || (row.expires_at !== null && row.expires_at <= now)) {
+      throw new AppError("E_ARTIFACT_EXPIRED", "Artifact has expired or was deleted.", {
+        details: { artifact_id: artifactId, expired_at: row.expires_at ?? row.deleted_at ?? undefined },
+      });
+    }
+    return row;
+  }
+
+  private artifactFilePath(row: ArtifactRow): string {
+    const expectedPrefix = `tenants/${row.tenant_id}/artifacts/${row.artifact_id}/`;
+    if (!row.storage_key.startsWith(expectedPrefix) || row.storage_key.includes("..")) {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact storage key is invalid.", {
+        details: { artifact_id: row.artifact_id },
+      });
+    }
+    return path.join(this.config.homeDir, row.storage_key);
+  }
+
+  async put(input: ArtifactPutInput, ctx: ServiceContext): Promise<ArtifactRecord> {
+    if (!FILENAME_PATTERN.test(input.filename) || input.filename.startsWith(".") || input.filename.includes("..")) {
+      throw new AppError("E_INVALID_ARGUMENT", "Artifact filename is not allowed.", {
+        details: { field: "filename" },
+      });
+    }
+    const tmpRoot = path.join(this.config.homeDir, "tenants", input.tenant_id, "tmp");
+    const relative = path.relative(tmpRoot, path.resolve(input.source_path));
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+      throw new AppError("E_FORBIDDEN", "Artifact source must be a server-managed temp file.", {
+        details: { reason: "artifact_source_path" },
+      });
+    }
+    let sourceHash: { sha256: string; sizeBytes: number };
+    try {
+      sourceHash = await hashFile(input.source_path, { maxBytes: this.config.maxArtifactBytes });
+    } catch (err) {
+      if (err instanceof AppError) {
+        throw err;
+      }
+      throw new AppError("E_NOT_FOUND", "Artifact source file not found.", {
+        details: { resource: "artifact_source" },
+      });
+    }
+    const sha256 = sourceHash.sha256;
+    const artifactId = newArtifactId();
+    const createdAt = nowIso(this.clock);
+    const expiresAt = expiryForRetention(input.retention_class, createdAt);
+    const dir = artifactDirFor(this.config.homeDir, input.tenant_id, artifactId);
+    const target = path.join(dir, input.filename);
+    const storageKey = `tenants/${input.tenant_id}/artifacts/${artifactId}/${input.filename}`;
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    try {
+      await copyFileWithFsync(input.source_path, `${target}.tmp`);
+      await rename(`${target}.tmp`, target);
+      await chmod(target, 0o600);
+      await writeFileAtomic(path.join(dir, "provenance.json"), JSON.stringify(input.provenance, null, 2));
+    } catch (err) {
+      await unlink(target).catch(() => undefined);
+      await unlink(`${target}.tmp`).catch(() => undefined);
+      await unlink(path.join(dir, "provenance.json")).catch(() => undefined);
+      throw err;
+    }
+    const row: ArtifactRow = {
+      artifact_id: artifactId,
+      tenant_id: input.tenant_id,
+      agent_id: input.agent_id,
+      job_id: input.job_id ?? null,
+      archive_id: input.archive_id ?? null,
+      kind: input.kind,
+      media_type: input.media_type,
+      encoding: input.encoding,
+      filename: input.filename,
+      storage_key: storageKey,
+      size_bytes: sourceHash.sizeBytes,
+      sha256,
+      retention_class: input.retention_class,
+      visibility: input.visibility,
+      partial: input.partial ? 1 : 0,
+      provenance_json: JSON.stringify(input.provenance),
+      created_at: createdAt,
+      expires_at: expiresAt,
+      deleted_at: null,
+    };
+    try {
+      this.store.transaction(() => {
+        this.store.insertArtifact(row);
+        writeAudit(this.store, ctx, {
+          tool: input.provenance.tool,
+          action: "commit_artifact",
+          targetType: "artifact",
+          targetId: artifactId,
+          outcome: "success",
+          detail: { kind: input.kind, size_bytes: row.size_bytes },
+          now: createdAt,
+        });
+      });
+    } catch (err) {
+      await unlink(target).catch(() => undefined);
+      await unlink(path.join(dir, "provenance.json")).catch(() => undefined);
+      throw err;
+    }
+    this.logger.debug("artifact committed", { artifact_id: artifactId, kind: input.kind, size_bytes: row.size_bytes });
+    return artifactRowToRecord(row);
+  }
+
+  async stat(input: { artifact_id: string }, ctx: ServiceContext): Promise<ArtifactRecord> {
+    requireScope(ctx, "read");
+    const row = this.loadArtifact(input.artifact_id, ctx);
+    return artifactRowToRecord(row);
+  }
+
+  async open(
+    input: { artifact_id: string; max_bytes?: number },
+    ctx: ServiceContext,
+  ): Promise<{ data: Buffer; truncated: boolean; artifact: ArtifactRecord }> {
+    requireScope(ctx, "read");
+    const row = this.loadArtifact(input.artifact_id, ctx);
+    const maxBytes = Math.min(Math.max(input.max_bytes ?? 1024 * 1024, 1), 16 * 1024 * 1024);
+    const filePath = this.artifactFilePath(row);
+    let fileBytes: Buffer;
+    try {
+      fileBytes = await readFile(filePath);
+    } catch {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
+        details: { artifact_id: row.artifact_id },
+      });
+    }
+    const actualSha = sha256Prefixed(fileBytes);
+    if (actualSha !== row.sha256) {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
+        details: {
+          artifact_id: row.artifact_id,
+          expected_sha256: row.sha256,
+          actual_sha256: actualSha,
+        },
+      });
+    }
+    const truncated = fileBytes.length > maxBytes;
+    return {
+      data: truncated ? fileBytes.subarray(0, maxBytes) : fileBytes,
+      truncated,
+      artifact: artifactRowToRecord(row),
+    };
+  }
+
+  async readText(
+    input: { artifact_id: string; max_bytes?: number },
+    ctx: ServiceContext,
+  ): Promise<{ text: string; truncated: boolean; artifact: ArtifactRecord }> {
+    const opened = await this.open(input, ctx);
+    return {
+      text: opened.data.toString("utf8"),
+      truncated: opened.truncated,
+      artifact: opened.artifact,
+    };
+  }
+
+  async list(
+    input: { job_id?: string; archive_id?: string; kind?: ArtifactKind; cursor?: string; limit?: number },
+    ctx: ServiceContext,
+  ): Promise<Page<ArtifactRecord>> {
+    requireScope(ctx, "read");
+    const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
+    const rows = this.store.listArtifacts({
+      tenantId: ctx.tenant_id,
+      agentId: ctx.agent_id,
+      jobId: input.job_id,
+      archiveId: input.archive_id,
+      kind: input.kind,
+      limit,
+    });
+    const items = rows.map((row) => artifactRowToRecord(row));
+    return { items, next_cursor: null, has_more: false, total_estimate: items.length };
+  }
+
+  async delete(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; deleted_at: string }> {
+    requireScope(ctx, "write");
+    const row = this.store.getArtifact(input.artifact_id);
+    if (!row || row.tenant_id !== ctx.tenant_id) {
+      throw new AppError("E_NOT_FOUND", "Artifact not found.", {
+        details: { resource: "artifact", id: input.artifact_id },
+      });
+    }
+    if (row.agent_id !== ctx.agent_id && !ctx.scopes.includes("admin")) {
+      throw new AppError("E_FORBIDDEN", "Only the owning agent may delete an artifact.", {
+        details: { reason: "artifact_owner" },
+      });
+    }
+    const deletedAt = nowIso(this.clock);
+    this.store.transaction(() => {
+      this.store.markArtifactDeleted(row.artifact_id, deletedAt);
+      writeAudit(this.store, ctx, {
+        tool: "artifact_service",
+        action: "delete_artifact",
+        targetType: "artifact",
+        targetId: row.artifact_id,
+        outcome: "success",
+        now: deletedAt,
+      });
+    });
+    const filePath = this.artifactFilePath(row);
+    await unlink(filePath).catch(() => undefined);
+    await unlink(path.join(path.dirname(filePath), "provenance.json")).catch(() => undefined);
+    return { artifact_id: row.artifact_id, deleted_at: deletedAt };
+  }
+
+  async verify(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; ok: boolean; expected_sha256: string; actual_sha256: string }> {
+    requireScope(ctx, "read");
+    const row = this.store.getArtifact(input.artifact_id);
+    if (!row || row.tenant_id !== ctx.tenant_id) {
+      throw new AppError("E_NOT_FOUND", "Artifact not found.", {
+        details: { resource: "artifact", id: input.artifact_id },
+      });
+    }
+    authorizeArtifact(row, input.artifact_id, ctx);
+    const filePath = this.artifactFilePath(row);
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(filePath);
+    } catch {
+      return {
+        artifact_id: row.artifact_id,
+        ok: false,
+        expected_sha256: row.sha256,
+        actual_sha256: "sha256:missing",
+      };
+    }
+    const actual = sha256Prefixed(bytes);
+    return {
+      artifact_id: row.artifact_id,
+      ok: actual === row.sha256,
+      expected_sha256: row.sha256,
+      actual_sha256: actual,
+    };
+  }
+
+  async gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<{ expired: number; deleted: number }> {
+    requireScope(ctx, "admin");
+    const rows = this.store.listExpiredArtifacts(input.now);
+    if (input.dry_run) {
+      return { expired: rows.length, deleted: 0 };
+    }
+    let deleted = 0;
+    for (const row of rows) {
+      this.store.markArtifactDeleted(row.artifact_id, input.now);
+      const filePath = this.artifactFilePath(row);
+      await unlink(filePath).catch(() => undefined);
+      await unlink(path.join(path.dirname(filePath), "provenance.json")).catch(() => undefined);
+      deleted += 1;
+    }
+    return { expired: rows.length, deleted };
+  }
+}

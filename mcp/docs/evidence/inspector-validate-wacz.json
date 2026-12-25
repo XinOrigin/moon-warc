@@ -2,14 +2,14 @@
   "content": [
     {
       "type": "text",
-      "text": "{\n  \"status\": \"valid\",\n  \"tool\": \"validate_archive\",\n  \"data\": {\n    \"file\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz\",\n    \"format\": \"wacz\",\n    \"mode\": \"strict\",\n    \"valid\": true,\n    \"record_count\": 5,\n    \"error_count\": 0,\n    \"warning_count\": 0,\n    \"diagnostics\": [],\n    \"wacz_verified\": true,\n    \"wacz_version\": \"1.1.1\"\n  },\n  \"artifacts\": [\n    {\n      \"kind\": \"archive\",\n      \"path\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz\",\n      \"format\": \"wacz\",\n      \"size_bytes\": 56115,\n      \"sha256\": \"9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n      \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\"\n    }\n  ],\n  \"warnings\": [],\n  \"errors\": [],\n  \"provenance\": {\n    \"engine\": \"moon-warc\",\n    \"engine_version\": \"0.8.7\",\n    \"engine_mode\": \"binary\",\n    \"command\": [\n      \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe\",\n      \"validate\",\n      \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz\",\n      \"--json\",\n      \"--strict\"\n    ],\n    \"cwd\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/mcp\",\n    \"exit_code\": 0,\n    \"signal\": null,\n    \"duration_ms\": 10,\n    \"cli_duration_ms\": 4,\n    \"started_at\": \"2026-12-24T15:58:54.815Z\",\n    \"finished_at\": \"2026-12-24T15:58:54.825Z\",\n    \"archive_id\": \"sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n    \"archive_path\": \"/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz\",\n    \"archive_sha256\": \"9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5\",\n    \"archive_size_bytes\": 56115,\n    \"server_version\": \"0.1.0\",\n    \"client_name\": \"inspector-cli\",\n    \"client_version\": \"2.20.0\",\n    \"protocol_version\": \"2025-11-25\",\n    \"request_id\": \"2\"\n  }\n}"
+      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"format\":\"wacz\",\"mode\":\"strict\",\"valid\":true,\"record_count\":5,\"error_count\":0,\"warning_count\":0,\"diagnostics\":[],\"diagnostics_truncated\":false,\"wacz_verified\":true,\"wacz_version\":\"1.1.1\",\"artifact\":null},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"validate_archive\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HAK898NXNH29NXHZ7TCT4WAG\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:92d72aa08a174845768f6c0ec3fb0d71fd85974c6da15dc84bdd4d18b4605f49\",\"generated_at\":\"2026-12-24T19:57:20.943Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"job_id\":\"job_06HAK898P1YS4N31DJ6AQ94ATC\"},\"warnings\":[]}"
     }
   ],
   "structuredContent": {
-    "status": "valid",
-    "tool": "validate_archive",
-    "data": {
-      "file": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
+    "ok": true,
+    "status": "completed",
+    "result": {
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
       "format": "wacz",
       "mode": "strict",
       "valid": true,
@@ -17,49 +17,31 @@
       "error_count": 0,
       "warning_count": 0,
       "diagnostics": [],
+      "diagnostics_truncated": false,
       "wacz_verified": true,
-      "wacz_version": "1.1.1"
+      "wacz_version": "1.1.1",
+      "artifact": null
     },
-    "artifacts": [
-      {
-        "kind": "archive",
-        "path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
-        "format": "wacz",
-        "size_bytes": 56115,
-        "sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
-        "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5"
-      }
-    ],
-    "warnings": [],
-    "errors": [],
+    "job": null,
     "provenance": {
-      "engine": "moon-warc",
-      "engine_version": "0.8.7",
-      "engine_mode": "binary",
-      "command": [
-        "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/_build/native/release/build/cmd/moon-warc/moon-warc.exe",
-        "validate",
-        "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
-        "--json",
-        "--strict"
-      ],
-      "cwd": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/mcp",
-      "exit_code": 0,
-      "signal": null,
-      "duration_ms": 10,
-      "cli_duration_ms": 4,
-      "started_at": "2026-12-24T15:58:54.815Z",
-      "finished_at": "2026-12-24T15:58:54.825Z",
-      "archive_id": "sha256:9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
-      "archive_path": "/root/.capy/worktrees/jam_01MAMADP4NYDE3ZMDMTP9856VM/mcp-spike/docs/sample-timemachine.wacz",
-      "archive_sha256": "9f37ee24efeca81029e838fb9fbf6e14839df0eba1e88162aacf980a502389b5",
-      "archive_size_bytes": 56115,
-      "server_version": "0.1.0",
-      "client_name": "inspector-cli",
-      "client_version": "2.20.0",
-      "protocol_version": "2025-11-25",
-      "request_id": "2"
-    }
+      "schema": "moon-warc.provenance/1",
+      "tool": "validate_archive",
+      "tool_version": "0.9.0",
+      "contract_version": "moon-warc.mcp/1",
+      "engine_version": "0.9.0",
+      "moon_warc_version": "0.8.8",
+      "adapter": "cli",
+      "request_id": "req_06HAK898NXNH29NXHZ7TCT4WAG",
+      "tenant_id": "local",
+      "agent_id": "local",
+      "inputs_hash": "sha256:92d72aa08a174845768f6c0ec3fb0d71fd85974c6da15dc84bdd4d18b4605f49",
+      "generated_at": "2026-12-24T19:57:20.943Z",
+      "content_trust": "untrusted",
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "archive_sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
+      "job_id": "job_06HAK898P1YS4N31DJ6AQ94ATC"
+    },
+    "warnings": []
   },
   "isError": false
 }

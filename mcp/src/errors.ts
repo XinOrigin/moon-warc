@@ -1,90 +1,141 @@
 export const ERROR_CODES = [
-  "INVALID_ARGUMENT",
-  "FILE_NOT_FOUND",
-  "PERMISSION_DENIED",
-  "IS_DIRECTORY",
-  "NOT_A_FILE",
-  "NOT_AN_ARCHIVE",
-  "CORRUPT_ARCHIVE",
-  "ARCHIVE_INVALID",
-  "CLI_NONZERO_EXIT",
-  "CLI_TIMEOUT",
-  "OUTPUT_TOO_LARGE",
-  "ENGINE_UNAVAILABLE",
-  "INVALID_CLI_OUTPUT",
-  "INTERNAL_ERROR",
+  "E_INVALID_ARGUMENT",
+  "E_NOT_FOUND",
+  "E_FORBIDDEN",
+  "E_UNAUTHENTICATED",
+  "E_PATH_OUTSIDE_ROOT",
+  "E_PATH_NOT_FOUND",
+  "E_UNSUPPORTED_FORMAT",
+  "E_ARCHIVE_CORRUPT",
+  "E_VALIDATION_FAILED",
+  "E_LIMIT_EXCEEDED",
+  "E_BUDGET_EXCEEDED",
+  "E_IDEMPOTENCY_CONFLICT",
+  "E_CONFLICT",
+  "E_JOB_NOT_CANCELLABLE",
+  "E_JOB_NOT_RESUMABLE",
+  "E_ARTIFACT_EXPIRED",
+  "E_ARTIFACT_CORRUPT",
+  "E_NETWORK_BLOCKED",
+  "E_UPSTREAM_TIMEOUT",
+  "E_UPSTREAM_ERROR",
+  "E_RATE_LIMITED",
+  "E_ADAPTER_ERROR",
+  "E_NOT_IMPLEMENTED",
+  "E_INTERNAL",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-export interface ToolErrorEntry {
-  code: ErrorCode;
-  message: string;
+const RETRYABLE: Record<ErrorCode, boolean> = {
+  E_INVALID_ARGUMENT: false,
+  E_NOT_FOUND: false,
+  E_FORBIDDEN: false,
+  E_UNAUTHENTICATED: false,
+  E_PATH_OUTSIDE_ROOT: false,
+  E_PATH_NOT_FOUND: false,
+  E_UNSUPPORTED_FORMAT: false,
+  E_ARCHIVE_CORRUPT: false,
+  E_VALIDATION_FAILED: false,
+  E_LIMIT_EXCEEDED: false,
+  E_BUDGET_EXCEEDED: false,
+  E_IDEMPOTENCY_CONFLICT: false,
+  E_CONFLICT: false,
+  E_JOB_NOT_CANCELLABLE: false,
+  E_JOB_NOT_RESUMABLE: false,
+  E_ARTIFACT_EXPIRED: false,
+  E_ARTIFACT_CORRUPT: false,
+  E_NETWORK_BLOCKED: false,
+  E_UPSTREAM_TIMEOUT: true,
+  E_UPSTREAM_ERROR: false,
+  E_RATE_LIMITED: true,
+  E_ADAPTER_ERROR: false,
+  E_NOT_IMPLEMENTED: false,
+  E_INTERNAL: true,
+};
+
+export interface AppErrorOptions {
+  retryable?: boolean;
+  details?: Record<string, unknown>;
   hint?: string;
-  source: "mcp" | "cli";
+  source?: "mcp" | "cli";
+  cause?: unknown;
 }
 
-export class ToolFailure extends Error {
-  readonly entry: ToolErrorEntry;
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly retryable: boolean;
+  readonly details?: Record<string, unknown>;
+  readonly hint?: string;
+  readonly source: "mcp" | "cli";
 
-  constructor(entry: ToolErrorEntry) {
-    super(entry.message);
-    this.name = "ToolFailure";
-    this.entry = entry;
+  constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
+    super(sanitizeMessage(message, 1024));
+    this.name = "AppError";
+    this.code = code;
+    this.retryable = options.retryable ?? RETRYABLE[code];
+    this.details = options.details;
+    this.hint = options.hint;
+    this.source = options.source ?? "mcp";
+    if (options.cause !== undefined) {
+      (this as { cause?: unknown }).cause = options.cause;
+    }
   }
 }
 
-export class EngineUnavailableError extends Error {
-  readonly hint: string;
-
-  constructor(message: string, hint: string) {
-    super(message);
-    this.name = "EngineUnavailableError";
-    this.hint = hint;
-  }
+export function isAppError(err: unknown): err is AppError {
+  return err instanceof AppError;
 }
 
-export function mapErrno(err: unknown, target: string): ToolErrorEntry {
+export function toAppError(err: unknown, fallbackMessage = "Unexpected server error"): AppError {
+  if (err instanceof AppError) {
+    return err;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return new AppError("E_INTERNAL", `${fallbackMessage}: ${message}`, { cause: err });
+}
+
+export function sanitizeMessage(text: string, maxLength = 1024): string {
+  const cleaned = text
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length <= maxLength) {
+    return cleaned;
+  }
+  return `${cleaned.slice(0, Math.max(0, maxLength - 1))}…`;
+}
+
+export function sanitizeStderrTail(text: string, maxLength = 512): string {
+  return sanitizeMessage(text, maxLength);
+}
+
+export function mapErrno(err: unknown, target: string): AppError {
   const code = (err as NodeJS.ErrnoException | undefined)?.code;
   const detail = err instanceof Error ? err.message : String(err);
+  const basename = target.split(/[\\/]/).filter(Boolean).pop() ?? target;
   switch (code) {
     case "ENOENT":
     case "ENOTDIR":
-      return {
-        code: "FILE_NOT_FOUND",
-        message: `Archive file not found: ${target}`,
-        hint: "Check the path; relative paths resolve against the MCP server working directory.",
-        source: "mcp",
-      };
+      return new AppError("E_PATH_NOT_FOUND", `Path not found: ${basename}`, {
+        details: { basename },
+      });
     case "EACCES":
     case "EPERM":
-      return {
-        code: "PERMISSION_DENIED",
-        message: `Permission denied while accessing archive: ${target}`,
-        hint: "Ensure the MCP server process can read the archive file and traverse its parent directories.",
-        source: "mcp",
-      };
+      return new AppError("E_FORBIDDEN", `Permission denied while accessing: ${basename}`, {
+        details: { reason: "permission_denied" },
+      });
     case "EISDIR":
-      return {
-        code: "IS_DIRECTORY",
-        message: `Path is a directory, not an archive file: ${target}`,
-        hint: "Pass a single .warc, .warc.gz, or .wacz file; directory batch mode is not exposed by this server.",
-        source: "mcp",
-      };
+      return new AppError("E_PATH_NOT_FOUND", `Path is a directory, not a regular file: ${basename}`, {
+        details: { basename, reason: "not_regular_file" },
+      });
     case "ENAMETOOLONG":
     case "ELOOP":
     case "EINVAL":
-      return {
-        code: "INVALID_ARGUMENT",
-        message: `Invalid archive path: ${target}`,
-        hint: detail,
-        source: "mcp",
-      };
+      return new AppError("E_INVALID_ARGUMENT", `Invalid path: ${sanitizeMessage(detail, 256)}`, {
+        details: { reason: "invalid_path" },
+      });
     default:
-      return {
-        code: "INTERNAL_ERROR",
-        message: `Failed to access archive ${target}: ${detail}`,
-        source: "mcp",
-      };
+      return new AppError("E_INTERNAL", `Failed to access path: ${sanitizeMessage(detail, 256)}`);
   }
 }

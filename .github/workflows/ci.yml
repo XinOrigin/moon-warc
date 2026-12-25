@@ -131,3 +131,39 @@ jobs:
         run: python3 -m pip install warcio==1.8.2 wacz==0.6.0 cdxj-indexer==1.5.0
       - name: Real-world interop matrix
         run: python3 scripts/verify_interop.py --verbose
+
+  mcp:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MoonBit (pinned rc3)
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc3+59b6157b9'
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Toolchain version
+        run: |
+          moon version --all
+          moon version --all | grep -F 'v1.0.0-rc3+59b6157b9'
+      - name: Build moon-warc CLI (native)
+        run: moon build cmd/moon-warc --target native --release
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Install MCP dependencies
+        working-directory: mcp
+        run: npm ci
+      - name: Typecheck
+        working-directory: mcp
+        run: npm run typecheck
+      - name: Test
+        working-directory: mcp
+        run: npm test
+      - name: MCP Inspector smoke
+        working-directory: mcp
+        run: npm run test:inspector

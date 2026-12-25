@@ -1,0 +1,64 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"snapshot_id\":\"snap_4BKYJ4V022YW5BH740PAKQC7W4\",\"url\":\"https://moonbit-archive.org/index.html\",\"surt\":\"org,moonbit-archive)/index.html\",\"timestamp\":\"20261001080000000\",\"record_type\":\"response\",\"http_status\":200,\"mime\":\"text/html\",\"record_id\":\"<urn:uuid:70000000-0000-4000-8000-000000000002>\",\"offset\":322,\"length\":1012,\"digest\":\"sha256:AQFQXWFBU56L54FGRIRM6WASUMF4ID4J7MGASKPOKD4I3KGQUERQ====\",\"headers\":{\"content-type\":\"text/html; charset=utf-8\",\"content-length\":\"1072\",\"x-archive-engine\":\"moon-warc/0.8.8\"},\"body\":{\"encoding\":\"utf8\",\"data\":\"<!DOCTYPE html><html lang=\\\"en\\\"><head><meta charset=\\\"utf-8\\\"><titl\",\"bytes\":64,\"total_bytes\":1072,\"sha256\":\"sha256:040b0bd8a1a77cbef0a68a22cf5812a30bc40f89fb0c0929ee50f88da8d0a123\",\"truncated\":true,\"decoded\":true,\"content_encoding\":null}},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"get_snapshot\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HAK89YSY0WWHHSTA3YDVJ4TM\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:c13d2e6308e70ad8e6b03df6dcbfc7b3d85ac1ef97e2183669665f2762910631\",\"generated_at\":\"2026-12-24T19:57:26.608Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"snapshot_ids\":[\"snap_4BKYJ4V022YW5BH740PAKQC7W4\"]},\"warnings\":[]}"
+    }
+  ],
+  "structuredContent": {
+    "ok": true,
+    "status": "completed",
+    "result": {
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "snapshot_id": "snap_4BKYJ4V022YW5BH740PAKQC7W4",
+      "url": "https://moonbit-archive.org/index.html",
+      "surt": "org,moonbit-archive)/index.html",
+      "timestamp": "20261001080000000",
+      "record_type": "response",
+      "http_status": 200,
+      "mime": "text/html",
+      "record_id": "<urn:uuid:70000000-0000-4000-8000-000000000002>",
+      "offset": 322,
+      "length": 1012,
+      "digest": "sha256:AQFQXWFBU56L54FGRIRM6WASUMF4ID4J7MGASKPOKD4I3KGQUERQ====",
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": "1072",
+        "x-archive-engine": "moon-warc/0.8.8"
+      },
+      "body": {
+        "encoding": "utf8",
+        "data": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><titl",
+        "bytes": 64,
+        "total_bytes": 1072,
+        "sha256": "sha256:040b0bd8a1a77cbef0a68a22cf5812a30bc40f89fb0c0929ee50f88da8d0a123",
+        "truncated": true,
+        "decoded": true,
+        "content_encoding": null
+      }
+    },
+    "job": null,
+    "provenance": {
+      "schema": "moon-warc.provenance/1",
+      "tool": "get_snapshot",
+      "tool_version": "0.9.0",
+      "contract_version": "moon-warc.mcp/1",
+      "engine_version": "0.9.0",
+      "moon_warc_version": "0.8.8",
+      "adapter": "cli",
+      "request_id": "req_06HAK89YSY0WWHHSTA3YDVJ4TM",
+      "tenant_id": "local",
+      "agent_id": "local",
+      "inputs_hash": "sha256:c13d2e6308e70ad8e6b03df6dcbfc7b3d85ac1ef97e2183669665f2762910631",
+      "generated_at": "2026-12-24T19:57:26.608Z",
+      "content_trust": "untrusted",
+      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "archive_sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
+      "snapshot_ids": [
+        "snap_4BKYJ4V022YW5BH740PAKQC7W4"
+      ]
+    },
+    "warnings": []
+  },
+  "isError": false
+}

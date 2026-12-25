@@ -5,7 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { MCP_DIR, makeTempDir, REPO_ROOT, SAMPLE_WARC, serverEnv } from "../tests/helpers.mjs";
+import {
+  MCP_DIR,
+  makeTempDir,
+  nodeServerArgs,
+  REPO_ROOT,
+  SAMPLE_WARC,
+  serverEnv,
+} from "../tests/helpers.mjs";
 
 const BINARY = path.join(
   REPO_ROOT,
@@ -53,15 +60,20 @@ export async function runPermissionProbe() {
     const inside = path.join(lockedDir, "inside.warc");
     copyFileSync(SAMPLE_WARC, inside);
 
+    const homeDir = path.join(tmp.dir, "home");
+    mkdirSync(homeDir);
+
     const chmodResult = spawnSync("chmod", ["-R", "a+rX", serverDir, binDir, dataDir], {
       encoding: "utf8",
     });
     if (chmodResult.status !== 0) {
       throw new Error(`chmod failed: ${chmodResult.stderr}`);
     }
+    chmodSync(homeDir, 0o777);
     chmodSync(noperm, 0o000);
     chmodSync(lockedDir, 0o000);
 
+    const serverEntry = path.join(serverDir, "dist", "index.js");
     const transport = new StdioClientTransport({
       command: "setpriv",
       args: [
@@ -69,12 +81,14 @@ export async function runPermissionProbe() {
         "--regid=65534",
         "--clear-groups",
         process.execPath,
-        path.join(serverDir, "dist", "index.js"),
+        ...nodeServerArgs(serverEntry),
       ],
       cwd: tmp.dir,
       env: serverEnv({
         MOON_WARC_BIN: binPath,
         MOON_WARC_ROOT: tmp.dir,
+        MOON_WARC_HOME: homeDir,
+        MOON_WARC_ROOTS: dataDir,
         MOON_WARC_MCP_LOG_LEVEL: "error",
       }),
       stderr: "pipe",
@@ -83,25 +97,52 @@ export async function runPermissionProbe() {
     await client.connect(transport);
 
     const rows = [];
-    const call = async (tool, target, label) => {
-      const response = await client.callTool({ name: tool, arguments: { path: target } });
+    const call = async (tool, args, label) => {
+      const response = await client.callTool({ name: tool, arguments: args });
       const sc = response.structuredContent;
       rows.push({
         case: label,
         tool,
-        path: target,
         isError: response.isError === true,
+        ok: sc?.ok ?? null,
         status: sc?.status ?? null,
-        error_code: sc?.errors?.[0]?.code ?? null,
-        error_source: sc?.errors?.[0]?.source ?? null,
-        message: sc?.errors?.[0]?.message ?? null,
+        error_code: sc?.error?.code ?? null,
+        error_source: sc?.error ? (sc?.provenance?.content_trust === "untrusted" ? "cli" : "mcp") : null,
+        message: sc?.error?.message ?? null,
         engine_version: sc?.provenance?.engine_version ?? null,
       });
+      return sc;
     };
-    await call("inspect_archive", readable, "readable file (mode 644)");
-    await call("inspect_archive", noperm, "file without read permission (mode 000)");
-    await call("validate_archive", noperm, "file without read permission (mode 000)");
-    await call("inspect_archive", inside, "file inside directory without execute permission (mode 000)");
+
+    const readableRecord = await call(
+      "register_archive",
+      { source: { kind: "path", path: readable } },
+      "register readable file (mode 644)",
+    );
+    const archiveId = readableRecord?.result?.archive_id;
+    const archiveSha = readableRecord?.result?.sha256;
+    await call("inspect_archive", { archive_id: archiveId }, "inspect readable archive");
+    await call("validate_archive", { archive_id: archiveId }, "validate readable archive");
+
+    await call(
+      "register_archive",
+      { source: { kind: "path", path: noperm } },
+      "register file without read permission (mode 000)",
+    );
+    await call(
+      "register_archive",
+      { source: { kind: "path", path: inside } },
+      "register file inside directory without execute permission (mode 000)",
+    );
+
+    if (archiveId && archiveSha) {
+      const hex = archiveSha.slice("sha256:".length);
+      const blobPath = path.join(homeDir, "tenants", "local", "blobs", "sha256", hex.slice(0, 2), hex.slice(2, 4), hex);
+      chmodSync(blobPath, 0o000);
+      await call("inspect_archive", { archive_id: archiveId }, "inspect archive with unreadable blob (mode 000)");
+      await call("validate_archive", { archive_id: archiveId }, "validate archive with unreadable blob (mode 000)");
+      chmodSync(blobPath, 0o600);
+    }
 
     return {
       host: "official-sdk-client",
