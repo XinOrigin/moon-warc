@@ -3,14 +3,690 @@
   "workflow": "archive-to-corpus",
   "title": "Hybrid deduplication",
   "tool": "deduplicate_corpus",
-  "status": "pending",
-  "duration_ms": 0,
-  "steps": [],
-  "assertions": [],
-  "failures": [],
-  "pending_reason": "missing_tools: extract_content, deduplicate_corpus",
-  "missing_tools": [
-    "extract_content",
-    "deduplicate_corpus"
-  ]
+  "status": "passed",
+  "duration_ms": 314,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      },
+      "duration_ms": 5,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+          "tenant_id": "local",
+          "owner_agent_id": "local",
+          "visibility": "private",
+          "sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
+          "size_bytes": 4496,
+          "format": "warc",
+          "source": {
+            "kind": "path",
+            "path": "$FIXTURE/corpus.warc"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T08:46:11.794Z",
+          "deduplicated": true
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARR8KP1WFMTKKNTG9CNMQFM",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:781c6069c7c67147242440e8cd73451946bad7f4f6e019d8c0bfc833ad6d34c4",
+          "generated_at": "2026-12-25T08:46:12.912Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+          "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
+          "source_commit": "08560e1"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+        "dedup": "none",
+        "min_chars": 80
+      },
+      "duration_ms": 153,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+          "summary": {
+            "records_scanned": 6,
+            "html_candidates": 4,
+            "documents_extracted": 4,
+            "documents_dropped": 0,
+            "dropped": {
+              "non_html": 1,
+              "http_status": 1,
+              "too_short": 0,
+              "low_quality": 0,
+              "language": 0,
+              "exact_dup": 0,
+              "near_dup": 0,
+              "unsupported_encoding": 0
+            },
+            "total_input_bytes": 4240,
+            "total_output_chars": 2226,
+            "languages": {
+              "en": 4
+            }
+          },
+          "documents_preview": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+              "url": "https://corpus.test/a",
+              "surt": "test,corpus)/a",
+              "date": "2026-01-01T00:00:00Z",
+              "title": "Corpus A",
+              "language": "en",
+              "text": "Corpus A\nMoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors.",
+              "char_count": 555,
+              "word_count": 68,
+              "alpha_ratio": 0.9713701431492843,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.8970588235294118,
+              "quality_score": 0.9679598219655962,
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "simhash": "e9e11974dbf5ba8f",
+              "warc_offset": 256,
+              "warc_length": 971
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+              "url": "https://corpus.test/b",
+              "surt": "test,corpus)/b",
+              "date": "2026-01-02T00:00:00Z",
+              "title": "Corpus A",
+              "language": "en",
+              "text": "Corpus A\nMoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors.",
+              "char_count": 555,
+              "word_count": 68,
+              "alpha_ratio": 0.9713701431492843,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.8970588235294118,
+              "quality_score": 0.9679598219655962,
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "simhash": "e9e11974dbf5ba8f",
+              "warc_offset": 1227,
+              "warc_length": 971
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+              "url": "https://corpus.test/c",
+              "surt": "test,corpus)/c",
+              "date": "2026-01-03T00:00:00Z",
+              "title": "Corpus A",
+              "language": "en",
+              "text": "Corpus A\nMoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors. Extra signals help evaluation.",
+              "char_count": 586,
+              "word_count": 72,
+              "alpha_ratio": 0.9709302325581395,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.9027777777777778,
+              "quality_score": 0.9689276485788114,
+              "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+              "simhash": "e9e31174cbf9788f",
+              "warc_offset": 2198,
+              "warc_length": 1002
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000026>",
+              "url": "https://corpus.test/d",
+              "surt": "test,corpus)/d",
+              "date": "2026-01-04T00:00:00Z",
+              "title": "Corpus D",
+              "language": "en",
+              "text": "Corpus D\nArchival engineering preserves historical web pages for research and auditing. WARC files contain request and response records with headers and payloads. WACZ packages archives with indexes and manifests for replay. Quality metrics include length, language, duplicate lines, and token diversity. Datasets should record provenance so downstream users can verify sources. Independent crawlers capture public pages across many domains and languages. Curators review extraction quality before publishing corpora for analysis.",
+              "char_count": 530,
+              "word_count": 71,
+              "alpha_ratio": 0.9782608695652174,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.8591549295774648,
+              "quality_score": 0.9631353337415799,
+              "content_sha256": "cbc5f20fd98774cf3bada6a19d6fa03f3cfadcbe2d2ef313da02d774478f91ea",
+              "simhash": "3e56c11761386d07",
+              "warc_offset": 3200,
+              "warc_length": 946
+            }
+          ],
+          "preview_truncated": false,
+          "artifact": {
+            "artifact_id": "art_06HARR8M8CMBCP00XJXJXFZT70",
+            "kind": "corpus_jsonl",
+            "media_type": "application/x-ndjson",
+            "encoding": "identity",
+            "size_bytes": 4266,
+            "sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
+            "retention_class": "standard",
+            "expires_at": "2027-01-24T08:46:13.059Z",
+            "partial": false
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "extract_content",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARR8KPNAKWV3MHRXTNX658M",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:adf6ff0da52516f3c1cac72ae98b99fd2c7a998262903f6d1bfc72ac762b0a7a",
+          "generated_at": "2026-12-25T08:46:12.917Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+          "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
+          "job_id": "job_06HARR8KPPWNT9M1PEFAHNZCH4",
+          "artifact_ids": [
+            "art_06HARR8M8CMBCP00XJXJXFZT70"
+          ],
+          "source_commit": "08560e1"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      },
+      "artifact_checks": [
+        {
+          "label": "result.artifact",
+          "artifact_id": "art_06HARR8M8CMBCP00XJXJXFZT70",
+          "kind": "corpus_jsonl",
+          "filename": "corpus.jsonl",
+          "size_bytes": 4266,
+          "sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
+          "file_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "extract_content",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARR8KPNAKWV3MHRXTNX658M",
+            "tenant_id": "local",
+            "agent_id": "local",
+            "inputs_hash": "sha256:adf6ff0da52516f3c1cac72ae98b99fd2c7a998262903f6d1bfc72ac762b0a7a",
+            "generated_at": "2026-12-25T08:46:12.917Z",
+            "content_trust": "untrusted",
+            "archive_id": "arc_06HARR8FAPVGR586GFJEKQMW80",
+            "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
+            "job_id": "job_06HARR8KPPWNT9M1PEFAHNZCH4",
+            "source_commit": "08560e1"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/local/artifacts/art_06HARR8M8CMBCP00XJXJXFZT70",
+            "filename": "corpus.jsonl",
+            "filePath": "$HOME/tenants/local/artifacts/art_06HARR8M8CMBCP00XJXJXFZT70/corpus.jsonl"
+          }
+        }
+      ]
+    },
+    {
+      "tool": "deduplicate_corpus",
+      "save": "dedup",
+      "input": {
+        "corpus_artifact_id": "art_06HARR8M8CMBCP00XJXJXFZT70",
+        "method": "hybrid",
+        "keep": "first",
+        "preview_clusters": 20
+      },
+      "duration_ms": 154,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "input_artifact_id": "art_06HARR8M8CMBCP00XJXJXFZT70",
+          "method": "hybrid",
+          "documents_in": 4,
+          "documents_kept": 2,
+          "documents_dropped": 2,
+          "dropped": {
+            "exact": 1,
+            "simhash": 0,
+            "minhash": 1
+          },
+          "clusters": [
+            {
+              "cluster_id": "clu_CZP4WP7TZ95G7W40FC5GFZ24K4",
+              "kept_document": {
+                "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+                "url": "https://corpus.test/a",
+                "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f"
+              },
+              "duplicates": [
+                {
+                  "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+                  "url": "https://corpus.test/b",
+                  "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+                  "reason": "exact"
+                },
+                {
+                  "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+                  "url": "https://corpus.test/c",
+                  "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+                  "reason": "minhash",
+                  "similarity": 0.984375
+                }
+              ],
+              "size": 3
+            }
+          ],
+          "clusters_truncated": false,
+          "artifacts": {
+            "deduplicated_corpus": {
+              "artifact_id": "art_06HARR8MT883MZ3B9MWNRESNDW",
+              "kind": "corpus_jsonl",
+              "media_type": "application/x-ndjson",
+              "encoding": "identity",
+              "size_bytes": 2104,
+              "sha256": "sha256:8106cbd2b2b053c49fd98cbd9e7927301080d2cf8693e35bb31d281c6a8f4a56",
+              "retention_class": "standard",
+              "expires_at": "2027-01-24T08:46:13.203Z",
+              "partial": false
+            },
+            "dedup_report": {
+              "artifact_id": "art_06HARR8MV4N4TDP6EX0MTA85NC",
+              "kind": "dedup_report",
+              "media_type": "application/json",
+              "encoding": "identity",
+              "size_bytes": 4174,
+              "sha256": "sha256:8c0dbfc5c015b3ebac6671da6983d81b415cb67c6eedf8a9e488546e371179e7",
+              "retention_class": "standard",
+              "expires_at": "2027-01-24T08:46:13.209Z",
+              "partial": false
+            }
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "deduplicate_corpus",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARR8M9XHB0BWJT8FFZ2MDVC",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:2345fd6fee4829bfcf7e82d82df297ae97dd04ce4b3f0354311703b75d78318d",
+          "generated_at": "2026-12-25T08:46:13.071Z",
+          "content_trust": "untrusted",
+          "job_id": "job_06HARR8M9XYGY4F11HXZYM9FFG",
+          "artifact_ids": [
+            "art_06HARR8MT883MZ3B9MWNRESNDW",
+            "art_06HARR8MV4N4TDP6EX0MTA85NC"
+          ],
+          "source_commit": "08560e1"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      },
+      "artifact_checks": [
+        {
+          "label": "result.artifacts.deduplicated_corpus",
+          "artifact_id": "art_06HARR8MT883MZ3B9MWNRESNDW",
+          "kind": "corpus_jsonl",
+          "filename": "corpus.jsonl",
+          "size_bytes": 2104,
+          "sha256": "sha256:8106cbd2b2b053c49fd98cbd9e7927301080d2cf8693e35bb31d281c6a8f4a56",
+          "file_sha256": "sha256:8106cbd2b2b053c49fd98cbd9e7927301080d2cf8693e35bb31d281c6a8f4a56",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "deduplicate_corpus",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARR8M9XHB0BWJT8FFZ2MDVC",
+            "tenant_id": "local",
+            "agent_id": "local",
+            "inputs_hash": "sha256:2345fd6fee4829bfcf7e82d82df297ae97dd04ce4b3f0354311703b75d78318d",
+            "generated_at": "2026-12-25T08:46:13.071Z",
+            "content_trust": "untrusted",
+            "job_id": "job_06HARR8M9XYGY4F11HXZYM9FFG",
+            "source_commit": "08560e1"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/local/artifacts/art_06HARR8MT883MZ3B9MWNRESNDW",
+            "filename": "corpus.jsonl",
+            "filePath": "$HOME/tenants/local/artifacts/art_06HARR8MT883MZ3B9MWNRESNDW/corpus.jsonl"
+          }
+        },
+        {
+          "label": "result.artifacts.dedup_report",
+          "artifact_id": "art_06HARR8MV4N4TDP6EX0MTA85NC",
+          "kind": "dedup_report",
+          "filename": "report.json",
+          "size_bytes": 4174,
+          "sha256": "sha256:8c0dbfc5c015b3ebac6671da6983d81b415cb67c6eedf8a9e488546e371179e7",
+          "file_sha256": "sha256:8c0dbfc5c015b3ebac6671da6983d81b415cb67c6eedf8a9e488546e371179e7",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "deduplicate_corpus",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARR8M9XHB0BWJT8FFZ2MDVC",
+            "tenant_id": "local",
+            "agent_id": "local",
+            "inputs_hash": "sha256:2345fd6fee4829bfcf7e82d82df297ae97dd04ce4b3f0354311703b75d78318d",
+            "generated_at": "2026-12-25T08:46:13.071Z",
+            "content_trust": "untrusted",
+            "job_id": "job_06HARR8M9XYGY4F11HXZYM9FFG",
+            "source_commit": "08560e1"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/local/artifacts/art_06HARR8MV4N4TDP6EX0MTA85NC",
+            "filename": "report.json",
+            "filePath": "$HOME/tenants/local/artifacts/art_06HARR8MV4N4TDP6EX0MTA85NC/report.json"
+          }
+        }
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "step": "dedup",
+      "path": "result.method",
+      "op": "eq",
+      "expected": "hybrid",
+      "actual": "hybrid",
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_in",
+      "op": "eq",
+      "expected": "$extract.result.summary.documents_extracted",
+      "actual": 4,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_kept",
+      "op": "gte",
+      "expected": 1,
+      "actual": 2,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_dropped",
+      "op": "gte",
+      "expected": 1,
+      "actual": 2,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.exact",
+      "op": "gte",
+      "expected": 1,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "expected": 1,
+      "actual": [
+        {
+          "cluster_id": "clu_CZP4WP7TZ95G7W40FC5GFZ24K4",
+          "kept_document": {
+            "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+            "url": "https://corpus.test/a",
+            "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f"
+          },
+          "duplicates": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+              "url": "https://corpus.test/b",
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "reason": "exact"
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+              "url": "https://corpus.test/c",
+              "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+              "reason": "minhash",
+              "similarity": 0.984375
+            }
+          ],
+          "size": 3
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters_truncated",
+      "op": "type",
+      "expected": "boolean",
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "expected": "corpus_jsonl",
+      "actual": "corpus_jsonl",
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "expected": "dedup_report",
+      "actual": "dedup_report",
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "expected": 2,
+      "actual": [
+        "art_06HARR8MT883MZ3B9MWNRESNDW",
+        "art_06HARR8MV4N4TDP6EX0MTA85NC"
+      ],
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "expected": "$extract.result.artifact.artifact_id",
+      "actual": "art_06HARR8M8CMBCP00XJXJXFZT70",
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped",
+      "op": "sum_gte",
+      "expected": 1,
+      "actual": {
+        "exact": 1,
+        "simhash": 0,
+        "minhash": 1
+      },
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters_truncated",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "actual": [
+        {
+          "cluster_id": "clu_CZP4WP7TZ95G7W40FC5GFZ24K4",
+          "kept_document": {
+            "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+            "url": "https://corpus.test/a",
+            "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f"
+          },
+          "duplicates": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+              "url": "https://corpus.test/b",
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "reason": "exact"
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+              "url": "https://corpus.test/c",
+              "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+              "reason": "minhash",
+              "similarity": 0.984375
+            }
+          ],
+          "size": 3
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "actual": [
+        {
+          "cluster_id": "clu_CZP4WP7TZ95G7W40FC5GFZ24K4",
+          "kept_document": {
+            "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+            "url": "https://corpus.test/a",
+            "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f"
+          },
+          "duplicates": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+              "url": "https://corpus.test/b",
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "reason": "exact"
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+              "url": "https://corpus.test/c",
+              "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+              "reason": "minhash",
+              "similarity": 0.984375
+            }
+          ],
+          "size": 3
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "actual": [
+        {
+          "cluster_id": "clu_CZP4WP7TZ95G7W40FC5GFZ24K4",
+          "kept_document": {
+            "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+            "url": "https://corpus.test/a",
+            "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f"
+          },
+          "duplicates": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000024>",
+              "url": "https://corpus.test/b",
+              "content_sha256": "0080e8169d42c955f5c9ba11a1ffceec1174c33aa3393fdac57a40ab65f06a8f",
+              "reason": "exact"
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+              "url": "https://corpus.test/c",
+              "content_sha256": "a39a1f0491953e18991f692f6f74ef5f52ebc98c6d9c0b4aa5479c3b261b2b84",
+              "reason": "minhash",
+              "similarity": 0.984375
+            }
+          ],
+          "size": 3
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.partial",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.partial",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    }
+  ],
+  "failures": []
 }
