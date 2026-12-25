@@ -254,7 +254,7 @@ The `$defs` below are shared across tool schemas; the implementation inlines or 
       "properties": {
         "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
         "snapshot_id": { "type": "string", "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$" },
-        "url": { "type": "string", "maxLength": 2048 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
         "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$" }
       },
       "oneOf": [
@@ -663,7 +663,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 
 ## 6. Tool 4 — `search_snapshots`
 
-**Description.** Search the indexed snapshots of an archive by URL, URL/SURT prefix, URL substring, WARC timestamp range, MIME type, HTTP status, and record type. Returns snapshot summaries with deterministic `snapshot_id` values for use with `get_snapshot` and `compare_snapshots`. `offset`/`length` are logical (decompressed) WARC stream coordinates; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Builds the snapshot index lazily on first use. URLs and MIME types are untrusted data.
+**Description.** Search the indexed snapshots of an archive by URL, URL/SURT prefix, Unicode case-insensitive URL substring, WARC timestamp range, MIME type, HTTP status, and record type. Returns snapshot summaries with deterministic `snapshot_id` values for use with `get_snapshot` and `compare_snapshots`. `offset`/`length` are logical (decompressed) WARC stream coordinates; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Builds the snapshot index lazily on first use. URLs and MIME types are untrusted data.
 
 **Annotations.** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`.
 
@@ -676,7 +676,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
   "required": ["archive_id"],
   "properties": {
     "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
-    "url": { "type": "string", "maxLength": 2048 },
+    "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
     "url_prefix": { "type": "string", "maxLength": 2048 },
     "surt_prefix": { "type": "string", "maxLength": 2048 },
     "text": { "type": "string", "minLength": 1, "maxLength": 256 },
@@ -813,7 +813,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
   "properties": {
     "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
     "snapshot_id": { "type": "string", "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$" },
-    "url": { "type": "string", "maxLength": 2048 },
+    "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
     "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$" },
     "include_body": { "type": "boolean", "default": true },
     "max_body_bytes": { "type": "integer", "minimum": 1, "maximum": 262144, "default": 131072 },
@@ -1358,6 +1358,9 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
       }
     },
     "warnings": { "type": "array", "items": { "type": "string", "maxLength": 512 } },
+    "examples_truncated": { "type": "boolean" },
+    "domains_truncated": { "type": "boolean" },
+    "warnings_truncated": { "type": "boolean" },
     "examples": {
       "type": "array",
       "maxItems": 20,
@@ -1381,7 +1384,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 
 **Errors.** `E_INVALID_ARGUMENT` (both or neither source, filter with artifact source), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
-**Pagination.** `examples` capped by `preview_examples` (0–20, default 5) and inline size; full report in the artifact when `store_report: true`.
+**Pagination.** `examples` capped by `preview_examples` (0–20, default 5) and inline size; full report in the artifact when `store_report: true`. When the inline size trim applies, the affected list (`examples`, `domains`, or `warnings`) is halved and the matching `examples_truncated`, `domains_truncated`, or `warnings_truncated` flag is set to `true`.
 
 **Size limits.** Job wall clock ≤ 900 s; `max_documents` 1–1,000,000 (default 100,000); report artifact ≤ 64 MiB; inline result ≤ 256 KiB.
 

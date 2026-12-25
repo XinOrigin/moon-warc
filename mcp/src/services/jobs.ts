@@ -218,26 +218,41 @@ export class JobServiceImpl implements JobService {
   }
 
   private async workerLoop(): Promise<void> {
+    let consecutiveErrors = 0;
     while (!this.stopped) {
-      const toolNames = [...this.executors.keys()];
-      const now = nowIso(this.clock);
-      const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
-      const job = this.store.claimJob(
-        this.workerId,
-        now,
-        leaseExpires,
-        MAX_CONCURRENT_PER_AGENT,
-        MAX_CONCURRENT_PER_TENANT,
-        toolNames,
-      );
-      if (!job) {
-        if (!this.store.hasQueuedJobs(toolNames)) {
+      try {
+        const toolNames = [...this.executors.keys()];
+        const now = nowIso(this.clock);
+        const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
+        const job = this.store.claimJob(
+          this.workerId,
+          now,
+          leaseExpires,
+          MAX_CONCURRENT_PER_AGENT,
+          MAX_CONCURRENT_PER_TENANT,
+          toolNames,
+        );
+        if (!job) {
+          if (!this.store.hasQueuedJobs(toolNames)) {
+            return;
+          }
+          await this.waitForWake(WORKER_POLL_MS);
+          continue;
+        }
+        consecutiveErrors = 0;
+        await this.runJob(job);
+      } catch (err) {
+        consecutiveErrors += 1;
+        this.logger.error("worker loop iteration failed", {
+          error: err instanceof Error ? err.message : String(err),
+          consecutive_errors: consecutiveErrors,
+        });
+        if (consecutiveErrors >= 10) {
+          this.logger.error("worker loop stopped after repeated failures");
           return;
         }
-        await this.waitForWake(WORKER_POLL_MS);
-        continue;
+        await sleep(WORKER_POLL_MS);
       }
-      await this.runJob(job);
     }
   }
 
@@ -347,7 +362,7 @@ export class JobServiceImpl implements JobService {
           const now = nowIso(this.clock);
           const failed = this.store.failJobLease(job.job_id, workerId, errorToJson(appErr), now);
           if (failed) {
-            writeAudit(this.store, ctx, {
+            this.safeWriteAudit(ctx, {
               tool: job.tool_name,
               action: "fail_job",
               targetType: "job",
@@ -391,7 +406,7 @@ export class JobServiceImpl implements JobService {
         }
         return;
       }
-      writeAudit(this.store, ctx, {
+      this.safeWriteAudit(ctx, {
         tool: job.tool_name,
         action: "complete_job",
         targetType: "job",
@@ -401,40 +416,47 @@ export class JobServiceImpl implements JobService {
       });
       await this.cleanupJobTmp(job);
     } catch (err) {
-      await this.deleteArtifacts(createdArtifacts, ctx);
-      if (this.stopping) {
-        return;
-      }
-      const latest = this.store.getJob(job.job_id);
-      const cancelRequested =
-        activeRun.cancelRequested ||
-        latest?.state === "cancelling" ||
-        latest?.cancel_requested_at !== null;
-      const cancelled = cancelRequested || leaseLost || err instanceof JobCancelledError;
-      if (cancelled && !leaseLost) {
-        await this.markCancelled(job, workerId, ctx);
-      } else if (!leaseLost) {
-        const appErr = budgetExceeded
-          ? new AppError("E_BUDGET_EXCEEDED", `Job exceeded MAX_JOB_SECONDS (${this.config.maxJobSeconds}).`, {
-              details: { budget: "MAX_JOB_SECONDS", limit: this.config.maxJobSeconds },
-            })
-          : isAppError(err)
-            ? err
-            : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
-        const now = nowIso(this.clock);
-        const failed = this.store.failJobLease(job.job_id, workerId, errorToJson(appErr), now);
-        if (failed) {
-          writeAudit(this.store, ctx, {
-            tool: job.tool_name,
-            action: "fail_job",
-            targetType: "job",
-            targetId: job.job_id,
-            outcome: "error",
-            errorCode: appErr.code,
-            now,
-          });
-          await this.cleanupJobTmp(job);
+      try {
+        await this.deleteArtifacts(createdArtifacts, ctx);
+        if (this.stopping) {
+          return;
         }
+        const latest = this.store.getJob(job.job_id);
+        const cancelRequested =
+          activeRun.cancelRequested ||
+          latest?.state === "cancelling" ||
+          latest?.cancel_requested_at !== null;
+        const cancelled = cancelRequested || leaseLost || err instanceof JobCancelledError;
+        if (cancelled && !leaseLost) {
+          await this.markCancelled(job, workerId, ctx);
+        } else if (!leaseLost) {
+          const appErr = budgetExceeded
+            ? new AppError("E_BUDGET_EXCEEDED", `Job exceeded MAX_JOB_SECONDS (${this.config.maxJobSeconds}).`, {
+                details: { budget: "MAX_JOB_SECONDS", limit: this.config.maxJobSeconds },
+              })
+            : isAppError(err)
+              ? err
+              : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
+          const now = nowIso(this.clock);
+          const failed = this.store.failJobLease(job.job_id, workerId, errorToJson(appErr), now);
+          if (failed) {
+            this.safeWriteAudit(ctx, {
+              tool: job.tool_name,
+              action: "fail_job",
+              targetType: "job",
+              targetId: job.job_id,
+              outcome: "error",
+              errorCode: appErr.code,
+              now,
+            });
+            await this.cleanupJobTmp(job);
+          }
+        }
+      } catch (cleanupErr) {
+        this.logger.error("job failure cleanup encountered an error", {
+          job_id: job.job_id,
+          error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+        });
       }
     } finally {
       clearInterval(heartbeat);
@@ -443,11 +465,38 @@ export class JobServiceImpl implements JobService {
     }
   }
 
+  private safeWriteAudit(
+    ctx: ServiceContext,
+    entry: Parameters<typeof writeAudit>[2],
+  ): void {
+    try {
+      writeAudit(this.store, ctx, entry);
+    } catch (err) {
+      this.logger.error("audit write failed", {
+        action: entry.action,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private internalCleanupContext(ctx: ServiceContext): ServiceContext {
+    const scopes = new Set(ctx.scopes);
+    scopes.add("write");
+    scopes.add("admin");
+    return { ...ctx, scopes: [...scopes] };
+  }
+
+  private async purgePartialArtifacts(jobId: string, ctx: ServiceContext): Promise<void> {
+    for (const row of this.store.listPartialArtifactsByJob(jobId)) {
+      await this.deleteArtifactRecord(row.artifact_id, this.internalCleanupContext(ctx));
+    }
+  }
+
   private async markCancelled(job: JobRow, workerId: string, ctx: ServiceContext): Promise<void> {
     const now = nowIso(this.clock);
     const cancelled = this.store.cancelJobLease(job.job_id, workerId, now);
     if (cancelled) {
-      writeAudit(this.store, ctx, {
+      this.safeWriteAudit(ctx, {
         tool: job.tool_name,
         action: "cancel_job",
         targetType: "job",
@@ -456,6 +505,7 @@ export class JobServiceImpl implements JobService {
         now,
       });
     }
+    await this.purgePartialArtifacts(job.job_id, ctx);
     await this.cleanupJobTmp(job);
   }
 
@@ -478,9 +528,9 @@ export class JobServiceImpl implements JobService {
       return;
     }
     try {
-      await this.artifacts.delete({ artifact_id: artifactId }, ctx);
+      await this.artifacts.delete({ artifact_id: artifactId }, this.internalCleanupContext(ctx));
     } catch (err) {
-      this.logger.debug("failed to delete artifact during job cleanup", {
+      this.logger.warn("failed to delete artifact during job cleanup", {
         artifact_id: artifactId,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -727,7 +777,7 @@ export class JobServiceImpl implements JobService {
     let artifacts: JobStatus["artifacts"] = [];
     let artifactsTruncated = false;
     if (options.includeArtifacts) {
-      const rows = this.store.listArtifactsByJob(row.job_id).filter((artifact) => artifact.partial === 0);
+      const rows = this.store.listArtifactsByJob(row.job_id, nowIso(this.clock)).filter((artifact) => artifact.partial === 0);
       artifactsTruncated = rows.length > 128;
       artifacts = rows.slice(0, 128).map((artifact) => artifactRowToRef(artifact));
     }
@@ -777,10 +827,10 @@ export class JobServiceImpl implements JobService {
         this.wake();
       }
     }
-    const deadline = Date.now() + waitSeconds * 1000;
+    const deadline = this.clock().getTime() + waitSeconds * 1000;
     for (;;) {
       const status = await this.get({ job_id: input.job_id }, ctx);
-      if (TERMINAL_STATES.includes(status.state) || Date.now() >= deadline) {
+      if (TERMINAL_STATES.includes(status.state) || this.clock().getTime() >= deadline) {
         return status;
       }
       await sleep(50);
@@ -792,7 +842,7 @@ export class JobServiceImpl implements JobService {
     ctx: ServiceContext,
   ): Promise<CancelJobResult> {
     requireScope(ctx, "cancel");
-    const row = this.loadVisibleJob(input.job_id, ctx);
+    let row = this.loadVisibleJob(input.job_id, ctx);
     if (row.state === "succeeded" || row.state === "failed") {
       throw new AppError("E_JOB_NOT_CANCELLABLE", `Job is already ${row.state}.`, {
         details: { state: row.state },
@@ -804,43 +854,74 @@ export class JobServiceImpl implements JobService {
     const now = nowIso(this.clock);
     const reason = input.reason ? sanitizeMessage(input.reason, 256) : null;
     if (row.state === "queued" || row.state === "interrupted") {
-      this.store.transaction(() => {
-        this.store.updateJob(row.job_id, {
+      const changed = this.store.transaction(() => {
+        const ok = this.store.updateJobIfState(row.job_id, ["queued", "interrupted"], {
           state: "cancelled",
           cancel_requested_at: now,
           cancel_reason: reason,
+          lease_owner: null,
+          lease_expires_at: null,
           finished_at: now,
           updated_at: now,
         });
-        writeAudit(this.store, ctx, {
-          tool: "cancel_job",
-          action: "cancel_job",
-          targetType: "job",
-          targetId: row.job_id,
-          outcome: "success",
-          now,
-        });
+        if (ok) {
+          writeAudit(this.store, ctx, {
+            tool: "cancel_job",
+            action: "cancel_job",
+            targetType: "job",
+            targetId: row.job_id,
+            outcome: "success",
+            now,
+          });
+        }
+        return ok;
       });
-      const updated = this.loadVisibleJob(row.job_id, ctx);
-      return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), already_terminal: false };
+      if (changed) {
+        await this.purgePartialArtifacts(row.job_id, ctx);
+        const updated = this.loadVisibleJob(row.job_id, ctx);
+        return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), already_terminal: false };
+      }
+      row = this.loadVisibleJob(row.job_id, ctx);
+      if (row.state === "succeeded" || row.state === "failed") {
+        throw new AppError("E_JOB_NOT_CANCELLABLE", `Job is already ${row.state}.`, {
+          details: { state: row.state },
+        });
+      }
+      if (row.state === "cancelled") {
+        return { ...this.toStatus(row, { includeResult: true, includeArtifacts: true }), already_terminal: true };
+      }
     }
     if (row.state === "running") {
-      this.store.transaction(() => {
-        this.store.updateJob(row.job_id, {
+      const changed = this.store.transaction(() => {
+        const ok = this.store.updateJobIfState(row.job_id, ["running"], {
           state: "cancelling",
           cancel_requested_at: now,
           cancel_reason: reason,
           updated_at: now,
         });
-        writeAudit(this.store, ctx, {
-          tool: "cancel_job",
-          action: "cancel_job",
-          targetType: "job",
-          targetId: row.job_id,
-          outcome: "success",
-          now,
-        });
+        if (ok) {
+          writeAudit(this.store, ctx, {
+            tool: "cancel_job",
+            action: "cancel_job",
+            targetType: "job",
+            targetId: row.job_id,
+            outcome: "success",
+            now,
+          });
+        }
+        return ok;
       });
+      if (!changed) {
+        const current = this.loadVisibleJob(row.job_id, ctx);
+        if (current.state === "succeeded" || current.state === "failed") {
+          throw new AppError("E_JOB_NOT_CANCELLABLE", `Job is already ${current.state}.`, {
+            details: { state: current.state },
+          });
+        }
+        if (current.state === "cancelled") {
+          return { ...this.toStatus(current, { includeResult: true, includeArtifacts: true }), already_terminal: true };
+        }
+      }
     }
     const active = this.activeRuns.get(row.job_id);
     if (active) {
@@ -848,7 +929,7 @@ export class JobServiceImpl implements JobService {
       active.abort.abort();
     }
     const graceSeconds = Math.min(Math.max(input.grace_seconds ?? 5, 0), 30);
-    const deadline = Date.now() + graceSeconds * 1000;
+    const deadline = this.clock().getTime() + graceSeconds * 1000;
     for (;;) {
       const current = this.loadVisibleJob(row.job_id, ctx);
       if (TERMINAL_STATES.includes(current.state)) {
@@ -857,7 +938,7 @@ export class JobServiceImpl implements JobService {
           already_terminal: false,
         };
       }
-      if (Date.now() >= deadline) {
+      if (this.clock().getTime() >= deadline) {
         return {
           ...this.toStatus(current, { includeResult: true, includeArtifacts: true }),
           already_terminal: false,
@@ -899,7 +980,7 @@ export class JobServiceImpl implements JobService {
         phase: "queued",
         updated_at: now,
       };
-      this.store.updateJob(row.job_id, {
+      const changed = this.store.updateJobIfState(row.job_id, [row.state], {
         state: "queued",
         error_json: null,
         finished_at: null,
@@ -908,6 +989,10 @@ export class JobServiceImpl implements JobService {
         checkpoint_json: JSON.stringify(nextCheckpoint),
         updated_at: now,
       });
+      if (!changed) {
+        const latest = this.loadVisibleJob(row.job_id, ctx);
+        return { ...this.toStatus(latest, { includeResult: true, includeArtifacts: true }), resumed: false };
+      }
       writeAudit(this.store, ctx, {
         tool: "resume_job",
         action: "resume_job",
@@ -920,6 +1005,7 @@ export class JobServiceImpl implements JobService {
       return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), resumed: true };
     });
     if (result.resumed) {
+      await this.purgePartialArtifacts(result.job_id, ctx);
       this.wake();
     }
     return result;
@@ -955,6 +1041,15 @@ export class JobServiceImpl implements JobService {
       }
     }
     const terminalCutoff = addDays(input.now, -30);
+    this.store.expireStaleInterruptedJobs(
+      terminalCutoff,
+      input.now,
+      errorToJson(
+        new AppError("E_BUDGET_EXCEEDED", "Interrupted job was not resumed within the job retention window.", {
+          details: { budget: "RETENTION_JOB_DAYS" },
+        }),
+      ),
+    );
     for (const job of this.store.listTerminalJobsBefore(terminalCutoff)) {
       this.store.deleteJob(job.job_id);
     }

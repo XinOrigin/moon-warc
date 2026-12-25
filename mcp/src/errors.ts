@@ -106,8 +106,17 @@ export function sanitizeMessage(text: string, maxLength = 1024): string {
   return `${cleaned.slice(0, Math.max(0, maxLength - 1))}…`;
 }
 
+export function sanitizeHostPaths(text: string): string {
+  return text
+    .replace(/(^|[\s'"=(\[])(\/(?!\/)[^\s'")\],;]+)/g, (_match, prefix: string, candidate: string) => {
+      const base = candidate.split("/").filter(Boolean).pop() ?? candidate;
+      return `${prefix}${base}`;
+    })
+    .replace(/\b[A-Za-z]:\\[^\s'")\],;]+/g, (candidate) => candidate.split(/[\\/]/).filter(Boolean).pop() ?? candidate);
+}
+
 export function sanitizeStderrTail(text: string, maxLength = 512): string {
-  return sanitizeMessage(text, maxLength);
+  return sanitizeMessage(sanitizeHostPaths(text), maxLength);
 }
 
 export function mapErrno(err: unknown, target: string): AppError {

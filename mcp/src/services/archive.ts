@@ -195,9 +195,9 @@ export class ArchiveServiceImpl implements ArchiveService {
           };
         }
         if (input.format_hint !== undefined && input.format_hint !== format) {
-          this.logger.debug("format_hint ignored because magic bytes are authoritative", {
-            format_hint: input.format_hint,
-            detected: format,
+          throw new AppError("E_UNSUPPORTED_FORMAT", "format_hint does not match the format detected from magic bytes.", {
+            details: { detected: format, format_hint: input.format_hint },
+            hint: "Omit format_hint or pass the format matching the archive magic bytes.",
           });
         }
         const existing = this.store.findArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
@@ -269,6 +269,8 @@ export class ArchiveServiceImpl implements ArchiveService {
             this.store.transaction(() => {
               if (blobCreated) {
                 this.store.ensureBlobRow(ctx.tenant_id, sha256, sizeBytes, now);
+              } else {
+                this.store.upsertBlob(ctx.tenant_id, sha256, sizeBytes, now);
               }
               this.store.restoreArchive(restored);
               if (idempotencyKey) {
@@ -635,8 +637,10 @@ export class ArchiveServiceImpl implements ArchiveService {
     },
     ctx: ServiceContext,
   ): Promise<ValidateReport> {
-    const { attempt } = this.jobs.startSync(job.job_id, ctx);
+    let attempt = 0;
+    let reportArtifactId: string | undefined;
     try {
+      attempt = this.jobs.startSync(job.job_id, ctx).attempt;
       const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
       await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
       const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
@@ -728,6 +732,7 @@ export class ArchiveServiceImpl implements ArchiveService {
             ctx,
           );
           report.artifact = artifactRecordToRef(artifact);
+          reportArtifactId = artifact.artifact_id;
         } finally {
           await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
         }
@@ -744,15 +749,28 @@ export class ArchiveServiceImpl implements ArchiveService {
           );
         }
       });
+      reportArtifactId = undefined;
       return report;
     } catch (err) {
       const appErr = isAppError(err)
         ? err
         : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
-      try {
-        this.jobs.failSync(job.job_id, attempt, appErr, ctx);
-      } catch {
-        // Preserve the original error.
+      if (attempt > 0) {
+        try {
+          this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+        } catch {
+          // Preserve the original error.
+        }
+      }
+      if (reportArtifactId !== undefined) {
+        try {
+          await this.artifacts.delete(
+            { artifact_id: reportArtifactId },
+            { ...ctx, scopes: [...new Set([...ctx.scopes, "write", "admin"])] as ServiceContext["scopes"] },
+          );
+        } catch {
+          // Best-effort cleanup; never mask the original error.
+        }
       }
       throw new AppError(appErr.code, appErr.message, {
         retryable: appErr.retryable,
@@ -796,6 +814,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     const deletedAt = nowIso(this.clock);
     this.store.transaction(() => {
       this.store.softDeleteArchive(row.archive_id, deletedAt);
+      this.store.decrementBlobRefcount(row.tenant_id, row.sha256);
       writeAudit(this.store, ctx, {
         tool: "archive_service",
         action: "delete_archive",

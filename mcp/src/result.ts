@@ -428,6 +428,9 @@ export const qualityReportSchema = z
       .strict()
       .nullable(),
     warnings: z.array(z.string().max(512)),
+    examples_truncated: z.boolean().optional(),
+    domains_truncated: z.boolean().optional(),
+    warnings_truncated: z.boolean().optional(),
     examples: z
       .array(
         z

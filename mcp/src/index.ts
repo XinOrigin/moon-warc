@@ -76,8 +76,9 @@ function parseServeArgs(argv: string[]): ServeArgs | "help" {
   return parsed;
 }
 
-function parseTokenArgs(argv: string[]): Record<string, string | boolean> {
+function parseTokenArgs(argv: string[], allowed: string[]): Record<string, string | boolean> {
   const parsed: Record<string, string | boolean> = {};
+  const allowedSet = new Set(allowed);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     if (arg === "--help" || arg === "-h") {
@@ -88,6 +89,9 @@ function parseTokenArgs(argv: string[]): Record<string, string | boolean> {
       throw new Error(`unexpected argument: ${arg}`);
     }
     const key = arg.slice(2);
+    if (!allowedSet.has(key)) {
+      throw new Error(`unknown flag for token ${allowed.length > 0 ? "subcommand" : "command"}: --${key}`);
+    }
     const next = (): string => {
       i += 1;
       if (i >= argv.length) {
@@ -100,13 +104,23 @@ function parseTokenArgs(argv: string[]): Record<string, string | boolean> {
   return parsed;
 }
 
+const TOKEN_FLAGS: Record<string, string[]> = {
+  create: ["tenant-id", "agent-id", "scopes", "expires-at", "ttl-seconds"],
+  list: ["tenant-id"],
+  revoke: ["token-id"],
+};
+
 async function runTokenCommand(argv: string[]): Promise<number> {
   const sub = argv[0];
   if (sub === undefined || sub === "--help" || sub === "-h") {
     process.stdout.write(`${USAGE}\n`);
     return 0;
   }
-  const flags = parseTokenArgs(argv.slice(1));
+  const allowedFlags = TOKEN_FLAGS[sub];
+  if (allowedFlags === undefined) {
+    throw new Error(`unknown token subcommand: ${sub}`);
+  }
+  const flags = parseTokenArgs(argv.slice(1), allowedFlags);
   if (flags.help === true) {
     process.stdout.write(`${USAGE}\n`);
     return 0;

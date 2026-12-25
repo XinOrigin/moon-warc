@@ -394,6 +394,11 @@ export class ReplayServiceImpl implements ReplayService {
       return { archive, snapshot };
     }
     const url = selector.url as string;
+    if (url.length === 0) {
+      throw new AppError("E_INVALID_ARGUMENT", "url must not be empty.", {
+        details: { field: "url", reason: "empty_url" },
+      });
+    }
     const surt = computeSurt(url);
     let range: { from: string; to: string } | null = null;
     if (selector.timestamp !== undefined) {
@@ -506,20 +511,36 @@ export class ReplayServiceImpl implements ReplayService {
     const leftResolved = await this.resolveSnapshot(input.left, ctx);
     const rightResolved = await this.resolveSnapshot(input.right, ctx);
     const maxCompare = this.config.maxCompareBodyBytes;
+    const mapCompareLimit = (err: unknown): never => {
+      if (
+        isAppError(err) &&
+        err.code === "E_LIMIT_EXCEEDED" &&
+        err.details?.limit === "MAX_SNAPSHOT_BODY_BYTES"
+      ) {
+        throw new AppError("E_LIMIT_EXCEEDED", "Snapshot body exceeds MAX_COMPARE_BODY_BYTES.", {
+          details: {
+            limit: "MAX_COMPARE_BODY_BYTES",
+            max: maxCompare,
+            actual: typeof err.details.actual === "number" ? err.details.actual : undefined,
+          },
+        });
+      }
+      throw err;
+    };
     const leftContent = await this.extractContent(leftResolved.archive, leftResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
       scopeKey: ctx.request_id,
       signal: ctx.signal,
-    });
+    }).catch(mapCompareLimit);
     const rightContent = await this.extractContent(rightResolved.archive, rightResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
       scopeKey: ctx.request_id,
       signal: ctx.signal,
-    });
+    }).catch(mapCompareLimit);
     if (leftContent.body?.truncated || (leftContent.body?.total_bytes ?? 0) > maxCompare) {
       throw new AppError("E_LIMIT_EXCEEDED", "Left snapshot body exceeds MAX_COMPARE_BODY_BYTES.", {
         details: {

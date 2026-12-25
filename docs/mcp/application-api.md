@@ -407,7 +407,7 @@ Behavior:
 1. Authorize: `write` scope; `source.kind = "path"` on HTTP transport → `E_FORBIDDEN`.
 2. Resolve source: for `path`, canonicalize with `realpath`, verify it is a regular file inside a configured root, reject NUL/`..`/drive-letter/UNC escapes; for `url`, run the SSRF guard (§6.3.3) and stream to a temp file with byte cap and timeout.
 3. Stream SHA-256 and size; enforce `MAX_ARCHIVE_BYTES`.
-4. Detect format from magic bytes (gzip/WARC/WACZ) with `format_hint` as a tie-breaker; reject unknown formats with `E_UNSUPPORTED_FORMAT`.
+4. Detect format from magic bytes (gzip/WARC/WACZ) with `format_hint` as a tie-breaker; reject unknown formats with `E_UNSUPPORTED_FORMAT`, and reject a `format_hint` that contradicts the detected magic bytes with `E_UNSUPPORTED_FORMAT` (`details: { detected, format_hint }`).
 5. Check content dedup `(tenant_id, owner_agent_id, sha256, size_bytes)`; if found, return the existing archive with `deduplicated: true`.
 6. Atomically move the blob into `tenants/<tenant_id>/blobs/sha256/<aa>/<bb>/<sha256>`, insert `blobs` and `archives` rows in one transaction, write an audit event.
 7. Return `ArchiveRecord`. Registration does not parse the archive; `inspect_archive` / `validate_archive` do.

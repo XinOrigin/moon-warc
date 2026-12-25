@@ -1,4 +1,5 @@
 import { createReadStream, createWriteStream } from "node:fs";
+import { Transform } from "node:stream";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -567,7 +568,7 @@ export class CorpusServiceImpl implements CorpusService {
       };
     }
     const waitMs = Math.min(Math.max(input.wait_seconds ?? 30, 0), 60) * 1000;
-    const deadline = Date.now() + waitMs;
+    const deadline = this.clock().getTime() + waitMs;
     for (;;) {
       const current = this.store.getJob(job.job_id) ?? job;
       if (current.state === "succeeded") {
@@ -606,7 +607,7 @@ export class CorpusServiceImpl implements CorpusService {
           provenance_extras: await this.extrasFor(tool, current, null),
         };
       }
-      if (ctx.signal?.aborted || Date.now() >= deadline) {
+      if (ctx.signal?.aborted || this.clock().getTime() >= deadline) {
         return {
           status: "accepted",
           job: jobHandleFromRow(current),
@@ -1052,21 +1053,9 @@ export class CorpusServiceImpl implements CorpusService {
         },
         { signal },
       );
-      let reportRaw: Record<string, unknown>;
-      try {
-        const parsed: unknown = JSON.parse(await readFile(reportPath, "utf8"));
-        reportRaw =
-          parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
-            ? (parsed as Record<string, unknown>)
-            : (output as unknown as Record<string, unknown>);
-      } catch {
-        reportRaw = output as unknown as Record<string, unknown>;
-      }
-      const rawClusters = Array.isArray(reportRaw.clusters)
-        ? (reportRaw.clusters as DedupCluster[])
-        : Array.isArray(output.clusters)
-          ? output.clusters
-          : [];
+      const rawClusters: DedupCluster[] = Array.isArray(output.clusters)
+        ? (output.clusters as unknown as DedupCluster[])
+        : [];
       const duplicateClusters = rawClusters.filter(
         (cluster) =>
           cluster !== null &&
@@ -1077,7 +1066,7 @@ export class CorpusServiceImpl implements CorpusService {
       );
       const preview = duplicateClusters.slice(0, previewClusters);
       const clustersTruncated =
-        duplicateClusters.length > previewClusters || reportRaw.clusters_truncated === true;
+        duplicateClusters.length > previewClusters || output.clusters_truncated === true;
       const provenance = this.buildArtifactProvenance(
         "deduplicate_corpus",
         job,
@@ -1099,14 +1088,48 @@ export class CorpusServiceImpl implements CorpusService {
         visibility: artifactRow.visibility,
         provenance,
       });
-      const reportContent = {
-        ...reportRaw,
+      const finalReportPath = path.join(tmpDir, "report.final.json");
+      const reportHeader = JSON.stringify({
         input_artifact_id: artifactRow.artifact_id,
         output_artifact_id: dedupCorpus.artifact_id,
         provenance,
-      };
-      const finalReportPath = path.join(tmpDir, "report.final.json");
-      await writeFile(finalReportPath, JSON.stringify(reportContent, null, 2), { mode: 0o600 });
+      }).slice(1, -1);
+      try {
+        let inserted = false;
+        const merge = new Transform({
+          transform(chunk: Buffer, _encoding, callback) {
+            if (inserted) {
+              callback(null, chunk);
+              return;
+            }
+            const text = chunk.toString("utf8");
+            const trimmed = text.replace(/^\s+/, "");
+            if (trimmed.startsWith("{")) {
+              inserted = true;
+              callback(null, `{${reportHeader},${trimmed.slice(1)}`);
+            } else {
+              inserted = true;
+              callback(null, `{${reportHeader},${text}`);
+            }
+          },
+          flush(callback) {
+            if (!inserted) {
+              callback(null, `{${reportHeader}}`);
+              return;
+            }
+            callback();
+          },
+        });
+        await pipeline(createReadStream(reportPath), merge, createWriteStream(finalReportPath, { mode: 0o600 }));
+      } catch {
+        const fallback = {
+          ...(output as unknown as Record<string, unknown>),
+          input_artifact_id: artifactRow.artifact_id,
+          output_artifact_id: dedupCorpus.artifact_id,
+          provenance,
+        };
+        await writeFile(finalReportPath, JSON.stringify(fallback, null, 2), { mode: 0o600 });
+      }
       const dedupReport = await helpers.putArtifact({
         tenant_id: ctx.tenant_id,
         agent_id: ctx.agent_id,
@@ -1121,18 +1144,14 @@ export class CorpusServiceImpl implements CorpusService {
         visibility: artifactRow.visibility,
         provenance,
       });
-      const droppedRaw =
-        reportRaw.dropped !== null && typeof reportRaw.dropped === "object"
-          ? (reportRaw.dropped as Record<string, unknown>)
-          : {};
       const dropped = {
-        exact: toInt(droppedRaw.exact ?? output.dropped?.exact),
-        simhash: toInt(droppedRaw.simhash ?? output.dropped?.simhash),
-        minhash: toInt(droppedRaw.minhash ?? output.dropped?.minhash),
+        exact: toInt(output.dropped?.exact),
+        simhash: toInt(output.dropped?.simhash),
+        minhash: toInt(output.dropped?.minhash),
       };
-      const documentsIn = toInt(reportRaw.documents_in ?? output.documents_in);
-      const documentsKept = toInt(reportRaw.documents_kept ?? output.documents_kept);
-      const documentsDropped = toInt(reportRaw.documents_dropped ?? output.documents_dropped);
+      const documentsIn = toInt(output.documents_in);
+      const documentsKept = toInt(output.documents_kept);
+      const documentsDropped = toInt(output.documents_dropped);
       helpers.updateProgress({
         phase: "done",
         done: documentsIn,

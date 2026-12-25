@@ -1,4 +1,5 @@
 import http from "node:http";
+import net from "node:net";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -47,8 +48,24 @@ interface JsonRpcMessage {
 }
 
 function isLoopbackHost(host: string): boolean {
-  const normalized = host.toLowerCase();
-  return LOOPBACK_HOSTS.has(normalized) || normalized.startsWith("127.");
+  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (LOOPBACK_HOSTS.has(normalized) || normalized === "::1") {
+    return true;
+  }
+  if (net.isIP(normalized) === 4) {
+    const octets = normalized.split(".").map((part) => Number(part));
+    return octets.length === 4 && octets[0] === 127 && octets.every((part) => part >= 0 && part <= 255);
+  }
+  return false;
+}
+
+function forwardedHostHeader(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[value.length - 1] : value;
+  if (raw === undefined) {
+    return undefined;
+  }
+  const parts = raw.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+  return parts.length > 0 ? parts[parts.length - 1] : undefined;
 }
 
 function normalizeOrigin(origin: string): string {
@@ -279,7 +296,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
       return;
     }
 
-    const forwardedHost = config.httpTrustedProxy ? headerValue(req.headers["x-forwarded-host"]) : undefined;
+    const forwardedHost = config.httpTrustedProxy ? forwardedHostHeader(req.headers["x-forwarded-host"]) : undefined;
     const hostHeader = (forwardedHost ?? headerValue(req.headers.host) ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
     if (!allowedHosts.has(hostHeader)) {
       sendJson(res, 421, { error: "misdirected_request", code: "E_FORBIDDEN", reason: "host_not_allowed" });

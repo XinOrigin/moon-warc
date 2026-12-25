@@ -147,6 +147,15 @@ function envelopeBytes(envelope: ToolEnvelope): number {
   return Buffer.byteLength(JSON.stringify(envelope), "utf8");
 }
 
+function truncateUtf8Prefix(data: string, maxBytes: number): { text: string; bytes: number } {
+  const buffer = Buffer.from(data, "utf8");
+  let length = Math.min(Math.max(0, maxBytes), buffer.length);
+  while (length > 0 && length < buffer.length && (buffer[length]! & 0xc0) === 0x80) {
+    length -= 1;
+  }
+  return { text: buffer.subarray(0, length).toString("utf8"), bytes: length };
+}
+
 function trimSnapshotBody(result: Record<string, unknown>): boolean {
   const body = result.body as Record<string, unknown> | null | undefined;
   if (!body || typeof body.data !== "string" || body.data.length === 0) {
@@ -164,9 +173,13 @@ function trimSnapshotBody(result: Record<string, unknown>): boolean {
     const padding = nextData.endsWith("==") ? 2 : nextData.endsWith("=") ? 1 : 0;
     body.bytes = Math.max(0, (nextData.length / 4) * 3 - padding);
   } else {
-    const nextLength = Math.max(0, Math.floor(body.data.length / 2));
-    nextData = body.data.slice(0, nextLength);
-    body.bytes = Buffer.byteLength(nextData, "utf8");
+    const halfBytes = Math.floor(Buffer.byteLength(body.data, "utf8") / 2);
+    const truncated = truncateUtf8Prefix(body.data, halfBytes);
+    nextData = truncated.text;
+    body.bytes = truncated.bytes;
+  }
+  if (nextData.length === body.data.length) {
+    return false;
   }
   body.data = nextData;
   body.truncated = typeof body.bytes === "number" ? body.bytes < totalBytes : true;
@@ -178,8 +191,12 @@ function trimCompareDiff(result: Record<string, unknown>): boolean {
   if (!body || typeof body.diff !== "string" || body.diff.length === 0) {
     return false;
   }
-  const nextLength = Math.max(0, Math.floor(body.diff.length / 2));
-  body.diff = body.diff.slice(0, nextLength);
+  const halfBytes = Math.floor(Buffer.byteLength(body.diff, "utf8") / 2);
+  const nextDiff = truncateUtf8Prefix(body.diff, halfBytes).text;
+  if (nextDiff.length === body.diff.length) {
+    return false;
+  }
+  body.diff = nextDiff;
   body.diff_truncated = true;
   return true;
 }
@@ -210,16 +227,19 @@ function trimQualityExamples(result: Record<string, unknown>): boolean {
   const examples = result.examples;
   if (Array.isArray(examples) && examples.length > 0) {
     result.examples = examples.slice(0, Math.max(0, Math.floor(examples.length / 2)));
+    result.examples_truncated = true;
     return true;
   }
   const domains = result.domains;
   if (Array.isArray(domains) && domains.length > 0) {
     result.domains = domains.slice(0, Math.max(0, Math.floor(domains.length / 2)));
+    result.domains_truncated = true;
     return true;
   }
   const warnings = result.warnings;
   if (Array.isArray(warnings) && warnings.length > 0) {
     result.warnings = warnings.slice(0, Math.max(0, Math.floor(warnings.length / 2)));
+    result.warnings_truncated = true;
     return true;
   }
   return false;
@@ -373,21 +393,34 @@ export function validateEnvelope(tool: ToolName, envelope: ToolEnvelope, logger:
 export function toCallToolResult(tool: ToolName, envelope: ToolEnvelope, logger: Logger): CallToolResult {
   const issues = validateEnvelope(tool, envelope, logger);
   if (issues.length > 0) {
-    const provenance = envelope.provenance as Provenance | undefined;
-    const requestId =
-      provenance && typeof provenance.request_id === "string"
-        ? provenance.request_id
-        : "req_00000000000000000000000000";
+    const parsedProvenance = provenanceSchema.safeParse(envelope.provenance);
+    const safeProvenance: Provenance = parsedProvenance.success
+      ? parsedProvenance.data
+      : {
+          schema: "moon-warc.provenance/1",
+          tool,
+          tool_version: "0.9.0",
+          contract_version: "moon-warc.mcp/1",
+          engine_version: "0.9.0",
+          moon_warc_version: "unknown",
+          adapter: "cli",
+          request_id: "req_00000000000000000000000000",
+          tenant_id: "unknown",
+          agent_id: "unknown",
+          inputs_hash: `sha256:${"0".repeat(64)}`,
+          generated_at: new Date(0).toISOString(),
+          content_trust: "trusted",
+        };
     const errorEnvelope: ToolEnvelope = {
       ok: false,
       error: {
         code: "E_INTERNAL",
         message: "Result failed self-validation.",
         retryable: false,
-        request_id: requestId,
+        request_id: safeProvenance.request_id,
         details: { tool, issues: issues.slice(0, 8) },
       },
-      provenance: provenance as Provenance,
+      provenance: safeProvenance,
     };
     return {
       content: [{ type: "text", text: JSON.stringify(errorEnvelope) }],
