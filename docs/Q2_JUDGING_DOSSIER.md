@@ -56,7 +56,7 @@
 - **瘦身 −50.3%**：全项目 `.mbt` + `scripts/*`（不含新增 `bug_property` 测试）**40,649** 行（基线 81,801）；zip 3,458、validate 3,167、pipeline 9,742（wacz_remote 4,354 + 其余 5,388）、corpus 5,049、cmd 2,629、gzip 3,436、codec 2,392、root+examples 1,078、scripts 3,357、header 等 5 包 6,341；公共 API/行为/测试名不变（`moon info` 无 `.mbti` 漂移）。
 - **可执行验证**：`verification/formal/`（inflate/ZIP Range/CDXJ/WACZ 模型、穷举/有界检查、z3 SMT 证明、10 个注入缺陷变异自测）、`verification/concurrency/`（远程 206 会话 743 状态/1254 迁移、分片重组 865 用例、gzip 流 977 次运行）、`verification/invariants/{core,pipeline}/`（核心 8 包与 pipeline/validate/corpus/CLI 模型 + z3 证明）。模型为 Python 可执行模型，非 MoonBit 机器证明；反例记录 witness。
 - **自动化门禁**：`tools/gates/`（`check_docs`/`check_notice`/`check_package`/`check_bench`/`mutation_spot_check`/pre-commit）、`.github/CODEOWNERS`、`.github/workflows/nightly.yml`（nightly + `docs-actual` + mutation）。
-- **MCP-first v0.9 已交付**：`docs/mcp/` 契约 + `mcp/` 12 工具（stdio + Streamable HTTP）、Job/Artifact、SQLite、30/30 stdio 验收（111 测试）；G2 宿主本机无宿主、外部阻塞；G8–G12/G15 证据另线程；G16/G17/G13/G7 证据见 `mcp/acceptance/`。
+- **MCP-first v0.9 已交付**：`docs/mcp/` 契约 + `mcp/` 12 工具（stdio + Streamable HTTP）、Job/Artifact、SQLite、202/202 MCP 测试通过，stdio 和 HTTP 验收各 30/30；G2 已通过（3 个独立宿主，要求至少 2 个），G8–G12 和 G15 均已通过；G16/G17/G13/G7 证据见 `mcp/acceptance/`。
 
 ## 飞书文案与链接
 
