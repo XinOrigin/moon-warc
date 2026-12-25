@@ -1,7 +1,12 @@
 // Generated file, DON'T EDIT IT
 package "XinOrigin/moon_warc/scripts/corpus_eval"
 
+import {
+  "XinOrigin/moon_warc/corpus",
+}
+
 // Values
+pub fn profile_cleaning(String) -> @corpus.HtmlCleaning?
 
 // Errors
 

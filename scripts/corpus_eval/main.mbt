@@ -1,10 +1,35 @@
 ///|
+pub fn profile_cleaning(profile : String) -> @corpus.HtmlCleaning? {
+  match profile {
+    "basic" | "off" => Some(@corpus.Off)
+    "structural" => Some(@corpus.Structural)
+    "link_density" => Some(@corpus.StructuralLinkDensity)
+    _ => None
+  }
+}
+
+///|
+fn require_profile_cleaning(profile : String) -> @corpus.HtmlCleaning {
+  match profile_cleaning(profile) {
+    Some(cleaning) => cleaning
+    None => {
+      eprintln(
+        "error: unknown corpus_eval profile '\{profile}'; expected basic, off, structural, or link_density",
+      )
+      @env.exit(2)
+      @corpus.Off
+    }
+  }
+}
+
+///|
 async fn main {
   let args = @env.args()
   if args.length() < 3 {
     eprintln(
-      "usage: corpus_eval <manifest.tsv> <output.jsonl> [basic|structural|link_density]",
+      "usage: corpus_eval <manifest.tsv> <output.jsonl> [basic|off|structural|link_density]",
     )
+    @env.exit(2)
     return
   }
   let profile = if args.length() >= 4 {
@@ -12,11 +37,7 @@ async fn main {
   } else {
     @env.get_env_var("CORPUS_EVAL_PROFILE").unwrap_or("link_density")
   }
-  let cleaning = match profile {
-    "basic" | "off" => @corpus.Off
-    "structural" => @corpus.Structural
-    _ => @corpus.StructuralLinkDensity
-  }
+  let cleaning = require_profile_cleaning(profile)
   let sb = StringBuilder()
   let mut total_ms = 0UL
   let mut count = 0

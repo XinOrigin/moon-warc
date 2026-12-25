@@ -257,6 +257,24 @@ fn out_text(o : OutBuf, v : StringView) -> Int32 {
 }
 
 ///|
+fn record_emitted_text(
+  stats : TextStats,
+  n : Int32,
+  link_density : Bool,
+  in_link : Bool,
+) -> Unit {
+  if link_density && n > 0 {
+    stats.total += n
+    if in_link {
+      stats.link += n
+    }
+  }
+}
+
+// Text nodes decode HTML entities. CDATA and malformed-tag fragments preserve
+// their source view, so the two emission wrappers remain separate.
+
+///|
 fn emit_text(
   o : OutBuf,
   v : StringView,
@@ -265,12 +283,7 @@ fn emit_text(
   in_link : Bool,
 ) -> Unit {
   let n = out_text(o, v)
-  if link_density && n > 0 {
-    stats.total += n
-    if in_link {
-      stats.link += n
-    }
-  }
+  record_emitted_text(stats, n, link_density, in_link)
 }
 
 ///|
@@ -283,12 +296,7 @@ fn emit_view(
 ) -> Unit {
   let n = v.length()
   out_view(o, v)
-  if link_density && n > 0 {
-    stats.total += n
-    if in_link {
-      stats.link += n
-    }
-  }
+  record_emitted_text(stats, n, link_density, in_link)
 }
 
 ///|

@@ -1,11 +1,13 @@
 # Corpus Extraction Evaluation: `moon-warc` vs `trafilatura`
 
-Date: 2026-12-24 · Machine: 8-core / 16 GB Linux x86_64 device · Toolchain: MoonBit `0.1.20261218`, Python 3.12, `trafilatura 2.4.0`
+Archived snapshot date: 2026-12-24 · Machine: 8-core / 16 GB Linux x86_64 device · Toolchain: MoonBit `0.1.20261218`, Python 3.12, `trafilatura 2.4.0`
 
 This document reports a reproducible extraction-quality and latency comparison between
 `moon-warc`'s `corpus.extract_html_text` (pure MoonBit, zero dependencies) and
 [`trafilatura`](https://github.com/adbar/trafilatura) on 300 human-annotated web pages.
-It is an honest baseline, not a parity claim: `moon-warc`'s cleaner is a linear tag-based
+The numeric table is an archived `basic`/`off` snapshot from before the cleaning profile
+argument was added. It remains useful as a comparison point, but it does not describe the
+current default, which is `link_density`. `moon-warc`'s cleaner is a linear tag-based
 boilerplate stripper, while `trafilatura` uses DOM-density and fallback heuristics.
 
 ## Dataset and sampling
@@ -38,22 +40,29 @@ boilerplate stripper, while `trafilatura` uses DOM-density and fallback heuristi
   extraction scores 0.
 - **`trafilatura`**: `trafilatura.extract(html, url=url, include_comments=False,
   include_tables=True, output_format="txt")` with default precision/recall settings.
-- **`moon-warc`**: `@corpus.extract_html_text(html, max_scan_bytes=8388608)` through the
-  native harness `scripts/corpus_eval` (`moon run scripts/corpus_eval --target native`).
+- **`moon-warc`**: `@corpus.extract_html_text(html, max_scan_bytes=8388608,
+  cleaning=StructuralLinkDensity)` through the native harness `scripts/corpus_eval`
+  (`moon run scripts/corpus_eval --target native`). The harness accepts `basic`/`off`,
+  `structural`, and `link_density`. With no profile argument or `CORPUS_EVAL_PROFILE`, it
+  uses `link_density`.
 - **Timing**: extraction-only wall clock around each extractor call (file I/O excluded for
   `moon-warc`; `trafilatura` receives the in-memory HTML string). Single run on an idle
   machine; `moon-warc` uses millisecond-resolution `@env.now()`.
 
 ## Results
 
-### Overall
+### Archived `basic`/`off` baseline
+
+The following values were produced by the 2026-12-24 run with cleaning disabled. They are
+kept as a historical baseline. A run using the current default can change both quality and
+timing, so these values must not be read as `link_density` results.
 
 | Tool | Precision | Recall | F1 | Bigram F1 | Median F1 | ms/page (mean) | Total ms | Output/gold length | Empty |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `moon-warc` corpus | 0.5819 | **0.9926** | 0.6851 | 0.6798 | 0.7528 | **1.87** | **562** | 3.99× | 0 |
+| `moon-warc` corpus (`basic`/`off`) | 0.5819 | **0.9926** | 0.6851 | 0.6798 | 0.7528 | **1.87** | **562** | 3.99× | 0 |
 | `trafilatura` 2.4.0 | **0.8373** | 0.8486 | **0.8096** | **0.7968** | **0.9440** | 26.16 | 7,848 | 1.74× | 0 |
 
-`moon-warc` is **14.0× faster** in this run (562 ms vs 7,848 ms for 300 pages; median
+In this archived run, `moon-warc` is **14.0× faster** (562 ms vs 7,848 ms for 300 pages; median
 1 ms vs 15.6 ms per page) and captures almost all ground-truth content tokens
 (recall 0.993), but emits roughly 4× the ground-truth token count because its tag-based
 cleaner does not remove boilerplate inside generic `<div>`/`<ul>` containers (menus,
@@ -84,7 +93,7 @@ much better (F1 0.810, median F1 0.944).
 | other | `moon-warc` | 15 | 0.6503 | 0.9821 | 0.7282 |
 | other | `trafilatura` | 15 | 0.9382 | 0.9127 | 0.9142 |
 
-The precision gap is largest on e-commerce and forum pages, where navigation, filters,
+For this archived `basic` run, the precision gap is largest on e-commerce and forum pages, where navigation, filters,
 and related-item lists live in generic containers. On news pages (cleaner article
 structure) `moon-warc` reaches F1 0.760 with 0.997 recall.
 
@@ -107,7 +116,15 @@ python3 -m venv /tmp/corpus_eval_venv
 
 The script writes `selected.jsonl`, `pages/`, `manifest.tsv`, `moon_out.jsonl`,
 `traf_out.jsonl`, `results.json`, and `report.md` under `--work-dir`. Selection is
-deterministic (`SEED = 20261224`); timings vary slightly between runs.
+deterministic (`SEED = 20261224`); timings vary slightly between runs. Set
+`CORPUS_EVAL_PROFILE=basic` to reproduce the archived table. Leaving it unset uses the
+current `link_density` default.
+
+Each `moon_out.jsonl` record contains `id`, `title`, `text`, `text_length`, `link_count`,
+`paragraph_count`, `cleaning`, and `ms`. The harness summary on stderr includes `pages`,
+`profile`, `extraction_ms`, and `wall_ms`. An invalid profile exits with status 2 before
+the manifest is read. The repository smoke test is
+`bash scripts/corpus_eval_profile_test.sh`.
 
 ## Limitations
 
@@ -118,10 +135,15 @@ deterministic (`SEED = 20261224`); timings vary slightly between runs.
 - Tokenization is a reproducible approximation (Latin words + CJK bigrams), not a
   language-specific tokenizer; macro F1 is sensitive to very short ground-truth pages.
 - Single machine, single run, default settings for both tools; no per-domain tuning.
+- The cleaning and quality thresholds were tuned on this sample (`in-sample`). They are
+  heuristic operating points and do not represent accuracy on another dataset or a
+  cross-dataset generalization guarantee.
 - `moon-warc`'s `extract_html_text` is a tag-based cleaner (`<script>`, `<style>`, `<nav>`,
   `<footer>`, `<aside>`, `<header>`, `<svg>`, `<template>`, `<noscript>`, `<iframe>`).
-  Improving generic-container boilerplate removal (e.g. `role="navigation"`, `<form>`,
-  `<menu>`, class/id hints) is the clearest path to closing the precision gap.
+  `structural` additionally removes hidden and control subtrees. `link_density` can remove
+  link-heavy blocks only when its page-level guards are satisfied. Improving generic-
+  container boilerplate removal (for example `role="navigation"`, `<form>`, `<menu>`,
+  class/id hints) is the clearest path to closing the precision gap.
 
 ## Deterministic quality filters (F02)
 

@@ -117,6 +117,16 @@ test "html cleaning preserves UTF-8, fullwidth, BOM, and entity text" {
 }
 
 ///|
+test "html cleaning keeps decoded text and raw CDATA with link density" {
+  let r = hc_ex(
+    "<body><p>Visible &amp; text.</p><![CDATA[Raw &amp; marker]]></body>",
+    @corpus.StructuralLinkDensity,
+  )
+  assert_true(r.text.contains("Visible & text."))
+  assert_true(r.text.contains("Raw &amp; marker"))
+}
+
+///|
 test "CorpusConfig html_cleaning wires structural cleaning through the pipeline" {
   let html = "<html><head><title>Clean</title></head><body><p>Visible paragraph with enough text for corpus quality filters and language detection to keep this document.</p><div hidden>HIDDEN</div><textarea>TEXTAREA</textarea></body></html>"
   let rec = hrec("<urn:uuid:clean-1>", "https://example.org/clean", html)
