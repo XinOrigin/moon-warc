@@ -909,7 +909,7 @@ export class CorpusServiceImpl implements CorpusService {
         await this.decompression.consume(job.job_id, archiveRow.archive_id, blobPath, archiveRow.format, { signal });
         const extractPath = path.join(tmpDir, "corpus.jsonl");
         const filter: CorpusFilter = input.filter ?? {};
-        const maxDocs = Math.min(input.max_documents ?? 100000, 100000);
+        const maxDocs = input.max_documents ?? 100000;
         const output = await this.adapter.extract(
           {
             path: blobPath,

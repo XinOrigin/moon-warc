@@ -2,8 +2,8 @@
   "gate": "G9",
   "name": "Security tests",
   "target": "100% pass",
-  "generated_at": "2026-12-25T12:39:53.337Z",
-  "commit": "cb630cfc365832eea7d9eb9437212aff0307460a",
+  "generated_at": "2026-12-25T12:49:49.254Z",
+  "commit": "1577218196f11cd6034eaf63e563fddad85c729d",
   "branch": "fix/mcp-rws-f1-f2-f3",
   "environment": {
     "node": "v24.24.0",
@@ -17,24 +17,24 @@
       "command": "cd mcp && npm run build",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ803Q1S2J3JRVKT9EYFE4/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 4081
+      "duration_ms": 2033
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ803Q1S2J3JRVKT9EYFE4/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 37353
+      "duration_ms": 29887
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ803Q1S2J3JRVKT9EYFE4/moon-warc",
       "exit_code": 0,
-      "duration_ms": 41507
+      "duration_ms": 32022
     }
   ],
   "suite": {
-    "tests_total": 159,
-    "tests_passed": 159,
+    "tests_total": 162,
+    "tests_passed": 162,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,
@@ -91,7 +91,7 @@
       "id": "G9.5",
       "name": "Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
       "status": "pass",
-      "detail": "bomb fixtures bounded (2134 ms total)"
+      "detail": "bomb fixtures bounded (876 ms total)"
     },
     {
       "gate": "G9",
