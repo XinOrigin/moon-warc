@@ -4,6 +4,7 @@ import type { ServerConfig } from "../config.js";
 import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { sha256Prefixed } from "../ids.js";
 import type { ArchiveRow, SnapshotRow, SqliteMetadataStore } from "../store/sqlite.js";
+import type { DecompressionBudget } from "./decompression.js";
 import { authorizeArchive, ensureBlob, requireScope } from "./helpers.js";
 import type { SearchServiceImpl } from "./search.js";
 import type {
@@ -362,6 +363,7 @@ export class ReplayServiceImpl implements ReplayService {
     private readonly adapter: ExecutionAdapter,
     private readonly search: SearchServiceImpl,
     private readonly clock: () => Date,
+    private readonly decompression: DecompressionBudget,
   ) {}
 
   private async resolveSnapshot(
@@ -420,10 +422,14 @@ export class ReplayServiceImpl implements ReplayService {
       cliMaxBodyBytes: number;
       includeBody: boolean;
       bodyEncoding: "auto" | "utf8" | "base64";
+      scopeKey: string;
       signal?: AbortSignal;
     },
   ): Promise<SnapshotContent> {
     const blobPath = await ensureBlob(this.config.homeDir, archive.tenant_id, archive.sha256);
+    await this.decompression.consume(options.scopeKey, archive.archive_id, blobPath, archive.format, {
+      signal: options.signal,
+    });
     const output = await this.adapter.snapshot(
       {
         path: blobPath,
@@ -461,6 +467,7 @@ export class ReplayServiceImpl implements ReplayService {
       cliMaxBodyBytes: includeBody ? maxBodyBytes : 1,
       includeBody,
       bodyEncoding,
+      scopeKey: ctx.request_id,
       signal: ctx.signal,
     });
     let body: SnapshotBody | null = null;
@@ -503,12 +510,14 @@ export class ReplayServiceImpl implements ReplayService {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
+      scopeKey: ctx.request_id,
       signal: ctx.signal,
     });
     const rightContent = await this.extractContent(rightResolved.archive, rightResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
+      scopeKey: ctx.request_id,
       signal: ctx.signal,
     });
     if (leftContent.body?.truncated || (leftContent.body?.total_bytes ?? 0) > maxCompare) {

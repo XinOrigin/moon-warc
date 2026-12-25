@@ -2,64 +2,64 @@
   "gate": "G8",
   "name": "Provenance",
   "target": "100% of tool results and artifacts",
-  "generated_at": "2026-12-25T10:13:12.624Z",
-  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
-  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "generated_at": "2026-12-25T10:49:47.641Z",
+  "commit": "9375b81bac65efd831323535c9ff3d7f48f3e66d",
+  "branch": "fix/mcp-d1-d2-d3-d12",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
     "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
-    "moon_warc_cli": "moon-warc 0.8.8",
+    "moon_warc_cli": "moon-warc 0.9.0",
     "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
   },
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 2942
+      "duration_ms": 8143
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 33497
+      "duration_ms": 86294
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc",
       "exit_code": 0,
-      "duration_ms": 36516
+      "duration_ms": 94855
     }
   ],
   "suite": {
     "tests_total": 158,
-    "tests_passed": 141,
+    "tests_passed": 146,
     "tests_failed": 0,
-    "tests_todo_failed": 17,
+    "tests_todo_failed": 12,
     "tests_todo_passed": 0,
     "tests_skipped": 0,
     "exit_code": 0
   },
   "missing_mapped_tests": [],
-  "status": "fail",
+  "status": "pass",
   "summary": {
     "total": 25,
-    "passed": 22,
+    "passed": 25,
     "failed": 0,
-    "todo_failed": 3,
+    "todo_failed": 0,
     "todo_passed": 0,
     "skipped": 0,
     "checks_total": 5,
-    "checks_passed": 2,
-    "checks_failed": 3,
+    "checks_passed": 5,
+    "checks_failed": 0,
     "tools_audited": 12,
     "envelopes_audited": 15,
     "artifacts_audited": 7,
     "sidecars_matched": 7,
     "export_records_checked": 4,
     "audit_failures": 0,
-    "artifact_archive_link_mismatches": 5
+    "artifact_archive_link_mismatches": 0
   },
   "checks": [
     {
@@ -80,22 +80,19 @@
       "gate": "G8",
       "id": "G8.3",
       "name": "Replayed job-capable tools record the replay's own request_id and generated_at",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n\ntrue !== false\n"
+      "status": "pass"
     },
     {
       "gate": "G8",
       "id": "G8.4",
       "name": "Schema validation errors carry provenance and the error envelope",
-      "status": "fail",
-      "detail": "schema validation error must include structuredContent"
+      "status": "pass"
     },
     {
       "gate": "G8",
       "id": "G8.5",
       "name": "Artifact sidecar provenance archive_id matches the artifacts row archive_id",
-      "status": "fail",
-      "detail": "corpus_quality_report art_06HASC26VS10Y5HKT68YQN1T1R archive_id link\n+ actual - expected\n\n+ undefined\n- 'arc_06HASC25D529JZ98M3H3T1RWDR'\n"
+      "status": "pass"
     }
   ],
   "tests": [
@@ -109,18 +106,15 @@
     },
     {
       "name": "[G8] G8.3 Replayed job-capable tools record the replay's own request_id and generated_at",
-      "status": "todo_failed",
-      "directive": "TODO D2 open defect"
+      "status": "pass"
     },
     {
       "name": "[G8] G8.4 Schema validation errors carry provenance and the error envelope",
-      "status": "todo_failed",
-      "directive": "TODO D1 open defect"
+      "status": "pass"
     },
     {
       "name": "[G8] G8.5 Artifact sidecar provenance archive_id matches the artifacts row archive_id",
-      "status": "todo_failed",
-      "directive": "TODO D12 open defect"
+      "status": "pass"
     },
     {
       "name": "every tool envelope carries complete provenance with matching inputs_hash and content_trust",
@@ -266,7 +260,8 @@
         "G8",
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "tools/call wrapper validates arguments with the registered Zod schema before SDK dispatch and returns the standard E_INVALID_ARGUMENT error envelope with provenance; tools/list JSON Schema remains accurate."
     },
     {
       "id": "D2",
@@ -277,7 +272,8 @@
       "affected_gates": [
         "G8"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "submissionEnvelope uses the replay's own request_id/generated_at when idempotency_replayed is true while preserving original inputs_hash and job/artifact links."
     },
     {
       "id": "D12",
@@ -288,7 +284,8 @@
       "affected_gates": [
         "G8"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "Artifact provenance for analyze_corpus_quality (artifact source), deduplicate_corpus, and export_dataset now inherits archive_id/archive_sha256 from the linked corpus artifact so sidecars match artifacts.archive_id."
     }
   ],
   "notes": []

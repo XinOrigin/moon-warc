@@ -24,6 +24,7 @@ export interface ServerConfig {
   maxStderrBytes: number;
   maxArchiveBytes: number;
   maxRecords: number;
+  maxDecompressedBytes: number;
   maxInlineBytes: number;
   maxBodyPreviewBytes: number;
   maxSnapshotBodyBytes: number;
@@ -65,6 +66,7 @@ export const DEFAULT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 export const DEFAULT_MAX_STDERR_BYTES = 1024 * 1024;
 export const DEFAULT_MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_MAX_RECORDS = 2_000_000;
+export const DEFAULT_MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024 * 1024;
 export const DEFAULT_MAX_INLINE_BYTES = 262_144;
 export const DEFAULT_MAX_BODY_PREVIEW_BYTES = 262_144;
 export const DEFAULT_MAX_SNAPSHOT_BODY_BYTES = 64 * 1024 * 1024;
@@ -306,6 +308,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       DEFAULT_MAX_ARCHIVE_BYTES,
     ),
     maxRecords: parsePositiveInt(env, "MOON_WARC_MCP_MAX_RECORDS", DEFAULT_MAX_RECORDS, warnings, DEFAULT_MAX_RECORDS),
+    maxDecompressedBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES",
+      DEFAULT_MAX_DECOMPRESSED_BYTES,
+      warnings,
+      DEFAULT_MAX_DECOMPRESSED_BYTES,
+    ),
     maxInlineBytes: DEFAULT_MAX_INLINE_BYTES,
     maxBodyPreviewBytes: DEFAULT_MAX_BODY_PREVIEW_BYTES,
     maxSnapshotBodyBytes: DEFAULT_MAX_SNAPSHOT_BODY_BYTES,

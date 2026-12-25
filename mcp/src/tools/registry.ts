@@ -75,6 +75,7 @@ export interface ToolDefinition {
 
 export interface ToolRuntimeInfo {
   logger: Logger;
+  engine: Engine;
 }
 
 const UNTRUSTED_NOTE =
@@ -162,6 +163,29 @@ function inputsHashFor(args: unknown): string {
     return requestHash(stripControlFields(args as Record<string, unknown>));
   }
   return requestHash({});
+}
+
+function schemaValidationMessage(tool: ToolName, error: z.ZodError): string {
+  const issues = error.issues.slice(0, 3).map((issue) => {
+    const path = issue.path.length > 0 ? ` at ${issue.path.join(".")}` : "";
+    return `${issue.message}${path}`;
+  });
+  return `Input validation error: Invalid arguments for tool ${tool}: ${issues.join("; ")}`;
+}
+
+function schemaValidationDetails(error: z.ZodError): Record<string, unknown> | undefined {
+  const issue = error.issues[0];
+  if (!issue) {
+    return undefined;
+  }
+  if (issue.code === "unrecognized_keys" && issue.keys.length > 0) {
+    return { field: issue.keys[0], reason: "unrecognized_key" };
+  }
+  const details: Record<string, unknown> = { reason: issue.code };
+  if (issue.path.length > 0) {
+    details.field = issue.path.join(".");
+  }
+  return details;
 }
 
 function makeRegistry(engine: Engine): ToolDefinition[] {
@@ -410,8 +434,9 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     contentTrust: "untrusted" | "mixed",
   ): ToolEnvelope => {
     const meta = submission.provenance_meta;
-    const envCtx = meta ? { ...ctx, request_id: meta.request_id } : ctx;
-    const envGeneratedAt = meta ? meta.generated_at : generatedAt;
+    const replayed = submission.status === "completed" && submission.idempotency_replayed === true;
+    const envCtx = meta && !replayed ? { ...ctx, request_id: meta.request_id } : ctx;
+    const envGeneratedAt = meta && !replayed ? meta.generated_at : generatedAt;
     const extras: ProvenanceExtras = {};
     if (submission.provenance_extras?.archiveId !== undefined) {
       extras.archiveId = submission.provenance_extras.archiveId;
@@ -916,6 +941,37 @@ export function registerToolsOnServer(
   const lowLevel = server.server as unknown as {
     _requestHandlers?: Map<string, (request: unknown, extra: unknown) => Promise<unknown>>;
   };
+  const callHandler = lowLevel._requestHandlers?.get("tools/call");
+  if (callHandler) {
+    lowLevel._requestHandlers?.set("tools/call", async (request, extra) => {
+      const params = (request as { params?: { name?: unknown; arguments?: unknown } }).params;
+      const name = typeof params?.name === "string" ? params.name : undefined;
+      const definition = name !== undefined ? registry.find((entry) => entry.name === name) : undefined;
+      if (definition) {
+        const rawArgs = params?.arguments;
+        const parsed = definition.inputSchema.safeParse(rawArgs ?? {});
+        if (!parsed.success) {
+          const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
+          const inputsHash = inputsHashFor(rawArgs);
+          const generatedAt = runtime.engine.clock().toISOString();
+          const error = new AppError("E_INVALID_ARGUMENT", schemaValidationMessage(definition.name, parsed.error), {
+            details: schemaValidationDetails(parsed.error),
+          });
+          const envelope = makeErrorEnvelope({
+            engine: runtime.engine,
+            tool: definition.name,
+            ctx,
+            inputsHash,
+            error,
+            contentTrust: "trusted",
+            generatedAt,
+          });
+          return toCallToolResult(definition.name, envelope, runtime.logger);
+        }
+      }
+      return callHandler(request, extra);
+    });
+  }
   const listHandler = lowLevel._requestHandlers?.get("tools/list");
   if (listHandler) {
     lowLevel._requestHandlers?.set("tools/list", async (request, extra) => {

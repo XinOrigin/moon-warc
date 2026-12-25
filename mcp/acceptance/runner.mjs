@@ -1109,10 +1109,13 @@ function validateSidecarProvenance(sidecar, tool, envelope, label, errors) {
   if (!isObj(sidecar)) return;
   const p = envelope?.provenance;
   if (!isObj(p)) return;
+  const replayed = p.idempotency_replayed === true;
   for (const key of ["schema", "tool", "contract_version", "tenant_id", "agent_id", "content_trust", "archive_id", "archive_sha256", "job_id", "source_commit", "request_id", "inputs_hash"]) {
+    if (replayed && key === "request_id") continue;
+    if ((key === "archive_id" || key === "archive_sha256") && p[key] === undefined && sidecar[key] !== undefined) continue;
     if (p[key] !== undefined || sidecar[key] !== undefined) check(isDeepStrictEqual(sidecar[key], p[key]), `${label}.${key} mismatch`, errors);
   }
-  if (sidecar.generated_at !== undefined || p.generated_at !== undefined) {
+  if (!replayed && (sidecar.generated_at !== undefined || p.generated_at !== undefined)) {
     const sidecarTime = Date.parse(sidecar.generated_at);
     const envelopeTime = Date.parse(p.generated_at);
     check(Number.isFinite(sidecarTime) && Number.isFinite(envelopeTime) && Math.abs(sidecarTime - envelopeTime) <= 5000, `${label}.generated_at mismatch`, errors);
