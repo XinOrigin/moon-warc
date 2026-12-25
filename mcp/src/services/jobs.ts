@@ -143,7 +143,7 @@ export class JobServiceImpl implements JobService {
   private readonly executors = new Map<string, JobExecutor>();
   private readonly workerId: string;
   private readonly activeRuns = new Map<string, { abort: AbortController; workerId: string; cancelRequested: boolean }>();
-  private workerRunning = false;
+  private activeWorkers = 0;
   private stopped = false;
   private stopping = false;
   private wakeResolvers: Array<() => void> = [];
@@ -169,18 +169,25 @@ export class JobServiceImpl implements JobService {
     if (this.stopped) {
       return;
     }
-    if (this.workerRunning) {
-      const resolvers = this.wakeResolvers;
-      this.wakeResolvers = [];
-      for (const resolve of resolvers) {
-        resolve();
-      }
+    const resolvers = this.wakeResolvers;
+    this.wakeResolvers = [];
+    for (const resolve of resolvers) {
+      resolve();
+    }
+    const toolNames = [...this.executors.keys()];
+    if (!this.store.hasQueuedJobs(toolNames)) {
       return;
     }
-    this.workerRunning = true;
-    void this.workerLoop().finally(() => {
-      this.workerRunning = false;
-    });
+    const target = Math.max(1, this.config.workers ?? 1);
+    while (this.activeWorkers < target) {
+      this.activeWorkers += 1;
+      void this.workerLoop().finally(() => {
+        this.activeWorkers -= 1;
+        if (!this.stopped && this.activeWorkers === 0 && this.store.hasQueuedJobs([...this.executors.keys()])) {
+          this.wake();
+        }
+      });
+    }
   }
 
   stop(): void {
@@ -546,6 +553,7 @@ export class JobServiceImpl implements JobService {
       idempotency_key?: string;
       max_attempts?: number;
       priority?: number;
+      wake?: boolean;
     },
     ctx: ServiceContext,
   ): Promise<SubmitJobResult> {
@@ -652,7 +660,7 @@ export class JobServiceImpl implements JobService {
       });
       return { job: row, created: true, idempotency_replayed: false };
     });
-    if (result.job.state === "queued") {
+    if (result.job.state === "queued" && input.wake !== false) {
       this.wake();
     }
     return result;
@@ -818,7 +826,10 @@ export class JobServiceImpl implements JobService {
     });
   }
 
-  async wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus> {
+  async wait(
+    input: { job_id: string; wait_seconds: number; include_result?: boolean; include_artifacts?: boolean },
+    ctx: ServiceContext,
+  ): Promise<JobStatus> {
     requireScope(ctx, "read");
     const waitSeconds = Math.min(Math.max(input.wait_seconds, 0), 60);
     if (waitSeconds > 0) {
@@ -829,7 +840,14 @@ export class JobServiceImpl implements JobService {
     }
     const deadline = this.clock().getTime() + waitSeconds * 1000;
     for (;;) {
-      const status = await this.get({ job_id: input.job_id }, ctx);
+      const status = await this.get(
+        {
+          job_id: input.job_id,
+          include_result: input.include_result,
+          include_artifacts: input.include_artifacts,
+        },
+        ctx,
+      );
       if (TERMINAL_STATES.includes(status.state) || this.clock().getTime() >= deadline) {
         return status;
       }
@@ -949,7 +967,7 @@ export class JobServiceImpl implements JobService {
     }
   }
 
-  async resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult> {
+  async resume(input: { job_id: string; wake?: boolean }, ctx: ServiceContext): Promise<ResumeJobResult> {
     requireScope(ctx, "run");
     const now = nowIso(this.clock);
     const result = this.store.transaction(() => {
@@ -1006,7 +1024,9 @@ export class JobServiceImpl implements JobService {
     });
     if (result.resumed) {
       await this.purgePartialArtifacts(result.job_id, ctx);
-      this.wake();
+      if (input.wake !== false) {
+        this.wake();
+      }
     }
     return result;
   }

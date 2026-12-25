@@ -64,20 +64,23 @@ function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
   return null;
 }
 
-function minimalEnv(): NodeJS.ProcessEnv {
+const CHILD_ENV_PASSTHROUGH = ["MOON_HOME"];
+
+function minimalEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH ?? "",
     HOME: process.env.HOME ?? homedir(),
     TMPDIR: process.env.TMPDIR ?? process.env.TMP ?? "/tmp",
     LANG: "C.UTF-8",
   };
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("MOON_WARC_") && value !== undefined) {
+  for (const key of CHILD_ENV_PASSTHROUGH) {
+    const value = process.env[key];
+    if (value !== undefined) {
       env[key] = value;
     }
   }
-  if (process.env.MOON_HOME) {
-    env.MOON_HOME = process.env.MOON_HOME;
+  for (const [key, value] of Object.entries(overrides)) {
+    env[key] = value;
   }
   if (process.platform === "win32") {
     for (const key of ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "ComSpec"]) {
@@ -193,9 +196,48 @@ function parseIndexJsonl(raw: string): IndexRecord[] {
   return records;
 }
 
+function limitDetailsFromMessage(
+  raw: string,
+  command: string,
+): { limit: string; max?: number; actual?: number } | null {
+  const docLimit = /corpus has (\d+) documents, exceeding --max-documents (\d+)/i.exec(raw);
+  if (docLimit) {
+    const limit =
+      command === "quality"
+        ? "MAX_ANALYZE_DOCUMENTS"
+        : command === "dedup"
+          ? "MAX_DEDUP_DOCUMENTS"
+          : command === "export"
+            ? "MAX_EXPORT_DOCUMENTS"
+            : "MAX_EXTRACT_DOCUMENTS";
+    return { limit, max: Number(docLimit[2]), actual: Number(docLimit[1]) };
+  }
+  const bytesLimit = /dataset is (\d+) bytes, exceeding --max-bytes (\d+)/i.exec(raw);
+  if (bytesLimit) {
+    return { limit: "MAX_EXPORT_BYTES", max: Number(bytesLimit[2]), actual: Number(bytesLimit[1]) };
+  }
+  const partsLimit = /dataset exceeds 64 parts(?: \(actual (\d+)\))?/i.exec(raw);
+  if (partsLimit) {
+    return { limit: "MAX_EXPORT_PARTS", max: 64, actual: partsLimit[1] ? Number(partsLimit[1]) : 65 };
+  }
+  const payloadLimit = /content-length (\d+) exceeds max_payload_bytes \((\d+)\)/i.exec(raw);
+  if (payloadLimit) {
+    return { limit: "MAX_RECORD_BYTES", max: Number(payloadLimit[2]), actual: Number(payloadLimit[1]) };
+  }
+  const headerLimit = /header exceeds max_header_bytes \((\d+)\)/i.exec(raw);
+  if (headerLimit) {
+    return { limit: "MAX_HEADER_BYTES", max: Number(headerLimit[1]) };
+  }
+  return null;
+}
+
 function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.Signals | null, command: string): AppError {
   const raw = sanitizeMessage(sanitizeHostPaths(stderr), 512);
   const lower = raw.toLowerCase().replace(/moon-warc/g, "");
+  const limitDetails = limitDetailsFromMessage(raw, command);
+  if (limitDetails) {
+    return new AppError("E_LIMIT_EXCEEDED", raw, { source: "cli", details: limitDetails });
+  }
   if (/no such file or directory|failed to stat|enoent/.test(lower)) {
     return new AppError("E_PATH_NOT_FOUND", raw || `moon-warc ${command} could not find the file.`, {
       source: "cli",
@@ -261,6 +303,10 @@ function classifyCliError(
 ): AppError {
   const raw = sanitizeMessage(sanitizeHostPaths(message), 512);
   const lower = raw.toLowerCase().replace(/moon-warc/g, "");
+  const limitDetails = limitDetailsFromMessage(raw, command);
+  if (limitDetails) {
+    return new AppError("E_LIMIT_EXCEEDED", raw, { source: "cli", details: limitDetails });
+  }
   if (/snapshot not found|not found for|no matching snapshot/.test(lower)) {
     return new AppError("E_NOT_FOUND", raw, { source: "cli", details: { resource: "snapshot" } });
   }
@@ -410,7 +456,10 @@ export class CliExecutionAdapter implements ExecutionAdapter {
       try {
         child = spawn(command.file, args, {
           cwd: command.cwd,
-          env: minimalEnv(),
+          env: minimalEnv({
+            MOON_WARC_MAX_RECORD_BYTES: String(this.config.maxRecordBytes),
+            MOON_WARC_MAX_HEADER_BYTES: String(this.config.maxHeaderBytes),
+          }),
           stdio: ["ignore", "pipe", "pipe"],
           shell: false,
           detached: process.platform !== "win32",

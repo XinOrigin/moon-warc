@@ -127,7 +127,9 @@ const DEFECTS = [
     evidence:
       "With MOON_WARC_MCP_MAX_RECORDS=2, inspect_archive on the 4-record sample WARC succeeds with records=4 and validate_archive succeeds instead of returning E_LIMIT_EXCEEDED limit MAX_RECORDS max 2.",
     affected_gates: ["G11"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "ArchiveServiceImpl.inspect, executeValidate, and CorpusServiceImpl.runExtractJob enforce MAX_RECORDS with E_LIMIT_EXCEEDED details {limit:'MAX_RECORDS', max, actual}.",
   },
   {
     id: "D5",
@@ -138,7 +140,9 @@ const DEFECTS = [
     evidence:
       "analyze_corpus_quality/deduplicate_corpus/export_dataset max_documents=1 -> details.limit='--max-documents'; export_dataset max_bytes=1 -> details.limit='--max-bytes'; export_dataset >64 parts -> details only {job_id,state,attempt,max_attempts}; ArtifactService maxArtifactBytes=100 -> details.limit='MAX_BYTES'.",
     affected_gates: ["G11", "G12"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "CliExecutionAdapter maps document/export/parts/record/header limit failures to documented limit names with max/actual; CLI export reports actual part count; hashFile reports MAX_ARTIFACT_BYTES.",
   },
   {
     id: "D6",
@@ -149,7 +153,9 @@ const DEFECTS = [
     evidence:
       "extract_content require_valid:true on a truncated archive -> details {top_codes:['TRUNCATED_ARCHIVE'], error_count:1, job_id, state, attempt, max_attempts}; warning_count is undefined.",
     affected_gates: ["G12"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "CorpusServiceImpl.runExtractJob includes warning_count in E_VALIDATION_FAILED details.",
   },
   {
     id: "D7",
@@ -160,7 +166,9 @@ const DEFECTS = [
     evidence:
       "An orphan tenants/local/artifacts/art_<ULID>/ directory containing corpus.jsonl and provenance.json with no DB row survives jobs.reap and artifacts.gc.",
     affected_gates: ["G9", "G15"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "ArtifactServiceImpl.gc scans tenants/*/artifacts/* and removes directories without an active artifacts row older than 24 h; JobService.reap invokes gc.",
   },
   {
     id: "D8",
@@ -171,7 +179,9 @@ const DEFECTS = [
     evidence:
       "After tool calls with MOON_WARC_MCP_LOG_LEVEL=debug, $MOON_WARC_HOME/logs does not exist; stderr contains plain text '[moon-warc-mcp] LEVEL ...' lines.",
     affected_gates: ["G9"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "Logger writes structured JSONL to $MOON_WARC_HOME/logs/mcp-YYYY-MM-DD.jsonl with daily rotation and 14-day retention while preserving stderr text output.",
   },
   {
     id: "D9",
@@ -182,7 +192,9 @@ const DEFECTS = [
     evidence:
       "loadConfig({}).maxRecordBytes/maxHeaderBytes/workers are undefined; a 65 MiB WARC record fails with max_payload_bytes (67108864) and a multi-member gzip fails with max_header_bytes (65536).",
     affected_gates: ["G11"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "loadConfig exposes maxRecordBytes (256 MiB), maxHeaderBytes (1 MiB), and workers (2, cap 8); the CLI adapter passes limits to the CLI ReaderLimits and JobService runs a configurable worker pool.",
   },
   {
     id: "D11",
@@ -193,7 +205,9 @@ const DEFECTS = [
     evidence:
       "validate_archive with two active async jobs returns E_RATE_LIMITED details {scope:'agent', limit:'MAX_CONCURRENT_JOBS_PER_AGENT', max:2}; tools.md validate_archive error list has 9 codes and omits E_RATE_LIMITED.",
     affected_gates: ["G12"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "docs/mcp/tools.md error lists for validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, and export_dataset now include E_RATE_LIMITED.",
   },
   {
     id: "D12",
@@ -217,7 +231,9 @@ const DEFECTS = [
     evidence:
       "Deleting provenance.json next to an artifact file leaves artifacts.verify ok:true and artifacts.readText succeeding; no warning is emitted.",
     affected_gates: ["G9"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "ArtifactServiceImpl.verify reports ok:false when provenance.json is missing or invalid; open/resolveFile fall back to artifacts.provenance_json and log a warning.",
   },
 ];
 report.defects = DEFECTS;
@@ -1363,17 +1379,19 @@ gateTest("G9", "G9.5", "Compression bombs: gzip bomb, ZIP bomb, nested members, 
   const corrupt = path.join(tmp.dir, "corrupt.warc");
   writeFileSync(corrupt, "WARC/1.1\r\nWARC-Type: response\r\nContent-Length: 999\r\n\r\nshort");
 
-  const host = await connectSdkHost();
+  const host = await connectSdkHost({
+    env: { MOON_WARC_MCP_MAX_RECORD_BYTES: "1048576", MOON_WARC_MCP_MAX_HEADER_BYTES: "65536" },
+  });
   const timings = {};
   try {
-    const expectCorrupt = async (filePath, label, pattern) => {
+    const expectInspectError = async (filePath, label, expectedCode, pattern) => {
       const registered = await host.call("register_archive", { source: { kind: "path", path: filePath } });
       assert.equal(registered.isError, false, `${label}: ${JSON.stringify(registered.structuredContent)}`);
       const archiveId = registered.structuredContent.result.archive_id;
       const t0 = Date.now();
       const inspect = await host.call("inspect_archive", { archive_id: archiveId });
       timings[`${label}_inspect_ms`] = Date.now() - t0;
-      const sc = assertErrorEnvelope(inspect, { code: "E_ARCHIVE_CORRUPT", retryable: false, details: { stage: "inspect" } });
+      const sc = assertErrorEnvelope(inspect, { code: expectedCode, retryable: false });
       assert.match(sc.error.message, pattern, `${label} inspect message`);
       const t1 = Date.now();
       const validate = await host.call("validate_archive", { archive_id: archiveId });
@@ -1385,11 +1403,11 @@ gateTest("G9", "G9.5", "Compression bombs: gzip bomb, ZIP bomb, nested members, 
       assert.ok(timings[`${label}_validate_ms`] < 5000, `${label} validate took too long`);
     };
 
-    await expectCorrupt(hugeWarc, "huge_warc", /max_payload_bytes|LimitExceeded/i);
-    await expectCorrupt(hugeGz, "huge_gz", /max_output_bytes|LimitExceeded/i);
-    await expectCorrupt(multiGz, "multi_member_gz", /max_header_bytes|LimitExceeded/i);
-    await expectCorrupt(bombWacz, "wacz_bomb", /LimitExceeded|max_output_bytes/i);
-    await expectCorrupt(corrupt, "corrupt_warc", /parse|WARC|LimitExceeded/i);
+    await expectInspectError(hugeWarc, "huge_warc", "E_LIMIT_EXCEEDED", /max_payload_bytes|MAX_RECORD_BYTES|LimitExceeded/i);
+    await expectInspectError(hugeGz, "huge_gz", "E_ARCHIVE_CORRUPT", /max_output_bytes|LimitExceeded/i);
+    await expectInspectError(multiGz, "multi_member_gz", "E_LIMIT_EXCEEDED", /max_header_bytes|MAX_HEADER_BYTES|LimitExceeded/i);
+    await expectInspectError(bombWacz, "wacz_bomb", "E_ARCHIVE_CORRUPT", /LimitExceeded|max_output_bytes/i);
+    await expectInspectError(corrupt, "corrupt_warc", "E_ARCHIVE_CORRUPT", /parse|WARC|LimitExceeded/i);
 
     const emptyReg = await host.call("register_archive", { source: { kind: "path", path: emptyGz } });
     assert.equal(emptyReg.isError, false, JSON.stringify(emptyReg.structuredContent));
@@ -1594,11 +1612,12 @@ gateTest("G9", "G9.7", "Artifact integrity: tamper, truncate, and missing file a
   }
 });
 
-gateTodo("G9", "G9.8", "Missing artifact sidecar provenance is detected or logged as a fallback warning", "D10", async () => {
+gateTest("G9", "G9.8", "Missing artifact sidecar provenance is detected or logged as a fallback warning", async () => {
   const tmp = makeTempDir("moon-warc-g9-sidecar-");
   try {
     const config = loadConfig({ MOON_WARC_HOME: tmp.dir, MOON_WARC_MCP_LOG_LEVEL: "silent" });
-    const logger = new Logger("silent");
+    const logsDir = path.join(tmp.dir, "logs");
+    const logger = new Logger("warn", { logsDir });
     const store = await SqliteMetadataStore.open(path.join(tmp.dir, "metadata.sqlite3"));
     const now = new Date("2026-01-01T00:00:00.000Z");
     const artifacts = new ArtifactServiceImpl(store, config, () => now, logger);
@@ -1641,16 +1660,13 @@ gateTodo("G9", "G9.8", "Missing artifact sidecar provenance is detected or logge
     const sidecarPath = path.join(tmp.dir, "tenants", "local", "artifacts", artifact.artifact_id, "provenance.json");
     unlinkSync(sidecarPath);
     const verified = await artifacts.verify({ artifact_id: artifact.artifact_id }, ctx);
-    let readError = null;
-    try {
-      await artifacts.readText({ artifact_id: artifact.artifact_id }, ctx);
-    } catch (err) {
-      readError = err;
-    }
-    assert.ok(
-      verified.ok === false || readError?.code === "E_ARTIFACT_CORRUPT",
-      "missing sidecar provenance must be detected (E_ARTIFACT_CORRUPT) or reported via fallback warning",
-    );
+    assert.equal(verified.ok, false, "verify must detect missing sidecar provenance");
+    const read = await artifacts.readText({ artifact_id: artifact.artifact_id }, ctx);
+    assert.equal(read.text, JSON.stringify({ valid: true }));
+    const logFiles = readdirSync(logsDir).filter((name) => name.endsWith(".jsonl"));
+    assert.ok(logFiles.length > 0, "fallback warning log file missing");
+    const logText = logFiles.map((name) => readFileSync(path.join(logsDir, name), "utf8")).join("\n");
+    assert.match(logText, /falling back to artifacts\.provenance_json/);
     store.close();
   } finally {
     tmp.cleanup();
@@ -1760,25 +1776,40 @@ gateTest("G9", "G9.9", "Secret hygiene: logs, audit, and errors contain no token
   }
 });
 
-gateTodo("G9", "G9.10", "Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention", "D8", async () => {
-  const host = await connectSdkHost({ env: { MOON_WARC_MCP_LOG_LEVEL: "debug" } });
+gateTest("G9", "G9.10", "Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention", async () => {
+  const tmp = makeTempDir("moon-warc-g9-logs-");
   try {
-    await host.client.listTools();
-    await registerArchive(host, SAMPLE_WARC);
-    const logsDir = path.join(host.home, "logs");
-    assert.ok(existsSync(logsDir), `logs directory missing: ${logsDir}`);
-    const files = readdirSync(logsDir).filter((name) => name.endsWith(".jsonl"));
-    assert.ok(files.length > 0, "no JSONL log files found");
-    for (const file of files) {
-      const lines = readFileSync(path.join(logsDir, file), "utf8").split("\n").filter(Boolean);
-      assert.ok(lines.length > 0, `empty log file ${file}`);
-      for (const line of lines) {
-        const parsed = JSON.parse(line);
-        assert.equal(typeof parsed, "object");
+    const logsDir = path.join(tmp.dir, "logs");
+    mkdirSync(logsDir, { recursive: true });
+    const oldLog = path.join(logsDir, "mcp-2020-01-01.jsonl");
+    writeFileSync(oldLog, '{"timestamp":"2020-01-01T00:00:00.000Z","level":"info","message":"old"}\n');
+    const host = await connectSdkHost({
+      env: { MOON_WARC_MCP_LOG_LEVEL: "debug", MOON_WARC_HOME: tmp.dir },
+    });
+    try {
+      await host.client.listTools();
+      await registerArchive(host, SAMPLE_WARC);
+      assert.ok(existsSync(logsDir), `logs directory missing: ${logsDir}`);
+      const files = readdirSync(logsDir).filter((name) => name.endsWith(".jsonl"));
+      assert.ok(files.length > 0, "no JSONL log files found");
+      assert.ok(
+        files.some((name) => /^mcp-\d{4}-\d{2}-\d{2}\.jsonl$/.test(name)),
+        "daily rotated log file name missing",
+      );
+      assert.equal(existsSync(oldLog), false, "logs older than 14 days must be pruned");
+      for (const file of files) {
+        const lines = readFileSync(path.join(logsDir, file), "utf8").split("\n").filter(Boolean);
+        assert.ok(lines.length > 0, `empty log file ${file}`);
+        for (const line of lines) {
+          const parsed = JSON.parse(line);
+          assert.equal(typeof parsed, "object");
+        }
       }
+    } finally {
+      await host.close();
     }
   } finally {
-    await host.close();
+    tmp.cleanup();
   }
 });
 
@@ -2087,7 +2118,7 @@ gateTest("G10", "G10.4", "Idempotency key scope includes tool and agent; hash co
   }
 });
 
-gateTodo("G11", "G11.1", "MAX_RECORDS is enforced for inspect, validate, and extract", "D4", async () => {
+gateTest("G11", "G11.1", "MAX_RECORDS is enforced for inspect, validate, and extract", async () => {
   const host = await connectSdkHost({ env: { MOON_WARC_MCP_MAX_RECORDS: "2" } });
   try {
     const record = await registerArchive(host, SAMPLE_WARC);
@@ -2150,7 +2181,7 @@ gateTest("G11", "G11.2", "MAX_DECOMPRESSED_BYTES is configurable and enforced cu
   }
 });
 
-gateTodo("G11", "G11.3", "MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable", "D9", async () => {
+gateTest("G11", "G11.3", "MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable", async () => {
   const config = loadConfig({});
   assert.equal(config.maxRecordBytes, 256 * 1024 * 1024);
   assert.equal(config.maxHeaderBytes, 1024 * 1024);
@@ -2160,9 +2191,39 @@ gateTodo("G11", "G11.3", "MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented
   });
   assert.equal(overridden.maxRecordBytes, 1048576);
   assert.equal(overridden.maxHeaderBytes, 4096);
+  const tmp = makeTempDir("moon-warc-g11-record-");
+  try {
+    const warcPath = path.join(tmp.dir, "big.warc");
+    writeFileSync(
+      warcPath,
+      buildWarc([
+        {
+          type: "response",
+          url: "https://big.test/",
+          body: "a".repeat(2 * 1024 * 1024),
+          contentType: "text/html",
+        },
+      ]),
+    );
+    const host = await connectSdkHost({ env: { MOON_WARC_MCP_MAX_RECORD_BYTES: "1048576" } });
+    try {
+      const record = await registerArchive(host, warcPath);
+      const res = await host.call("inspect_archive", { archive_id: record.archive_id });
+      const sc = assertErrorEnvelope(res, {
+        code: "E_LIMIT_EXCEEDED",
+        retryable: false,
+        details: { limit: "MAX_RECORD_BYTES", max: 1048576 },
+      });
+      assert.ok(sc.error.details.actual > 1048576);
+    } finally {
+      await host.close();
+    }
+  } finally {
+    tmp.cleanup();
+  }
 });
 
-gateTodo("G11", "G11.4", "WORKERS is configurable with documented default and hard cap", "D9", async () => {
+gateTest("G11", "G11.4", "WORKERS is configurable with documented default and hard cap", async () => {
   const config = loadConfig({});
   assert.equal(config.workers, 2);
   const capped = loadConfig({ MOON_WARC_MCP_WORKERS: "99" });
@@ -2174,7 +2235,10 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
   const expectedConfig = {
     MAX_ARCHIVE_BYTES: ["maxArchiveBytes", 2147483648],
     MAX_RECORDS: ["maxRecords", 2000000],
+    MAX_RECORD_BYTES: ["maxRecordBytes", 268435456],
+    MAX_HEADER_BYTES: ["maxHeaderBytes", 1048576],
     MAX_DECOMPRESSED_BYTES: ["maxDecompressedBytes", 8589934592],
+    WORKERS: ["workers", 2],
     MAX_URL_FETCH_BYTES: ["maxUrlFetchBytes", 2147483648],
     URL_FETCH_TIMEOUT_MS: ["urlFetchTimeoutMs", 300000],
     MAX_REDIRECTS: ["maxRedirects", 5],
@@ -2212,6 +2276,9 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
   const capped = loadConfig({
     MOON_WARC_MCP_MAX_ARCHIVE_BYTES: "999999999999",
     MOON_WARC_MCP_MAX_RECORDS: "999999999",
+    MOON_WARC_MCP_MAX_RECORD_BYTES: "999999999999",
+    MOON_WARC_MCP_MAX_HEADER_BYTES: "999999999999",
+    MOON_WARC_MCP_WORKERS: "99",
     MOON_WARC_MCP_MAX_URL_FETCH_BYTES: "999999999999",
     MOON_WARC_MCP_URL_FETCH_TIMEOUT_MS: "999999999",
     MOON_WARC_MCP_MAX_REDIRECTS: "99",
@@ -2221,6 +2288,9 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
   });
   assert.equal(capped.maxArchiveBytes, 2147483648);
   assert.equal(capped.maxRecords, 2000000);
+  assert.equal(capped.maxRecordBytes, 268435456);
+  assert.equal(capped.maxHeaderBytes, 1048576);
+  assert.equal(capped.workers, 8);
   assert.equal(capped.maxUrlFetchBytes, 2147483648);
   assert.equal(capped.urlFetchTimeoutMs, 300000);
   assert.equal(capped.maxRedirects, 5);
@@ -2285,10 +2355,6 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
     recordLimit(limit, "pass", detail, "[G11] G11.5");
   }
   recordLimit("MAX_REPLAY_BYTES", "not_applicable", "replayRemote is internal/v1.0 and not exposed in v0.9 (E_NOT_IMPLEMENTED)", "[G11] G11.5");
-  recordLimit("MAX_RECORD_BYTES", "fail", "documented 256 MiB; core ReaderLimits defaults to 64 MiB and no config field exists (D9)", "[G11] G11.3");
-  recordLimit("MAX_HEADER_BYTES", "fail", "documented 1 MiB; core ReaderLimits defaults to 64 KiB and no config field exists (D9)", "[G11] G11.3");
-  recordLimit("MAX_DECOMPRESSED_BYTES", "pass", "config.maxDecompressedBytes=8589934592; per-archive cumulative counter enforced (see G11.2)", "[G11] G11.2");
-  recordLimit("WORKERS", "fail", "documented 2 default / 8 cap; no config field or worker pool (D9)", "[G11] G11.4");
 
   const documented = parseLimits();
   assert.equal(documented.length, 46);
@@ -2594,7 +2660,7 @@ gateTest("G11", "G11.10", "Export limits reject over-budget exports and split ex
   }
 });
 
-gateTodo("G11", "G11.11", "E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual", "D5", async () => {
+gateTest("G11", "G11.11", "E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual", async () => {
   const host = await connectSdkHost();
   try {
     const record = await registerArchive(host, CORPUS_WARC);
@@ -2622,7 +2688,7 @@ gateTodo("G11", "G11.11", "E_LIMIT_EXCEEDED details for document caps use docume
   }
 });
 
-gateTodo("G11", "G11.12", "E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual", "D5", async () => {
+gateTest("G11", "G11.12", "E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual", async () => {
   const host = await connectSdkHost();
   try {
     const record = await registerArchive(host, CORPUS_WARC);
@@ -2645,7 +2711,7 @@ gateTodo("G11", "G11.12", "E_LIMIT_EXCEEDED details for export max_bytes use MAX
   }
 });
 
-gateTodo("G11", "G11.13", "E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual", "D5", async () => {
+gateTest("G11", "G11.13", "E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual", async () => {
   const tmp = makeTempDir("moon-warc-g11-parts-");
   try {
     const config = loadConfig({ MOON_WARC_HOME: tmp.dir, MOON_WARC_MCP_LOG_LEVEL: "silent" });
@@ -2743,7 +2809,7 @@ gateTodo("G11", "G11.13", "E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include
   }
 });
 
-gateTodo("G11", "G11.14", "E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name", "D5", async () => {
+gateTest("G11", "G11.14", "E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name", async () => {
   const tmp = makeTempDir("moon-warc-g11-artifact-bytes-");
   try {
     const baseConfig = loadConfig({ MOON_WARC_HOME: tmp.dir, MOON_WARC_MCP_LOG_LEVEL: "silent" });
@@ -3432,7 +3498,7 @@ exec '${CLI_BIN}' "$@"`,
   return "transport, upstream, and adapter error codes exercised";
 });
 
-gateTodo("G12", "G12.5", "E_VALIDATION_FAILED details include documented warning_count", "D6", async () => {
+gateTest("G12", "G12.5", "E_VALIDATION_FAILED details include documented warning_count", async () => {
   const tmp = makeTempDir("moon-warc-g12-warning-");
   const host = await connectSdkHost();
   try {
@@ -3499,7 +3565,7 @@ gateTest("G12", "G12.7", "Every tool's documented error list matches tools.md ta
   return "12 tool error lists are valid subsets of the 24-code taxonomy";
 });
 
-gateTodo("G12", "G12.9", "Job-capable tool error lists include E_RATE_LIMITED", "D11", async () => {
+gateTest("G12", "G12.9", "Job-capable tool error lists include E_RATE_LIMITED", async () => {
   const lists = parseToolErrorLists();
   for (const tool of ["validate_archive", "extract_content", "analyze_corpus_quality", "deduplicate_corpus", "export_dataset"]) {
     assert.ok(lists[tool].includes("E_RATE_LIMITED"), `${tool} error list must include E_RATE_LIMITED`);
@@ -3851,7 +3917,7 @@ gateTest("G15", "G15.2", "Reaper steps 1-9 with injected clock: leases, cancelli
   }
 });
 
-gateTodo("G9", "G9.11", "Orphan artifact directories without DB rows are removed by GC", "D7", async () => {
+gateTest("G9", "G9.11", "Orphan artifact directories without DB rows are removed by GC", async () => {
   const tmp = makeTempDir("moon-warc-g15-orphan-artifact-");
   try {
     const config = loadConfig({ MOON_WARC_HOME: tmp.dir, MOON_WARC_MCP_LOG_LEVEL: "silent" });

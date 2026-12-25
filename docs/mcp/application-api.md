@@ -509,7 +509,7 @@ Behavior:
 6. If `store_report` is true, write a `validation_report` artifact (JSON) with provenance; default retention `ephemeral` (24 h).
 7. Return `ValidateReport`; if the job is still running after `wait_seconds`, return `status: "accepted"`.
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; diagnostics ≤ 1,000; report artifact ≤ 64 MiB; inline result ≤ 256 KiB.
 
@@ -840,7 +840,7 @@ Behavior:
 5. Commit the corpus artifact (`kind: "corpus_jsonl"`, `media_type: "application/x-ndjson"`, encoding `identity` or `gzip`, retention as requested), verify SHA-256, and return `ExtractContentResult`.
 6. `documents_preview` is capped by `preview_documents` and by `MAX_INLINE_BYTES`; `preview_truncated` is true if either cap applied. The artifact always contains all extracted documents (up to `max_documents`).
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; documents ≤ 100,000; HTML scan ≤ 16 MiB/doc; artifact ≤ 1 GiB; inline result ≤ 256 KiB.
 
@@ -894,7 +894,7 @@ Behavior:
 5. If `store_report` is true, write a `corpus_quality_report` JSON artifact with provenance; default retention `standard`.
 6. Return `QualityReport`; examples are capped by `preview_examples` and inline size.
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; documents ≤ 1,000,000; report artifact ≤ 64 MiB; inline result ≤ 256 KiB.
 
@@ -950,7 +950,7 @@ Behavior:
 4. Write two artifacts: `deduplicated_corpus` (`corpus_jsonl`, kept documents only, original order) and `dedup_report` (JSON schema `moon-warc.dedup/1` with all clusters, counts, thresholds, provenance; see [job-artifact-model.md](job-artifact-model.md) §4.2.1). `clusters` in the result is a preview capped by `preview_clusters` and inline size; `clusters_truncated` is true if capped.
 5. Return `DedupResult`.
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; documents ≤ 1,000,000; artifacts ≤ 1 GiB each; inline result ≤ 256 KiB.
 
@@ -1012,7 +1012,7 @@ Behavior:
 4. Enforce `max_documents`, `max_bytes`, `MAX_EXPORT_PARTS`, and `MAX_ARTIFACT_BYTES`; if exceeded, fail the job with `E_LIMIT_EXCEEDED` and do not commit partial artifacts.
 5. Commit each part as a `dataset_export` artifact and the manifest as a `dataset_manifest` artifact, all with provenance and the requested retention class. Return `DatasetExportResult`.
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; documents ≤ 1,000,000; total bytes ≤ 1 GiB; parts ≤ 64; inline result ≤ 256 KiB.
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
@@ -316,6 +316,50 @@ test("analyze_corpus_quality supports artifact and archive sources with report a
   });
   assert.equal(filterWithArtifact.isError, true);
   assert.equal(filterWithArtifact.structuredContent.error.code, "E_INVALID_ARGUMENT");
+});
+
+test("analyze_corpus_quality archive source honors max_documents above 100000", async () => {
+  const wrapperTmp = makeTempDir("moon-warc-quality-limit-");
+  try {
+    const argsLog = path.join(wrapperTmp.dir, "argv.log");
+    const script = path.join(wrapperTmp.dir, "argv-cli.sh");
+    const realBin = path.join(
+      REPO_ROOT,
+      "_build",
+      "native",
+      "release",
+      "build",
+      "cmd",
+      "moon-warc",
+      "moon-warc.exe",
+    );
+    writeFileSync(
+      script,
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-argv'; exit 0; fi\nprintf '%s\\n' "$@" >> '${argsLog}'\nprintf '\\n' >> '${argsLog}'\nexec '${realBin}' "$@"\n`,
+    );
+    chmodSync(script, 0o755);
+    const fresh = await connectSdkHost({ env: { MOON_WARC_BIN: script } });
+    try {
+      const record = await registerArchive(fresh, CORPUS_WARC);
+      const res = await fresh.call("analyze_corpus_quality", {
+        archive_id: record.archive_id,
+        max_documents: 200000,
+        store_report: false,
+      });
+      assert.equal(res.isError, false, JSON.stringify(res.structuredContent));
+      const args = readFileSync(argsLog, "utf8").split("\n");
+      const idx = args.indexOf("--max-docs");
+      assert.ok(idx >= 0);
+      assert.equal(args[idx + 1], "200000");
+      const qIdx = args.indexOf("--max-documents");
+      assert.ok(qIdx >= 0);
+      assert.equal(args[qIdx + 1], "200000");
+    } finally {
+      await fresh.close();
+    }
+  } finally {
+    wrapperTmp.cleanup();
+  }
 });
 
 test("deduplicate_corpus returns filtered clusters and full dedup report artifacts", async () => {

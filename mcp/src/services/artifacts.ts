@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmod, mkdir, open, readdir, realpath, rename, rm, stat, unlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { hashFile, isInsideRoot, noFollowOpenFlags } from "../archive.js";
 import type { ServerConfig } from "../config.js";
@@ -57,7 +57,7 @@ async function copyAndHashSource(
     }
     if (info.size > maxBytes) {
       throw new AppError("E_LIMIT_EXCEEDED", `File exceeds limit (${maxBytes} bytes).`, {
-        details: { limit: "MAX_BYTES", max: maxBytes, actual: info.size },
+        details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: info.size },
       });
     }
     const hash = createHash("sha256");
@@ -72,7 +72,7 @@ async function copyAndHashSource(
       size += bytesRead;
       if (size > maxBytes) {
         throw new AppError("E_LIMIT_EXCEEDED", `File exceeds limit (${maxBytes} bytes).`, {
-          details: { limit: "MAX_BYTES", max: maxBytes, actual: size },
+          details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: size },
         });
       }
       hash.update(buffer.subarray(0, bytesRead));
@@ -160,6 +160,40 @@ export class ArtifactServiceImpl implements ArtifactService {
       });
     }
     return path.join(this.config.homeDir, row.storage_key);
+  }
+
+  private sidecarPath(row: ArtifactRow): string {
+    return path.join(path.dirname(this.artifactFilePath(row)), "provenance.json");
+  }
+
+  private async checkSidecar(row: ArtifactRow): Promise<{ present: boolean; valid: boolean }> {
+    let raw: string;
+    try {
+      raw = await readFile(this.sidecarPath(row), "utf8");
+    } catch {
+      return { present: false, valid: false };
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { present: true, valid: false };
+      }
+      return { present: true, valid: true };
+    } catch {
+      return { present: true, valid: false };
+    }
+  }
+
+  private async warnSidecarFallback(row: ArtifactRow): Promise<void> {
+    const sidecar = await this.checkSidecar(row);
+    if (sidecar.present && sidecar.valid) {
+      return;
+    }
+    this.logger.warn("artifact provenance sidecar missing or invalid; falling back to artifacts.provenance_json", {
+      artifact_id: row.artifact_id,
+      sidecar: "provenance.json",
+      reason: sidecar.present ? "invalid" : "missing",
+    });
   }
 
   async put(input: ArtifactPutInput, ctx: ServiceContext): Promise<ArtifactRecord> {
@@ -324,6 +358,7 @@ export class ArtifactServiceImpl implements ArtifactService {
     } finally {
       await handle.close().catch(() => undefined);
     }
+    await this.warnSidecarFallback(row);
     return {
       data: prefix,
       truncated: totalBytes > maxBytes,
@@ -402,7 +437,10 @@ export class ArtifactServiceImpl implements ArtifactService {
     const filePath = this.artifactFilePath(row);
     let hash: { sha256: string; sizeBytes: number };
     try {
-      hash = await hashFile(filePath, { maxBytes: this.config.maxArtifactBytes });
+      hash = await hashFile(filePath, {
+        maxBytes: this.config.maxArtifactBytes,
+        limitName: "MAX_ARTIFACT_BYTES",
+      });
     } catch {
       throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
         details: { artifact_id: row.artifact_id },
@@ -417,6 +455,7 @@ export class ArtifactServiceImpl implements ArtifactService {
         },
       });
     }
+    await this.warnSidecarFallback(row);
     return { path: filePath, artifact: artifactRowToRecord(row) };
   }
 
@@ -435,9 +474,10 @@ export class ArtifactServiceImpl implements ArtifactService {
         actual_sha256: "sha256:missing",
       };
     }
+    const sidecar = await this.checkSidecar(row);
     return {
       artifact_id: row.artifact_id,
-      ok: actual === row.sha256,
+      ok: actual === row.sha256 && sidecar.present && sidecar.valid,
       expected_sha256: row.sha256,
       actual_sha256: actual,
     };
@@ -457,6 +497,7 @@ export class ArtifactServiceImpl implements ArtifactService {
       }
     }
     const orphanTemps = await this.listOrphanTempDirs(cutoff);
+    const orphanArtifactDirs = await this.listOrphanArtifactDirs(cutoff);
     if (input.dry_run) {
       return { expired: expiredRows.length, deleted: 0 };
     }
@@ -471,7 +512,49 @@ export class ArtifactServiceImpl implements ArtifactService {
     for (const dir of orphanTemps) {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
+    for (const dir of orphanArtifactDirs) {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      deleted += 1;
+    }
     return { expired: expiredRows.length, deleted };
+  }
+
+  private async listOrphanArtifactDirs(cutoff: string): Promise<string[]> {
+    const tenantsRoot = path.join(this.config.homeDir, "tenants");
+    const orphans: string[] = [];
+    let tenants: string[];
+    try {
+      tenants = await readdir(tenantsRoot);
+    } catch {
+      return orphans;
+    }
+    for (const tenant of tenants) {
+      const artifactsRoot = path.join(tenantsRoot, tenant, "artifacts");
+      let entries: string[];
+      try {
+        entries = await readdir(artifactsRoot);
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        const dir = path.join(artifactsRoot, entry);
+        let info;
+        try {
+          info = await lstat(dir);
+        } catch {
+          continue;
+        }
+        if (!info.isDirectory() || info.mtime.toISOString() >= cutoff) {
+          continue;
+        }
+        const row = this.store.getArtifact(entry);
+        if (row && row.deleted_at === null) {
+          continue;
+        }
+        orphans.push(dir);
+      }
+    }
+    return orphans;
   }
 
   private async listOrphanTempDirs(cutoff: string): Promise<string[]> {

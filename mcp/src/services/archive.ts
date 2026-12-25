@@ -38,8 +38,11 @@ import { buildProvenance } from "./provenance.js";
 import type {
   ArchiveRecord,
   ArchiveService,
+  ArtifactPutInput,
+  ArtifactRecord,
   InspectArchiveInput,
   InspectReport,
+  JobRunHelpers,
   JobSubmission,
   Page,
   RegisterArchiveInput,
@@ -98,7 +101,11 @@ export class ArchiveServiceImpl implements ArchiveService {
     private readonly clock: () => Date,
     private readonly logger: Logger,
     private readonly decompression: DecompressionBudget,
-  ) {}
+  ) {
+    this.jobs.registerExecutor("validate_archive", (job, ctx, signal, helpers) =>
+      this.runValidateJob(job, ctx, signal, helpers),
+    );
+  }
 
   async register(input: RegisterArchiveInput, ctx: ServiceContext): Promise<ArchiveRecord> {
     const now = nowIso(this.clock);
@@ -408,6 +415,12 @@ export class ArchiveServiceImpl implements ArchiveService {
     const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
     await this.decompression.consume(ctx.request_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
     const output = await this.adapter.inspect(blobPath, { signal: ctx.signal });
+    const records = Number(output.records ?? 0);
+    if (records > this.config.maxRecords) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Archive exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
+        details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: records },
+      });
+    }
     const format = normalizeFormat(output.format) ?? row.format;
     const includeWacz = input.include_wacz !== false;
     let wacz: InspectReport["wacz"] = null;
@@ -441,7 +454,7 @@ export class ArchiveServiceImpl implements ArchiveService {
       format,
       size_bytes: row.size_bytes,
       sha256: row.sha256,
-      records: Number(output.records ?? 0),
+      records,
       types: output.types ?? {},
       offsets: {
         first: output.offsets?.first ?? null,
@@ -502,6 +515,7 @@ export class ArchiveServiceImpl implements ArchiveService {
         request: semantic,
         request_hash: requestHash,
         idempotency_key: idempotencyKey,
+        wake: false,
       },
       ctx,
     );
@@ -554,7 +568,7 @@ export class ArchiveServiceImpl implements ArchiveService {
             },
           });
         }
-        const resumed = await this.jobs.resume({ job_id: job.job_id }, ctx);
+        const resumed = await this.jobs.resume({ job_id: job.job_id, wake: false }, ctx);
         if (!resumed.resumed) {
           const current = this.store.getJob(job.job_id) ?? job;
           if (current.state === "succeeded") {
@@ -582,6 +596,7 @@ export class ArchiveServiceImpl implements ArchiveService {
       }
     }
     if (input.async === true || input.wait_seconds === 0) {
+      this.jobs.wake();
       return { status: "accepted", job: jobHandleFromRow(job) };
     }
     const runPromise = this.executeValidate(
@@ -622,6 +637,38 @@ export class ArchiveServiceImpl implements ArchiveService {
     }
   }
 
+  private async runValidateJob(
+    job: JobRow,
+    ctx: ServiceContext,
+    signal: AbortSignal,
+    helpers: JobRunHelpers,
+  ): Promise<ValidateReport> {
+    const input = parseJsonObject<ValidateArchiveInput>(job.request_json, {} as ValidateArchiveInput);
+    const archiveId = input.archive_id ?? job.archive_id ?? "";
+    const row = authorizeArchive(this.store.getArchive(archiveId), archiveId, ctx);
+    const params = {
+      mode: input.mode ?? "strict",
+      maxDiagnostics: Math.min(Math.max(input.max_diagnostics ?? 200, 1), this.config.maxDiagnostics),
+      includeWacz: input.include_wacz !== false,
+      storeReport: input.store_report === true,
+      retention: input.retention ?? "ephemeral",
+      requestHash: job.request_hash,
+      idempotencyKey: job.idempotency_key ?? undefined,
+      generatedAt: helpers.meta.generated_at,
+    };
+    helpers.updateProgress({ phase: "validate", done: 0, total: null, unit: "records", pct: null });
+    const report = await this.performValidate(
+      job,
+      row,
+      params,
+      ctx,
+      signal,
+      (input) => helpers.putArtifact(input),
+    );
+    helpers.updateProgress({ phase: "done", done: 1, total: 1, unit: "records", pct: 100 });
+    return report;
+  }
+
   private async executeValidate(
     job: JobRow,
     row: ArchiveRow,
@@ -639,11 +686,91 @@ export class ArchiveServiceImpl implements ArchiveService {
   ): Promise<ValidateReport> {
     let attempt = 0;
     let reportArtifactId: string | undefined;
+    let completed = false;
     try {
       attempt = this.jobs.startSync(job.job_id, ctx).attempt;
-      const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
-      await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
-      const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
+      const report = await this.performValidate(
+        job,
+        row,
+        params,
+        ctx,
+        ctx.signal,
+        async (input) => {
+          const artifact = await this.artifacts.put(input, ctx);
+          reportArtifactId = artifact.artifact_id;
+          return artifact;
+        },
+      );
+      this.store.transaction(() => {
+        this.jobs.completeSync(job.job_id, attempt, report, ctx);
+        if (params.idempotencyKey) {
+          this.store.setIdempotencyResponse(
+            ctx.tenant_id,
+            ctx.agent_id,
+            "validate_archive",
+            params.idempotencyKey,
+            JSON.stringify(report),
+          );
+        }
+      });
+      completed = true;
+      return report;
+    } catch (err) {
+      const appErr = isAppError(err)
+        ? err
+        : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
+      if (attempt > 0) {
+        try {
+          this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+        } catch {
+          // Preserve the original error.
+        }
+      }
+      if (!completed && reportArtifactId !== undefined) {
+        try {
+          await this.artifacts.delete(
+            { artifact_id: reportArtifactId },
+            { ...ctx, scopes: [...new Set([...ctx.scopes, "write", "admin"])] as ServiceContext["scopes"] },
+          );
+        } catch {
+          // Best-effort cleanup; never mask the original error.
+        }
+      }
+      throw new AppError(appErr.code, appErr.message, {
+        retryable: appErr.retryable,
+        details: { ...(appErr.details ?? {}), job_id: job.job_id },
+        hint: appErr.hint,
+        source: appErr.source,
+      });
+    }
+  }
+
+  private async performValidate(
+    job: JobRow,
+    row: ArchiveRow,
+    params: {
+      mode: "strict" | "compat";
+      maxDiagnostics: number;
+      includeWacz: boolean;
+      storeReport: boolean;
+      retention: "ephemeral" | "standard" | "pinned";
+      requestHash: string;
+      idempotencyKey?: string;
+      generatedAt: string;
+    },
+    ctx: ServiceContext,
+    signal: AbortSignal | undefined,
+    putArtifact: (input: ArtifactPutInput) => Promise<ArtifactRecord>,
+  ): Promise<ValidateReport> {
+    const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
+    await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal });
+    const output = await this.adapter.validate(blobPath, params.mode, { signal });
+    const recordCount = Number(output.record_count ?? 0);
+    if (recordCount > this.config.maxRecords) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Archive exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
+        details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: recordCount },
+      });
+    }
       const allDiagnostics: ValidateDiagnostic[] = [];
       if (Array.isArray(output.diagnostics)) {
         for (const diag of output.diagnostics) {
@@ -682,7 +809,7 @@ export class ArchiveServiceImpl implements ArchiveService {
         format: normalizeFormat(output.format) ?? row.format,
         mode: params.mode,
         valid,
-        record_count: Number(output.record_count ?? 0),
+        record_count: recordCount,
         error_count: errorCount,
         warning_count: warningCount,
         diagnostics,
@@ -714,71 +841,26 @@ export class ArchiveServiceImpl implements ArchiveService {
             archiveSha256: row.sha256,
             jobId: job.job_id,
           });
-          const artifact = await this.artifacts.put(
-            {
-              tenant_id: ctx.tenant_id,
-              agent_id: ctx.agent_id,
-              job_id: job.job_id,
-              archive_id: row.archive_id,
-              kind: "validation_report",
-              media_type: "application/json",
-              encoding: "identity",
-              filename: "report.json",
-              source_path: reportPath,
-              retention_class: params.retention,
-              visibility: row.visibility,
-              provenance: artifactProvenance,
-            },
-            ctx,
-          );
+          const artifact = await putArtifact({
+            tenant_id: ctx.tenant_id,
+            agent_id: ctx.agent_id,
+            job_id: job.job_id,
+            archive_id: row.archive_id,
+            kind: "validation_report",
+            media_type: "application/json",
+            encoding: "identity",
+            filename: "report.json",
+            source_path: reportPath,
+            retention_class: params.retention,
+            visibility: row.visibility,
+            provenance: artifactProvenance,
+          });
           report.artifact = artifactRecordToRef(artifact);
-          reportArtifactId = artifact.artifact_id;
         } finally {
           await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
         }
       }
-      this.store.transaction(() => {
-        this.jobs.completeSync(job.job_id, attempt, report, ctx);
-        if (params.idempotencyKey) {
-          this.store.setIdempotencyResponse(
-            ctx.tenant_id,
-            ctx.agent_id,
-            "validate_archive",
-            params.idempotencyKey,
-            JSON.stringify(report),
-          );
-        }
-      });
-      reportArtifactId = undefined;
       return report;
-    } catch (err) {
-      const appErr = isAppError(err)
-        ? err
-        : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
-      if (attempt > 0) {
-        try {
-          this.jobs.failSync(job.job_id, attempt, appErr, ctx);
-        } catch {
-          // Preserve the original error.
-        }
-      }
-      if (reportArtifactId !== undefined) {
-        try {
-          await this.artifacts.delete(
-            { artifact_id: reportArtifactId },
-            { ...ctx, scopes: [...new Set([...ctx.scopes, "write", "admin"])] as ServiceContext["scopes"] },
-          );
-        } catch {
-          // Best-effort cleanup; never mask the original error.
-        }
-      }
-      throw new AppError(appErr.code, appErr.message, {
-        retryable: appErr.retryable,
-        details: { ...(appErr.details ?? {}), job_id: job.job_id },
-        hint: appErr.hint,
-        source: appErr.source,
-      });
-    }
   }
 
   async get(input: { archive_id: string }, ctx: ServiceContext): Promise<ArchiveRecord> {

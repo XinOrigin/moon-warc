@@ -590,7 +590,7 @@ async fn cpack(p : String, o : String, opt : Options) -> Int32 raise CliError {
   }
   let package_records = match format {
     Warc =>
-      match @warc.parse_archive_gz(archive_bytes) {
+      match @warc.parse_archive_gz(archive_bytes, limits=cli_reader_limits()) {
         Ok(recs) => recs
         Err(e) => raise Data("failed to re-parse encoded .warc.gz: \{repr(e)}")
       }

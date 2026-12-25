@@ -125,7 +125,7 @@ const EXISTING_TEST_GATES = {
   "compare_snapshots handles identical captures, metadata mode, whitespace, and diff limits": ["G11"],
   "compare_snapshots supports cross-archive comparison and whitespace-insensitive mode": ["G11"],
   "validate_archive writes success and error audit events": ["G8","G12"],
-  "validate_archive async and wait_seconds=0 return accepted JobHandles without running": ["G10"],
+  "validate_archive async and wait_seconds=0 jobs run to completion and free concurrency slots": ["G10"],
   "get_snapshot decodes gzip and chunked bodies and returns unsupported encodings raw": ["G8"],
 };
 
@@ -620,10 +620,7 @@ async function main() {
       tests: gateTests,
       contract: { scenarios },
       defects: defectsForGate(gate),
-      notes: [
-        ...notesForGate(gate),
-        "D7 (orphan artifact directories not GC'd) is an artifact GC gap tracked under G9 T11 and G15; it does not affect idempotency or duplicate execution.",
-      ],
+      notes: notesForGate(gate),
     };
   }
 
@@ -785,10 +782,7 @@ async function main() {
         reaper_steps: reaperSteps,
       },
       defects: defectsForGate(gate),
-      notes: [
-        ...notesForGate(gate),
-        "D7 (orphan artifact directories without DB rows are not GC'd) is listed as a cross-reference defect; all G15 target checks (ephemeral 24 h, standard 30 d, pinned survives, GC removes rows/files, orphan temp/blob cleanup, job/audit retention) pass.",
-      ],
+      notes: notesForGate(gate),
     };
   }
 

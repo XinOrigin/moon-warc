@@ -2,9 +2,15 @@
   "gate": "G12",
   "name": "Error taxonomy",
   "target": "All 24 codes mapped; >= 20 exercised",
+<<<<<<< HEAD
   "generated_at": "2026-12-25T12:50:06.813Z",
   "commit": "992235d8aca2cb5c1f10153789ab2862448aee8f",
   "branch": "fix/aud-12-47-p2",
+=======
+  "generated_at": "2026-12-25T12:40:45.425Z",
+  "commit": "720f2bf369f6cb93531070ed68009c14eb2e026e",
+  "branch": "capy/resolve-audit-ca-01ca",
+>>>>>>> origin/main
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,6 +21,7 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
+<<<<<<< HEAD
       "cwd": "/root/.capy/worktrees/jam_01MAPJ814QFBFNJVGTPV9GH955/moon-warc/mcp",
       "exit_code": 0,
       "duration_ms": 2084
@@ -35,29 +42,51 @@
   "suite": {
     "tests_total": 185,
     "tests_passed": 173,
+=======
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2072
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 31466
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 33704
+    }
+  ],
+  "suite": {
+    "tests_total": 161,
+    "tests_passed": 161,
+>>>>>>> origin/main
     "tests_failed": 0,
-    "tests_todo_failed": 12,
+    "tests_todo_failed": 0,
     "tests_todo_passed": 0,
     "tests_skipped": 0,
     "exit_code": 0
   },
   "missing_mapped_tests": [],
-  "status": "fail",
+  "status": "pass",
   "summary": {
     "total": 46,
-    "passed": 44,
+    "passed": 46,
     "failed": 0,
-    "todo_failed": 2,
+    "todo_failed": 0,
     "todo_passed": 0,
     "skipped": 0,
     "checks_total": 9,
-    "checks_passed": 7,
-    "checks_failed": 2,
+    "checks_passed": 9,
+    "checks_failed": 0,
     "codes_mapped": 24,
     "codes_exercised": 24,
     "codes_not_exercised": 0,
     "tool_error_lists": 12,
-    "tools_with_undocumented_exercised_codes": 1,
+    "tools_with_undocumented_exercised_codes": 0,
     "target_met": true
   },
   "checks": [
@@ -93,8 +122,7 @@
       "gate": "G12",
       "id": "G12.5",
       "name": "E_VALIDATION_FAILED details include documented warning_count",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n\nundefined !== 0\n"
+      "status": "pass"
     },
     {
       "gate": "G12",
@@ -113,8 +141,7 @@
       "gate": "G12",
       "id": "G12.9",
       "name": "Job-capable tool error lists include E_RATE_LIMITED",
-      "status": "fail",
-      "detail": "validate_archive error list must include E_RATE_LIMITED"
+      "status": "pass"
     },
     {
       "gate": "G12",
@@ -143,8 +170,7 @@
     },
     {
       "name": "[G12] G12.5 E_VALIDATION_FAILED details include documented warning_count",
-      "status": "todo_failed",
-      "directive": "TODO D6 open defect"
+      "status": "pass"
     },
     {
       "name": "[G12] G12.6 Schema validation errors use the error envelope with code, retryable, and provenance",
@@ -156,8 +182,7 @@
     },
     {
       "name": "[G12] G12.9 Job-capable tool error lists include E_RATE_LIMITED",
-      "status": "todo_failed",
-      "directive": "TODO D11 open defect"
+      "status": "pass"
     },
     {
       "name": "[G12] G12.8 Error envelope invariants: bounds, sanitization, and control-char stripping",
@@ -432,7 +457,8 @@
           "top_codes": [
             "TRUNCATED_ARCHIVE"
           ],
-          "error_count": 1
+          "error_count": 1,
+          "warning_count": 0
         },
         "tool": "extract_content",
         "test": "[G12] G12.3"
@@ -529,7 +555,11 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
+<<<<<<< HEAD
           "artifact_id": "art_06HATG2GAFWNGSNZT77J9H12WR",
+=======
+          "artifact_id": "art_06HATDXSR2B0E7Z3RDG1QSJWXG",
+>>>>>>> origin/main
           "expired_at": "2020-01-01T00:00:00.000Z"
         },
         "tool": "analyze_corpus_quality",
@@ -543,7 +573,11 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
+<<<<<<< HEAD
           "artifact_id": "art_06HATG2GAFWNGSNZT77J9H12WR",
+=======
+          "artifact_id": "art_06HATDXSR2B0E7Z3RDG1QSJWXG",
+>>>>>>> origin/main
           "expected_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
           "actual_sha256": "sha256:92e78d0b032962f47792a9fa95fd981ef63e1e3ef074d536d6304c75eddbe29f"
         },
@@ -642,8 +676,13 @@
         "status": "pass",
         "exercised_retryable": true,
         "exercised_details": {
+<<<<<<< HEAD
           "job_id": "job_06HATG2EESFDW7SVBJFC2YDEKW",
           "request_id": "req_06HATG2EEQ7HVRG161AFES4HQ8"
+=======
+          "job_id": "job_06HATDXQEW2EZ9Z447FH03H0EC",
+          "request_id": "req_06HATDXQERW7ST0BVSD0E3QE10"
+>>>>>>> origin/main
         },
         "tool": "validate_archive",
         "test": "[G12] G12.2"
@@ -709,6 +748,7 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
+          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_INTERNAL"
         ],
@@ -717,9 +757,7 @@
           "E_RATE_LIMITED",
           "E_BUDGET_EXCEEDED"
         ],
-        "undocumented_exercised": [
-          "E_RATE_LIMITED"
-        ]
+        "undocumented_exercised": []
       },
       {
         "tool": "search_snapshots",
@@ -782,6 +820,7 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
+          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -805,6 +844,7 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
+          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -827,6 +867,7 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
+          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -846,6 +887,7 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
+          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -904,7 +946,8 @@
         "G11",
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "CliExecutionAdapter maps document/export/parts/record/header limit failures to documented limit names with max/actual; CLI export reports actual part count; hashFile reports MAX_ARTIFACT_BYTES."
     },
     {
       "id": "D6",
@@ -915,7 +958,8 @@
       "affected_gates": [
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "CorpusServiceImpl.runExtractJob includes warning_count in E_VALIDATION_FAILED details."
     },
     {
       "id": "D11",
@@ -926,7 +970,8 @@
       "affected_gates": [
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "docs/mcp/tools.md error lists for validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, and export_dataset now include E_RATE_LIMITED."
     }
   ],
   "notes": []

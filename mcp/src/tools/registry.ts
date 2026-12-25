@@ -661,7 +661,15 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     try {
       const status =
         args.wait_seconds !== undefined && args.wait_seconds > 0
-          ? await engine.jobs.wait({ job_id: args.job_id, wait_seconds: args.wait_seconds }, ctx)
+          ? await engine.jobs.wait(
+              {
+                job_id: args.job_id,
+                wait_seconds: args.wait_seconds,
+                include_result: args.include_result,
+                include_artifacts: args.include_artifacts,
+              },
+              ctx,
+            )
           : await engine.jobs.get(
               {
                 job_id: args.job_id,
@@ -944,6 +952,29 @@ export function createToolRegistry(engine: Engine): ToolDefinition[] {
   return makeRegistry(engine);
 }
 
+function normalizePropertyNames(node: unknown): void {
+  if (node === null || typeof node !== "object") {
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      normalizePropertyNames(item);
+    }
+    return;
+  }
+  const record = node as Record<string, unknown>;
+  const propertyNames = record.propertyNames;
+  if (propertyNames !== null && typeof propertyNames === "object" && !Array.isArray(propertyNames)) {
+    const schema = propertyNames as Record<string, unknown>;
+    if (schema.type === undefined && schema.$ref === undefined && schema.anyOf === undefined && schema.oneOf === undefined) {
+      record.propertyNames = { type: "string", ...schema };
+    }
+  }
+  for (const value of Object.values(record)) {
+    normalizePropertyNames(value);
+  }
+}
+
 export function registerToolsOnServer(
   server: McpServer,
   registry: ToolDefinition[],
@@ -1010,11 +1041,15 @@ export function registerToolsOnServer(
   if (listHandler) {
     lowLevel._requestHandlers?.set("tools/list", async (request, extra) => {
       const result = (await listHandler(request, extra)) as {
-        tools?: Array<{ outputSchema?: Record<string, unknown> }>;
+        tools?: Array<{ inputSchema?: Record<string, unknown>; outputSchema?: Record<string, unknown> }>;
       };
       for (const tool of result.tools ?? []) {
+        if (tool.inputSchema && typeof tool.inputSchema === "object") {
+          normalizePropertyNames(tool.inputSchema);
+        }
         if (tool.outputSchema && typeof tool.outputSchema === "object") {
           tool.outputSchema.allOf = ENVELOPE_ALLOF;
+          normalizePropertyNames(tool.outputSchema);
         }
       }
       return result;

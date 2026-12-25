@@ -126,7 +126,7 @@ async function runTokenCommand(argv: string[]): Promise<number> {
     return 0;
   }
   const config = loadConfig();
-  const logger = new Logger(config.logLevel);
+  const logger = new Logger(config.logLevel, { logsDir: path.join(config.homeDir, "logs") });
   for (const warning of config.warnings) {
     logger.warn("config", { warning });
   }
@@ -386,7 +386,7 @@ async function main(): Promise<void> {
   }
   const config = loadConfig();
   applyServeArgs(config, serveArgs);
-  const logger = new Logger(config.logLevel);
+  const logger = new Logger(config.logLevel, { logsDir: path.join(config.homeDir, "logs") });
   for (const warning of config.warnings) {
     logger.warn("config", { warning });
   }

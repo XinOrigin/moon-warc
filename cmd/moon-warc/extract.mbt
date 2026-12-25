@@ -39,9 +39,9 @@ fn extract_params_from_options(opts : Options) -> ExtractParams raise CliError {
     raise Usage("--min-chars must be <= --max-chars")
   }
   let max_docs = opts.max_documents.unwrap_or(1000)
-  if max_docs < 1 || max_docs > 100000 {
+  if max_docs < 1 || max_docs > 1000000 {
     raise Usage(
-      "--max-docs requires an integer in [1, 100000], got '\{max_docs}'",
+      "--max-docs requires an integer in [1, 1000000], got '\{max_docs}'",
     )
   }
   let max_body_bytes = opts.max_body_bytes.unwrap_or(2097152L)

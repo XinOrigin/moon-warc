@@ -218,7 +218,7 @@ export async function hashAndCopyFile(
 
 export async function hashFile(
   filePath: string,
-  options: { maxBytes?: number; signal?: AbortSignal } = {},
+  options: { maxBytes?: number; limitName?: string; signal?: AbortSignal } = {},
 ): Promise<{ sha256: string; sizeBytes: number }> {
   const handle = await openRegularFile(filePath);
   try {
@@ -234,8 +234,9 @@ export async function hashFile(
       const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
       size += buffer.length;
       if (options.maxBytes !== undefined && size > options.maxBytes) {
-        throw new AppError("E_LIMIT_EXCEEDED", `File exceeds limit (${options.maxBytes} bytes).`, {
-          details: { limit: "MAX_BYTES", max: options.maxBytes, actual: size },
+        const limit = options.limitName ?? "MAX_ARTIFACT_BYTES";
+        throw new AppError("E_LIMIT_EXCEEDED", `File exceeds ${limit} (${options.maxBytes} bytes).`, {
+          details: { limit, max: options.maxBytes, actual: size },
         });
       }
       hash.update(buffer);
