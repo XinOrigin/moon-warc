@@ -1,0 +1,288 @@
+{
+  "schema": "moon-warc.host-run/1",
+  "host": "Codex CLI",
+  "host_id": "codex-cli",
+  "version": "0.180.0",
+  "version_raw": "codex-cli 0.180.0",
+  "host_kind": "independent_host",
+  "counts_toward_g2": true,
+  "transport": "stdio",
+  "server": {
+    "name": "moon-warc-mcp",
+    "version": "0.9.0",
+    "moon_warc_version": "0.9.0"
+  },
+  "source_commit": "1a3662e",
+  "generated_at": "2026-12-25T11:02:26.650Z",
+  "workflow": "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+  "workflow_completed": true,
+  "pass": true,
+  "model_backend": {
+    "kind": "local_stub",
+    "api": "openai-responses",
+    "endpoint": "http://127.0.0.1:<ephemeral>",
+    "script": "mcp/acceptance/hosts/mock-llm.mjs",
+    "note": "Deterministic scripted stub; no external LLM account or API key was used. The host's own MCP client stack spawned the server and executed the tool calls."
+  },
+  "credentials_required": false,
+  "tools_count": 12,
+  "tools": [
+    "analyze_corpus_quality",
+    "cancel_job",
+    "compare_snapshots",
+    "deduplicate_corpus",
+    "export_dataset",
+    "extract_content",
+    "get_job_status",
+    "get_snapshot",
+    "inspect_archive",
+    "register_archive",
+    "search_snapshots",
+    "validate_archive"
+  ],
+  "calls": [
+    {
+      "tool": "register_archive",
+      "arguments": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-timemachine.wacz"
+        }
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC8P3DBHM5R266VKKYHT8",
+      "result_summary": {
+        "format": "wacz",
+        "sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
+        "size_bytes": 56113
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "register_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC8N6YGBXB8WHMHHASRHM",
+        "content_trust": "mixed"
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC8P3DBHM5R266VKKYHT8"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC8P3DBHM5R266VKKYHT8",
+      "result_summary": {
+        "format": "wacz",
+        "records": 5
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "inspect_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC8QQF95QX35TA80NYCE0",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC8P3DBHM5R266VKKYHT8",
+        "mode": "strict"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC8P3DBHM5R266VKKYHT8",
+      "result_summary": {
+        "mode": "strict",
+        "valid": true,
+        "record_count": 5,
+        "error_count": 0,
+        "warning_count": 0
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "validate_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC90FB3QYG1VTYZ8T16HW",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "register_archive",
+      "arguments": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-cli.warc"
+        }
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC97PC9WXCAB1MPQ3FZJ8",
+      "result_summary": {
+        "format": "warc",
+        "sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+        "size_bytes": 2419
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "register_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC95F30FP46TN08MNA298",
+        "content_trust": "mixed"
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC97PC9WXCAB1MPQ3FZJ8"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC97PC9WXCAB1MPQ3FZJ8",
+      "result_summary": {
+        "format": "warc",
+        "records": 4
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "inspect_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC98YVERGBD02HS9SRZZ0",
+        "content_trust": "untrusted"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "arguments": {
+        "archive_id": "arc_06HASQC97PC9WXCAB1MPQ3FZJ8",
+        "mode": "strict"
+      },
+      "isError": false,
+      "ok": true,
+      "status": "completed",
+      "archive_id": "arc_06HASQC97PC9WXCAB1MPQ3FZJ8",
+      "result_summary": {
+        "mode": "strict",
+        "valid": true,
+        "record_count": 4,
+        "error_count": 0,
+        "warning_count": 0
+      },
+      "provenance": {
+        "schema": "moon-warc.provenance/1",
+        "tool": "validate_archive",
+        "tool_version": "0.9.0",
+        "moon_warc_version": "0.9.0",
+        "request_id": "req_06HASQC9KJ6VVDHXF1MQ0MC2JR",
+        "content_trust": "untrusted"
+      }
+    }
+  ],
+  "final_message": "Archive Audit complete: registered, inspected, and strictly validated both sample-timemachine.wacz and sample-cli.warc via the moon-warc MCP server.",
+  "host_events": [
+    {
+      "type": "thread.started",
+      "thread_id": "01a2acdd-85f8-7100-afb2-f0cf71600102"
+    },
+    {
+      "type": "error",
+      "severity": "warning",
+      "message": "Model metadata for `stub-model` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."
+    },
+    {
+      "type": "turn.started"
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "register_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "inspect_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "validate_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "register_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "inspect_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "mcp_tool_call",
+      "server": "moon-warc",
+      "tool": "validate_archive",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "type": "agent_message",
+      "text": "Archive Audit complete: registered, inspected, and strictly validated both sample-timemachine.wacz and sample-cli.warc via the moon-warc MCP server."
+    },
+    {
+      "type": "turn.completed",
+      "usage": {
+        "input_tokens": 700,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 210,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ],
+  "host_warnings": [
+    {
+      "severity": "warning",
+      "message": "Model metadata for `stub-model` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."
+    }
+  ],
+  "command": "codex exec --skip-git-repo-check --ephemeral --json --dangerously-bypass-approvals-and-sandbox -C $REPO <prompt>",
+  "environment": {
+    "platform": "linux",
+    "release": "5.4.241-1-tlinux4-0025.20",
+    "arch": "x64",
+    "hostname": "4cd71187fc67",
+    "node": "v24.24.0"
+  },
+  "duration_ms": 18483,
+  "exit_code": 0,
+  "timed_out": false,
+  "mock_requests": 7,
+  "notes": [
+    "Codex CLI used a custom model_provider (wire_api = responses) pointing at the local stub and [mcp_servers.moon-warc] in an isolated CODEX_HOME.",
+    "Codex 0.180 exposes MCP tools as namespace mcp__moon_warc with nested function tools; tool calls were dispatched as mcp_tool_call items.",
+    "Host completed the Archive Audit workflow over stdio against moon-warc-mcp 0.9.0.",
+    "Model backend was the local deterministic stub (mcp/acceptance/hosts/mock-llm.mjs); no external account or API key was used."
+  ]
+}
