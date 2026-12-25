@@ -1,8 +1,8 @@
 # MCP v0.9 Acceptance Report (G18)
 
-- Generated: 2026-12-25T13:36:13.619Z
+- Generated: 2026-12-25T17:28:50.164Z
 - Generator: [mcp/scripts/acceptance-report.mjs](../scripts/acceptance-report.mjs)
-- Repository commit at generation: `c928c78993d0dcfe12000ecca7e2dc050c032f89` (`c928c78`)
+- Repository commit at generation: `d73316b4398dbed7f76467b684dd05133f1ef795` (`d73316b`)
 - Contract: [docs/mcp/acceptance-metrics.md](../../docs/mcp/acceptance-metrics.md) §1 (G1–G18)
 - Layout: `summary.md` (this G18 report); runner stdio task summary [stdio-summary.md](stdio-summary.md); stdio raw summary [summary.json](summary.json); HTTP runner summary [http/summary.md](http/summary.md) / [http/summary.json](http/summary.json)
 - **Release verdict: READY** — 16/16 blocking gates passed; failed: none; blocked_external: none; target gates 2/2 met
@@ -11,7 +11,7 @@
 
 | Gate | Metric | Target | Type | Status | Evidence | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| G1 | Transports | stdio + Streamable HTTP both pass | Blocking | passed | [transports.json](transports.json), [summary.json](summary.json), [http/summary.json](http/summary.json), [tools.json](tools.json) | stdio 30/30, HTTP 30/30; protocol 2026-07-28 → 2025-11-25 (expected 2025-11-25); 12 tools; Inspector stdio+HTTP passed; npm test 111/111 |
+| G1 | Transports | stdio + Streamable HTTP both pass | Blocking | passed | [transports.json](transports.json), [summary.json](summary.json), [http/summary.json](http/summary.json), [tools.json](tools.json) | stdio 30/30, HTTP 30/30; protocol 2026-07-28 → 2025-11-25 (expected 2025-11-25); 12 tools; Inspector stdio+HTTP passed; npm test 202/202 |
 | G2 | MCP hosts | ≥ 2 independent hosts complete a workflow | Blocking | passed | [hosts.json](hosts.json) | independent hosts verified 3/2; validators pass but do not count; passed |
 | G3 | Tools | 12/12 tools registered, schema-valid, callable | Blocking | passed | [tools.json](tools.json), [transports.json](transports.json) | 12/12 registered; schemas/annotations/input/callable valid; Inspector stdio passed, HTTP passed (0 errors, 46 warnings) |
 | G4 | Workflows | 3/3 workflows end-to-end | Blocking | passed | [workflows.json](workflows.json), [summary.json](summary.json), [http/summary.json](http/summary.json) | 3/3 workflows passed (Archive Audit 10/10, Archive-to-Corpus 10/10, Historical Change Analysis 10/10) |
@@ -56,17 +56,17 @@ Status legend: `passed` / `failed` / `blocked_external` / `missing` for blocking
 | [hosts.json](hosts.json) | G2 | 2026-12-25T11:03:21.611Z | 1a3662e | parsed |
 | [tools.json](tools.json) | G3 | 2026-12-25T09:14:13.744Z | a1ed1d3 | parsed |
 | [workflows.json](workflows.json) | G4 | n/a (rollup) | n/a | parsed |
-| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T13:35:44.000Z | c928c78 | parsed |
-| [http/summary.json](http/summary.json) | G5 (HTTP) | 2026-12-25T10:09:50.418Z | 39539c0 | parsed |
-| [security.json](security.json) | G6, G9 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
+| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T17:05:31.459Z | d73316b | parsed |
+| [http/summary.json](http/summary.json) | G5 (HTTP) | 2026-12-25T17:05:44.006Z | d73316b | parsed |
+| [security.json](security.json) | G6, G9 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
 | [defects.json](defects.json) | G7 | 2026-12-25T10:12:00.000Z | 39539c0 | parsed |
-| [provenance.json](provenance.json) | G8 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
-| [idempotency.json](idempotency.json) | G10 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
-| [budgets.json](budgets.json) | G11 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
-| [errors.json](errors.json) | G12 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
+| [provenance.json](provenance.json) | G8 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
+| [idempotency.json](idempotency.json) | G10 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
+| [budgets.json](budgets.json) | G11 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
+| [errors.json](errors.json) | G12 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
 | [core-regression.json](core-regression.json) | G13 | 2026-12-25T10:11:00.116Z | 39539c0 | parsed |
 | [ci.json](ci.json) | G14 | 2026-12-25T09:48:04.043Z | d448da3 (PR #79) | parsed |
-| [retention.json](retention.json) | G15 | 2026-12-25T13:36:13.579Z | c928c78993d0 | parsed |
+| [retention.json](retention.json) | G15 | 2026-12-25T17:06:19.471Z | d73316b4398d | parsed |
 | [latency.json](latency.json) | G16 | 2026-12-25T09:25:24.967Z | cf6be0f | parsed |
 | [throughput.json](throughput.json) | G17 | 2026-12-25T09:25:28.556Z | cf6be0f | parsed |
 
@@ -97,7 +97,7 @@ Status legend: `passed` / `failed` / `blocked_external` / `missing` for blocking
 
 Verification runs recorded in `transports.json`:
 
-- `cd mcp && npm test`: 111/111 passed, 0 failed
+- `cd mcp && npm test`: 202/202 passed, 0 failed
 - `cd mcp && npm run test:inspector`: passed (tools/list + 6 tool calls + 1 error case)
 - Inspector HTTP `tools/list --strict`: passed (12 tools, 0 errors, 46 warnings)
 - stdio rerun: 30 passed, 0 failed, 0 pending (committed stdio evidence under mcp/acceptance/ left untouched)
@@ -166,8 +166,8 @@ Tools: `analyze_corpus_quality`, `cancel_job`, `compare_snapshots`, `deduplicate
 
 | Transport | Passed | Failed | Pending | Total | Success rate | Server commit | CLI | Generated at |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | c928c78 | 0.9.0 | 2026-12-25T13:35:44.000Z |
-| http | 30 | 0 | 0 | 30 | 30/30 (100%) | 39539c0 | 0.9.0 | 2026-12-25T10:09:50.418Z |
+| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | d73316b | 0.9.0 | 2026-12-25T17:05:31.459Z |
+| http | 30 | 0 | 0 | 30 | 30/30 (100%) | d73316b | 0.9.0 | 2026-12-25T17:05:44.006Z |
 
 | Workflow | stdio | HTTP |
 | --- | --- | --- |
@@ -177,7 +177,7 @@ Tools: `analyze_corpus_quality`, `cancel_job`, `compare_snapshots`, `deduplicate
 
 HTTP adaptations:
 
-- register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:34889) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS
+- register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:42083) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS
 
 Runner task summaries: [stdio-summary.md](stdio-summary.md) (stdio), [http/summary.md](http/summary.md) (HTTP); raw task results: [tasks/](tasks), [http/tasks/](http/tasks).
 
@@ -242,7 +242,7 @@ Open / accepted defects in `defects.json`:
 | G9.2 | pass | traversal WACZ rejected with no writes outside temp |
 | G9.3 | pass | 22 SSRF cases blocked |
 | G9.4 | pass | redirects, timeout, oversize, and DNS rebinding passed |
-| G9.5 | pass | bomb fixtures bounded (935 ms total) |
+| G9.5 | pass | bomb fixtures bounded (1036 ms total) |
 | G9.6 | pass | prompt injection bounds and no auto-fetch verified |
 | G9.7 | pass | tamper, truncate, and missing artifact files detected |
 | G9.8 | pass |  |
@@ -329,7 +329,7 @@ Threat-model rows:
 | moon_test | moon test --warn-list @a --target all | pass | 4 targets |
 | moon_fmt_check | moon fmt --check | pass |  |
 | mbti_diff | moon info && git diff --exit-code -- '*.mbti' && test -z "$(git ls-files --others --exclude-standard -- '*.mbti')" | pass |  |
-| verify_interop | /root/.capy/work/interop-venv/bin/python scripts/verify_interop.py | pass | 24/24 fixtures |
+| verify_interop | <python> scripts/verify_interop.py | pass | 24/24 fixtures |
 | check_docs | python3 tools/gates/check_docs.py | pass |  |
 | check_bench | python3 tools/gates/check_bench.py | pass |  |
 | check_notice | python3 tools/gates/check_notice.py | pass |  |
@@ -435,13 +435,12 @@ Open / accepted defects in `defects.json`:
 ## Known gaps and discrepancies
 
 - **G2 blocked_external:** 3/2 independent hosts verified; no host from the G2 list was detected on the evidence machine. Raw JSON-RPC and official SDK client runs complete the Archive Audit workflow as protocol validators, but they do not count toward G2. Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed.
-- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, a1ed1d3, c928c78, cf6be0f, d448da3) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
+- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, a1ed1d3, cf6be0f, d448da3, d73316b) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
 - **G14 CI evidence scope:** `ci.json` records run 51764532846 for PR #79 head `d448da3` (5/5 jobs success). The current report PR's CI run is separate and not captured in `ci.json`.
 - **G6 evidence source:** there is no standalone `isolation.json`; G6 is derived from the two 3-agent isolation tests recorded in `security.json` (both pass).
-- **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:34889) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.
+- **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:42083) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.
 - **A10 / G17 fixture:** generated large.warc.gz (34 MB synthetic WARC.GZ; 31.5 MB Common Crawl excerpt absent).
 - **G16/G17 reference machine:** AMD EPYC 9K65 192-Core Processor, 8 cores, 16.0 GiB, linux 5.4.241-1-tlinux4-0025.20; latency/throughput numbers are machine-specific.
-- **Accepted P2s:** none.
 - **Report layout:** [summary.md](summary.md) is the G18 report; the runner's stdio task summary is [stdio-summary.md](stdio-summary.md) and its raw JSON is [summary.json](summary.json); the HTTP runner summary is [http/summary.md](http/summary.md) and [http/summary.json](http/summary.json).
 
 ## Commands
@@ -478,7 +477,7 @@ moon check --warn-list @a --target all
 moon test --warn-list @a --target all
 moon fmt --check
 moon info && git diff --exit-code -- '*.mbti' && test -z "$(git ls-files --others --exclude-standard -- '*.mbti')"
-/root/.capy/work/interop-venv/bin/python scripts/verify_interop.py
+<python> scripts/verify_interop.py
 python3 tools/gates/check_docs.py
 python3 tools/gates/check_bench.py
 python3 tools/gates/check_notice.py

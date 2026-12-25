@@ -150,8 +150,8 @@
   "verification": {
     "npm_test": {
       "command": "cd mcp && npm test",
-      "tests": 111,
-      "pass": 111,
+      "tests": 202,
+      "pass": 202,
       "fail": 0
     },
     "inspector_stdio": {
