@@ -95,6 +95,30 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$quality.result.artifact.artifact_id"
     }
   ]
 }

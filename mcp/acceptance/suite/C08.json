@@ -143,6 +143,105 @@
       "path": "provenance.artifact_ids",
       "op": "length_gte",
       "value": 2
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts",
+      "op": "length_eq",
+      "value": "$export.result.dataset.parts.length"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.sha256",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.size_bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.size_bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.filename",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.filename"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.documents",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.size_bytes",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.filename",
+      "op": "matches",
+      "value": "^[A-Za-z0-9._-]+$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.tool",
+      "op": "eq",
+      "value": "export_dataset"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.contract_version",
+      "op": "eq",
+      "value": "moon-warc.mcp/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.content_trust",
+      "op": "eq",
+      "value": "untrusted"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.adapter",
+      "op": "in",
+      "value": [
+        "cli",
+        "native"
+      ]
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.request_id",
+      "op": "matches",
+      "value": "^req_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.inputs_hash",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
     }
   ]
 }
