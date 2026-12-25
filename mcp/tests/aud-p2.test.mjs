@@ -397,19 +397,20 @@ test("AUD-23: worker artifact cleanup succeeds when write scope is not configure
     MOON_WARC_MCP_LOG_LEVEL: "silent",
   });
   const store = await SqliteMetadataStore.open(":memory:");
+  const logger = new Logger("silent");
+  const artifacts = new ArtifactServiceImpl(store, config, () => new Date(), logger);
+  const jobs = new JobServiceImpl(store, config, () => new Date(), logger, artifacts);
   try {
-    const logger = new Logger("silent");
-    const artifacts = new ArtifactServiceImpl(store, config, () => new Date(), logger);
-    const jobs = new JobServiceImpl(store, config, () => new Date(), logger, artifacts);
     store.ensureAgent("local", "local", new Date().toISOString());
     const sourceDir = tmpDirFor(config.homeDir, "local", "aud23");
     mkdirSync(sourceDir, { recursive: true, mode: 0o700 });
     const sourcePath = path.join(sourceDir, "out.jsonl");
     writeFileSync(sourcePath, "data\n");
-    jobs.registerExecutor("extract_content", async (_job, jobCtx, _signal, helpers) => {
+    jobs.registerExecutor("extract_content", async (job, jobCtx, _signal, helpers) => {
       await helpers.putArtifact({
         tenant_id: jobCtx.tenant_id,
         agent_id: jobCtx.agent_id,
+        job_id: job.job_id,
         kind: "corpus_jsonl",
         media_type: "application/x-ndjson",
         encoding: "identity",
@@ -431,6 +432,7 @@ test("AUD-23: worker artifact cleanup succeeds when write scope is not configure
     });
     assert.equal(store.listArtifactsByJob(submitted.job.job_id).length, 0);
   } finally {
+    jobs.stop();
     store.close();
     tmp.cleanup();
   }
