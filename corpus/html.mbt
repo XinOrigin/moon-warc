@@ -222,15 +222,6 @@ pub fn decode_html_entities(raw : String) -> String {
 }
 
 ///|
-fn append_decoded_view(dst : StringBuilder, view : StringView) -> Unit {
-  if view.contains_char('&') {
-    dst.write_string(decode_html_entities(view.to_owned()))
-  } else {
-    dst.write_view(view)
-  }
-}
-
-///|
 fn ascii_match_lower_at(src : String, start : Int32, needle : String) -> Bool {
   let n = needle.length()
   if start < 0 || start + n > src.length() {
@@ -438,12 +429,13 @@ fn decode_win1252_bytes(data : BytesView) -> String {
 pub fn extract_html_text(
   html_bytes : BytesView,
   max_scan_bytes~ : Int32 = 1048576,
+  cleaning~ : HtmlCleaning = Off,
 ) -> ExtractedHtml {
   let em = if max_scan_bytes > 0 { max_scan_bytes } else { 1048576 }
   let off = if has_utf8_bom(html_bytes) { 3 } else { 0 }
   let ub = html_bytes[off:html_bytes.length()]
   let bd = if ub.length() > em { ub[0:align_utf8_cut(ub, em)] } else { ub }
-  extract_html_text_from_str(@utf8.decode_lossy(bd))
+  extract_html_text_from_str(@utf8.decode_lossy(bd), cleaning~)
 }
 
 ///|
@@ -451,13 +443,14 @@ fn extract_html_text_with_charset(
   html_bytes : BytesView,
   charset : String?,
   max_scan_bytes~ : Int32 = 1048576,
+  cleaning~ : HtmlCleaning = Off,
 ) -> ExtractedHtml {
   if !has_utf8_bom(html_bytes) && charset is Some(cs) && is_win1252_charset(cs) {
     let em = if max_scan_bytes > 0 { max_scan_bytes } else { 1048576 }
     let bd = html_bytes[0:html_bytes.length().min(em)]
-    return extract_html_text_from_str(decode_win1252_bytes(bd))
+    return extract_html_text_from_str(decode_win1252_bytes(bd), cleaning~)
   }
-  extract_html_text(html_bytes, max_scan_bytes~)
+  extract_html_text(html_bytes, max_scan_bytes~, cleaning~)
 }
 
 ///|
@@ -470,9 +463,16 @@ fn decode_view(v : StringView) -> String {
 }
 
 ///|
-fn extract_html_text_from_str(src : String) -> ExtractedHtml {
+fn extract_html_text_from_str(
+  src : String,
+  cleaning~ : HtmlCleaning = Off,
+) -> ExtractedHtml {
   let len = src.length()
-  let rt = StringBuilder()
+  let structural = html_structural(cleaning)
+  let link_density = html_link_density(cleaning)
+  let out : OutBuf = { sb: StringBuilder(), segs: [], seg_mode: link_density, }
+  let stats : TextStats = { total: 0, link: 0, }
+  let st : LinkBlockState = { frames: [], intervals: [], page_guard: false, }
   let mut to : String? = None
   let mut td = false
   let mut ih = false
@@ -487,6 +487,10 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
   let mut ber = false
   let mut ts = 0
   let mut i = 0
+  let a_stack : Array[Bool] = []
+  let mut a_suppress = 0
+  let mut prot_depth = 0
+  let mut article_depth = 0
   while i < len {
     if !rgt.is_empty() {
       let af = i + 2 + rgt.length()
@@ -511,14 +515,16 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       if ih && has_non_ascii_ws(src, ts, i) {
         ih = false
       }
-      if !ih {
-        append_decoded_view(rt, src[ts:i])
+      if !ih && !(structural && a_suppress > 0) {
+        emit_text(out, src[ts:i], stats, link_density, !a_stack.is_empty())
       }
     }
     if i + 1 >= len {
       if ss.is_empty() {
         ih = false
-        rt.write_char('<')
+        if !(structural && a_suppress > 0) {
+          emit_view(out, "<"[:], stats, link_density, !a_stack.is_empty())
+        }
       }
       ts = len
       break
@@ -553,8 +559,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     if nc == 33 && i + 9 <= len && ascii_match_lower_at(src, i, "<![cdata[") {
       let start = i + 9
       let ce = src[start:].find("]]>").map(fn(k) { start + k }).unwrap_or(len)
-      if ss.is_empty() && !ih && ce > i + 9 {
-        rt.write_view(src[i + 9:ce])
+      if ss.is_empty() && !ih && ce > i + 9 && !(structural && a_suppress > 0) {
+        emit_view(out, src[i + 9:ce], stats, link_density, !a_stack.is_empty())
       }
       i = if ce < len { ce + 3 } else { len }
       ts = i
@@ -610,8 +616,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         if !cl {
           ih = false
         }
-        if !ih {
-          rt.write_char('<')
+        if !ih && !(structural && a_suppress > 0) {
+          emit_view(out, "<"[:], stats, link_density, !a_stack.is_empty())
         }
       }
       i = i + 1
@@ -682,6 +688,11 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     let sc = !cl &&
       sl &&
       (is_html_void_tag(tn) || is_foreign_self_closing_tag(tn))
+    let flags = if structural && !cl && !sc {
+      tag_is_hidden(src, ne, j)
+    } else {
+      false
+    }
     i = j + 1
     ts = i
     if ss.is_empty() {
@@ -696,9 +707,6 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     if !cl && !sc && is_raw_text_tag(tn) && !in_foreign_content(ss, md) {
       rgt = tn
       continue
-    }
-    if tn == "math" && ss.is_empty() {
-      md += if !cl && !sc { 1 } else if cl && md > 0 { -1 } else { 0 }
     }
     if tn == "title" {
       if !cl && !sc && ss.is_empty() && (ih || !ntc) {
@@ -736,8 +744,8 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
         let rs = i
         let (re, ni) = find_tag(src, i, "textarea", true)
         if re >= 0 {
-          if ss.is_empty() && !ih && re > rs {
-            append_decoded_view(rt, src[rs:re])
+          if ss.is_empty() && !ih && re > rs && !structural {
+            emit_text(out, src[rs:re], stats, link_density, !a_stack.is_empty())
           }
           i = ni
           ts = i
@@ -747,9 +755,18 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       }
       continue
     }
-    if is_skip_subtree_tag(tn) {
+    let skip_tag = is_skip_subtree_tag(tn) ||
+      (structural && (is_structural_skip_tag(tn) || flags))
+    let nested_same = structural &&
+      !cl &&
+      !sc &&
+      !ss.is_empty() &&
+      tn == ss[ss.length() - 1]
+    if skip_tag || nested_same {
       if !cl && !sc {
-        ss.push(tn)
+        if !is_html_void_tag(tn) {
+          ss.push(tn)
+        }
       } else if cl {
         let mut k = ss.length() - 1
         while k >= 0 {
@@ -762,12 +779,76 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
       }
       continue
     }
+    if structural && cl && ss.contains(tn) {
+      let mut k = ss.length() - 1
+      while k >= 0 {
+        if ss[k] == tn {
+          ss.truncate(k)
+          break
+        }
+        k = k - 1
+      }
+      continue
+    }
+    if tn == "math" && ss.is_empty() {
+      md += if !cl && !sc { 1 } else if cl && md > 0 { -1 } else { 0 }
+    }
     if ss.is_empty() && !ih {
+      if structural {
+        if !cl && !sc {
+          if tn == "a" {
+            let sup = prot_depth == 0
+            a_stack.push(sup)
+            if sup {
+              a_suppress += 1
+            }
+          }
+          if is_anchor_protect_tag(tn) {
+            prot_depth += 1
+          }
+          if is_article_main_tag(tn) {
+            article_depth += 1
+          }
+          if link_density {
+            if is_link_heading_tag(tn) && a_suppress == 0 {
+              link_mark_heading(st)
+            }
+            if is_link_block_tag(tn) {
+              link_push_frame(
+                st,
+                tn,
+                out.segs.length(),
+                stats.total,
+                stats.link,
+                article_depth > 0,
+              )
+            }
+          }
+        } else if cl {
+          if tn == "a" {
+            if !a_stack.is_empty() {
+              let sup = a_stack.pop().unwrap()
+              if sup {
+                a_suppress -= 1
+              }
+            }
+          }
+          if is_anchor_protect_tag(tn) && prot_depth > 0 {
+            prot_depth -= 1
+          }
+          if is_article_main_tag(tn) && article_depth > 0 {
+            article_depth -= 1
+          }
+        }
+      }
       if !cl && tn == "a" {
         lc = lc + 1
       }
-      if is_block_tag(tn) {
-        rt.write_char('\n')
+      if is_block_tag(tn) && !(structural && a_suppress > 0) {
+        out_nl(out)
+      }
+      if link_density && cl {
+        link_close_frames(st, tn, out.segs.length(), stats.total, stats.link)
       }
     }
   }
@@ -775,11 +856,44 @@ fn extract_html_text_from_str(src : String) -> ExtractedHtml {
     if ih && has_non_ascii_ws(src, ts, len) {
       ih = false
     }
-    if !ih {
-      append_decoded_view(rt, src[ts:len])
+    if !ih && !(structural && a_suppress > 0) {
+      emit_text(out, src[ts:len], stats, link_density, !a_stack.is_empty())
     }
   }
-  let raw_str = rt.to_string()
+  if link_density {
+    while !st.frames.is_empty() {
+      let f = st.frames.pop().unwrap()
+      link_finish_frame(st, f, out.segs.length(), stats.total, stats.link)
+    }
+  }
+  let raw_str = if link_density {
+    let sb = StringBuilder()
+    let merged : Array[(Int32, Int32)] = if st.page_guard {
+      merge_intervals(st.intervals)
+    } else {
+      []
+    }
+    let segs = out.segs
+    let mut k = 0
+    for iv in merged {
+      let s = iv.0.max(0).min(segs.length())
+      let e = iv.1.max(0).min(segs.length())
+      while k < s {
+        sb.write_view(segs[k])
+        k += 1
+      }
+      if e > k {
+        k = e
+      }
+    }
+    while k < segs.length() {
+      sb.write_view(segs[k])
+      k += 1
+    }
+    sb.to_string()
+  } else {
+    out.sb.to_string()
+  }
   let lines = raw_str
     .split("\n")
     .map(fn(part) { collapse_line_whitespace(part.to_owned()) })

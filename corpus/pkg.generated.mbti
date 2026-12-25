@@ -19,7 +19,7 @@ pub fn detect_script_language(String) -> String
 
 pub fn export_corpus_jsonl(CorpusResult) -> String
 
-pub fn extract_html_text(BytesView, max_scan_bytes? : Int32) -> ExtractedHtml
+pub fn extract_html_text(BytesView, max_scan_bytes? : Int32, cleaning? : HtmlCleaning) -> ExtractedHtml
 
 pub fn extract_html_title(BytesView, max_scan_bytes? : Int32) -> String?
 
@@ -73,6 +73,7 @@ pub(all) struct CorpusConfig {
   keep_http_status_max : Int32
   max_html_scan_bytes : Int32
   quality_profile : QualityFilterProfile
+  html_cleaning : HtmlCleaning
 }
 pub fn CorpusConfig::default() -> Self
 
@@ -160,6 +161,13 @@ pub(all) struct ExtractedHtml {
 pub(all) struct FilterVerdict {
   passed : Bool
   reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HtmlCleaning {
+  Off
+  Structural
+  StructuralLinkDensity
 }
 
 type MinHashLshIndex
