@@ -14,11 +14,11 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 48,
-    "p0_total": 1,
-    "p1_total": 21,
+    "total": 53,
+    "p0_total": 2,
+    "p1_total": 25,
     "p2_total": 26,
-    "fixed_total": 39,
+    "fixed_total": 44,
     "open_p0": 0,
     "open_p1": 0,
     "open_p2": 9,
@@ -460,6 +460,51 @@
       "title": "D12: Artifact sidecar provenance omitted archive_id while the artifacts row linked archive_id",
       "source": "MOON-109 acceptance evidence D12",
       "resolution": "Artifact provenance for analyze_corpus_quality (artifact source), deduplicate_corpus, and export_dataset inherits archive_id/archive_sha256 from the linked corpus artifact; G8.5 passes and G8 artifact_archive_link_mismatches=0."
+    },
+    {
+      "id": "D-057",
+      "severity": "P0",
+      "status": "fixed",
+      "component": "security/adapter",
+      "title": "CA-01: CLI child environment leaked MOON_WARC_HTTP_TOKEN bearer token",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-01",
+      "resolution": "minimalEnv builds the child environment from an explicit allowlist (PATH, HOME, TMPDIR, LANG=C.UTF-8, MOON_HOME, Windows-only system variables) and forwards no MOON_WARC_* variables; regression test asserts MOON_WARC_HTTP_TOKEN is absent."
+    },
+    {
+      "id": "D-058",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "jobs/validate",
+      "title": "CA-02: validate_archive async/wait_seconds:0 jobs never executed and consumed agent concurrency slots",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-02",
+      "resolution": "ArchiveServiceImpl registers a validate_archive worker executor sharing performValidate; accepted async jobs wake the worker and complete, and sync paths claim jobs before worker pickup; tests cover completion, slot release, cancel/resume."
+    },
+    {
+      "id": "D-059",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "tools/get_job_status",
+      "title": "CA-03: get_job_status ignored include_result/include_artifacts when wait_seconds > 0",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-03",
+      "resolution": "JobService.wait accepts and forwards both flags to get; get_job_status handler passes them in long-poll mode; test asserts suppression and inclusion."
+    },
+    {
+      "id": "D-060",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "corpus/quality",
+      "title": "CA-04: archive-source analyze_corpus_quality silently clamped extraction max_documents to 100000",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-04",
+      "resolution": "Removed the service clamp and raised the CLI extract --max-docs limit to [1, 1000000] to match the documented quality cap; test asserts 200000 reaches both extract and quality argv."
+    },
+    {
+      "id": "D-061",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "tools/schema",
+      "title": "Cline 3.0.77 rejected register_archive metadata.propertyNames schema without type: string",
+      "source": "mcp/acceptance/hosts.json Cline 3.0.77 run",
+      "resolution": "tools/list normalizes emitted propertyNames subschemas to include type: string while keeping Zod validation unchanged; test asserts emitted metadata schema and validation behavior."
     }
   ],
   "sources": [

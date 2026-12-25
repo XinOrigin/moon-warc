@@ -16,6 +16,8 @@ Mode: read-only on `mcp/src`; this report is the only change in the PR. Defects 
 
 All findings below were reproduced against the built server and CLI at `1a3662e` unless marked **static** (code-path verified, not runtime-reproduced). Known/tracked defects D1–D12 and `mcp/acceptance/defects.json` entries are listed separately in §5 and are not re-filed; D11 is explicitly excluded per MOON-113.
 
+**Fix status (2026-12-25):** CA-01, CA-02, CA-03, CA-04 and the Cline `metadata.propertyNames` host blocker are fixed in this PR and recorded as D-057–D-061 in `defects.json`; the P2 findings CA-05–CA-32 remain tracked separately.
+
 ### 1.1 Findings index
 
 | ID | Severity | Area | Finding | Evidence |
@@ -84,6 +86,8 @@ Observed over both stdio and HTTP; over HTTP the wrapper was invoked twice and l
 
 **Impact.** A security boundary violation: the bearer token is exposed to the CLI process environment (visible to `/proc/<pid>/environ`, crash dumps, or any wrapper/alternate binary selected by `MOON_WARC_BIN`). The CLI does not need the token. Fix by allowlisting only the `MOON_WARC_*` variables the CLI actually uses (for example `MOON_WARC_HOME`, `MOON_WARC_ROOTS`, `MOON_WARC_BIN`, log level) and never forwarding `MOON_WARC_HTTP_TOKEN` or other credential variables.
 
+**Status.** Fixed (D-057): `minimalEnv` now builds the child environment from an explicit allowlist (`PATH`, `HOME`, `TMPDIR`, `LANG=C.UTF-8`, `MOON_HOME`, and Windows-only system variables); no `MOON_WARC_*` variables are forwarded. Regression test covers `MOON_WARC_HTTP_TOKEN` and asserts no `MOON_WARC_` variable reaches the child.
+
 ### CA-02 — P1 — `validate_archive` async jobs never execute and block concurrency
 
 **Contract.** `docs/mcp/tools.md:560-572` declares `validate_archive` job-capable with `async`, `wait_seconds`, and `resume`; `docs/mcp/application-api.md:495-514` (§6.1.3) says "Submit a job (`tool_name = "validate_archive"`), or reuse/resume per idempotency. Worker runs `moon-warc validate ...`" and "if the job is still running after `wait_seconds`, return `status: "accepted"`."
@@ -104,6 +108,8 @@ Observed: `ok:true`, `status:"accepted"`, `job.state:"queued"`, `job_id:"job_06H
 
 **Impact.** The documented async workflow for `validate_archive` is broken: accepted jobs never run, never fail, and permanently consume the agent's two concurrency slots until cancelled. `resume:true` on a failed/cancelled validate job also transitions it to `queued` and gets stuck for the same reason. Fix by registering a `validate_archive` executor (or by executing the job through the existing `executeValidate` path from the worker) and ensuring queued jobs of job-capable tools are always claimable.
 
+**Status.** Fixed (D-058): `ArchiveServiceImpl` registers a `validate_archive` worker executor (shared `performValidate` path); async/`wait_seconds:0` accepted jobs wake the worker and execute to completion, and synchronous paths claim the job before any worker can. Regression tests cover async and `wait_seconds:0` completion, concurrency-slot release, and cancellation/resume.
+
 ### CA-03 — P1 — `get_job_status` ignores `include_result` / `include_artifacts` when `wait_seconds > 0`
 
 **Contract.** `docs/mcp/tools.md:1787-1788` defines `include_result` (default `true`) and `include_artifacts` (default `true`) as inputs to `get_job_status`; `docs/mcp/application-api.md:1073` says `get` honors them (`include_result` defaults true; `include_artifacts` defaults true).
@@ -119,6 +125,8 @@ Observed: `ok:true`, `status:"accepted"`, `job.state:"queued"`, `job_id:"job_06H
 Observed: `state:"succeeded"`, full `result` object (summary, documents_preview, artifact), and `artifacts:[{artifact_id:"art_06HASM7T5ZCJ2W6VMKH44PD4T0",...}]`. The same call without `wait_seconds` returns `result:null` and `artifacts:[]`.
 
 **Impact.** Callers cannot suppress result/artifact payloads in long-poll mode; a metadata-only poll receives potentially large result data (subject to inline trimming) and artifact references. Fix by threading the two flags through `JobService.wait` into `get`.
+
+**Status.** Fixed (D-059): `JobService.wait` accepts and forwards `include_result`/`include_artifacts` to `get`; the `get_job_status` handler passes both in long-poll mode. Regression test with `wait_seconds > 0` asserts `result: null`/`artifacts: []` when suppressed and populated when enabled.
 
 ### CA-04 — P1 — Archive-source `analyze_corpus_quality` silently clamps extraction to 100,000 documents
 
@@ -140,6 +148,14 @@ quality --json --preview-examples 5 --max-documents 200000 -- .../corpus.jsonl
 ```
 
 **Impact.** For archives with more than 100,000 extracted documents, the quality report silently analyzes only the first 100,000 even though the schema and budgets allow 1,000,000; `documents` and all metrics reflect the truncated set with no warning or error. Fix by using the requested `max_documents` (up to 1,000,000) for the internal extraction, or by documenting/enforcing the lower cap consistently.
+
+**Status.** Fixed (D-060): the service clamp was removed and the CLI `extract --max-docs` limit now accepts `[1, 1000000]`, matching the documented `analyze_corpus_quality.max_documents` cap. Regression test logs CLI argv for `max_documents: 200000` and asserts both `--max-docs` and `--max-documents` receive 200000.
+
+### Host compatibility — Cline 3.0.77 rejects `register_archive` `metadata.propertyNames`
+
+**Finding.** `mcp/acceptance/hosts.json` records that Cline 3.0.77 fails to load the server with `JSON Schema propertyNames that does not use a string schema`, because `register_archive`'s emitted `metadata.propertyNames` is `{maxLength: 64}` without `type: "string"`.
+
+**Status.** Fixed (D-061): `tools/list` now normalizes emitted `propertyNames` subschemas to include `type: "string"` while keeping the Zod validation unchanged. Regression test asserts `metadata.propertyNames` is `{type: "string", maxLength: 64}` and that over-long keys still fail validation.
 
 ### CA-05 — P2 — `outputSchema` is not the documented envelope schema
 

@@ -326,7 +326,12 @@ test("adapter passes a minimal environment to the CLI child process", async () =
   );
   chmodSync(script, 0o755);
   const fresh = await connectSdkHost({
-    env: { MOON_WARC_BIN: script, SECRET_TOKEN: "super-secret-value", AWS_SECRET_ACCESS_KEY: "nope" },
+    env: {
+      MOON_WARC_BIN: script,
+      MOON_WARC_HTTP_TOKEN: "mwc_SUPERSECRETTOKENVALUE1234567890",
+      SECRET_TOKEN: "super-secret-value",
+      AWS_SECRET_ACCESS_KEY: "nope",
+    },
   });
   try {
     const record = await registerArchive(fresh, SAMPLE_WARC);
@@ -335,8 +340,32 @@ test("adapter passes a minimal environment to the CLI child process", async () =
     const dumped = readFileSync(envDump, "utf8");
     assert.ok(!dumped.includes("super-secret-value"));
     assert.ok(!dumped.includes("AWS_SECRET_ACCESS_KEY"));
+    assert.ok(!dumped.includes("MOON_WARC_HTTP_TOKEN"));
+    assert.ok(!dumped.includes("MOON_WARC_"));
+    assert.ok(!dumped.includes("mwc_SUPERSECRETTOKENVALUE1234567890"));
     assert.ok(dumped.includes("PATH="));
     assert.ok(dumped.includes("LANG=C.UTF-8"));
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("tools/list emits a Cline-compatible metadata propertyNames schema", async () => {
+  const fresh = await connectSdkHost();
+  try {
+    const listed = await fresh.client.listTools();
+    const register = listed.tools.find((tool) => tool.name === "register_archive");
+    assert.ok(register);
+    const metadata = register.inputSchema.properties.metadata;
+    assert.ok(metadata);
+    assert.deepEqual(metadata.propertyNames, { type: "string", maxLength: 64 });
+    assert.deepEqual(metadata.additionalProperties, { type: "string", maxLength: 512 });
+    const bad = await fresh.call("register_archive", {
+      source: { kind: "path", path: SAMPLE_WARC },
+      metadata: { ["k".repeat(65)]: "v" },
+    });
+    assert.equal(bad.isError, true);
+    assert.equal(bad.structuredContent.error.code, "E_INVALID_ARGUMENT");
   } finally {
     await fresh.close();
   }

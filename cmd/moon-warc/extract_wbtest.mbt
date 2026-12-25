@@ -517,7 +517,7 @@ async test "extract params: defaults, aliases, and valid boundaries" {
   ])
   assert_eq((max_ok.min_chars, max_ok.max_chars), (100000, 2000000))
   assert_eq(ext_params(["in.warc", "--max-docs", "1"]).max_docs, 1)
-  assert_eq(ext_params(["in.warc", "--max-docs", "100000"]).max_docs, 100000)
+  assert_eq(ext_params(["in.warc", "--max-docs", "1000000"]).max_docs, 1000000)
   assert_eq(ext_params(["in.warc", "--max-body-bytes", "1"]).max_body_bytes, 1)
   assert_eq(
     ext_params(["in.warc", "--max-body-bytes", "16777216"]).max_body_bytes,
@@ -578,11 +578,11 @@ async test "extract params: validation errors and ranges" {
     ),
     (
       ["in.warc", "--max-docs", "0"],
-      "--max-docs requires an integer in [1, 100000]",
+      "--max-docs requires an integer in [1, 1000000]",
     ),
     (
-      ["in.warc", "--max-docs", "100001"],
-      "--max-docs requires an integer in [1, 100000]",
+      ["in.warc", "--max-docs", "1000001"],
+      "--max-docs requires an integer in [1, 1000000]",
     ),
     (
       ["in.warc", "--max-body-bytes", "0"],

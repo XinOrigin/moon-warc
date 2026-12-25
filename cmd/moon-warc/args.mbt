@@ -168,7 +168,7 @@ fn set_option(o : Options, k : String, v : String) -> Bool raise CliError {
     "max-chars" =>
       o.max_chars = Some(parse_int32_range("--max-chars", v, 1000, 2000000))
     "max-docs" =>
-      o.max_documents = Some(parse_int32_range("--max-docs", v, 1, 100000))
+      o.max_documents = Some(parse_int32_range("--max-docs", v, 1, 1000000))
     "url-prefix" => o.url_prefix = Some(v)
     "from" => o.from_ts = Some(v)
     "to" => o.to_ts = Some(v)
