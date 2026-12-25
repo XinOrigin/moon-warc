@@ -1,7 +1,7 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T09:26:41.000Z",
+  "generated_at": "2026-12-25T09:39:57.000Z",
   "source_commit": "cf6be0f",
   "requirement": {
     "open_p0_allowed": 0,
@@ -18,11 +18,11 @@
     "p0_total": 1,
     "p1_total": 18,
     "p2_total": 25,
-    "fixed_total": 33,
+    "fixed_total": 34,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 11,
-    "open_p2_in_review": 1,
+    "open_p2": 10,
+    "open_p2_in_review": 0,
     "open_p2_accepted": 2,
     "open_p2_unresolved": 8,
     "gate_pass": true,
@@ -329,11 +329,11 @@
     {
       "id": "D-034",
       "severity": "P2",
-      "status": "in_review",
+      "status": "fixed",
       "component": "mcp/acceptance",
       "title": "HTTP acceptance evidence on main was stale (19/30, 6 tools)",
       "source": "PR #75/#76 history",
-      "resolution": "PR #78 refreshes HTTP evidence to 30/30 with 12 tools (open, awaiting merge)"
+      "resolution": "PR #78 merged (8218e99): HTTP acceptance evidence refreshed to 30/30 with 12 tools; committed in mcp/acceptance/http/"
     },
     {
       "id": "D-035",

@@ -10,8 +10,8 @@ This directory is the normative architecture freeze for the MCP product line. It
 ## 0. v0.9.0 implementation status
 
 - **Delivered**: 12/12 tools over stdio and Streamable HTTP; SQLite metadata (WAL, migrations); durable job worker (leases, heartbeat, cancel/resume, idempotency, reaper); immutable artifacts with SHA-256 verification and provenance sidecars; bearer auth, Host/Origin allowlists, rate limits, quotas, audit rows, and 3-agent isolation; CLI v0.9 subcommands (`snapshot`, `dedup`, `quality`, `export`, `extract`, `index --format jsonl` with logical WARC offsets).
-- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence refreshed in PR #78; `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 111/111.
-- **Gate status**: G1/G3/G4/G5 (stdio)/G6/G7/G13/G14/G16/G17 evidence present or in PR #78; **G2 (>=2 independent hosts) is blocked/external on this device** (no independent host installed; raw JSON-RPC + official SDK client runs are validators only); G8-G12/G15 evidence is tracked by separate threads; G18 final report follows after all evidence lands.
+- **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 111/111.
+- **Gate status**: G1/G3/G4/G5 (stdio)/G6/G7/G13/G14/G16/G17 evidence present; **G2 (>=2 independent hosts) is blocked/external on this device** (no independent host installed; raw JSON-RPC + official SDK client runs are validators only); G8-G12/G15 evidence is tracked by separate threads; G18 final report follows after all evidence lands.
 - **Version note**: `moon.mod` and `mcp/package.json` are `0.9.0`; core `library_version()`/sample archive headers remain `0.8.8` in the release-prep PR (follow-up).
 
 ## 1. What is frozen
@@ -92,7 +92,7 @@ The three end-to-end workflows are:
 - **Jobs and artifacts are first-class.** Long operations return a `job_id`; results and derived files are immutable artifacts with SHA-256, provenance, retention class, and tenant/agent ownership.
 - **SQLite is the only metadata store in v0.9.** WAL mode, versioned migrations, no external database or queue service.
 - **Security is a release gate, not a follow-up.** Path jail, SSRF guard, resource budgets, tenant/agent isolation, idempotency, prompt-injection labeling, bearer auth, and DNS-rebinding defenses are specified in [threat-model.md](threat-model.md) and measured in [acceptance-metrics.md](acceptance-metrics.md).
-- **No overclaiming.** v0.9.0 ships the MCP layer (12 tools, stdio + HTTP, jobs/artifacts) with 30/30 stdio acceptance; HTTP 30/30 evidence is in PR #78, G2 hosts are not verified on this device, and G8-G12/G15 evidence is tracked separately. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
+- **No overclaiming.** v0.9.0 ships the MCP layer (12 tools, stdio + HTTP, jobs/artifacts) with 30/30 stdio acceptance; HTTP 30/30 evidence is committed in `mcp/acceptance/http/`, G2 hosts are not verified on this device, and G8-G12/G15 evidence is tracked separately. Known core boundaries in [LIMITATIONS.md](../LIMITATIONS.md) still apply (no WACZ publisher signature verification, no Brotli/Zstd, no distributed processing, no HTML/JS rewriting).
 
 ## 5. Reading order
 

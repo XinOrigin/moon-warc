@@ -40,7 +40,7 @@ Inputs and assertion values support `$REPO/...`, `$FIXTURE/...`, and `$<step>.<p
 
 ## Current coverage
 
-All 12 tools are registered and callable on both transports. The committed stdio run is **30/30 passed, 0 failed, 0 pending** (`summary.json`, server commit `c89a029`, CLI `0.8.8`, Node `v24.24.0`); the HTTP run is **30/30** and its refreshed evidence is in PR #78 (`http/`). A10 uses a generated 34 MB synthetic WARC.GZ because the 31.5 MB Common Crawl excerpt is not in the repository.
+All 12 tools are registered and callable on both transports. The committed stdio run is **30/30 passed, 0 failed, 0 pending** (`summary.json`, server commit `c89a029`, CLI `0.8.8`, Node `v24.24.0`); the HTTP run is **30/30** and its evidence is committed in `http/` (PR #78). A10 uses a generated 34 MB synthetic WARC.GZ because the 31.5 MB Common Crawl excerpt is not in the repository.
 
 Release evidence scripts (run from the repository root after building the CLI and `mcp/`):
 
