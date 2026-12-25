@@ -356,6 +356,8 @@ function formatSummaryValue(value: unknown): string {
   return sanitizeMessage(JSON.stringify(value), 40);
 }
 
+const SYNC_SNAPSHOT_TIMEOUT_MS = 60_000;
+
 export class ReplayServiceImpl implements ReplayService {
   constructor(
     private readonly store: SqliteMetadataStore,
@@ -424,6 +426,7 @@ export class ReplayServiceImpl implements ReplayService {
       bodyEncoding: "auto" | "utf8" | "base64";
       scopeKey: string;
       signal?: AbortSignal;
+      timeoutMs?: number;
     },
   ): Promise<SnapshotContent> {
     const blobPath = await ensureBlob(this.config.homeDir, archive.tenant_id, archive.sha256);
@@ -441,7 +444,7 @@ export class ReplayServiceImpl implements ReplayService {
         includeBody: options.includeBody,
         bodyEncoding: options.bodyEncoding,
       },
-      { signal: options.signal },
+      { signal: options.signal, timeoutMs: options.timeoutMs },
     );
     return mapCliSnapshot(output, snapshot);
   }
@@ -469,6 +472,7 @@ export class ReplayServiceImpl implements ReplayService {
       bodyEncoding,
       scopeKey: ctx.request_id,
       signal: ctx.signal,
+      timeoutMs: SYNC_SNAPSHOT_TIMEOUT_MS,
     });
     let body: SnapshotBody | null = null;
     if (includeBody && content.body) {
@@ -506,19 +510,23 @@ export class ReplayServiceImpl implements ReplayService {
     const leftResolved = await this.resolveSnapshot(input.left, ctx);
     const rightResolved = await this.resolveSnapshot(input.right, ctx);
     const maxCompare = this.config.maxCompareBodyBytes;
+    const startedAt = Date.now();
     const leftContent = await this.extractContent(leftResolved.archive, leftResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
       scopeKey: ctx.request_id,
       signal: ctx.signal,
+      timeoutMs: SYNC_SNAPSHOT_TIMEOUT_MS,
     });
+    const remainingMs = Math.max(1, SYNC_SNAPSHOT_TIMEOUT_MS - (Date.now() - startedAt));
     const rightContent = await this.extractContent(rightResolved.archive, rightResolved.snapshot, {
       cliMaxBodyBytes: maxCompare,
       includeBody: true,
       bodyEncoding: "base64",
       scopeKey: ctx.request_id,
       signal: ctx.signal,
+      timeoutMs: remainingMs,
     });
     if (leftContent.body?.truncated || (leftContent.body?.total_bytes ?? 0) > maxCompare) {
       throw new AppError("E_LIMIT_EXCEEDED", "Left snapshot body exceeds MAX_COMPARE_BODY_BYTES.", {

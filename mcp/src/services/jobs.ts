@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { rm, unlink } from "node:fs/promises";
-import { canonicalJson } from "../canonical.js";
+import { canonicalJson, requestHash } from "../canonical.js";
 import {
   MAX_CONCURRENT_JOBS_PER_AGENT,
   MAX_CONCURRENT_JOBS_PER_TENANT,
@@ -10,12 +10,15 @@ import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { newJobId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { JobHandle, Progress } from "../result.js";
+import { SlidingWindowLimiter, type RateLimitDecision } from "../transport/rateLimit.js";
 import type { JobRow, JobState, SqliteMetadataStore } from "../store/sqlite.js";
 import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
   addDays,
   artifactRowToRef,
   blobPathFor,
+  decodeKeysetCursor,
+  encodeKeysetCursor,
   nowIso,
   parseJsonObject,
   requireScope,
@@ -143,6 +146,8 @@ export class JobServiceImpl implements JobService {
   private readonly executors = new Map<string, JobExecutor>();
   private readonly workerId: string;
   private readonly activeRuns = new Map<string, { abort: AbortController; workerId: string; cancelRequested: boolean }>();
+  private readonly submitLimiter: SlidingWindowLimiter;
+  private readonly syncHeartbeats = new Map<string, NodeJS.Timeout>();
   private workerRunning = false;
   private stopped = false;
   private stopping = false;
@@ -156,6 +161,11 @@ export class JobServiceImpl implements JobService {
     private readonly artifacts?: ArtifactServiceImpl,
   ) {
     this.workerId = `worker-${process.pid}-${randomBytes(4).toString("hex")}`;
+    this.submitLimiter = new SlidingWindowLimiter(this.config.jobSubmitRpm, 60_000, () => this.clock().getTime());
+  }
+
+  checkSubmitRate(tenantId: string, agentId: string): RateLimitDecision {
+    return this.submitLimiter.check(`${tenantId}:${agentId}`);
   }
 
   registerExecutor(toolName: string, executor: JobExecutor): void {
@@ -284,13 +294,13 @@ export class JobServiceImpl implements JobService {
         if (!this.artifacts) {
           throw new AppError("E_INTERNAL", "Artifact service is not available to the job worker.");
         }
-        const record = await this.artifacts.put(input, ctx);
+        const record = await this.artifacts.put({ ...input, partial: true }, ctx);
         createdArtifacts.push(record.artifact_id);
         if (abort.signal.aborted) {
           await this.deleteArtifactRecord(record.artifact_id, ctx);
           throw new JobCancelledError();
         }
-        return record;
+        return { ...record, partial: false };
       },
       deleteArtifact: async (artifactId: string): Promise<void> => {
         await this.deleteArtifactRecord(artifactId, ctx);
@@ -372,6 +382,9 @@ export class JobServiceImpl implements JobService {
           JSON.stringify(progress),
           now,
         );
+        if (ok) {
+          this.store.commitJobArtifacts(job.job_id);
+        }
         if (ok && job.idempotency_key) {
           this.store.setIdempotencyResponse(
             job.tenant_id,
@@ -500,6 +513,20 @@ export class JobServiceImpl implements JobService {
     ctx: ServiceContext,
   ): Promise<SubmitJobResult> {
     requireScope(ctx, "run");
+    if (ctx.submit_rate_checked !== true) {
+      const decision = this.checkSubmitRate(ctx.tenant_id, ctx.agent_id);
+      if (!decision.allowed) {
+        throw new AppError("E_RATE_LIMITED", "Job submit rate limit exceeded.", {
+          retryable: true,
+          details: {
+            retry_after_ms: decision.retryAfterMs,
+            scope: "agent",
+            limit: "JOB_SUBMIT_RPM",
+            max: this.config.jobSubmitRpm,
+          },
+        });
+      }
+    }
     const now = nowIso(this.clock);
     const result = this.store.transaction(() => {
       this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
@@ -632,6 +659,17 @@ export class JobServiceImpl implements JobService {
         updated_at: now,
         progress_json: JSON.stringify({ phase: "running", done: 0, total: null, unit: "records", pct: null }),
       });
+      const existingHeartbeat = this.syncHeartbeats.get(jobId);
+      if (existingHeartbeat) {
+        clearInterval(existingHeartbeat);
+      }
+      const heartbeat = setInterval(() => {
+        const beatNow = nowIso(this.clock);
+        const nextLease = new Date(this.clock().getTime() + LEASE_MS).toISOString();
+        this.store.heartbeatJob(jobId, "sync-worker", beatNow, nextLease);
+      }, HEARTBEAT_MS);
+      heartbeat.unref?.();
+      this.syncHeartbeats.set(jobId, heartbeat);
       this.store.insertJobAttempt({
         job_id: jobId,
         attempt,
@@ -646,6 +684,7 @@ export class JobServiceImpl implements JobService {
   }
 
   completeSync(jobId: string, attempt: number, result: unknown, ctx: ServiceContext): void {
+    this.stopSyncHeartbeat(jobId);
     const now = nowIso(this.clock);
     const progress: Progress = { phase: "completed", done: 1, total: 1, unit: "records", pct: 100 };
     this.store.transaction(() => {
@@ -671,6 +710,7 @@ export class JobServiceImpl implements JobService {
   }
 
   failSync(jobId: string, attempt: number, err: AppError, ctx: ServiceContext): void {
+    this.stopSyncHeartbeat(jobId);
     const now = nowIso(this.clock);
     const errorJson = errorToJson(err);
     this.store.transaction(() => {
@@ -693,6 +733,14 @@ export class JobServiceImpl implements JobService {
         now,
       });
     });
+  }
+
+  private stopSyncHeartbeat(jobId: string): void {
+    const heartbeat = this.syncHeartbeats.get(jobId);
+    if (heartbeat) {
+      clearInterval(heartbeat);
+      this.syncHeartbeats.delete(jobId);
+    }
   }
 
   private loadVisibleJob(jobId: string, ctx: ServiceContext): JobRow {
@@ -920,6 +968,13 @@ export class JobServiceImpl implements JobService {
       return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), resumed: true };
     });
     if (result.resumed) {
+      const partials = this.store.listArtifactsByJob(input.job_id).filter((artifact) => artifact.partial === 1);
+      const cleanupCtx: ServiceContext = ctx.scopes.includes("write")
+        ? ctx
+        : { ...ctx, scopes: [...ctx.scopes, "write"] as ServiceContext["scopes"] };
+      for (const artifact of partials) {
+        await this.deleteArtifactRecord(artifact.artifact_id, cleanupCtx);
+      }
       this.wake();
     }
     return result;
@@ -931,9 +986,24 @@ export class JobServiceImpl implements JobService {
   ): Promise<Page<JobStatus>> {
     requireScope(ctx, "read");
     const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
-    const rows = this.store.listJobs(ctx.tenant_id, ctx.agent_id, input.state, limit);
-    const items = rows.map((row) => this.toStatus(row, { includeResult: false, includeArtifacts: false }));
-    return { items, next_cursor: null, has_more: false, total_estimate: items.length };
+    const queryHash = requestHash({ state: input.state ?? null });
+    let cursorKey: [string, string] | undefined;
+    if (input.cursor !== undefined) {
+      const payload = decodeKeysetCursor(input.cursor);
+      if (payload.queryHash !== queryHash) {
+        throw new AppError("E_INVALID_ARGUMENT", "Cursor does not match the current query.", {
+          details: { field: "cursor", reason: "query_mismatch" },
+        });
+      }
+      cursorKey = [payload.key[0] as string, payload.key[1] as string];
+    }
+    const rows = this.store.listJobs(ctx.tenant_id, ctx.agent_id, input.state, limit + 1, cursorKey);
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const items = pageRows.map((row) => this.toStatus(row, { includeResult: false, includeArtifacts: false }));
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last ? encodeKeysetCursor(queryHash, [last.created_at, last.job_id]) : null;
+    return { items, next_cursor: nextCursor, has_more: hasMore, total_estimate: items.length };
   }
 
   async reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }> {

@@ -568,6 +568,7 @@ export class SqliteMetadataStore {
     agentId: string,
     visibility: "private" | "tenant" | "all",
     limit: number,
+    cursorKey?: [string, string],
   ): ArchiveRow[] {
     const params: unknown[] = [tenantId];
     let sql = "SELECT * FROM archives WHERE tenant_id = ? AND deleted_at IS NULL";
@@ -579,6 +580,10 @@ export class SqliteMetadataStore {
     } else {
       sql += " AND (owner_agent_id = ? OR visibility = 'tenant')";
       params.push(agentId);
+    }
+    if (cursorKey) {
+      sql += " AND (created_at < ? OR (created_at = ? AND archive_id > ?))";
+      params.push(cursorKey[0], cursorKey[0], cursorKey[1]);
     }
     sql += " ORDER BY created_at DESC, archive_id ASC LIMIT ?";
     params.push(limit);
@@ -734,12 +739,22 @@ export class SqliteMetadataStore {
     return row ? { ...row } : null;
   }
 
-  listJobs(tenantId: string, agentId: string, state: JobState | undefined, limit: number): JobRow[] {
+  listJobs(
+    tenantId: string,
+    agentId: string,
+    state: JobState | undefined,
+    limit: number,
+    cursorKey?: [string, string],
+  ): JobRow[] {
     const params: unknown[] = [tenantId, agentId];
     let sql = "SELECT * FROM jobs WHERE tenant_id = ? AND agent_id = ?";
     if (state !== undefined) {
       sql += " AND state = ?";
       params.push(state);
+    }
+    if (cursorKey) {
+      sql += " AND (created_at < ? OR (created_at = ? AND job_id < ?))";
+      params.push(cursorKey[0], cursorKey[0], cursorKey[1]);
     }
     sql += " ORDER BY created_at DESC, job_id DESC LIMIT ?";
     params.push(limit);
@@ -849,6 +864,7 @@ export class SqliteMetadataStore {
     archiveId?: string;
     kind?: string;
     limit: number;
+    cursorKey?: [string, string];
   }): ArtifactRow[] {
     const params: unknown[] = [filters.tenantId];
     const clauses = ["tenant_id = ?", "deleted_at IS NULL", "(agent_id = ? OR visibility = 'tenant')"];
@@ -865,12 +881,20 @@ export class SqliteMetadataStore {
       clauses.push("kind = ?");
       params.push(filters.kind);
     }
+    if (filters.cursorKey) {
+      clauses.push("(created_at > ? OR (created_at = ? AND artifact_id > ?))");
+      params.push(filters.cursorKey[0], filters.cursorKey[0], filters.cursorKey[1]);
+    }
     const rows = this.db
       .prepare(
         `SELECT * FROM artifacts WHERE ${clauses.join(" AND ")} ORDER BY created_at ASC, artifact_id ASC LIMIT ?`,
       )
       .all(...([...params, filters.limit] as never[])) as unknown as ArtifactRow[];
     return rows.map((row) => ({ ...row }));
+  }
+
+  commitJobArtifacts(jobId: string): void {
+    this.stmt("UPDATE artifacts SET partial = 0 WHERE job_id = ? AND partial = 1").run(jobId);
   }
 
   markArtifactDeleted(artifactId: string, deletedAt: string): void {

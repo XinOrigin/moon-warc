@@ -12,6 +12,7 @@ export interface ServiceContext {
   transport: "stdio" | "http";
   deadline_ms?: number;
   signal?: AbortSignal;
+  submit_rate_checked?: boolean;
 }
 
 export type ArtifactKind =
@@ -486,6 +487,9 @@ export interface QualityReport {
     dropped: ExtractDropped;
   } | null;
   warnings: string[];
+  warnings_truncated: boolean;
+  domains_truncated: boolean;
+  examples_truncated: boolean;
   examples: Array<{ url: string; title: string | null; language: string; quality_score: number; char_count: number }>;
   artifact: ArtifactRef | null;
 }
@@ -629,6 +633,7 @@ export interface JobService {
   registerExecutor(toolName: string, executor: JobExecutor): void;
   wake(): void;
   stop(): void;
+  checkSubmitRate(tenantId: string, agentId: string): { allowed: boolean; retryAfterMs: number };
 }
 
 export interface ArtifactService {

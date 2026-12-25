@@ -12,7 +12,7 @@ import type {
   QualityOutput,
 } from "../adapter/types.js";
 import { requestHash, stripControlFields } from "../canonical.js";
-import type { ServerConfig } from "../config.js";
+import { MAX_REPORT_BYTES, type ServerConfig } from "../config.js";
 import { AppError, sanitizeMessage } from "../errors.js";
 import type { Logger } from "../log.js";
 import type { Provenance } from "../result.js";
@@ -974,12 +974,22 @@ export class CorpusServiceImpl implements CorpusService {
         warnings: Array.isArray(quality.warnings)
           ? quality.warnings.slice(0, 20).map((warning) => sanitizeMessage(String(warning), 512))
           : [],
+        warnings_truncated: false,
+        domains_truncated: false,
+        examples_truncated: false,
         examples: normalizeExamples(quality.examples, previewExamples),
         artifact: null,
       };
       if (input.store_report !== false) {
         const reportPath = path.join(tmpDir, "report.json");
-        await writeFile(reportPath, JSON.stringify(report, null, 2), { mode: 0o600 });
+        const reportJson = JSON.stringify(report, null, 2);
+        const reportBytes = Buffer.byteLength(reportJson, "utf8");
+        if (reportBytes > MAX_REPORT_BYTES) {
+          throw new AppError("E_LIMIT_EXCEEDED", `Quality report exceeds MAX_REPORT_BYTES (${MAX_REPORT_BYTES}).`, {
+            details: { limit: "MAX_REPORT_BYTES", max: MAX_REPORT_BYTES, actual: reportBytes },
+          });
+        }
+        await writeFile(reportPath, reportJson, { mode: 0o600 });
         const provenance = this.buildArtifactProvenance(
           "analyze_corpus_quality",
           job,

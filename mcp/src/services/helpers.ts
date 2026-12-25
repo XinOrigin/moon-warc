@@ -143,6 +143,39 @@ export async function ensureBlob(homeDir: string, tenantId: string, sha256: stri
   return blobPath;
 }
 
+export function encodeKeysetCursor(queryHash: string, key: string[]): string {
+  return Buffer.from(JSON.stringify({ v: 1, q: queryHash, k: key }), "utf8").toString("base64url");
+}
+
+export function decodeKeysetCursor(raw: string): { queryHash: string; key: string[] } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    throw new AppError("E_INVALID_ARGUMENT", "Cursor is malformed.", {
+      details: { field: "cursor", reason: "malformed" },
+    });
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new AppError("E_INVALID_ARGUMENT", "Cursor is malformed.", {
+      details: { field: "cursor", reason: "malformed" },
+    });
+  }
+  const payload = parsed as Partial<{ v: unknown; q: unknown; k: unknown }>;
+  if (
+    payload.v !== 1 ||
+    typeof payload.q !== "string" ||
+    !Array.isArray(payload.k) ||
+    payload.k.length !== 2 ||
+    payload.k.some((entry) => typeof entry !== "string")
+  ) {
+    throw new AppError("E_INVALID_ARGUMENT", "Cursor is invalid or has an unsupported version.", {
+      details: { field: "cursor", reason: "invalid" },
+    });
+  }
+  return { queryHash: payload.q, key: payload.k as string[] };
+}
+
 export function tmpDirFor(homeDir: string, tenantId: string, requestId: string): string {
   return path.join(homeDir, "tenants", tenantId, "tmp", requestId);
 }

@@ -8,7 +8,6 @@ import { AppError, isAppError } from "../errors.js";
 import { newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import {
-  ENVELOPE_ALLOF,
   dataSchemas,
   makeResultSchema,
   type ToolEnvelope,
@@ -25,6 +24,7 @@ import {
   toCallToolResult,
   type ProvenanceExtras,
 } from "./envelope.js";
+import { buildEnvelopeOutputSchema, transformInputSchema } from "./schema-emit.js";
 import {
   cancelJobInputSchema,
   compareInputSchema,
@@ -105,7 +105,9 @@ function normalizeError(err: unknown): AppError {
 function buildContext(engine: Engine, extra: ToolCallExtra): ServiceContext {
   const auth = extra.authInfo;
   if (auth) {
-    const data = auth.extra as { tenant_id?: unknown; agent_id?: unknown } | undefined;
+    const data = auth.extra as
+      | { tenant_id?: unknown; agent_id?: unknown; submit_rate_checked?: unknown }
+      | undefined;
     if (typeof data?.tenant_id !== "string" || typeof data?.agent_id !== "string") {
       throw new AppError("E_UNAUTHENTICATED", "Missing transport identity.", {
         details: { reason: "missing_identity" },
@@ -124,6 +126,7 @@ function buildContext(engine: Engine, extra: ToolCallExtra): ServiceContext {
       transport: "http",
       request_id: newRequestId(engine.clock().getTime()),
       signal: extra.signal,
+      ...(data.submit_rate_checked === true ? { submit_rate_checked: true } : {}),
     });
   }
   return engine.createContext({
@@ -976,11 +979,22 @@ export function registerToolsOnServer(
   if (listHandler) {
     lowLevel._requestHandlers?.set("tools/list", async (request, extra) => {
       const result = (await listHandler(request, extra)) as {
-        tools?: Array<{ outputSchema?: Record<string, unknown> }>;
+        tools?: Array<{
+          name?: string;
+          inputSchema?: Record<string, unknown>;
+          outputSchema?: Record<string, unknown>;
+        }>;
       };
       for (const tool of result.tools ?? []) {
+        if (typeof tool.name !== "string") {
+          continue;
+        }
+        const name = tool.name as ToolName;
+        if (tool.inputSchema && typeof tool.inputSchema === "object") {
+          tool.inputSchema = transformInputSchema(name, tool.inputSchema);
+        }
         if (tool.outputSchema && typeof tool.outputSchema === "object") {
-          tool.outputSchema.allOf = ENVELOPE_ALLOF;
+          tool.outputSchema = buildEnvelopeOutputSchema(name, tool.outputSchema);
         }
       }
       return result;
