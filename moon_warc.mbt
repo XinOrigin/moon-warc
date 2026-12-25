@@ -226,6 +226,8 @@ pub fn export_jsonl(r : Recs, options~ : JOpt = JOpt::default()) -> String {
 }
 
 ///|
+/// Pass all records in archive order. For indexed input, use the unmodified
+/// records parsed from g. Layout checks cannot verify their contents.
 pub fn build_wacz_manifests(
   r : Recs,
   g : BytesView,
@@ -250,6 +252,8 @@ pub fn build_wacz_pages_jsonl(r : Recs) -> String {
 }
 
 ///|
+/// Pass all records in archive order. For indexed input, use the unmodified
+/// records parsed from g. Layout checks cannot verify their contents.
 pub fn package_wacz(
   r : Recs,
   g : BytesView,

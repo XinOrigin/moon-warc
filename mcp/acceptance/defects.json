@@ -18,13 +18,13 @@
     "p0_total": 3,
     "p1_total": 33,
     "p2_total": 100,
-    "fixed_total": 128,
+    "fixed_total": 129,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 8,
+    "open_p2": 7,
     "open_p2_in_review": 0,
     "open_p2_accepted": 2,
-    "open_p2_unresolved": 6,
+    "open_p2_unresolved": 5,
     "gate_pass": true,
     "gate_status": "passed"
   },
@@ -401,11 +401,11 @@
     {
       "id": "D-042",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "perf",
       "title": "MOON-102 P2s: recs_gz_indexed fast path trusts caller records; eq_ci ASCII-only; eager CRC table; no targeted unit tests for new perf branches",
       "source": "MOON-102 audit of PR #73",
-      "resolution": "Not addressed in this PR (non-blocking)"
+      "resolution": "WACZ validates gzip ranges, logical sizes, payload lengths and record types before reusing records. ASCII token comparisons reject non-ASCII input. CRC32 tables initialize on demand. Targeted tests cover reuse, fallback, case matching and CRC boundaries."
     },
     {
       "id": "D-043",

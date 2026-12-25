@@ -57,22 +57,41 @@ pub fn WarcType::to_wire_string(self : WarcType) -> String {
 }
 
 ///|
+/// Compare ASCII tokens (field names and standard WARC types). Reject
+/// non-ASCII on either side, even when the two strings are identical.
 fn eq_ci(a : StringView, b : StringView) -> Bool {
-  a.equal_ignore_ascii_case(b)
+  if a.length() != b.length() {
+    return false
+  }
+  for i in 0..<a.length() {
+    let x = a[i].to_int()
+    let y = b[i].to_int()
+    if (x | y) >= 128 {
+      return false
+    }
+    if x != y {
+      // Only letters may differ by the ASCII case bit.
+      let lower = x | 0x20
+      if lower < 97 || lower > 122 || lower != (y | 0x20) {
+        return false
+      }
+    }
+  }
+  true
 }
 
 ///|
 pub fn WarcType::parse(val : StringView) -> WarcType {
   let trimmed = val.trim()
-  match trimmed.to_lower() {
-    "warcinfo" => WarcInfo
-    "response" => Response
-    "resource" => Resource
-    "request" => Request
-    "metadata" => Metadata
-    "revisit" => Revisit
-    "conversion" => Conversion
-    "continuation" => Continuation
+  match trimmed {
+    s if eq_ci(s, "warcinfo") => WarcInfo
+    s if eq_ci(s, "response") => Response
+    s if eq_ci(s, "resource") => Resource
+    s if eq_ci(s, "request") => Request
+    s if eq_ci(s, "metadata") => Metadata
+    s if eq_ci(s, "revisit") => Revisit
+    s if eq_ci(s, "conversion") => Conversion
+    s if eq_ci(s, "continuation") => Continuation
     _ => Extension(trimmed.to_owned())
   }
 }
