@@ -1,11 +1,11 @@
 # MCP v0.9 Acceptance Report (G18)
 
-- Generated: 2026-12-25T12:29:41.450Z
+- Generated: 2026-12-25T12:40:45.486Z
 - Generator: [mcp/scripts/acceptance-report.mjs](../scripts/acceptance-report.mjs)
-- Repository commit at generation: `992235d8aca2cb5c1f10153789ab2862448aee8f` (`992235d`)
+- Repository commit at generation: `720f2bf369f6cb93531070ed68009c14eb2e026e` (`720f2bf`)
 - Contract: [docs/mcp/acceptance-metrics.md](../../docs/mcp/acceptance-metrics.md) §1 (G1–G18)
 - Layout: `summary.md` (this G18 report); runner stdio task summary [stdio-summary.md](stdio-summary.md); stdio raw summary [summary.json](summary.json); HTTP runner summary [http/summary.md](http/summary.md) / [http/summary.json](http/summary.json)
-- **Release verdict: NOT READY** — 13/16 blocking gates passed; failed: G9, G11, G12; blocked_external: none; target gates 2/2 met
+- **Release verdict: READY** — 16/16 blocking gates passed; failed: none; blocked_external: none; target gates 2/2 met
 
 ## Gate summary
 
@@ -17,12 +17,12 @@
 | G4 | Workflows | 3/3 workflows end-to-end | Blocking | passed | [workflows.json](workflows.json), [summary.json](summary.json), [http/summary.json](http/summary.json) | 3/3 workflows passed (Archive Audit 10/10, Archive-to-Corpus 10/10, Historical Change Analysis 10/10) |
 | G5 | Task success | ≥ 27/30 (≥ 90%) per transport | Blocking | passed | [summary.json](summary.json), [stdio-summary.md](stdio-summary.md), [http/summary.json](http/summary.json), [http/summary.md](http/summary.md), [tasks/](tasks), [http/tasks/](http/tasks) | stdio 30/30 (100%), HTTP 30/30 (100%); threshold ≥ 27/30 per transport |
 | G6 | Multi-agent isolation | 3 agents isolated (local + HTTP) | Blocking | passed | [security.json](security.json) | 2/2 3-agent isolation tests pass (HTTP + local shared/separate home); scope/tenant tests pass |
-| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 53 triaged; fixed 44; open P0 0, open P1 0, open P2 9 (2 accepted, 7 unresolved) |
+| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 61 triaged; fixed 52; open P0 0, open P1 0, open P2 7 (2 accepted, 7 unresolved) |
 | G8 | Provenance | 100% of tool results and artifacts | Blocking | passed | [provenance.json](provenance.json) | status pass; checks 5/5 (0 failed); tests 25/25 (0 todo_failed); artifact_archive_link_mismatches 0 |
-| G9 | Security tests | 100% pass | Blocking | failed | [security.json](security.json) | status fail; checks 8/11 (3 failed); threat rows 10/12; tests 48/51 (3 todo_failed) |
+| G9 | Security tests | 100% pass | Blocking | passed | [security.json](security.json) | status pass; checks 11/11 (0 failed); threat rows 12/12; tests 51/51 (0 todo_failed) |
 | G10 | Idempotency / duplicate execution | 100% pass | Blocking | passed | [idempotency.json](idempotency.json) | status pass; tests 19/19; checks 4/4; scenarios 10/10 |
-| G11 | Resource budgets | 100% enforced | Blocking | failed | [budgets.json](budgets.json) | status fail; checks 7/14 (7 failed); limits 42/46 (3 failed, 1 n/a) |
-| G12 | Error taxonomy | All 24 codes mapped; ≥ 20 exercised | Blocking | failed | [errors.json](errors.json) | status fail; checks 7/9 (2 failed); codes mapped 24/24, exercised 24/24; target_met true |
+| G11 | Resource budgets | 100% enforced | Blocking | passed | [budgets.json](budgets.json) | status pass; checks 14/14 (0 failed); limits 45/46 (0 failed, 1 n/a) |
+| G12 | Error taxonomy | All 24 codes mapped; ≥ 20 exercised | Blocking | passed | [errors.json](errors.json) | status pass; checks 9/9 (0 failed); codes mapped 24/24, exercised 24/24; target_met true |
 | G13 | Core regression | MoonBit gates green | Blocking | passed | [core-regression.json](core-regression.json) | 9/9 gates passed; moon test 732/732 wasm/js/native, 688/688 wasm-gc; interop 24/24; docs/bench/notice/package gates pass |
 | G14 | Docs / CI | CI 4/4 green on the release PR; docs gates pass | Blocking | passed | [ci.json](ci.json), [core-regression.json](core-regression.json) | run 51764532846 (PR #79, head d448da3) success: 5/5 jobs success; docs gates pass |
 | G15 | Retention / GC | 100% pass | Blocking | passed | [retention.json](retention.json) | status pass; tests 15/15; checks 4/4; retention classes 3/3; reaper steps 9/9 |
@@ -56,17 +56,17 @@ Status legend: `passed` / `failed` / `blocked_external` / `missing` for blocking
 | [hosts.json](hosts.json) | G2 | 2026-12-25T11:03:21.611Z | 1a3662e | parsed |
 | [tools.json](tools.json) | G3 | 2026-12-25T09:14:13.744Z | a1ed1d3 | parsed |
 | [workflows.json](workflows.json) | G4 | n/a (rollup) | n/a | parsed |
-| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T12:27:09.064Z | 992235d | parsed |
+| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T12:40:11.634Z | 720f2bf | parsed |
 | [http/summary.json](http/summary.json) | G5 (HTTP) | 2026-12-25T10:09:50.418Z | 39539c0 | parsed |
-| [security.json](security.json) | G6, G9 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
-| [defects.json](defects.json) | G7 | 2026-12-25T10:54:29.883Z | 9375b81 | parsed |
-| [provenance.json](provenance.json) | G8 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
-| [idempotency.json](idempotency.json) | G10 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
-| [budgets.json](budgets.json) | G11 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
-| [errors.json](errors.json) | G12 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
+| [security.json](security.json) | G6, G9 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
+| [defects.json](defects.json) | G7 | 2026-12-25T10:12:00.000Z | 39539c0 | parsed |
+| [provenance.json](provenance.json) | G8 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
+| [idempotency.json](idempotency.json) | G10 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
+| [budgets.json](budgets.json) | G11 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
+| [errors.json](errors.json) | G12 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
 | [core-regression.json](core-regression.json) | G13 | 2026-12-25T10:11:00.116Z | 39539c0 | parsed |
 | [ci.json](ci.json) | G14 | 2026-12-25T09:48:04.043Z | d448da3 (PR #79) | parsed |
-| [retention.json](retention.json) | G15 | 2026-12-25T12:29:41.411Z | 992235d8aca2 | parsed |
+| [retention.json](retention.json) | G15 | 2026-12-25T12:40:45.425Z | 720f2bf369f6 | parsed |
 | [latency.json](latency.json) | G16 | 2026-12-25T09:25:24.967Z | cf6be0f | parsed |
 | [throughput.json](throughput.json) | G17 | 2026-12-25T09:25:28.556Z | cf6be0f | parsed |
 
@@ -166,7 +166,7 @@ Tools: `analyze_corpus_quality`, `cancel_job`, `compare_snapshots`, `deduplicate
 
 | Transport | Passed | Failed | Pending | Total | Success rate | Server commit | CLI | Generated at |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | 992235d | 0.9.0 | 2026-12-25T12:27:09.064Z |
+| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | 720f2bf | 0.9.0 | 2026-12-25T12:40:11.634Z |
 | http | 30 | 0 | 0 | 30 | 30/30 (100%) | 39539c0 | 0.9.0 | 2026-12-25T10:09:50.418Z |
 
 | Workflow | stdio | HTTP |
@@ -204,7 +204,7 @@ Related scope/tenant enforcement tests:
 ### G7 — P0/P1 defects
 
 - Requirement: 0 open P0/P1
-- Triaged: 53 total (P0 2, P1 25, P2 26); fixed 44; open P0 0, open P1 0, open P2 9 (2 accepted, 7 unresolved)
+- Triaged: 61 total (P0 2, P1 25, P2 34); fixed 52; open P0 0, open P1 0, open P2 7 (2 accepted, 7 unresolved)
 - Gate status: `passed`; gate pass: `true`
 
 Open / accepted defects in `defects.json`:
@@ -237,8 +237,8 @@ Open / accepted defects in `defects.json`:
 
 ### G9 — Security tests
 
-- Status: `fail`; target: 100% pass
-- Checks: 8/11 passed (3 failed); threat rows: 10/12 passed (2 failed); tests: 48/51 passed (3 todo_failed)
+- Status: `pass`; target: 100% pass
+- Checks: 11/11 passed (0 failed); threat rows: 12/12 passed (0 failed); tests: 51/51 passed (0 todo_failed)
 
 | Check | Status | Detail |
 | --- | --- | --- |
@@ -246,13 +246,13 @@ Open / accepted defects in `defects.json`:
 | G9.2 | pass | traversal WACZ rejected with no writes outside temp |
 | G9.3 | pass | 22 SSRF cases blocked |
 | G9.4 | pass | redirects, timeout, oversize, and DNS rebinding passed |
-| G9.5 | pass | bomb fixtures bounded (1830 ms total) |
+| G9.5 | pass | bomb fixtures bounded (993 ms total) |
 | G9.6 | pass | prompt injection bounds and no auto-fetch verified |
 | G9.7 | pass | tamper, truncate, and missing artifact files detected |
-| G9.8 | fail | missing sidecar provenance must be detected (E_ARTIFACT_CORRUPT) or reported via fallback warning |
+| G9.8 | pass |  |
 | G9.9 | pass | secret hygiene scan passed |
-| G9.10 | fail | logs directory missing: /tmp/moon-warc-home-XkMOcw/logs |
-| G9.11 | fail | orphan artifact directory was not removed; ; true !== false; |
+| G9.10 | pass |  |
+| G9.11 | pass |  |
 
 Threat-model rows:
 
@@ -268,14 +268,8 @@ Threat-model rows:
 | Unauthorized remote | pass | all mapped tests passed |
 | DNS rebinding | pass | mixed A records rejected; rebinding pinned first IP with zero requests to second IP |
 | Command/SQL injection | pass | all mapped tests passed |
-| Artifact integrity | fail | failing tests: [G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning (todo_failed); [G9] G9.11 Orphan artifact directories without DB rows are removed by GC (todo_failed) |
-| Secret hygiene | fail | failing tests: [G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention (todo_failed) |
-
-| Open defect | Severity | Status | Title |
-| --- | --- | --- | --- |
-| D7 | P2 | open | Orphan artifact directories (no DB row) are not garbage-collected |
-| D8 | P2 | open | Structured JSONL logs under $MOON_WARC_HOME/logs/ are not implemented |
-| D10 | P2 | open | Artifact sidecar provenance deletion is not detected and no fallback warning is logged |
+| Artifact integrity | pass | all mapped tests passed |
+| Secret hygiene | pass | no tokens or control chars in audit, errors, or stderr; token hashes only |
 
 ### G10 — Idempotency / duplicate execution
 
@@ -289,40 +283,32 @@ Threat-model rows:
 | G10.3 | pass | crash recovery resumed on attempt 2 with partial artifact cleanup |
 | G10.4 | pass | key scope and hash conflict verified |
 
-- D7 (orphan artifact directories not GC'd) is an artifact GC gap tracked under G9 T11 and G15; it does not affect idempotency or duplicate execution.
-
 ### G11 — Resource budgets
 
-- Status: `fail`; target: 100% enforced
-- Checks: 7/14 passed (7 failed); limits: 42/46 passed (3 failed, 1 n/a, 0 missing); tests: 31/38 passed (7 todo_failed)
+- Status: `pass`; target: 100% enforced
+- Checks: 14/14 passed (0 failed); limits: 45/46 passed (0 failed, 1 n/a, 0 missing); tests: 38/38 passed (0 todo_failed)
 
 | Check | Status | Detail |
 | --- | --- | --- |
-| G11.1 | fail | E_LIMIT_EXCEEDED; ; false !== true; |
+| G11.1 | pass |  |
 | G11.2 | pass |  |
-| G11.3 | fail | Expected values to be strictly equal:; + actual - expected; ; + undefined; - 268435456; |
-| G11.4 | fail | Expected values to be strictly equal:; ; undefined !== 2; |
+| G11.3 | pass |  |
+| G11.4 | pass |  |
 | G11.5 | pass | config defaults, hard caps, schema maxima, and 46 limit statuses recorded |
 | G11.6 | pass | MAX_SNAPSHOT_BODY_BYTES and MAX_BODY_PREVIEW_BYTES enforced |
 | G11.7 | pass | document limits and preview caps enforced |
 | G11.8 | pass | artifact list truncated at 128 with artifacts_truncated=true |
 | G11.9 | pass | agent cap 2 and tenant cap 4 enforced |
 | G11.10 | pass | export document/byte caps reject over-budget exports; split export within 64 parts |
-| G11.11 | fail | analyze_corpus_quality details.limit; + actual - expected; ; + '--max-documents'; - 'MAX_ANALYZE_DOCUMENTS'; |
-| G11.12 | fail | Expected values to be strictly equal:; + actual - expected; ; + '--max-bytes'; - 'MAX_EXPORT_BYTES'; |
-| G11.13 | fail | Expected values to be strictly equal:; + actual - expected; ; + undefined; - 'MAX_EXPORT_PARTS'; |
-| G11.14 | fail | The validation function is expected to return "true". Received false; ; Caught error:; ; AppError: File exceeds limit (100 bytes). |
-
-| Open defect | Severity | Status | Title |
-| --- | --- | --- | --- |
-| D4 | P2 | open | MAX_RECORDS is enforced only for search index records, not inspect/validate/extract |
-| D5 | P2 | open | E_LIMIT_EXCEEDED details shape gaps |
-| D9 | P2 | open | Documented MAX_RECORD_BYTES, MAX_HEADER_BYTES, and WORKERS limits do not match implementation |
+| G11.11 | pass |  |
+| G11.12 | pass |  |
+| G11.13 | pass |  |
+| G11.14 | pass |  |
 
 ### G12 — Error taxonomy
 
-- Status: `fail`; target: All 24 codes mapped; >= 20 exercised
-- Checks: 7/9 passed (2 failed); codes mapped 24/24, exercised 24/24; target_met `true`; tests: 44/46 passed (2 todo_failed)
+- Status: `pass`; target: All 24 codes mapped; >= 20 exercised
+- Checks: 9/9 passed (0 failed); codes mapped 24/24, exercised 24/24; target_met `true`; tests: 46/46 passed (0 todo_failed)
 
 | Check | Status | Detail |
 | --- | --- | --- |
@@ -330,17 +316,11 @@ Threat-model rows:
 | G12.2 | pass | tool-level error codes exercised with retryable and details shapes |
 | G12.3 | pass | job and artifact error codes exercised |
 | G12.4 | pass | transport, upstream, and adapter error codes exercised |
-| G12.5 | fail | Expected values to be strictly equal:; ; undefined !== 0; |
+| G12.5 | pass |  |
 | G12.6 | pass |  |
 | G12.7 | pass | 12 tool error lists are valid subsets of the 24-code taxonomy |
-| G12.9 | fail | validate_archive error list must include E_RATE_LIMITED |
+| G12.9 | pass |  |
 | G12.8 | pass | error envelope bounds and sanitization verified |
-
-| Open defect | Severity | Status | Title |
-| --- | --- | --- | --- |
-| D5 | P2 | open | E_LIMIT_EXCEEDED details shape gaps |
-| D6 | P2 | open | E_VALIDATION_FAILED details omit documented warning_count |
-| D11 | P2 | open | tools.md per-tool error lists omit E_RATE_LIMITED for job-capable tools |
 
 ### G13 — Core regression
 
@@ -406,8 +386,6 @@ Recorded notes in `ci.json`:
 | G15.4 | pass | idempotency key replays at 23 h and is replaced after 24 h |
 | G15.5 | pass | retention classes (3), reaper steps (9), threat rows (12), provenance audit rules (5) mapped |
 
-- D7 (orphan artifact directories without DB rows are not GC'd) is listed as a cross-reference defect; all G15 target checks (ephemeral 24 h, standard 30 d, pinned survives, GC removes rows/files, orphan temp/blob cleanup, job/audit retention) pass.
-
 ### G16 — Sync latency (target)
 
 - Tools within target: 6/6; runs per tool: 20; p95 method: nearest-rank: sorted[ceil(0.95 * n) - 1]
@@ -440,12 +418,12 @@ Recorded notes in `ci.json`:
 
 | Metric | Value |
 | --- | --- |
-| Total triaged | 53 |
-| P0 / P1 / P2 totals | 2 / 25 / 26 |
-| Fixed | 44 |
+| Total triaged | 61 |
+| P0 / P1 / P2 totals | 2 / 25 / 34 |
+| Fixed | 52 |
 | Open P0 | 0 |
 | Open P1 | 0 |
-| Open P2 | 9 (2 accepted, 7 unresolved) |
+| Open P2 | 7 (2 accepted, 7 unresolved) |
 | G7 gate status | passed (gate_pass true) |
 
 Open / accepted defects in `defects.json`:
@@ -462,26 +440,10 @@ Open / accepted defects in `defects.json`:
 | D-043 | P2 | open | mcp/schema | Timestamp result schema is z.string() rather than 4-17 digit regex; malformed WARC raw_date fallback |
 | D-044 | P2 | open | mcp | MOON-91 P2-C nits: compare_snapshots denial audit records only left.archive_id; registerToolsOnServer monkey-patches SDK private _requestHandlers; myersDiff fallback lacks diff_mode label |
 
-Open defects reported by gate evidence JSONs (G8–G12/G15):
-
-| ID | Severity | Status | Gate(s) | Source evidence | Title |
-| --- | --- | --- | --- | --- | --- |
-| D4 | P2 | open | G11 | budgets.json | MAX_RECORDS is enforced only for search index records, not inspect/validate/extract |
-| D5 | P2 | open | G11, G12 | budgets.json, errors.json | E_LIMIT_EXCEEDED details shape gaps |
-| D6 | P2 | open | G12 | errors.json | E_VALIDATION_FAILED details omit documented warning_count |
-| D7 | P2 | open | G9, G15 | security.json, retention.json | Orphan artifact directories (no DB row) are not garbage-collected |
-| D8 | P2 | open | G9 | security.json | Structured JSONL logs under $MOON_WARC_HOME/logs/ are not implemented |
-| D9 | P2 | open | G11 | budgets.json | Documented MAX_RECORD_BYTES, MAX_HEADER_BYTES, and WORKERS limits do not match implementation |
-| D10 | P2 | open | G9 | security.json | Artifact sidecar provenance deletion is not detected and no fallback warning is logged |
-| D11 | P2 | open | G12 | errors.json | tools.md per-tool error lists omit E_RATE_LIMITED for job-capable tools |
-
-**Registry discrepancy:** these gate-evidence defects use a separate `D1`–`D12` numbering and are not present in `defects.json`'s `D-001`–`D-044` triage. 0 open P0/P1 defect(s) are reported here (none), while `defects.json` records 0 open P0 and 0 open P1. Re-triage `defects.json` when the evidence JSONs are refreshed.
-
 ## Known gaps and discrepancies
 
-- **Blocking gates not passing:** G9 (failed), G11 (failed), G12 (failed). See per-gate details for failing checks.
 - **G2 blocked_external:** 3/2 independent hosts verified; no host from the G2 list was detected on the evidence machine. Raw JSON-RPC and official SDK client runs complete the Archive Audit workflow as protocol validators, but they do not count toward G2. Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed.
-- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, 9375b81, 992235d, a1ed1d3, cf6be0f, d448da3) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
+- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, 720f2bf, a1ed1d3, cf6be0f, d448da3) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
 - **G14 CI evidence scope:** `ci.json` records run 51764532846 for PR #79 head `d448da3` (5/5 jobs success). The current report PR's CI run is separate and not captured in `ci.json`.
 - **G6 evidence source:** there is no standalone `isolation.json`; G6 is derived from the two 3-agent isolation tests recorded in `security.json` (both pass).
 - **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:34889) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.
@@ -547,11 +509,11 @@ Runner output layout: stdio writes `mcp/acceptance/tasks/*.json`, `summary.json`
 
 ## Release checklist (v0.9)
 
-- [ ] All G1–G15, G18 gates pass; G16/G17 targets measured and reported — 13/16 blocking gates passed; failed: G9, G11, G12; blocked_external: none; targets 2/2 met
+- [x] All G1–G15, G18 gates pass; G16/G17 targets measured and reported — 16/16 blocking gates passed; failed: none; blocked_external: none; targets 2/2 met
 - [x] 30-task suite ≥ 27/30 on stdio and ≥ 27/30 on HTTP — stdio 30/30, HTTP 30/30
 - [x] ≥ 2 hosts complete a workflow; MCP Inspector validates 12 tools on both transports — Inspector stdio passed, HTTP passed (12 tools, 0 errors); independent hosts 3/2 (passed)
 - [x] 3-agent isolation suite passes (local + HTTP) — 2/2 isolation tests pass in security.json
-- [ ] Security test matrix passes; 0 open P0/P1 — G9 status fail (8/11 checks); defects.json open P0/P1 0/0; gate evidence open P1 none
+- [x] Security test matrix passes; 0 open P0/P1 — G9 status pass (11/11 checks); defects.json open P0/P1 0/0; gate evidence open P1 none
 - [x] Provenance audit 100% — G8 status pass (5/5 checks; artifact_archive_link_mismatches 0)
 - [x] MoonBit core regression gates green (4 targets, strict check, fmt, .mbti, interop 24/24, docs/bench/notice/package gates) — 9/9 gates pass; moon test 732/732 wasm/js/native, 688/688 wasm-gc; interop 24/24
 - [x] CI 4/4 green on the release PR — recorded run 51764532846 (PR #79, head d448da3): 5/5 jobs success; docs gates pass; current report PR CI is verified on GitHub

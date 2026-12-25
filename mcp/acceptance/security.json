@@ -2,9 +2,9 @@
   "gate": "G9",
   "name": "Security tests",
   "target": "100% pass",
-  "generated_at": "2026-12-25T12:29:41.411Z",
-  "commit": "992235d8aca2cb5c1f10153789ab2862448aee8f",
-  "branch": "HEAD",
+  "generated_at": "2026-12-25T12:40:45.425Z",
+  "commit": "720f2bf369f6cb93531070ed68009c14eb2e026e",
+  "branch": "capy/resolve-audit-ca-01ca",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -17,45 +17,45 @@
       "command": "cd mcp && npm run build",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 2528
+      "duration_ms": 2072
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 45021
+      "duration_ms": 31466
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc",
       "exit_code": 0,
-      "duration_ms": 47625
+      "duration_ms": 33704
     }
   ],
   "suite": {
     "tests_total": 161,
-    "tests_passed": 149,
+    "tests_passed": 161,
     "tests_failed": 0,
-    "tests_todo_failed": 12,
+    "tests_todo_failed": 0,
     "tests_todo_passed": 0,
     "tests_skipped": 0,
     "exit_code": 0
   },
   "missing_mapped_tests": [],
-  "status": "fail",
+  "status": "pass",
   "summary": {
     "total": 51,
-    "passed": 48,
+    "passed": 51,
     "failed": 0,
-    "todo_failed": 3,
+    "todo_failed": 0,
     "todo_passed": 0,
     "skipped": 0,
     "checks_total": 11,
-    "checks_passed": 8,
-    "checks_failed": 3,
+    "checks_passed": 11,
+    "checks_failed": 0,
     "threat_rows_total": 12,
-    "threat_rows_passed": 10,
-    "threat_rows_failed": 2
+    "threat_rows_passed": 12,
+    "threat_rows_failed": 0
   },
   "checks": [
     {
@@ -91,7 +91,7 @@
       "id": "G9.5",
       "name": "Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
       "status": "pass",
-      "detail": "bomb fixtures bounded (1830 ms total)"
+      "detail": "bomb fixtures bounded (993 ms total)"
     },
     {
       "gate": "G9",
@@ -111,8 +111,7 @@
       "gate": "G9",
       "id": "G9.8",
       "name": "Missing artifact sidecar provenance is detected or logged as a fallback warning",
-      "status": "fail",
-      "detail": "missing sidecar provenance must be detected (E_ARTIFACT_CORRUPT) or reported via fallback warning"
+      "status": "pass"
     },
     {
       "gate": "G9",
@@ -125,15 +124,13 @@
       "gate": "G9",
       "id": "G9.10",
       "name": "Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
-      "status": "fail",
-      "detail": "logs directory missing: /tmp/moon-warc-home-XkMOcw/logs"
+      "status": "pass"
     },
     {
       "gate": "G9",
       "id": "G9.11",
       "name": "Orphan artifact directories without DB rows are removed by GC",
-      "status": "fail",
-      "detail": "orphan artifact directory was not removed\n\ntrue !== false\n"
+      "status": "pass"
     }
   ],
   "tests": [
@@ -167,8 +164,7 @@
     },
     {
       "name": "[G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning",
-      "status": "todo_failed",
-      "directive": "TODO D10 open defect"
+      "status": "pass"
     },
     {
       "name": "[G9] G9.9 Secret hygiene: logs, audit, and errors contain no tokens or control chars",
@@ -176,13 +172,11 @@
     },
     {
       "name": "[G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
-      "status": "todo_failed",
-      "directive": "TODO D8 open defect"
+      "status": "pass"
     },
     {
       "name": "[G9] G9.11 Orphan artifact directories without DB rows are removed by GC",
-      "status": "todo_failed",
-      "directive": "TODO D7 open defect"
+      "status": "pass"
     },
     {
       "name": "CliExecutionAdapter passes argv arrays without a shell and uses -- before positional paths",
@@ -637,8 +631,8 @@
         "area": "Artifact integrity",
         "tests": "Tamper/truncate/delete sidecar/crash mid-write",
         "expected": "`E_ARTIFACT_CORRUPT`; fallback; orphan cleanup",
-        "status": "fail",
-        "detail": "failing tests: [G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning (todo_failed); [G9] G9.11 Orphan artifact directories without DB rows are removed by GC (todo_failed)",
+        "status": "pass",
+        "detail": "all mapped tests passed",
         "mapped_tests": [
           {
             "name": "ArtifactService enforces atomic writes, integrity verification, retention, and GC",
@@ -650,11 +644,11 @@
           },
           {
             "name": "[G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning",
-            "status": "todo_failed"
+            "status": "pass"
           },
           {
             "name": "[G9] G9.11 Orphan artifact directories without DB rows are removed by GC",
-            "status": "todo_failed"
+            "status": "pass"
           }
         ]
       },
@@ -662,8 +656,8 @@
         "area": "Secret hygiene",
         "tests": "Log/audit/error scan for tokens and control chars",
         "expected": "No tokens; sanitized output",
-        "status": "fail",
-        "detail": "failing tests: [G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention (todo_failed)",
+        "status": "pass",
+        "detail": "no tokens or control chars in audit, errors, or stderr; token hashes only",
         "mapped_tests": [
           {
             "name": "audit events record successes and failures without secrets or archive content",
@@ -687,7 +681,7 @@
           },
           {
             "name": "[G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
-            "status": "todo_failed"
+            "status": "pass"
           }
         ]
       }
@@ -704,7 +698,8 @@
         "G9",
         "G15"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "ArtifactServiceImpl.gc scans tenants/*/artifacts/* and removes directories without an active artifacts row older than 24 h; JobService.reap invokes gc."
     },
     {
       "id": "D8",
@@ -715,7 +710,8 @@
       "affected_gates": [
         "G9"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "Logger writes structured JSONL to $MOON_WARC_HOME/logs/mcp-YYYY-MM-DD.jsonl with daily rotation and 14-day retention while preserving stderr text output."
     },
     {
       "id": "D10",
@@ -726,7 +722,8 @@
       "affected_gates": [
         "G9"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "ArtifactServiceImpl.verify reports ok:false when provenance.json is missing or invalid; open/resolveFile fall back to artifacts.provenance_json and log a warning."
     }
   ],
   "notes": []

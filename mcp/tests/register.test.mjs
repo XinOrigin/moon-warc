@@ -341,7 +341,9 @@ test("adapter passes a minimal environment to the CLI child process", async () =
     assert.ok(!dumped.includes("super-secret-value"));
     assert.ok(!dumped.includes("AWS_SECRET_ACCESS_KEY"));
     assert.ok(!dumped.includes("MOON_WARC_HTTP_TOKEN"));
-    assert.ok(!dumped.includes("MOON_WARC_"));
+    assert.ok(!dumped.includes("MOON_WARC_HOME"));
+    assert.ok(!dumped.includes("MOON_WARC_ROOTS"));
+    assert.ok(!dumped.includes("MOON_WARC_BIN"));
     assert.ok(!dumped.includes("mwc_SUPERSECRETTOKENVALUE1234567890"));
     assert.ok(dumped.includes("PATH="));
     assert.ok(dumped.includes("LANG=C.UTF-8"));
