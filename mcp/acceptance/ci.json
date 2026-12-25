@@ -1,0 +1,63 @@
+{
+  "schema": "moon-warc.ci/1",
+  "gate": "G14",
+  "generated_at": "2026-12-25T09:48:04.043Z",
+  "repository": "XinOrigin/moon-warc",
+  "pull_request": 79,
+  "branch": "capy/prepare-v090-mcp-first",
+  "base": "main",
+  "head_sha": "d448da3e7b5bba19d22ddfc1773de43c1962fc5c",
+  "workflow": "Check and Test",
+  "run_id": 51764532846,
+  "run_url": "https://github.com/XinOrigin/moon-warc/actions/runs/51764532846",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs_total": 5,
+  "jobs_passed": 5,
+  "jobs": [
+    {
+      "name": "mcp",
+      "conclusion": "success"
+    },
+    {
+      "name": "interop",
+      "conclusion": "success"
+    },
+    {
+      "name": "check-all-targets (ubuntu-latest)",
+      "conclusion": "success"
+    },
+    {
+      "name": "check-all-targets (windows-latest)",
+      "conclusion": "success"
+    },
+    {
+      "name": "check-all-targets (macos-latest)",
+      "conclusion": "success"
+    }
+  ],
+  "previous_runs": [
+    {
+      "run_id": 51762892898,
+      "head_sha": "c6463c7bbc4ac3ae5d4e39051854d02273afa7af",
+      "conclusion": "success",
+      "run_url": "https://github.com/XinOrigin/moon-warc/actions/runs/51762892898"
+    },
+    {
+      "run_id": 51763432472,
+      "head_sha": "bcaceb411d467f8bdede258f3868f9028f382710",
+      "conclusion": "success",
+      "run_url": "https://github.com/XinOrigin/moon-warc/actions/runs/51763432472"
+    }
+  ],
+  "docs_gates": {
+    "check_docs": "pass",
+    "check_docs_actual_tests": "pass",
+    "version": "0.9.0",
+    "test_count": "732/688"
+  },
+  "notes": [
+    "Run 51764532846 is the CI run for the release PR branch at head d448da3 (5/5 jobs success), after merging main (PR #78 HTTP acceptance evidence).",
+    "Pushing this ci.json creates a new head commit; its CI run is reported in the PR/thread and is expected to be green as well."
+  ]
+}

@@ -1,0 +1,302 @@
+{
+  "schema": "moon-warc.hosts/1",
+  "gate": "G2",
+  "generated_at": "2026-12-25T09:25:29.956Z",
+  "source_commit": "cf6be0f",
+  "requirement": {
+    "independent_hosts_required": 2,
+    "accepted_hosts": [
+      "Claude Desktop",
+      "Claude Code",
+      "Cursor",
+      "VS Code Copilot",
+      "Codex CLI",
+      "Cline",
+      "Continue"
+    ],
+    "note": "MCP Inspector, the official SDK client, and raw JSON-RPC clients are validators, not independent hosts (docs/mcp/acceptance-metrics.md §5.2)."
+  },
+  "environment": {
+    "platform": "linux",
+    "release": "5.4.241-1-tlinux4-0025.20",
+    "arch": "x64",
+    "hostname": "4cd71187fc67",
+    "desktop_session": null
+  },
+  "host_detection": [
+    {
+      "name": "Claude Desktop",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "Claude Code",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "Cursor",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "VS Code Copilot",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "Codex CLI",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "Cline",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    },
+    {
+      "name": "Continue",
+      "detected": false,
+      "binaries": [],
+      "apps": []
+    }
+  ],
+  "detected_hosts": [],
+  "independent_hosts_verified": 0,
+  "gate_status": "blocked_external",
+  "gate_pass": false,
+  "local_verifiable": {
+    "raw_jsonrpc": {
+      "pass": true,
+      "exit_code": 0,
+      "host": "raw-jsonrpc-stdio-client (no SDK; hand-written JSON-RPC 2.0)",
+      "host_kind": "validator",
+      "counts_toward_g2": false,
+      "protocol_version": "2025-11-25",
+      "server": {
+        "name": "moon-warc-mcp",
+        "version": "0.9.0"
+      },
+      "tools_count": 12,
+      "tools": [
+        "register_archive",
+        "inspect_archive",
+        "validate_archive",
+        "search_snapshots",
+        "get_snapshot",
+        "compare_snapshots",
+        "extract_content",
+        "analyze_corpus_quality",
+        "deduplicate_corpus",
+        "export_dataset",
+        "get_job_status",
+        "cancel_job"
+      ],
+      "workflow": "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+      "workflow_completed": true,
+      "calls": [
+        {
+          "tool": "register_archive",
+          "arguments": {
+            "source": {
+              "kind": "path",
+              "path": "/root/.capy/worktrees/jam_01MAP7BZGJKAVV368FVXYGR93G/moon-warc/docs/sample-timemachine.wacz"
+            }
+          },
+          "isError": false,
+          "archive_id": "arc_06HAS187RX5GXKPCHXASGAYG08"
+        },
+        {
+          "tool": "inspect_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS187RX5GXKPCHXASGAYG08"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "format": "wacz",
+            "records": 5
+          }
+        },
+        {
+          "tool": "validate_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS187RX5GXKPCHXASGAYG08",
+            "mode": "strict"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "valid": true,
+            "error_count": 0
+          }
+        },
+        {
+          "tool": "register_archive",
+          "arguments": {
+            "source": {
+              "kind": "path",
+              "path": "/root/.capy/worktrees/jam_01MAP7BZGJKAVV368FVXYGR93G/moon-warc/docs/sample-cli.warc"
+            }
+          },
+          "isError": false,
+          "archive_id": "arc_06HAS187W14RGAPNH2K68GSR7C"
+        },
+        {
+          "tool": "inspect_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS187W14RGAPNH2K68GSR7C"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "format": "warc",
+            "records": 4
+          }
+        },
+        {
+          "tool": "validate_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS187W14RGAPNH2K68GSR7C",
+            "mode": "strict"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "valid": true,
+            "error_count": 0
+          }
+        }
+      ],
+      "stdout_all_jsonrpc": true,
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    "official_sdk_client": {
+      "pass": true,
+      "exit_code": 0,
+      "host": "official-sdk-client (@modelcontextprotocol/sdk 1.32.3)",
+      "host_kind": "validator",
+      "counts_toward_g2": false,
+      "protocol_version": null,
+      "server": {
+        "name": "moon-warc-mcp",
+        "version": "0.9.0"
+      },
+      "tools_count": 12,
+      "tools": [
+        "register_archive",
+        "inspect_archive",
+        "validate_archive",
+        "search_snapshots",
+        "get_snapshot",
+        "compare_snapshots",
+        "extract_content",
+        "analyze_corpus_quality",
+        "deduplicate_corpus",
+        "export_dataset",
+        "get_job_status",
+        "cancel_job"
+      ],
+      "workflow": "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+      "workflow_completed": true,
+      "calls": [
+        {
+          "tool": "register_archive",
+          "arguments": {
+            "source": {
+              "kind": "path",
+              "path": "/root/.capy/worktrees/jam_01MAP7BZGJKAVV368FVXYGR93G/moon-warc/docs/sample-timemachine.wacz"
+            }
+          },
+          "isError": false,
+          "archive_id": "arc_06HAS18AHMAW63Z7D035NAT0J8"
+        },
+        {
+          "tool": "inspect_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS18AHMAW63Z7D035NAT0J8"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "format": "wacz",
+            "records": 5
+          }
+        },
+        {
+          "tool": "validate_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS18AHMAW63Z7D035NAT0J8",
+            "mode": "strict"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "valid": true,
+            "error_count": 0
+          }
+        },
+        {
+          "tool": "register_archive",
+          "arguments": {
+            "source": {
+              "kind": "path",
+              "path": "/root/.capy/worktrees/jam_01MAP7BZGJKAVV368FVXYGR93G/moon-warc/docs/sample-cli.warc"
+            }
+          },
+          "isError": false,
+          "archive_id": "arc_06HAS18ANV0MC3VDAB245Q0RM4"
+        },
+        {
+          "tool": "inspect_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS18ANV0MC3VDAB245Q0RM4"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "format": "warc",
+            "records": 4
+          }
+        },
+        {
+          "tool": "validate_archive",
+          "arguments": {
+            "archive_id": "arc_06HAS18ANV0MC3VDAB245Q0RM4",
+            "mode": "strict"
+          },
+          "isError": false,
+          "ok": true,
+          "status": "completed",
+          "result_summary": {
+            "valid": true,
+            "error_count": 0
+          }
+        }
+      ],
+      "stdout_all_jsonrpc": null,
+      "server_exit": null
+    }
+  },
+  "notes": [
+    "No independent MCP host from the G2 list is installed on this device; G2 is external/blocked and is not claimed as passed.",
+    "Raw JSON-RPC 2.0 and official @modelcontextprotocol/sdk client runs complete the Archive Audit workflow (register_archive -> inspect_archive -> validate_archive) against the v0.9 server; they are protocol-level validators only.",
+    "Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed to satisfy G2."
+  ]
+}

@@ -1,0 +1,435 @@
+{
+  "schema": "moon-warc.defects/1",
+  "gate": "G7",
+  "generated_at": "2026-12-25T09:39:57.000Z",
+  "source_commit": "cf6be0f",
+  "requirement": {
+    "open_p0_allowed": 0,
+    "open_p1_allowed": 0,
+    "gate_rule": "0 open P0/P1"
+  },
+  "severity_definitions": {
+    "P0": "Security violation, data loss/corruption, wrong validation/verification result, or a broken core workflow/tool contract",
+    "P1": "Broken core workflow/tool contract, missing provenance, budget not enforced causing DoS, idempotency violation, host incompatibility blocking a workflow, data silently dropped, or G5 breach (>3 task failures on a transport)",
+    "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
+  },
+  "summary": {
+    "total": 44,
+    "p0_total": 1,
+    "p1_total": 18,
+    "p2_total": 25,
+    "fixed_total": 34,
+    "open_p0": 0,
+    "open_p1": 0,
+    "open_p2": 10,
+    "open_p2_in_review": 0,
+    "open_p2_accepted": 2,
+    "open_p2_unresolved": 8,
+    "gate_pass": true,
+    "gate_status": "passed"
+  },
+  "defects": [
+    {
+      "id": "D-001",
+      "severity": "P0",
+      "status": "fixed",
+      "component": "codec/cli",
+      "title": ".warc.gz/.wacz logical offsets were compressed member coordinate accumulation, violating the snapshot/index contract",
+      "source": "MOON-99 audit of PR #71 (P0-1)",
+      "resolution": "PR #71 head 94f8a38 (merged 7594b89): WarcRecord logical_offset/logical_length, CLI snapshot/index jsonl use decompressed stream coordinates; verified by MOON-99 re-audit and verify_cli independent Python oracle"
+    },
+    {
+      "id": "D-002",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "Concurrent duplicate job with the same idempotency key could execute twice",
+      "source": "MOON-71 audit of PR #65 (P1-1)",
+      "resolution": "Fixed in 412b9f3 (PR #65 merged f933d8b); verified by MOON-91 independent probe"
+    },
+    {
+      "id": "D-003",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "async / wait_seconds were ignored by job-capable tools",
+      "source": "MOON-71 audit of PR #65 (P1-2)",
+      "resolution": "Fixed in 412b9f3 (PR #65 merged f933d8b); verified by MOON-91"
+    },
+    {
+      "id": "D-004",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/audit",
+      "title": "Read-tool authorization denials were not audited",
+      "source": "MOON-71 audit of PR #65 (P1-3)",
+      "resolution": "Fixed in 412b9f3 (PR #65 merged f933d8b); verified by MOON-91"
+    },
+    {
+      "id": "D-005",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/compare",
+      "title": "Myers diff O(D^2) took ~19 s on large inputs",
+      "source": "MOON-71 audit of PR #65 (P1-4)",
+      "resolution": "Fixed in 412b9f3 (PR #65 merged f933d8b): bounded Myers diff with linear fallback; verified by MOON-91"
+    },
+    {
+      "id": "D-006",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "Acceptance runner did not verify artifact bytes, SHA-256, or provenance sidecars",
+      "source": "MOON-79 audit of PR #67 (P1-1)",
+      "resolution": "Fixed in PR #70 (05af620, merged cbca3c7); verified by MOON-100 17/17 negative harness"
+    },
+    {
+      "id": "D-007",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "Acceptance assertions were too weak for corpus/dedup/export tasks",
+      "source": "MOON-79 audit of PR #67 (P1-2)",
+      "resolution": "Fixed in PR #70 (05af620, merged cbca3c7)"
+    },
+    {
+      "id": "D-008",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "C06 asserted dropped.minhash >= 1, contradicting the CLI hybrid classification (simhash)",
+      "source": "MOON-100 audit of PR #70 (P1-1)",
+      "resolution": "Fixed in PR #70 05af620: exact >= 1 and simhash + minhash >= 1"
+    },
+    {
+      "id": "D-009",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "Artifact validation had zero coverage in the runnable 19-task acceptance set",
+      "source": "MOON-100 audit of PR #70 (P1-2)",
+      "resolution": "Fixed in PR #70 05af620: A01 uses store_report:true and asserts validation_report artifact + sidecar"
+    },
+    {
+      "id": "D-010",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "snapshot CLI mapping in tools.md/application-api.md omitted required flags and selector rules",
+      "source": "MOON-78 audit of PR #66 (P1-1)",
+      "resolution": "Fixed in PR #68 (8ca79ac, merged c8b6d62)"
+    },
+    {
+      "id": "D-011",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "job-artifact-model.md dedup report shape did not match CLI --report output",
+      "source": "MOON-78 audit of PR #66 (P1-3)",
+      "resolution": "Fixed in PR #68 (8ca79ac, merged c8b6d62)"
+    },
+    {
+      "id": "D-012",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/replay",
+      "title": "CLI snapshot emitted 14-digit timestamps while MCP contract requires 17 digits, causing main CI red",
+      "source": "MOON-88 / MOON-91 integration finding; PR #74",
+      "resolution": "Fixed in PR #74 (0b65f4b/cc7560d, merged 5d1bf73): mapCliSnapshot pads to 17 digits"
+    },
+    {
+      "id": "D-013",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "cli/index",
+      "title": "index --format jsonl accepted missing/empty --archive-id and produced wrong snapshot_id values",
+      "source": "MOON-99 audit of PR #71 (P1-1)",
+      "resolution": "Fixed in PR #71 (e4249fa/94f8a38, merged 7594b89): --archive-id required, exit 2"
+    },
+    {
+      "id": "D-014",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "cli/dedup",
+      "title": "dedup --json stdout was unbounded (full mapping)",
+      "source": "MOON-99 audit of PR #71 (P1-2)",
+      "resolution": "Fixed in PR #71: bounded cluster preview + 256 KiB inline budget; full report in --report"
+    },
+    {
+      "id": "D-015",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "cli/snapshot",
+      "title": "snapshot headers were not truncated",
+      "source": "MOON-99 audit of PR #71 (P1-3)",
+      "resolution": "Fixed in PR #71: header values truncated to 1024 chars, <= 64 keys"
+    },
+    {
+      "id": "D-016",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "cli/snapshot",
+      "title": "snapshot did not resolve revisit records",
+      "source": "MOON-99 audit of PR #71 (P1-4)",
+      "resolution": "Fixed in PR #71: resolve_revisit_payload reuses core resolve_revisits; explicit error when unresolvable"
+    },
+    {
+      "id": "D-017",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/search",
+      "title": "MCP search.ts parsed CDXJ file offsets instead of CLI jsonl logical offsets/snapshot_id",
+      "source": "MOON-106 takeover of PR #71",
+      "resolution": "Fixed in PR #71 d8fa607 (merged 7594b89): adapter consumes index --format jsonl --archive-id"
+    },
+    {
+      "id": "D-018",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "C10 asserted JobStatus fields on ExtractContentResult (contract-vs-suite contradiction)",
+      "source": "MOON-104 report / PR #76",
+      "resolution": "Fixed in c89a029 (merged a1ed1d3): assert provenance.job_id and poll get_job_status after resume/retry"
+    },
+    {
+      "id": "D-019",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/tests",
+      "title": "Main CI mcp job red after #71/#75: tests expected 2 search results vs 4 and 6 tools vs 12",
+      "source": "PR #74/#75/#76 CI history",
+      "resolution": "Fixed in PR #76 c89a029 (merged a1ed1d3): http-transport expectations 2->4, inspector/http tool list 6->12"
+    },
+    {
+      "id": "D-020",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "async accepted jobs had no worker and poll_tool pointed to unimplemented get_job_status",
+      "source": "MOON-91 P2-B",
+      "resolution": "Fixed in PR #76 (merged a1ed1d3): durable worker, get_job_status, cancel_job"
+    },
+    {
+      "id": "D-021",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/replay",
+      "title": "WACZ fallback snapshot extractor misreported E_LIMIT_EXCEEDED for large inner WARC entries",
+      "source": "MOON-91 P2-A",
+      "resolution": "Fixed in PR #74 (merged 5d1bf73): temporary snapshot.ts fallback deleted; CLI snapshot is the only path"
+    },
+    {
+      "id": "D-022",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/schema",
+      "title": "outputSchema was weak (no completed/accepted/error envelope discrimination)",
+      "source": "MOON-91 P2-1",
+      "resolution": "Fixed in 412b9f3: allOf envelope schema + superRefine + E_INTERNAL self-check"
+    },
+    {
+      "id": "D-023",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/replay",
+      "title": "Fallback snapshot path allocated/decompressed before validating range bounds",
+      "source": "MOON-91 P2-2",
+      "resolution": "Fixed in 412b9f3; fallback removed in PR #74"
+    },
+    {
+      "id": "D-024",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "Re-registering a soft-deleted archive collided on UNIQUE",
+      "source": "MOON-91 P2-3",
+      "resolution": "Fixed in 412b9f3: findDeletedArchiveByContent + restoreArchive"
+    },
+    {
+      "id": "D-025",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/cleanup",
+      "title": "Dead code and unused exports in ids.ts/resultSchema",
+      "source": "MOON-91 P2-4",
+      "resolution": "Fixed in 412b9f3"
+    },
+    {
+      "id": "D-026",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/cleanup",
+      "title": "Duplicated blob path logic across archive/replay/search",
+      "source": "MOON-91 P2-5",
+      "resolution": "Fixed in 412b9f3: shared ensureBlob helper"
+    },
+    {
+      "id": "D-027",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tests",
+      "title": "npm test implicitly depended on a prebuilt CLI",
+      "source": "MOON-91 P2-6",
+      "resolution": "Fixed in 412b9f3: run-tests.mjs preflights CLI with build hint"
+    },
+    {
+      "id": "D-028",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "application-api.md \u00a78.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
+      "source": "MOON-104 report",
+      "resolution": "Fixed in this release-prep PR (docs sync)"
+    },
+    {
+      "id": "D-029",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "application-api.md \u00a78.1 export row omitted required --corpus-artifact-id and other CLI flags",
+      "source": "MOON-99 P2-2",
+      "resolution": "Fixed in this release-prep PR (docs sync)"
+    },
+    {
+      "id": "D-030",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "application-api.md \u00a78.1 snapshot row said body_sha256 while CLI emits body.sha256",
+      "source": "MOON-98 P2-2",
+      "resolution": "Fixed in this release-prep PR (docs sync)"
+    },
+    {
+      "id": "D-031",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "docs/mcp/README.md still described the Week 1 freeze baseline only",
+      "source": "Release prep docs audit",
+      "resolution": "Fixed in this release-prep PR: v0.9.0 implementation status and gate status"
+    },
+    {
+      "id": "D-032",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "mcp/README.md and mcp/acceptance/README.md still described six tools / Week 3 pending / legacy scripts",
+      "source": "Release prep docs audit",
+      "resolution": "Fixed in this release-prep PR (docs sync)"
+    },
+    {
+      "id": "D-033",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/scripts",
+      "title": "host-raw.mjs and host-sdk.mjs targeted the old two-tool P0 contract",
+      "source": "PR #65 known gap",
+      "resolution": "Fixed in this release-prep PR: v0.9 Archive Audit workflow (register -> inspect -> validate)"
+    },
+    {
+      "id": "D-034",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/acceptance",
+      "title": "HTTP acceptance evidence on main was stale (19/30, 6 tools)",
+      "source": "PR #75/#76 history",
+      "resolution": "PR #78 merged (8218e99): HTTP acceptance evidence refreshed to 30/30 with 12 tools; committed in mcp/acceptance/http/"
+    },
+    {
+      "id": "D-035",
+      "severity": "P2",
+      "status": "open",
+      "component": "mcp/scripts",
+      "title": "error-matrix.mjs and exit-probe.mjs still target the old two-tool contract and are not in CI",
+      "source": "PR #65 known gap",
+      "resolution": "Not addressed in this PR; legacy scripts remain"
+    },
+    {
+      "id": "D-036",
+      "severity": "P2",
+      "status": "open",
+      "component": "docs/mcp",
+      "title": "tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex",
+      "source": "MOON-98 P2-3",
+      "resolution": "Not changed (contract example); flagged for docs follow-up"
+    },
+    {
+      "id": "D-037",
+      "severity": "P2",
+      "status": "open",
+      "component": "docs/mcp",
+      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md \u00a72",
+      "source": "MOON-99 P2-1",
+      "resolution": "Implementation concatenates in datapackage resource order; contract clarification pending"
+    },
+    {
+      "id": "D-038",
+      "severity": "P2",
+      "status": "accepted",
+      "component": "mcp/schema",
+      "title": "Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope",
+      "source": "PR #75 contract note",
+      "resolution": "Accepted: matches application-api \u00a73 transport mapping; acceptance-metrics \u00a76.2 wording could be clarified"
+    },
+    {
+      "id": "D-039",
+      "severity": "P2",
+      "status": "accepted",
+      "component": "mcp/schema",
+      "title": "tools/list JSON Schema does not emit top-level oneOf for get_snapshot/analyze_corpus_quality or maxProperties for register_archive.metadata",
+      "source": "PR #78 observation",
+      "resolution": "Accepted: enforced at runtime in services/Zod; no contract docs changed"
+    },
+    {
+      "id": "D-040",
+      "severity": "P2",
+      "status": "open",
+      "component": "release",
+      "title": "moon.mod is 0.9.0 but core library_version()/sample archive headers remain 0.8.8 (CLI --version reports 0.8.8)",
+      "source": "Release prep scope audit",
+      "resolution": "Core version string/sample archive bump is outside this PR scope; follow-up release-engineering task"
+    },
+    {
+      "id": "D-041",
+      "severity": "P2",
+      "status": "open",
+      "component": "corpus",
+      "title": "MOON-101 P2s: corpus_eval profile fallback silently accepts typos; thresholds tuned in-sample; CORPUS_EVAL.md baseline stale; emit_text/emit_view near-duplicate; heuristic edge cases",
+      "source": "MOON-101 audit of PR #72",
+      "resolution": "Not addressed in this PR (non-blocking)"
+    },
+    {
+      "id": "D-042",
+      "severity": "P2",
+      "status": "open",
+      "component": "perf",
+      "title": "MOON-102 P2s: recs_gz_indexed fast path trusts caller records; eq_ci ASCII-only; eager CRC table; no targeted unit tests for new perf branches",
+      "source": "MOON-102 audit of PR #73",
+      "resolution": "Not addressed in this PR (non-blocking)"
+    },
+    {
+      "id": "D-043",
+      "severity": "P2",
+      "status": "open",
+      "component": "mcp/schema",
+      "title": "Timestamp result schema is z.string() rather than 4-17 digit regex; malformed WARC raw_date fallback",
+      "source": "MOON-97 P2",
+      "resolution": "Not addressed in this PR (non-blocking)"
+    },
+    {
+      "id": "D-044",
+      "severity": "P2",
+      "status": "open",
+      "component": "mcp",
+      "title": "MOON-91 P2-C nits: compare_snapshots denial audit records only left.archive_id; registerToolsOnServer monkey-patches SDK private _requestHandlers; myersDiff fallback lacks diff_mode label",
+      "source": "MOON-91 P2-C",
+      "resolution": "Not addressed in this PR (non-blocking)"
+    }
+  ],
+  "sources": [
+    "Crew audit reports MOON-88, MOON-89, MOON-90, MOON-91, MOON-97, MOON-98, MOON-99, MOON-100, MOON-101, MOON-102, MOON-104, MOON-105, MOON-106",
+    "GitHub PR history #61-#78 and CI runs",
+    "mcp/acceptance/summary.json (stdio 30/30) and PR #78 HTTP evidence (30/30, in review)",
+    "mcp/acceptance/latency.json, throughput.json, core-regression.json, hosts.json"
+  ]
+}

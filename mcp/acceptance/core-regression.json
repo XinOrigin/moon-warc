@@ -1,0 +1,144 @@
+{
+  "schema": "moon-warc.core-regression/1",
+  "gate": "G13",
+  "generated_at": "2026-12-25T09:26:22.400Z",
+  "source_commit": "cf6be0f",
+  "toolchain": {
+    "moon": "moon 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moon\nmoonc v1.0.0-rc3+59b6157b9 (2026-12-22) ~/.moon/bin/moonc\nmoonrun 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moonrun",
+    "node": "v24.24.0",
+    "python": "Python 3.12.3",
+    "platform": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "results": {
+    "moon_check": {
+      "command": "moon check --warn-list @a --target all",
+      "exit_code": 0,
+      "duration_ms": 555.8,
+      "pass": true,
+      "targets": "all",
+      "warn_list": "@a"
+    },
+    "moon_test": {
+      "command": "moon test --warn-list @a --target all",
+      "exit_code": 0,
+      "duration_ms": 6724.5,
+      "pass": true,
+      "targets": {
+        "wasm": {
+          "total": 732,
+          "passed": 732,
+          "failed": 0
+        },
+        "wasm-gc": {
+          "total": 688,
+          "passed": 688,
+          "failed": 0
+        },
+        "js": {
+          "total": 732,
+          "passed": 732,
+          "failed": 0
+        },
+        "native": {
+          "total": 732,
+          "passed": 732,
+          "failed": 0
+        }
+      }
+    },
+    "moon_fmt_check": {
+      "command": "moon fmt --check",
+      "exit_code": 0,
+      "duration_ms": 13.2,
+      "pass": true
+    },
+    "mbti_diff": {
+      "command": "moon info && git diff --exit-code -- '*.mbti' && test -z \"$(git ls-files --others --exclude-standard -- '*.mbti')\"",
+      "moon_info_exit_code": 0,
+      "diff_exit_code": 0,
+      "untracked_exit_code": 0,
+      "untracked_files": [],
+      "pass": true
+    },
+    "verify_interop": {
+      "command": "/root/.capy/work/interop-venv/bin/python scripts/verify_interop.py",
+      "exit_code": 0,
+      "duration_ms": 9144.1,
+      "pass": true,
+      "python": "/root/.capy/work/interop-venv/bin/python",
+      "fixtures": {
+        "passed": 24,
+        "total": 24
+      },
+      "reverse": {
+        "passed": 3,
+        "total": 3
+      },
+      "result": "PASS"
+    },
+    "check_docs": {
+      "command": "python3 tools/gates/check_docs.py",
+      "exit_code": 0,
+      "duration_ms": 136.6,
+      "pass": true,
+      "notes": [
+        "size README.md: 10142/10240 bytes",
+        "size README.mbt.md: 10142/10240 bytes",
+        "size README.en.md: 9405/10240 bytes",
+        "size docs/Q2_JUDGING_DOSSIER.md: 12147/12288 bytes",
+        "README.md == README.mbt.md (byte-identical)",
+        "relative links checked: 369",
+        "version consistency: 0.9.0",
+        "test count: 732 (consistent)",
+        "static test blocks: main=732, wasm-gc=688",
+        "wasm-gc test count: 688 (consistent)",
+        "bench count: 10 (consistent)",
+        "fixture count: 24 (consistent)",
+        "doc-test count: 3 (consistent)",
+        "diagnostic-code count: 40 (consistent)",
+        "package count: 14 (consistent)"
+      ]
+    },
+    "check_bench": {
+      "command": "python3 tools/gates/check_bench.py",
+      "exit_code": 0,
+      "duration_ms": 34935.6,
+      "pass": true,
+      "summary": {
+        "total": {
+          "tests": 10,
+          "passed": 10,
+          "failed": 0
+        },
+        "gate": {
+          "passed": 10,
+          "total": 10,
+          "max_regression_factor": 4
+        },
+        "rows": []
+      }
+    },
+    "check_notice": {
+      "command": "python3 tools/gates/check_notice.py",
+      "exit_code": 0,
+      "duration_ms": 68.3,
+      "pass": true,
+      "summary": "notice gates passed: NOTICE/LICENSE parity, JS header, zero-import Wasm"
+    },
+    "check_package": {
+      "command": "python3 tools/gates/check_package.py",
+      "exit_code": 0,
+      "duration_ms": 406.9,
+      "pass": true,
+      "summary": {
+        "files": 182,
+        "leaked": 0
+      }
+    }
+  },
+  "summary": {
+    "gates_run": 9,
+    "gates_passed": 9,
+    "all_pass": true
+  }
+}

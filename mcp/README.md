@@ -2,7 +2,7 @@
 
 A TypeScript [Model Context Protocol](https://modelcontextprotocol.io) server (official `@modelcontextprotocol/sdk` 1.32.3) that exposes the Moon-Warc archive engine over **stdio** (local) and **Streamable HTTP** (remote, bearer-token authenticated). The MoonBit core stays pure MoonBit; the server owns the MCP contract, SQLite metadata, content-addressed archive blobs, artifacts, jobs, and provenance, and calls the `moon-warc` CLI through `CliExecutionAdapter`.
 
-This milestone ships the six v0.9 tools defined in `docs/mcp/tools.md`:
+This release ships all twelve v0.9 tools defined in `docs/mcp/tools.md`:
 
 | Tool | Scope | Purpose |
 |------|-------|---------|
@@ -12,6 +12,12 @@ This milestone ships the six v0.9 tools defined in `docs/mcp/tools.md`:
 | `search_snapshots` | `read` | Search indexed snapshots by URL, URL/SURT prefix, URL substring, timestamp range, MIME, HTTP status, record type. Builds the snapshot index lazily via `moon-warc index`; deterministic `snapshot_id` values and keyset pagination. |
 | `get_snapshot` | `read` | Fetch one snapshot's metadata and a bounded body preview by `snapshot_id` or `url` (+ optional `timestamp`; omitted means latest). Decodes chunked transfer encoding and gzip/deflate content encoding; `br`/`zstd` are returned raw with `decoded=false`. |
 | `compare_snapshots` | `read` | Compare two snapshots (same or different archives): metadata diff, byte equality, token Jaccard similarity, bounded unified diff preview with a bounded Myers diff and linear fallback. Synchronous; no job or artifact. |
+| `extract_content` | `run` | Extract clean text documents from an archive into a `corpus_jsonl` artifact (or `jsonl.gz`), with filters, dedup mode (`none`/`exact`/`simhash`/`minhash`/`hybrid`), preview, and async job support. |
+| `analyze_corpus_quality` | `run` | Analyze a corpus artifact or archive source: document/char/language metrics, quality histogram, duplicate counts, and optional quality report artifact. |
+| `deduplicate_corpus` | `run` | Deduplicate a corpus artifact with exact/SimHash/MinHash/hybrid matching and keep policies (`first`/`longest`/`highest_quality`); writes kept corpus + dedup report artifacts. |
+| `export_dataset` | `run` | Export a corpus artifact as `jsonl`/`jsonl.gz` dataset parts with a `moon-warc.dataset/1` manifest, selected fields, optional per-record `_provenance`, and split-byte support. |
+| `get_job_status` | `read` | Poll a durable job (state, attempt, progress, result/artifacts when terminal); supports bounded `wait_seconds`. |
+| `cancel_job` | `cancel` | Request cancellation of a running/queued job with a grace period; idempotent for already-cancelled jobs. |
 
 ## Architecture
 
@@ -46,7 +52,7 @@ flowchart LR
 | stdio (default) | `node dist/index.js` | `MOON_WARC_TENANT_ID` / `MOON_WARC_AGENT_ID` / `MOON_WARC_SCOPES` (defaults `local` / `local` / all four scopes) | Allowed inside `MOON_WARC_ROOTS` |
 | Streamable HTTP | `node dist/index.js --transport http --host 127.0.0.1 --port 8787` → `POST /mcp` | Bearer token claims (`tenant_id`, `agent_id`, `scopes`, expiry, revocation) | Rejected with `E_FORBIDDEN` (`details.reason = "http_path_source_forbidden"`) |
 
-Both transports expose the same six tools, input/output schemas, `moon-warc.mcp/1` envelopes, provenance, error codes, and audit rows. The HTTP transport is **stateless**: every request is independent, no `Mcp-Session-Id` is issued, and explicit IDs (`archive_id`, `job_id`, `artifact_id`, `snapshot_id`) carry all state. `Mcp-Session-Id` is never used for authorization. The server negotiates protocol revision `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3 (the SDK's latest supported revision; `2026-07-28` is the target once the SDK supports it). `POST /mcp` returns `application/json` responses (`enableJsonResponse`); `GET /mcp` returns `405` with `Allow: POST, DELETE` because the stateless server offers no standalone SSE stream; `DELETE /mcp` is accepted for session termination.
+Both transports expose the same twelve tools, input/output schemas, `moon-warc.mcp/1` envelopes, provenance, error codes, and audit rows. The HTTP transport is **stateless**: every request is independent, no `Mcp-Session-Id` is issued, and explicit IDs (`archive_id`, `job_id`, `artifact_id`, `snapshot_id`) carry all state. `Mcp-Session-Id` is never used for authorization. The server negotiates protocol revision `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3 (the SDK's latest supported revision; `2026-07-28` is the target once the SDK supports it). `POST /mcp` returns `application/json` responses (`enableJsonResponse`); `GET /mcp` returns `405` with `Allow: POST, DELETE` because the stateless server offers no standalone SSE stream; `DELETE /mcp` is accepted for session termination.
 
 ### Remote transport (Streamable HTTP) and auth
 
@@ -82,7 +88,7 @@ Security boundary enforced by the HTTP transport:
 - **Origin allowlist / no wildcard CORS**: if `Origin` is present it must match loopback origins for the bound port, `https://<public_host>`, or `MOON_WARC_HTTP_ALLOWED_ORIGINS`; otherwise HTTP `403`. Allowed origins get an exact `Access-Control-Allow-Origin` echo plus `Vary: Origin`; `Access-Control-Allow-Origin: *` is never emitted. `OPTIONS` preflight is answered `204` only for allowed origins.
 - **Bind policy**: loopback (`127.0.0.1`/`::1`/`localhost`) by default. A non-loopback bind is refused at startup unless `--allow-insecure-bind` (or `MOON_WARC_HTTP_ALLOW_INSECURE_BIND=1`) is set; terminate TLS in front of the server for remote deployments.
 - **Request limits**: `MAX_REQUEST_BODY_BYTES` 1 MiB (`413`), JSON content type required (`415`), malformed JSON `400` (`-32700`), unsupported `MCP-Protocol-Version` `400`, unknown paths `404`, unsupported methods `405`.
-- **Rate limits**: `RATE_LIMIT_RPM` 120/min per token and `JOB_SUBMIT_RPM` 20/min per agent for job-capable tools (`validate_archive`, and the corpus tools as they land) → HTTP `429` with `Retry-After` and JSON-RPC error data `{ code: "E_RATE_LIMITED", retryable: true, details: { retry_after_ms, scope } }`.
+- **Rate limits**: `RATE_LIMIT_RPM` 120/min per token and `JOB_SUBMIT_RPM` 20/min per agent for job-capable tools (`validate_archive`, `extract_content`, `analyze_corpus_quality`, `deduplicate_corpus`, `export_dataset`) → HTTP `429` with `Retry-After` and JSON-RPC error data `{ code: "E_RATE_LIMITED", retryable: true, details: { retry_after_ms, scope } }`.
 - **Quotas and concurrency**: `TENANT_QUOTA_BYTES` 10 GiB and `AGENT_QUOTA_BYTES` 4 GiB (blobs + artifacts) → `E_LIMIT_EXCEEDED` with `details.limit`/`quota`; `MAX_CONCURRENT_JOBS_PER_TENANT` 4 and `MAX_CONCURRENT_JOBS_PER_AGENT` 2 → `E_RATE_LIMITED` with `details.scope`.
 - **SSRF guard / DNS pinning**: URL sources must be `https://`, no credentials, port 443 (test-only `MOON_WARC_TEST_ALLOW_ORIGIN` relaxes classification for one exact origin), all resolved addresses classified (loopback, RFC1918, link-local/metadata, CGNAT, ULA, multicast, unspecified, documentation, IPv4-mapped, broadcast rejected), connection pinned to the validated IP via a custom `lookup`, every redirect re-validated (max 5), byte/time caps.
 - **Path jail**: local `path` sources are rejected on HTTP; on stdio they must resolve inside `MOON_WARC_ROOTS` with `..`/NUL/drive/UNC rejection, `realpath`, regular-file checks, and `fstat` verification.
@@ -91,7 +97,7 @@ Security boundary enforced by the HTTP transport:
 ## Requirements
 
 - Node.js **>= 22.13** (`node:sqlite` is built in; Node 22.5–22.12 works with `--experimental-sqlite`, which `npm test` adds automatically when needed).
-- Moon-Warc CLI at v0.9.0 or compatible for `inspect`, `validate`, `index`, and `snapshot`:
+- Moon-Warc CLI at v0.9.0 or compatible for `inspect`, `validate`, `index`, `snapshot`, `extract`, `dedup`, `quality`, and `export` (the release-prep CLI binary reports `0.8.8` until the core version-string bump lands):
   - recommended: `moon build cmd/moon-warc --target native --release` from the repository root, or
   - `moon` on `PATH` for `moon-run` mode.
 - `get_snapshot` and `compare_snapshots` call `moon-warc snapshot` through `CliExecutionAdapter` (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--` before the archive path). The CLI decodes HTTP chunked transfer encoding and `gzip`/`deflate` content encoding; `br`/`zstd` are returned raw with `decoded=false`. CLI snapshot timestamps are 14-digit CDXJ timestamps and are normalized to 17 digits (`padEnd(17, "0")`) so they match `search_snapshots`; `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`).
@@ -311,24 +317,38 @@ Notes:
 cd mcp
 npm run typecheck
 npm test                 # builds, then runs node --test (auto-adds --experimental-sqlite on Node 22.5–22.12)
-npm run test:inspector   # MCP Inspector CLI smoke: tools/list + 6 tool calls + 1 error case
+npm run test:inspector   # MCP Inspector CLI smoke: tools/list (12 tools) + 6 tool calls + 1 error case
 ```
 
-The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (register/inspect/validate/search/get/compare, idempotency, limits, truncation, error envelopes, provenance), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), HTTP transport tests (`tests/http-transport.test.mjs`: same contract/envelopes as stdio, stateless mode, auth matrix, Host/Origin/CORS, body limits, rate limits, quotas, job concurrency caps, token CLI, bind policy), 3-agent isolation tests (`tests/http-isolation.test.mjs`: HTTP tokens across two tenants plus local shared-home and separate-home runs), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). `npm test` checks for the native CLI (or `moon` on PATH) and prints the build command when missing. CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
+The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (all 12 tools, idempotency, limits, truncation, error envelopes, provenance), corpus/job tests (`tests/corpus.test.mjs`, `tests/jobs.test.mjs`), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), HTTP transport tests (`tests/http-transport.test.mjs`: same contract/envelopes as stdio, stateless mode, auth matrix, Host/Origin/CORS, body limits, rate limits, quotas, job concurrency caps, token CLI, bind policy), 3-agent isolation tests (`tests/http-isolation.test.mjs`: HTTP tokens across two tenants plus local shared-home and separate-home runs), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). `npm test` checks for the native CLI (or `moon` on PATH) and prints the build command when missing. CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
 
-Acceptance suite over HTTP (writes to `mcp/acceptance/http/` so stdio evidence in `mcp/acceptance/` is not clobbered):
+Acceptance suite over stdio and HTTP (HTTP writes to `mcp/acceptance/http/` so stdio evidence in `mcp/acceptance/` is not clobbered):
 
 ```bash
 cd mcp && npm ci && npm run build
 cd .. && moon build cmd/moon-warc --target native --release
+node mcp/acceptance/runner.mjs --transport stdio
 node mcp/acceptance/runner.mjs --transport http --server-dir <server-checkout>
 ```
 
 The HTTP runner starts a local HTTPS fixture server (self-signed test certificate via `openssl`), adapts `register_archive` `path` sources to `url` sources, and launches the MCP server with `MOON_WARC_TEST_ALLOW_ORIGIN` and `NODE_EXTRA_CA_CERTS`. Use `--url`/`--token` to point at an already-running server instead.
 
+Release evidence scripts:
+
+```bash
+node mcp/scripts/latency.mjs          # G16 -> mcp/acceptance/latency.json
+node mcp/scripts/throughput.mjs       # G17 -> mcp/acceptance/throughput.json
+node mcp/scripts/core-regression.mjs  # G13 -> mcp/acceptance/core-regression.json
+node mcp/scripts/hosts.mjs            # G2  -> mcp/acceptance/hosts.json
+```
+
+Current evidence: stdio acceptance **30/30** (`mcp/acceptance/summary.json`); HTTP acceptance **30/30** committed in `mcp/acceptance/http/` (PR #78); MCP tests **111/111**; G16 latency p95 all within targets; G17 5/5 jobs in 774.27 ms (64.58 jobs/10 s) and 34 MB synthetic index in 812.74 ms MCP cold search / 659.84 ms CLI; G13 core regression green (732/688 four-target tests, interop 24/24, gates); G7 defects 0 open P0/P1; G2 hosts blocked (no independent host installed; raw JSON-RPC + official SDK client runs pass as validators).
+
 ## Known limitations / next milestones
 
-- **Async jobs / leases / cancel / resume**: `validate_archive` returns `accepted` for `async: true`/`wait_seconds: 0` and reuses `failed`/`cancelled`/`interrupted` jobs on `resume: true`; synchronous execution still runs in-process, and `cancel_job`/`get_job_status` plus background workers are Week 3.
-- **HTTP transport scope**: Streamable HTTP, bearer auth, Host/Origin checks, rate limits, quotas, and stateless sessions are implemented for the six available tools. The corpus/job tools (`extract_content`, `analyze_corpus_quality`, `deduplicate_corpus`, `export_dataset`, `get_job_status`, `cancel_job`) are separate workstreams; `GET /mcp` does not offer a standalone SSE stream in stateless mode (`405`); TLS termination is expected in front of non-loopback binds; protocol revision is `2025-11-25` until the SDK supports `2026-07-28`.
+- **Jobs/artifacts**: durable worker with 90 s lease, 15 s heartbeat, cancel/resume, idempotency keys, wall-clock budget, reaper, immutable artifacts with SHA-256 + provenance sidecars, quotas, and GC are implemented; async jobs are covered by the 30-task acceptance suite (C10) and `tests/jobs.test.mjs`.
+- **HTTP transport scope**: Streamable HTTP, bearer auth, Host/Origin checks, rate limits, quotas, and stateless sessions are implemented for all 12 tools; `GET /mcp` does not offer a standalone SSE stream in stateless mode (`405`); TLS termination is expected in front of non-loopback binds; protocol revision is `2025-11-25` until the SDK supports `2026-07-28`.
 - **SSRF hardening**: HTTPS-only, credentials/port checks, DNS resolution + IP classification, IP pinning via custom `lookup`, redirect re-validation, and byte/time caps are in place; `MOON_WARC_TEST_ALLOW_ORIGIN` is test-only and off by default.
-- **Legacy scripts**: `mcp/scripts/{error-matrix,host-raw,host-sdk,exit-probe}.mjs` still target the P0 two-tool contract and are not part of CI; `demo.mjs` is updated for the v0.9 envelope.
+- **Hosts (G2)**: no independent MCP host (Claude Desktop/Code, Cursor, VS Code Copilot, Codex CLI, Cline, Continue) is installed on the release-prep device; `host-raw.mjs` and `host-sdk.mjs` complete the Archive Audit workflow as protocol validators only. G2 remains external/blocked and is not claimed as passed.
+- **Legacy scripts**: `host-raw.mjs` and `host-sdk.mjs` are updated to the v0.9 Archive Audit workflow; `error-matrix.mjs` and `exit-probe.mjs` still target the old two-tool contract and are not part of CI; `demo.mjs` covers all 12 tools.
+- **Version note**: `moon.mod` and `mcp/package.json` are `0.9.0`; core `library_version()`/sample archive headers remain `0.8.8` in the release-prep PR (follow-up).

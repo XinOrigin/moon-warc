@@ -2,7 +2,7 @@
   "name": "@moon-warc/mcp-server",
   "version": "0.9.0",
   "private": true,
-  "description": "Moon-Warc v0.9 MCP server: Engine, SQLite metadata, ExecutionAdapter, and archive/search/replay tools over stdio",
+  "description": "Moon-Warc v0.9 MCP server: Engine, SQLite metadata, ExecutionAdapter, 12 archive/search/replay/corpus/job tools over stdio and Streamable HTTP",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/index.js",
@@ -24,6 +24,10 @@
     "test:unit": "node scripts/run-tests.mjs",
     "test:inspector": "bash tests/inspector-cli.sh",
     "demo": "node scripts/demo.mjs",
+    "latency": "node scripts/latency.mjs",
+    "throughput": "node scripts/throughput.mjs",
+    "core-regression": "node scripts/core-regression.mjs",
+    "hosts": "node scripts/hosts.mjs",
     "inspector": "npx --yes @modelcontextprotocol/inspector@2.20.0 node dist/index.js"
   },
   "dependencies": {

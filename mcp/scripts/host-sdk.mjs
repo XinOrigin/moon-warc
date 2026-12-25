@@ -1,9 +1,7 @@
 #!/usr/bin/env node
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { REPO_ROOT, SAMPLE_WACZ, SAMPLE_WARC, SERVER_ENTRY, serverEnv } from "../tests/helpers.mjs";
+import { connectSdkHost, REPO_ROOT, SAMPLE_WACZ, SAMPLE_WARC } from "../tests/helpers.mjs";
 
 const args = process.argv.slice(2);
 let outFile = null;
@@ -20,52 +18,77 @@ if (paths.length === 0) {
   paths.push(SAMPLE_WACZ, SAMPLE_WARC);
 }
 
-const transport = new StdioClientTransport({
-  command: process.execPath,
-  args: [SERVER_ENTRY],
-  cwd: REPO_ROOT,
-  env: serverEnv({ MOON_WARC_MCP_LOG_LEVEL: "error" }),
-  stderr: "pipe",
+function resolveBin() {
+  for (const parts of [
+    ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc.exe"],
+    ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc"],
+  ]) {
+    const candidate = path.join(REPO_ROOT, ...parts);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+const bin = resolveBin();
+const host = await connectSdkHost({
+  clientInfo: { name: "moon-warc-sdk-host", version: "0.9.0" },
+  env: { ...(bin ? { MOON_WARC_BIN: bin } : {}) },
 });
-const stderrChunks = [];
-transport.stderr?.on("data", (chunk) => stderrChunks.push(chunk));
-
-const client = new Client({ name: "moon-warc-sdk-host", version: "0.1.0" });
-await client.connect(transport);
-
-const toolsResult = await client.listTools();
+const toolsResult = await host.client.listTools();
 const calls = [];
 for (const archivePath of paths) {
+  const register = await host.call("register_archive", { source: { kind: "path", path: archivePath } });
+  const archiveId = register.structuredContent?.result?.archive_id ?? null;
+  calls.push({
+    tool: "register_archive",
+    arguments: { source: { kind: "path", path: archivePath } },
+    isError: register.isError === true,
+    archive_id: archiveId,
+  });
+  if (!archiveId) continue;
   for (const [tool, toolArgs] of [
-    ["inspect_archive", { path: archivePath }],
-    ["validate_archive", { path: archivePath }],
+    ["inspect_archive", { archive_id: archiveId }],
+    ["validate_archive", { archive_id: archiveId, mode: "strict" }],
   ]) {
-    const response = await client.callTool({ name: tool, arguments: toolArgs });
+    const response = await host.call(tool, toolArgs);
+    const envelope = response.structuredContent ?? null;
     calls.push({
       tool,
       arguments: toolArgs,
       isError: response.isError === true,
-      result: response.structuredContent ?? null,
+      ok: envelope?.ok === true,
+      status: envelope?.status ?? null,
+      result_summary:
+        tool === "inspect_archive"
+          ? { format: envelope?.result?.format ?? null, records: envelope?.result?.records ?? null }
+          : { valid: envelope?.result?.valid ?? null, error_count: envelope?.result?.error_count ?? null },
     });
   }
 }
+const serverInfo = host.client.getServerVersion() ?? null;
+const stderrLogLines = host
+  .stderr()
+  .split("\n")
+  .filter((line) => line.trim().length > 0).length;
+await host.close();
+
+const workflowCompleted =
+  calls.length > 0 &&
+  calls.every((call) => call.isError === false && (call.tool === "register_archive" ? Boolean(call.archive_id) : call.ok === true));
 
 const session = {
   host: "official-sdk-client (@modelcontextprotocol/sdk 1.32.3)",
-  client: { name: "moon-warc-sdk-host", version: "0.1.0" },
-  server: client.getServerVersion() ?? null,
+  host_kind: "validator",
+  counts_toward_g2: false,
+  client: { name: "moon-warc-sdk-host", version: "0.9.0" },
+  server: serverInfo,
   tools: toolsResult.tools.map((tool) => tool.name),
+  workflow: "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+  workflow_completed: workflowCompleted,
   calls,
-  stderr_log_lines: Buffer.concat(stderrChunks)
-    .toString("utf8")
-    .split("\n")
-    .filter((line) => line.trim().length > 0).length,
+  stderr_log_lines: stderrLogLines,
 };
 
-await client.close();
-
 const json = JSON.stringify(session, null, 2);
-if (outFile) {
-  writeFileSync(path.resolve(outFile), `${json}\n`);
-}
+if (outFile) writeFileSync(path.resolve(outFile), `${json}\n`);
 process.stdout.write(`${json}\n`);
