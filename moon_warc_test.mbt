@@ -43,7 +43,7 @@ test "root facade sample_archive_bytes parses, validates, indexes, resolves revi
   let wf = "sample-crawl-2026.warc"
   let index = @moon_warc.build_cdxj_index(records, filename=wf)
   let got = "\{@moon_warc.library_version()}|\{records.length()}|\{records.map(r => r.header.warc_type()).map(t => Debug::to_repr(t).to_string()).join(",")}|\{records[2].header.block_digest() is Some(_)}|\{records[2].header.payload_digest() is Some(_)}|\{records[4].header.block_digest() is Some(_)}|\{records[4].header.payload_digest() is Some(_)}|\{@moon_warc.validate_archive(records).is_valid()}|\{@moon_warc.validate_archive(records).record_count}|\{@moon_warc.validate_archive(records).error_count}|\{@moon_warc.validate_archive(records).warning_count}|\{index.entries().length()}|\{index.entries()[0].surt}|\{Debug::to_repr(index.entries()[0].status).to_string()}|\{Debug::to_repr(index.entries()[0].mime).to_string()}|\{index.entries()[1].surt}|\{index.entries()[1].warc_type}|\{index.entries()[2].surt}|\{index.entries()[2].warc_type}|\{index.lookup_exact("https://example.org:443/index.html#section").length()}|\{index.lookup_closest("https://example.org/index.html", "20261125121000").unwrap().warc_type}|\{@moon_warc.resolve_revisits(records).length()}|\{Debug::to_repr(@moon_warc.resolve_revisits(records)[0].match_kind).to_string()}|\{Debug::to_repr(@moon_warc.resolve_revisits(records)[0].target_index).to_string()}|\{Debug::to_repr(@moon_warc.resolve_revisits(records)[0].target_record_id).to_string()}|\{@moon_warc.encode_archive(records) == raw}"
-  let exp = "0.8.8|6|Some(WarcInfo),Some(Request),Some(Response),Some(Metadata),Some(Resource),Some(Revisit)|true|true|true|true|true|6|0|0|3|org,example)/index.html|Some(200)|Some(\"text/html\")|org,example)/index.html|revisit|org,example,cdn)/app.json|resource|2|revisit|1|ByRecordId|Some(2)|Some(\"<urn:uuid:00000000-0000-4000-8000-000000000003>\")|true"
+  let exp = "0.9.0|6|Some(WarcInfo),Some(Request),Some(Response),Some(Metadata),Some(Resource),Some(Revisit)|true|true|true|true|true|6|0|0|3|org,example)/index.html|Some(200)|Some(\"text/html\")|org,example)/index.html|revisit|org,example,cdn)/app.json|resource|2|revisit|1|ByRecordId|Some(2)|Some(\"<urn:uuid:00000000-0000-4000-8000-000000000003>\")|true"
   assert_eq(got, exp)
 }
 
@@ -107,7 +107,7 @@ test "root facade scan_archive and encode_archive_gz/parse_archive_gz round-trip
   let wire = @moon_warc.sample_archive_bytes()
   let seen : Array[@codec.WarcRecord] = []
   let got = "\{Debug::to_repr(@moon_warc.scan_archive(wire, fn(r) { seen.push(r) })).to_string()}|\{seen.length()}|\{@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap().length()}|\{@moon_warc.validate_archive(@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap()).is_valid()}|\{@moon_warc.build_cdxj_index(@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap(), filename="sample-crawl-2026.warc.@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())").length()}|\{Debug::to_repr(@moon_warc.build_cdxj_index(@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap(), filename="sample-crawl-2026.warc.@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())").get(0).map(e => e.offset)).to_string()}|\{Debug::to_repr(@moon_warc.build_cdxj_index(@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap(), filename="sample-crawl-2026.warc.@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())").get(0).map(e => e.length)).to_string()}|\{@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap()[2].offset}|\{@moon_warc.parse_archive_gz(@moon_warc.encode_archive_gz(@moon_warc.parse_archive(wire).unwrap())).unwrap()[2].record_length}"
-  assert_eq(got, "Ok(6)|6|6|true|3|Some(666)|Some(435)|666|435")
+  assert_eq(got, "Ok(6)|6|6|true|3|Some(664)|Some(435)|664|435")
 }
 
 ///|
@@ -131,7 +131,7 @@ test "root facade new_gz_reader and scan_archive_gz stream multi-member .warc.gz
       pos = end
     }
     let g = "\{Debug::to_repr(reader.finish()).to_string()}|\{reader.bytes_consumed()}|\{streamed == batch}"
-    assert_eq(g, "Ok(())|2090|true")
+    assert_eq(g, "Ok(())|2088|true")
   }
 }
 

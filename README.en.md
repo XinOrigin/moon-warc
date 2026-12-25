@@ -3,7 +3,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)
 [![CI](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-XinOrigin%2Fmoon__warc-blue)](https://mooncakes.io/docs/XinOrigin/moon_warc)
-[![Version: v0.8.8](https://img.shields.io/badge/Version-v0.9.0-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
+[![Version: v0.9.0](https://img.shields.io/badge/Version-v0.9.0-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
 
 **A zero-dependency, pure-MoonBit web-archive and corpus toolkit**: ISO 28500 WARC 1.0/1.1 and WARC/0.17, multi-member `.warc.gz`, five digest algorithms, HTTP/1.x chunked decoding, SURT/CDXJ/CDX-11, WACZ 1.1.1 (SHA-256/MD5 manifests), Sans-IO HTTP `206` remote `.wacz` replay, FineWeb-inspired cleaning/dedup, and a real-file CLI. One source tree compiles to `wasm`, `wasm-gc`, `js`, and `native`.
 

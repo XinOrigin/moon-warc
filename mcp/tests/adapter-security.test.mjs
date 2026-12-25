@@ -95,7 +95,7 @@ test("every tool envelope carries complete provenance with matching inputs_hash 
       assert.equal(prov.tool_version, "0.9.0");
       assert.equal(prov.contract_version, "moon-warc.mcp/1");
       assert.equal(prov.engine_version, "0.9.0");
-      assert.equal(prov.moon_warc_version, "0.8.8");
+      assert.equal(prov.moon_warc_version, "0.9.0");
       assert.equal(prov.adapter, "cli");
       assert.match(prov.request_id, /^req_[0-9A-HJKMNP-TV-Z]{26}$/);
       assert.equal(prov.tenant_id, "local");

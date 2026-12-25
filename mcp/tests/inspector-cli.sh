@@ -150,7 +150,7 @@ assert(inspectWacz.structuredContent.ok === true, "inspect wacz ok");
 assert(inspectWacz.structuredContent.status === "completed", "inspect wacz status");
 assert(inspectWacz.structuredContent.result.format === "wacz", "inspect wacz format");
 assert(inspectWacz.structuredContent.result.records === 5, "inspect wacz records");
-assert(inspectWacz.structuredContent.provenance.moon_warc_version === "0.8.8", "inspect wacz moon_warc_version");
+assert(inspectWacz.structuredContent.provenance.moon_warc_version === "0.9.0", "inspect wacz moon_warc_version");
 assert(inspectWacz.structuredContent.provenance.content_trust === "untrusted", "inspect content_trust");
 
 const validateWacz = readJson("inspector-validate-wacz.json");

@@ -41,7 +41,7 @@ function makeProvenance(job, ctx, helpers) {
     tool_version: "0.9.0",
     contract_version: "moon-warc.mcp/1",
     engine_version: "0.9.0",
-    moon_warc_version: "0.8.8",
+    moon_warc_version: "0.9.0",
     adapter: "cli",
     request_id: helpers.meta.request_id,
     tenant_id: ctx.tenant_id,

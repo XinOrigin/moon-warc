@@ -64,7 +64,7 @@ Every quantitative claim in the README, dossier, FAQ, and Feishu copy maps to a 
 ## What is not claimed
 
 - No formal third-party security audit; adversarial testing, fuzzing, and executable verification models are best-effort. `verification/` models are Python re-implementations, not machine proofs of the MoonBit implementation.
-- MCP v0.9 delivers 12 tools over stdio + Streamable HTTP, jobs/artifacts, and 30/30 stdio acceptance; HTTP 30/30 evidence is committed in `mcp/acceptance/http/`. G2 (>=2 independent hosts) is not satisfied on this device (no host installed) and is not claimed as passed; G8-G12/G15 evidence is tracked by separate threads. Core `library_version()`/sample archive headers remain `0.8.8` in the release-prep PR (core source version bump is a follow-up).
+- MCP v0.9 delivers 12 tools over stdio + Streamable HTTP, jobs/artifacts, and 30/30 stdio acceptance; HTTP 30/30 evidence is committed in `mcp/acceptance/http/`. G2 (>=2 independent hosts) is not satisfied on this device (no host installed) and is not claimed as passed; G8-G12/G15 evidence is tracked by separate threads. Core `library_version()`/sample archive headers are `0.9.0` (CLI `--version` reports `moon-warc 0.9.0`; D-040 fixed).
 - No WACZ publisher signature verification; only data-integrity binding.
 - No full FineWeb reproduction, no distributed processing, no Zstd/LZ4/Brotli, no ARC.
 - No claim that the v0.5.0 CNB throughput baseline holds on current hardware or toolchains.

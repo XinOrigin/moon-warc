@@ -159,7 +159,7 @@ test("independent raw JSON-RPC host completes initialize, tools/list, register, 
     assert.equal(inspectSc.ok, true);
     assert.equal(inspectSc.result.format, "wacz");
     assert.equal(inspectSc.result.records, 5);
-    assert.equal(inspectSc.provenance.moon_warc_version, "0.8.8");
+    assert.equal(inspectSc.provenance.moon_warc_version, "0.9.0");
     assert.equal(inspectSc.provenance.tenant_id, "local");
     assert.equal(inspectSc.provenance.agent_id, "local");
     assert.equal(inspectSc.provenance.archive_id, archiveId);
