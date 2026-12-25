@@ -22,7 +22,7 @@ Related: [README](README.md) · [ADR-001](adr-001-mcp-first.md) · [Application 
 | `job_id` | `job_<ULID>` | Server-generated on submit | `job_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
 | `artifact_id` | `art_<ULID>` | Server-generated on commit | `art_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
 | `request_id` | `req_<ULID>` | Server-generated per tool call | `req_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
-| `snapshot_id` | `snap_<26-char Crockford Base32>` | Deterministic from `archive_id`, `offset`, `length` | `snap_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
+| `snapshot_id` | `snap_<26-char Crockford Base32>` | Deterministic from `archive_id`, logical `offset`, `length` | `snap_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
 | `cluster_id` | `clu_<26-char Crockford Base32>` | Deterministic from kept `record_id` | `clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0` |
 | `tenant_id` | `^[a-z0-9][a-z0-9_-]{1,63}$` | Configured / token claim | `local`, `acme` |
 | `agent_id` | `^[a-z0-9][a-z0-9_-]{1,63}$` | Configured / token claim | `local`, `agent-1` |
@@ -32,8 +32,10 @@ ULID rules:
 - 128 bits: 48-bit millisecond timestamp + 80-bit cryptographically random payload, encoded as 26 uppercase Crockford Base32 characters (`0-9A-HJKMNP-TV-Z`, excluding `I`, `L`, `O`, `U`).
 - IDs are case-sensitive; regexes use uppercase only.
 - ULIDs are generated with `crypto.randomBytes` (or `crypto.randomUUID`-derived entropy); monotonicity within a millisecond is not required, but IDs MUST be unique.
-- `snapshot_id` derivation: `base32_crockford(SHA-256(utf8(archive_id + "\0" + decimal(offset) + "\0" + decimal(length)))[0..16])`, 26 chars, no padding. Encoding treats the 16 bytes as a big-endian 128-bit value and emits the most-significant 5-bit groups first; the final group is padded with 2 zero bits on the right. The same record always yields the same `snapshot_id`; different records in the same archive cannot collide in practice (128-bit truncation).
+- `snapshot_id` derivation: `base32_crockford(SHA-256(utf8(archive_id + "\0" + decimal(logical_offset) + "\0" + decimal(length)))[0..16])`, 26 chars, no padding. Encoding treats the 16 bytes as a big-endian 128-bit value and emits the most-significant 5-bit groups first; the final group is padded with 2 zero bits on the right. The same record always yields the same `snapshot_id`; different records in the same archive cannot collide in practice (128-bit truncation).
 - `cluster_id` derivation: `base32_crockford(SHA-256(utf8(kept_record_id))[0..16])`, 26 chars, same encoding.
+
+**Logical WARC stream coordinates.** In snapshot IDs, `snapshots` rows, `SnapshotSummary`, and `SnapshotDetail`, `offset` is the byte offset of the record's first byte in the **logical (decompressed) WARC stream**, and `length` is the record's `record_length` (header + payload + trailing CRLF) in that stream. For plain `.warc`, the logical offset equals the file offset; for `.warc.gz` and `.wacz`, it is the offset in the decompressed WARC stream (not the compressed gzip member offset). `snapshot_id` is derived from `(archive_id, logical offset, length)`.
 
 ## 3. Job model
 
@@ -180,7 +182,7 @@ Checkpoint schema:
 Resume granularity in v0.9:
 
 - **Phase-level resume** is always supported: a job restarts the interrupted phase from its beginning, preserving completed phases (e.g., a completed extraction phase is not re-run when export fails).
-- **Record-level resume** is supported where the CLI adapter exposes an offset/resume flag (v0.9 CLI additions may add `--resume-from-offset` for `clean`/`dedup`/`export`); otherwise the phase restarts. The checkpoint records `adapter_state.cli_resume_supported` so behavior is explicit and testable.
+- **Record-level resume** is supported where the CLI adapter exposes an offset/resume flag (v0.9 CLI additions may add `--resume-from-offset` for `extract`/`dedup`/`export`); otherwise the phase restarts. The checkpoint records `adapter_state.cli_resume_supported` so behavior is explicit and testable.
 - Resume never changes the job's semantic request; a different request requires a new idempotency key and a new job.
 
 ### 3.6 Idempotency keys
@@ -264,7 +266,7 @@ interface ArtifactRecord {
 | `cdxj_index` | `text/x-cdxj` | `identity` | reserved (search index cache) | `standard` |
 | `corpus_jsonl` | `application/x-ndjson` | `identity` or `gzip` | `extract_content`, `deduplicate_corpus` | `standard` (30 d) |
 | `corpus_quality_report` | `application/json` | `identity` | `analyze_corpus_quality` | `standard` |
-| `dedup_report` | `application/json` | `identity` | `deduplicate_corpus` | `standard` |
+| `dedup_report` | `application/json` | `identity` | `deduplicate_corpus` | `standard` (schema `moon-warc.dedup/1`, §4.2.1) |
 | `dataset_export` | `application/x-ndjson` or `application/gzip` | `identity` or `gzip` | `export_dataset` | `standard` |
 | `dataset_manifest` | `application/json` | `identity` | `export_dataset` | `standard` |
 | `snapshot_body` | `application/octet-stream` or `text/*` | `identity` | reserved (future full-body export) | `ephemeral` |
@@ -276,6 +278,36 @@ Rules:
 - `media_type` is set by the producer; `encoding` is `gzip` only when the file bytes are gzip-compressed (e.g., `jsonl.gz`), otherwise `identity`.
 - `filename` is server-generated and sanitized: `[A-Za-z0-9._-]{1,128}`, no path separators, no leading dot, no `..`. Examples: `corpus.jsonl`, `corpus.jsonl.gz`, `report.json`, `part-00001.jsonl.gz`, `manifest.json`.
 - `partial` is `1` only for artifacts written by an in-progress attempt; partial artifacts are never returned by `get_job_status` as final artifacts and are deleted on cancel/resume/failure.
+
+#### 4.2.1 `dedup_report` schema (`moon-warc.dedup/1`)
+
+```json
+{
+  "schema": "moon-warc.dedup/1",
+  "input_artifact_id": "art_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
+  "method": "hybrid",
+  "simhash_max_hamming": 3,
+  "minhash_threshold": 0.8,
+  "keep": "first",
+  "documents_in": 2,
+  "documents_kept": 1,
+  "documents_dropped": 1,
+  "dropped": { "exact": 0, "simhash": 1, "minhash": 0 },
+  "clusters": [
+    {
+      "cluster_id": "clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
+      "kept_document": { "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "sha256:4a1b..." },
+      "duplicates": [
+        { "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "sha256:4a1c...", "reason": "simhash", "distance": 2 }
+      ],
+      "size": 2
+    }
+  ],
+  "provenance": { "...": "Provenance" }
+}
+```
+
+`clusters` contains every cluster (not only the preview returned inline by `deduplicate_corpus`); `kept_document`/`duplicates` fields match the `DedupResult` cluster shape in [tools.md](tools.md) §11. `provenance` is the `moon-warc.provenance/1` object of the producing job.
 
 ### 4.3 Immutability and atomic writes
 
@@ -457,8 +489,8 @@ CREATE TABLE snapshots (
   http_status INTEGER,
   mime TEXT,
   digest TEXT,
-  offset INTEGER NOT NULL,
-  length INTEGER NOT NULL,
+  offset INTEGER NOT NULL,                -- logical (decompressed) WARC stream offset
+  length INTEGER NOT NULL,                -- record_length in the logical WARC stream
   record_id TEXT,
   PRIMARY KEY (archive_id, snapshot_id)
 );

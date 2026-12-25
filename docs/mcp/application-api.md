@@ -72,7 +72,7 @@ Rules:
 | `job_id` | `job_<ULID>` | Same ULID format |
 | `artifact_id` | `art_<ULID>` | Same ULID format |
 | `request_id` | `req_<ULID>` | Generated per tool call |
-| `snapshot_id` | `snap_<26-char Crockford Base32>` | Deterministic: first 16 bytes of `SHA-256(archive_id + "\0" + offset + "\0" + length)`, encoded as 26-char uppercase Crockford Base32 (most-significant 5-bit groups first; final group padded with 2 zero bits) |
+| `snapshot_id` | `snap_<26-char Crockford Base32>` | Deterministic: first 16 bytes of `SHA-256(archive_id + "\0" + logical_offset + "\0" + length)`, encoded as 26-char uppercase Crockford Base32 (most-significant 5-bit groups first; final group padded with 2 zero bits); `logical_offset`/`length` are logical (decompressed) WARC stream coordinates |
 | `cluster_id` | `clu_<26-char Crockford Base32>` | Deterministic: first 16 bytes of `SHA-256(kept_record_id)`, same encoding |
 | `tenant_id`, `agent_id` | `^[a-z0-9][a-z0-9_-]{1,63}$` | Local defaults `local` |
 
@@ -166,9 +166,10 @@ interface Provenance {
 Rules:
 
 - `content_trust` is `"untrusted"` when the result contains any string derived from archive bytes (URLs, titles, headers, extracted text, diagnostics messages, snapshot bodies), `"mixed"` when archive-derived strings are combined with server metadata (e.g. job status with an archive-derived error message, `register_archive` with a user/URL-derived title), and `"trusted"` for pure server metadata.
+- On error envelopes (`ok: false`), `content_trust` is `"untrusted"` when the error originates from the CLI adapter or archive-derived content (e.g. `E_ADAPTER_ERROR`, `E_ARCHIVE_CORRUPT`, or any error message/details carrying CLI/archive-derived text), and `"trusted"` for server-generated errors (validation, auth, limits, not found, idempotency, etc.); error envelopes never use `"mixed"`.
 - `inputs_hash` is the canonical request hash defined in §5.2, computed over the semantic arguments only (excluding `idempotency_key`, `async`, `wait_seconds`, `resume`).
 - Artifacts store provenance both in the SQLite `artifacts.provenance_json` column and in a sidecar `provenance.json` next to the artifact file.
-- `provenance` MUST be present on every success and error envelope; on errors, fields that are not known yet are omitted.
+- `provenance` MUST be present on every success and error envelope; on errors, fields that are not known yet are omitted. The error envelope has exactly three keys: `ok`, `error`, and `provenance` (no `status`, `result`, `job`, or `warnings`).
 
 ## 2. Common domain types
 
@@ -456,7 +457,7 @@ interface InspectReport {
 }
 ```
 
-Behavior: authorize `read` scope and archive visibility; stream the archive through the CLI adapter (`inspect --json`); map the CLI JSON fields (`file` → `archive_id`, `format`, `size_bytes`, `records`, `types`, `offsets`, `wacz`) and add provenance. WACZ path lists are capped at 256 entries each with `lists_truncated: true`.
+Behavior: authorize `read` scope and archive visibility; stream the archive through the CLI adapter (`inspect --json`); map the CLI JSON fields (`file` → `archive_id`, `format`, `size_bytes`, `records`, `types`, `offsets`, `wacz`) and add provenance. `offsets` are CLI stream offsets (compressed gzip member offsets for `.warc.gz`), not snapshot logical coordinates. WACZ path lists are capped at 256 entries each with `lists_truncated: true`.
 
 Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_UNSUPPORTED_FORMAT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
 
@@ -548,8 +549,8 @@ interface SnapshotSummary {
   http_status: number | null;
   mime: string | null;
   digest: string | null;
-  offset: number;
-  length: number;
+  offset: number;         // logical (decompressed) WARC stream byte offset
+  length: number;         // record_length in the logical WARC stream
   record_id: string | null;
 }
 
@@ -570,7 +571,7 @@ interface IndexStatus {
 Behavior:
 
 1. Authorize `read` scope and archive visibility.
-2. If the archive has no snapshot index for its current `sha256`, build it: run `moon-warc index <path> --format cdxj -o <tmp>` via the CLI adapter, parse CDXJ lines, and insert rows into the `snapshots` table in a single transaction (delete-then-insert for that archive), then update `archives.indexed_at/indexed_sha256/indexed_records`. Index build is idempotent and serialized per archive with a SQLite transaction/lease.
+2. If the archive has no snapshot index for its current `sha256`, build it: run `moon-warc index <path> --format jsonl -o <tmp>` via the CLI adapter, parse JSONL lines (each record: `snapshot_id`, logical `offset`/`length`, `url`, `surt`, `timestamp`, `mime`, `status`, `digest`, `record_type`, `filename`), and insert rows into the `snapshots` table in a single transaction (delete-then-insert for that archive), then update `archives.indexed_at/indexed_sha256/indexed_records`. Index build is idempotent and serialized per archive with a SQLite transaction/lease.
 3. Apply filters in SQL over the `snapshots` table; `url` is canonicalized to SURT using the same rules as the core (exact match on `surt` when possible, else exact URL match); `url_prefix`/`surt_prefix` use range scans; `text` uses `instr(lower(url), lower(?)) > 0`; `mime` with trailing `*` uses prefix match; `from`/`to` compare normalized 17-digit timestamps.
 4. Sort and paginate with keyset cursors:
    - `surt_time`: `(surt, timestamp, snapshot_id)` ascending.
@@ -616,8 +617,8 @@ interface SnapshotDetail {
   http_status: number | null;
   mime: string | null;
   record_id: string | null;
-  offset: number;
-  length: number;
+  offset: number;         // logical (decompressed) WARC stream byte offset
+  length: number;         // record_length in the logical WARC stream
   digest: string | null; // WARC-Payload-Digest if present
   headers: Record<string, string>; // selected response headers, ≤ 64 entries, control chars stripped
   body: {
@@ -636,8 +637,8 @@ interface SnapshotDetail {
 Behavior:
 
 1. Authorize `read` scope and archive visibility.
-2. Resolve the snapshot: if `snapshot_id` is given, verify it matches the deterministic ID for the record at `(offset, length)` (look up in `snapshots` index; build the index lazily if needed); if `url` is given, find the exact timestamp or the latest capture for that URL. Ambiguous or missing → `E_NOT_FOUND` (with `details.resource = "snapshot"`).
-3. Extract the record via the CLI adapter (`snapshot` subcommand, v0.9): parse the WARC/WACZ record at the indexed offset/length, decode HTTP chunked transfer encoding and `Content-Encoding` (`identity`, `gzip`, `deflate`), and return metadata + full decoded body hash. Unsupported encodings (`br`, `zstd`) return the raw entity with `decoded: false` and `content_encoding` set.
+2. Resolve the snapshot: if `snapshot_id` is given, verify it matches the deterministic ID for the record at `(logical offset, length)` (look up in `snapshots` index; build the index lazily if needed); if `url` is given, find the exact timestamp or the latest capture for that URL. Ambiguous or missing → `E_NOT_FOUND` (with `details.resource = "snapshot"`).
+3. Extract the record via the CLI adapter (`snapshot` subcommand, v0.9): parse the WARC/WACZ record at the indexed logical offset/length (decompressed WARC stream coordinates), decode HTTP chunked transfer encoding and `Content-Encoding` (`identity`, `gzip`, `deflate`), and return metadata + full decoded body hash. Unsupported encodings (`br`, `zstd`) return the raw entity with `decoded: false` and `content_encoding` set.
 4. If `include_body` is true, return at most `max_body_bytes` of the body in the requested encoding (`auto`: UTF-8 for textual MIME when valid UTF-8, otherwise base64). The server may return fewer bytes than `max_body_bytes` to keep the serialized result within `MAX_INLINE_BYTES` (especially for base64). `truncated` is true whenever `bytes < total_bytes`; `sha256` and `total_bytes` always describe the full decoded body (up to `MAX_SNAPSHOT_BODY_BYTES`).
 5. If the full decoded body exceeds `MAX_SNAPSHOT_BODY_BYTES` (64 MiB), return `E_LIMIT_EXCEEDED` with `details.limit = "MAX_SNAPSHOT_BODY_BYTES"`.
 
@@ -834,7 +835,7 @@ Behavior:
 
 1. Authorize `run` scope and archive visibility.
 2. If `require_valid` is true, run strict validation first; if invalid, fail the job with `E_VALIDATION_FAILED` and `details.top_codes`.
-3. Submit a job (`tool_name = "extract_content"`). The worker runs the CLI adapter `clean` command with the requested config (`--dedup`, `--min-chars`, `--max-chars`, `--max-docs`, filter flags, `--max-body-bytes`, `--artifact-format`), writing the corpus JSONL/JSONL.GZ to the job temp directory.
+3. Submit a job (`tool_name = "extract_content"`). The worker runs the CLI adapter `extract` command with the requested config (`--dedup`, `--min-chars`, `--max-chars`, `--max-docs`, filter flags, `--max-body-bytes`, `--artifact-format`), writing the corpus JSONL/JSONL.GZ to the job temp directory. `extract` defaults to `--dedup none` to match the tool default; `clean` (v0.8.8) keeps its hybrid default for human/CI use.
 4. The adapter returns corpus stats (`records`, `kept_documents`, `dropped.*`, `jsonl_bytes`) plus per-document metadata; the Engine streams the corpus artifact to compute language counts and preview documents (first `preview_documents`, text truncated to 2000 chars each).
 5. Commit the corpus artifact (`kind: "corpus_jsonl"`, `media_type: "application/x-ndjson"`, encoding `identity` or `gzip`, retention as requested), verify SHA-256, and return `ExtractContentResult`.
 6. `documents_preview` is capped by `preview_documents` and by `MAX_INLINE_BYTES`; `preview_truncated` is true if either cap applied. The artifact always contains all extracted documents (up to `max_documents`).
@@ -887,7 +888,7 @@ interface QualityReport {
 Behavior:
 
 1. Authorize `run` scope; validate exactly one source and its visibility.
-2. If `archive_id` is given, run extraction with the requested filter/min/max chars into a temporary corpus artifact (not exposed), then analyze. If `corpus_artifact_id` is given, verify the artifact exists, is not expired, is `kind: "corpus_jsonl"`, and verify its SHA-256 before reading.
+2. If `archive_id` is given, run the CLI adapter `extract` command with the requested filter/min/max chars into a temporary corpus artifact (not exposed), then analyze. If `corpus_artifact_id` is given, verify the artifact exists, is not expired, is `kind: "corpus_jsonl"`, and verify its SHA-256 before reading.
 3. Submit a job (`tool_name = "analyze_corpus_quality"`). The worker runs the CLI adapter `quality` command over the corpus JSONL (or the extraction + quality pipeline for an archive source).
 4. Aggregate metrics from `CorpusDocument` fields: `char_count`, `word_count`, `quality_score`, `language`, `content_sha256`, `simhash`, `url` domain. `duplicates.exact_sha256` counts duplicate `content_sha256` values; `simhash_near` counts documents within Hamming distance 3 of an earlier document; `minhash_near` counts documents with MinHash similarity ≥ 0.8 to an earlier document (using the core's default thresholds; reported as diagnostics, not a dedup decision).
 5. If `store_report` is true, write a `corpus_quality_report` JSON artifact with provenance; default retention `standard`.
@@ -946,7 +947,7 @@ Behavior:
 1. Authorize `run` scope; verify the input artifact exists, is not expired, is `kind: "corpus_jsonl"`, and matches its SHA-256.
 2. Submit a job (`tool_name = "deduplicate_corpus"`). The worker runs the CLI adapter `dedup` command with the requested method/thresholds/keep policy over the corpus JSONL.
 3. Dedup semantics follow MoonBit Core: `exact` compares normalized `content_sha256`; `simhash` uses 64-bit Charikar SimHash with 4-band LSH and Hamming distance ≤ `simhash_max_hamming`; `minhash` uses 64-permutation MinHash LSH with threshold `minhash_threshold`; `hybrid` applies exact, then simhash, then minhash. `keep` selects the survivor within a cluster (`first` = earliest input order, `longest` = highest `char_count`, `highest_quality` = highest `quality_score`; ties break by earliest input order).
-4. Write two artifacts: `deduplicated_corpus` (`corpus_jsonl`, kept documents only, original order) and `dedup_report` (JSON with all clusters, counts, thresholds, provenance). `clusters` in the result is a preview capped by `preview_clusters` and inline size; `clusters_truncated` is true if capped.
+4. Write two artifacts: `deduplicated_corpus` (`corpus_jsonl`, kept documents only, original order) and `dedup_report` (JSON schema `moon-warc.dedup/1` with all clusters, counts, thresholds, provenance; see [job-artifact-model.md](job-artifact-model.md) §4.2.1). `clusters` in the result is a preview capped by `preview_clusters` and inline size; `clusters_truncated` is true if capped.
 5. Return `DedupResult`.
 
 Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
@@ -1170,15 +1171,15 @@ The Engine MUST access MoonBit Core only through `ExecutionAdapter`. The phase-1
 | `version()` | `moon-warc --version` | v0.8.8 | Returns `moon-warc <version>`; verified at startup |
 | `inspect()` | `moon-warc inspect <path> --json` | v0.8.8 | Single-file JSON: `file`, `format`, `size_bytes`, `records`, `types`, `offsets`, `wacz?` |
 | `validate()` | `moon-warc validate <path> --strict\|--compat --json` | v0.8.8 | Exit `0` valid, `1` invalid/data error, `2` usage/I/O; JSON report or `{valid:false,error}` |
-| `index()` | `moon-warc index <path> --format cdxj -o <out>` | v0.8.8 | CDXJ lines; Engine parses into SQLite `snapshots` |
-| `clean()` | `moon-warc clean <path> -o <out.jsonl> --json` | v0.8.8 + v0.9 flags | v0.9 adds `--dedup none\|exact\|simhash\|minhash\|hybrid`, `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl\|jsonl.gz` |
+| `index()` | `moon-warc index <path> --format cdxj\|jsonl -o <out>` | v0.8.8 (`cdxj`) + v0.9 (`jsonl`) | `cdxj` for human/CI; `jsonl` for `search_snapshots`: one JSON object per record with `snapshot_id`, logical `offset`/`length`, `url`, `surt`, `timestamp`, `mime`, `status`, `digest`, `record_type`, `filename`; Engine parses into SQLite `snapshots` |
+| `extract()` | `moon-warc extract <path> -o <out.jsonl> --json` | v0.9 addition | Wraps `CorpusPipeline`/`build_corpus` with the `extract_content` config: `--dedup none\|exact\|simhash\|minhash\|hybrid` (default `none`), `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl\|jsonl.gz`; JSON stats match `clean --json` (`records`, `kept_documents`, `dropped.*`, `jsonl_bytes`) |
 | `snapshot()` | `moon-warc snapshot <path> --snapshot-id <id> \| --url <url> [--timestamp <ts>] [--max-body-bytes <n>] --json` | v0.9 addition | Returns snapshot metadata, decoded body (UTF-8 or base64), `body_sha256`, `decoded`, `content_encoding` |
 | `dedup()` | `moon-warc dedup <corpus.jsonl> --method <m> [--simhash-max-hamming <n>] [--minhash-threshold <t>] --keep <k> -o <out.jsonl> --report <report.json> --json` | v0.9 addition | Uses MoonBit Core SimHash/MinHash LSH; writes kept corpus + full report |
 | `quality()` | `moon-warc quality <corpus.jsonl> --json` | v0.9 addition | Aggregates `CorpusDocument` metrics; optional `-o <report.json>` |
 | `export()` | `moon-warc export <corpus.jsonl> --format jsonl\|jsonl.gz [--fields <csv>] [--include-provenance] [--split-bytes <n>] -o <out> --manifest <manifest.json> --json` | v0.9 addition | Writes dataset part(s) + manifest |
 | `replay()` | `moon-warc replay <wacz-url> [--url <u>] [--timestamp <t>] [--tail-bytes <n>] --json` | v0.8.8 | Remote HTTP 206 replay; SSRF guard applied by Engine before invocation |
 
-`compare_snapshots` is Engine orchestration: it calls `snapshot()` twice and computes metadata/text diff in TypeScript. `search_snapshots` is Engine orchestration: it calls `index()` and parses CDXJ lines into SQLite. Neither reimplements WARC parsing.
+`clean` (v0.8.8) remains the human/CI command and keeps its default hybrid dedup; the adapter uses `extract`, whose default `--dedup none` matches the `extract_content` tool default. `compare_snapshots` is Engine orchestration: it calls `snapshot()` twice and computes metadata/text diff in TypeScript. `search_snapshots` is Engine orchestration: it calls `index --format jsonl` and parses the JSONL records into SQLite. Neither reimplements WARC parsing.
 
 ### 8.2 Invocation rules
 

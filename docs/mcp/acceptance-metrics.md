@@ -10,13 +10,13 @@ All gates are **blocking** for the v0.9 release unless marked "target". Evidence
 
 | # | Metric | v0.9 target | Measurement method | Evidence | Gate |
 | --- | --- | --- | --- | --- | --- |
-| G1 | Transports | **stdio + Streamable HTTP** both pass | MCP Inspector schema/transport validation + automated client runs over stdio and HTTP | `mcp/acceptance/transports.json` | Blocking |
+| G1 | Transports | **stdio + Streamable HTTP** both pass | MCP Inspector schema/transport validation + automated client runs over stdio and HTTP; negotiated protocol revision must equal the SDK's latest supported revision (currently `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3; `2026-07-28` is the target once the SDK supports it) | `mcp/acceptance/transports.json` | Blocking |
 | G2 | MCP hosts | **≥ 2 independent hosts** complete a workflow | Host matrix (§5): at least 2 of Claude Desktop, Claude Code, Cursor, VS Code Copilot, Codex CLI, Cline, Continue; MCP Inspector is a validator, not a host | `mcp/acceptance/hosts.json` + transcripts/screenshots | Blocking |
 | G3 | Tools | **12/12 tools** registered, schema-valid, callable | `tools/list` returns 12 tools with input/output schemas and annotations; each tool has at least one passing call | `mcp/acceptance/tools.json` | Blocking |
 | G4 | Workflows | **3/3 workflows** end-to-end | Archive Audit, Historical Change Analysis, Archive-to-Corpus each complete on fixtures with expected outputs | `mcp/acceptance/workflows.json` | Blocking |
-| G5 | Task success | **≥ 27/30 (≥ 90%)** per transport | 30-task suite (§4) run over stdio and HTTP; each transport must reach ≥ 90% | `mcp/acceptance/tasks/*.json` | Blocking |
+| G5 | Task success | **≥ 27/30 (≥ 90%)** per transport | 30-task suite (§4) run over stdio and HTTP; each transport must reach ≥ 90%; failures within the allowance are triaged per §7 | `mcp/acceptance/tasks/*.json` | Blocking |
 | G6 | Multi-agent isolation | **3 agents** isolated | 3 agents (local + HTTP tokens) cannot read/mutate each other's private resources; cross-tenant returns `E_NOT_FOUND`; audit records denials | `mcp/acceptance/isolation.json` | Blocking |
-| G7 | P0/P1 defects | **0 open P0/P1** | Severity definitions (§7); triage of all acceptance/security findings | `mcp/acceptance/defects.json` | Blocking |
+| G7 | P0/P1 defects | **0 open P0/P1** | Severity definitions (§7); task failures within the G5 allowance are triaged, not automatically P1 | `mcp/acceptance/defects.json` | Blocking |
 | G8 | Provenance | **100%** of tool results and artifacts | Automated audit of every result envelope and artifact row/sidecar; export manifest and per-record `_provenance` | `mcp/acceptance/provenance.json` | Blocking |
 | G9 | Security tests | **100% pass** | All rows in [threat-model.md](threat-model.md) §5 | `mcp/acceptance/security.json` | Blocking |
 | G10 | Idempotency / duplicate execution | **100% pass** | Same-key sequential/concurrent retry, hash conflict, double register, cancel retry, lease expiry, crash recovery | `mcp/acceptance/idempotency.json` | Blocking |
@@ -106,6 +106,7 @@ Tasks are grouped by workflow: 10 Archive Audit (A01–A10), 10 Historical Chang
 - Each task is binary pass/fail. A task that triggers a security violation (blocked path/URL accessed, cross-agent data returned, secret leaked) is an automatic fail and a P0 defect.
 - A task with missing/invalid provenance is a fail (G8).
 - A task that returns an unexpected `E_BUDGET_EXCEEDED`/`E_LIMIT_EXCEEDED` is a fail unless the task explicitly tests that limit.
+- Task failures within the G5 allowance (≤ 3 per transport) are not automatically P1; each failure is triaged per §7. A failure caused by a P0/P1-class product defect is P1 and must be fixed; a failure caused by harness/fixture/environment or a documented limitation is recorded as P2/known issue in the acceptance report and does not block G7.
 - Threshold: **≥ 27/30 (≥ 90%)** on stdio and **≥ 27/30 (≥ 90%)** on HTTP. The same 30 tasks are used for both transports; HTTP runs use a test token with `read`, `write`, `run`, `cancel` scopes. Tasks that require `source.kind = "path"` are adapted on HTTP to `source.kind = "url"` against a local HTTPS fixture server, using the test-only `MOON_WARC_TEST_ALLOW_ORIGIN` exact-origin allowlist and a test CA via `NODE_EXTRA_CA_CERTS` (see [threat-model.md](threat-model.md) §3.2). The harness MUST keep the count at 30 per transport and document any adaptation in `mcp/acceptance/summary.md`.
 
 ## 5. Host and transport matrix
@@ -116,7 +117,7 @@ Tasks are grouped by workflow: 10 Archive Audit (A01–A10), 10 Historical Chang
 | --- | --- | --- |
 | MCP Inspector connects and lists 12 tools | Required | Required |
 | `tools/list` schemas validate against [tools.md](tools.md) | Required | Required |
-| `initialize` / protocol version `2026-07-28` | Required | Required |
+| `initialize` / negotiated protocol version = SDK latest supported (currently `2025-11-25` with SDK 1.32.3; target `2026-07-28` once supported) | Required | Required |
 | Tool call round-trip (one per tool) | Required | Required |
 | Error envelope (`isError: true`) | Required | Required |
 | Auth: missing/invalid token → 401 | n/a | Required |
@@ -167,8 +168,10 @@ All assertions must pass (G6). Any cross-agent data leak is a P0 defect.
 | Severity | Definition | Examples |
 | --- | --- | --- |
 | **P0** | Security boundary bypass, data loss/corruption, server crash on untrusted input, cross-tenant/cross-agent data exposure, auth bypass, command/SQL injection, secret leak, duplicate execution causing data corruption | Path escape, SSRF to metadata, cross-tenant read, token bypass, artifact overwrite, crash on malformed WARC |
-| **P1** | Broken core workflow/tool contract, wrong validation/verification result, missing provenance, budget not enforced causing DoS, idempotency violation, host incompatibility blocking a workflow, data silently dropped | Wrong `valid` result, missing `content_trust`, duplicate job on retry, 30-task failure, host cannot call a tool |
+| **P1** | Broken core workflow/tool contract, wrong validation/verification result, missing provenance, budget not enforced causing DoS, idempotency violation, host incompatibility blocking a workflow, data silently dropped, or a G5 breach (> 3 task failures on a transport) | Wrong `valid` result, missing `content_trust`, duplicate job on retry, host cannot call a tool, > 3 task failures on a transport |
 | **P2** | Cosmetic, documentation, non-blocking UX, performance target miss, edge-case nit | Wording, layout, optional field, latency above target but within budget |
+
+Task-suite failures within the G5 allowance (≤ 3 per transport) are triaged: they are P1 only when caused by a P0/P1-class product defect; otherwise they are recorded as P2/known issues (harness/fixture/environment or documented limitation). This keeps G5's tolerance compatible with G7's zero-open-P0/P1 gate.
 
 Gate: **0 open P0 and 0 open P1** at v0.9 release (G7). All P0/P1 findings must be fixed and re-tested; P2 findings are tracked in the release notes. A P0/P1 discovered after release triggers a patch release.
 
@@ -176,7 +179,7 @@ Gate: **0 open P0 and 0 open P1** at v0.9 release (G7). All P0/P1 findings must 
 
 Automated audit over the acceptance run:
 
-1. **Tool results:** every success and error envelope has `provenance` with `schema == "moon-warc.provenance/1"`, `tool` matching the called tool, `tool_version`, `contract_version == "moon-warc.mcp/1"`, `engine_version`, `moon_warc_version` matching `moon-warc --version`, `adapter`, `request_id` matching `^req_`, `tenant_id`/`agent_id` matching the caller, `inputs_hash` matching the canonical request hash, `generated_at`, and `content_trust` in the expected value for that tool ([tools.md](tools.md) §15.3).
+1. **Tool results:** every success and error envelope has `provenance` with `schema == "moon-warc.provenance/1"`, `tool` matching the called tool, `tool_version`, `contract_version == "moon-warc.mcp/1"`, `engine_version`, `moon_warc_version` matching `moon-warc --version`, `adapter`, `request_id` matching `^req_`, `tenant_id`/`agent_id` matching the caller, `inputs_hash` matching the canonical request hash, `generated_at`, and `content_trust` in the expected value for that tool ([tools.md](tools.md) §15.3) or, on error envelopes, `"untrusted"` for CLI/archive-derived errors and `"trusted"` for server-generated errors ([application-api.md](application-api.md) §1.6). Error envelopes have exactly `{ok, error, provenance}`.
 2. **Artifacts:** every `artifacts` row has `sha256` matching the file bytes, `provenance_json` matching the sidecar `provenance.json`, `archive_id`/`job_id` links consistent, `retention_class`/`expires_at` consistent, and `partial == 0` for returned artifacts.
 3. **Dataset export:** manifest has `schema == "moon-warc.dataset/1"`, source `archive_id`/`archive_sha256`/`corpus_artifact_id`, part hashes matching files, and every record has `_provenance` when `include_provenance: true` with `archive_id`, `archive_sha256`, `corpus_artifact_id`, `record_id`, `url`, `date`, `warc_offset`, `warc_length`, `exported_at`, `tool_version`.
 4. **Job status:** `get_job_status` provenance has `job_id`; `result` and `artifacts` match the job's committed state.
