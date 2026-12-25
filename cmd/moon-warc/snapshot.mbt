@@ -434,11 +434,7 @@ fn snapshot_payload(rec : @codec.WarcRecord) -> SnapshotPayload raise CliError {
       Err(_) => ()
     }
   }
-  let mime = if wt is Some(@header.Resource) || wt is Some(@header.Conversion) {
-    rec.header.content_type().bind(strip_mime_params)
-  } else {
-    None
-  }
+  let mime = rec.header.content_type().bind(strip_mime_params)
   {
     http_status: None,
     mime,

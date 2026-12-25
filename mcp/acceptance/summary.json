@@ -1,9 +1,9 @@
 {
   "schema": "moon-warc.acceptance/1",
-  "generated_at": "2026-12-25T12:40:11.634Z",
+  "generated_at": "2026-12-25T12:49:11.534Z",
   "transport": "stdio",
   "server_dir": "$SERVER",
-  "server_commit": "720f2bf",
+  "server_commit": "1577218",
   "cli_version": "0.9.0",
   "node_version": "v24.24.0",
   "protocol_version_requested": "2026-07-28",
@@ -56,68 +56,68 @@
       "id": "A01",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 34
+      "duration_ms": 80
     },
     {
       "id": "A02",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 18
+      "duration_ms": 31
     },
     {
       "id": "A03",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 9
+      "duration_ms": 13
     },
     {
       "id": "A04",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 19
+      "duration_ms": 34
     },
     {
       "id": "A05",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 12
+      "duration_ms": 37
     },
     {
       "id": "A06",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 9
+      "duration_ms": 59
     },
     {
       "id": "A07",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 8
+      "duration_ms": 11
     },
     {
       "id": "A08",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 6
+      "duration_ms": 11
     },
     {
       "id": "A09",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 15
+      "duration_ms": 38
     },
     {
       "id": "A10",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 1122,
+      "duration_ms": 1793,
       "adapted": true
     },
     {
       "id": "C01",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 162
+      "duration_ms": 160
     },
     {
       "id": "C02",
@@ -129,19 +129,19 @@
       "id": "C03",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 312
+      "duration_ms": 311
     },
     {
       "id": "C04",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 312
+      "duration_ms": 311
     },
     {
       "id": "C05",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 159
+      "duration_ms": 158
     },
     {
       "id": "C06",
@@ -153,25 +153,25 @@
       "id": "C07",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 464
+      "duration_ms": 465
     },
     {
       "id": "C08",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 324
+      "duration_ms": 314
     },
     {
       "id": "C09",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 586
+      "duration_ms": 583
     },
     {
       "id": "C10",
       "workflow": "archive-to-corpus",
       "status": "passed",
-      "duration_ms": 321
+      "duration_ms": 317
     },
     {
       "id": "H01",
@@ -183,19 +183,19 @@
       "id": "H02",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 6
+      "duration_ms": 8
     },
     {
       "id": "H03",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 5
+      "duration_ms": 4
     },
     {
       "id": "H04",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 25
+      "duration_ms": 16
     },
     {
       "id": "H05",
@@ -213,7 +213,7 @@
       "id": "H07",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 10
+      "duration_ms": 13
     },
     {
       "id": "H08",
@@ -231,7 +231,7 @@
       "id": "H10",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 397
+      "duration_ms": 380
     }
   ],
   "failures": [],

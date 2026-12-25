@@ -254,6 +254,92 @@ test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
 }
 
 ///|
+test "v09 snapshot: non-http records report header mime and svg auto-encodes utf8" {
+  let dns_payload = b"\x00\x01\x81\x80dns-message"
+  let dns_base = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "response"),
+      ("WARC-Record-ID", "<urn:uuid:dns>"),
+      ("WARC-Date", "2026-12-24T00:00:00Z"),
+      ("WARC-Target-URI", "dns:example.org"),
+      ("Content-Type", "text/dns"),
+      ("Content-Length", dns_payload.length().to_string()),
+    ],
+    dns_payload,
+  )
+  let dns_rec : @codec.WarcRecord = {
+    ..dns_base,
+    offset: 0L,
+    record_length: 200L,
+    logical_offset: 0L,
+    logical_length: 200L,
+  }
+  let dns_info = snapshot_info_from_record(
+    dns_rec,
+    "test.warc",
+    v09_query(Some("dns:example.org")),
+  )
+  assert_eq(dns_info.mime, Some("text/dns"))
+  assert_eq(dns_info.http_status, None)
+  let request_payload = b"GET / HTTP/1.1\r\nHost: example.org\r\n\r\n"
+  let request_base = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "request"),
+      ("WARC-Record-ID", "<urn:uuid:req>"),
+      ("WARC-Date", "2026-12-24T00:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/"),
+      ("Content-Type", "application/http; msgtype=request"),
+      ("Content-Length", request_payload.length().to_string()),
+    ],
+    request_payload,
+  )
+  let request_rec : @codec.WarcRecord = {
+    ..request_base,
+    offset: 200L,
+    record_length: 250L,
+    logical_offset: 200L,
+    logical_length: 250L,
+  }
+  let request_info = snapshot_info_from_record(
+    request_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/")),
+  )
+  assert_eq(request_info.mime, Some("application/http"))
+  let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>ok</text></svg>"
+  let svg_base = @codec.make_record(
+    @header.Warc1_1,
+    [
+      ("WARC-Type", "resource"),
+      ("WARC-Record-ID", "<urn:uuid:svg>"),
+      ("WARC-Date", "2026-12-24T00:00:00Z"),
+      ("WARC-Target-URI", "https://example.org/icon.svg"),
+      ("Content-Type", "image/svg+xml"),
+      ("Content-Length", @utf8.encode(svg).length().to_string()),
+    ],
+    @utf8.encode(svg),
+  )
+  let svg_rec : @codec.WarcRecord = {
+    ..svg_base,
+    offset: 450L,
+    record_length: 500L,
+    logical_offset: 450L,
+    logical_length: 500L,
+  }
+  let svg_info = snapshot_info_from_record(
+    svg_rec,
+    "test.warc",
+    v09_query(Some("https://example.org/icon.svg")),
+  )
+  assert_eq(svg_info.mime, Some("image/svg+xml"))
+  let svg_body = svg_info.body.unwrap()
+  assert_eq(svg_body.encoding, "utf8")
+  assert_eq(svg_body.data, svg)
+}
+
+///|
 test "v09 snapshot: body decoding, truncation, base64, headers, json" {
   let body_text = "<html><body><p>Compressed snapshot body with gzip content encoding.</p></body></html>"
   let gz = @gzip.compress(@utf8.encode(body_text))

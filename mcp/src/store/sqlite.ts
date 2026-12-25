@@ -666,11 +666,12 @@ export class SqliteMetadataStore {
       sql += " AND url = ?";
       params.push(url);
     }
+    sql += " AND record_type IN ('response', 'revisit', 'resource', 'conversion')";
     if (timestampRange) {
       sql += " AND timestamp >= ? AND timestamp <= ?";
       params.push(timestampRange.from, timestampRange.to);
     }
-    sql += " ORDER BY timestamp DESC, snapshot_id DESC LIMIT 1";
+    sql += " ORDER BY timestamp DESC, offset DESC, snapshot_id DESC LIMIT 1";
     const row = this.db.prepare(sql).get(...(params as never[])) as SnapshotRow | undefined;
     return row ? { ...row } : null;
   }
