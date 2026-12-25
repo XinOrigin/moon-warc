@@ -18,13 +18,13 @@
     "p0_total": 3,
     "p1_total": 33,
     "p2_total": 100,
-    "fixed_total": 127,
+    "fixed_total": 128,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 9,
+    "open_p2": 8,
     "open_p2_in_review": 0,
     "open_p2_accepted": 2,
-    "open_p2_unresolved": 7,
+    "open_p2_unresolved": 6,
     "gate_pass": true,
     "gate_status": "passed"
   },
@@ -392,11 +392,11 @@
     {
       "id": "D-041",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "corpus",
       "title": "MOON-101 P2s: corpus_eval profile fallback silently accepts typos; thresholds tuned in-sample; CORPUS_EVAL.md baseline stale; emit_text/emit_view near-duplicate; heuristic edge cases",
       "source": "MOON-101 audit of PR #72",
-      "resolution": "Not addressed in this PR (non-blocking)"
+      "resolution": "Fixed in this change: scripts/corpus_eval/main.mbt now rejects unknown profiles with an error and exit 2; docs/CORPUS_EVAL.md documents the link_density default, output contract, historical baseline, and in-sample limitation; corpus/html_clean.mbt shares emission accounting while preserving entity decoding and raw CDATA behavior. Tests: scripts/corpus_eval/profile_test.mbt, scripts/corpus_eval_profile_test.sh, and corpus/html_clean_test.mbt; moon test --warn-list '@a' --target all passed 747/747."
     },
     {
       "id": "D-042",
