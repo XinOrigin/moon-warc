@@ -81,9 +81,9 @@ w("trailing-garbage.warc", sample + b"garbage after valid records\r\n")
 w("plain-as.warc.gz", sample)
 w("upper.WARC", sample)
 w("many-invalid.warc", b"".join(record([("WARC-Type", "resource"), ("WARC-Date", "2026-12-24T00:00:00Z"), ("WARC-Target-URI", f"https://example.org/invalid/{i}"), ("Content-Length", "0")], b"") for i in range(1500)))
-def resp_payload(body: bytes, ctype: str = "text/html", extra=()) -> bytes:
+def resp_payload(body: bytes, ctype: str = "text/html", extra=(), status: str = "200 OK") -> bytes:
     head = [("Content-Type", ctype), ("Content-Length", str(len(body)))] + list(extra)
-    return ("HTTP/1.1 200 OK\r\n" + "\r\n".join(f"{k}: {v}" for k, v in head) + "\r\n\r\n").encode("utf-8") + body
+    return ("HTTP/1.1 " + status + "\r\n" + "\r\n".join(f"{k}: {v}" for k, v in head) + "\r\n\r\n").encode("utf-8") + body
 single_records = []
 for i in range(3):
     sbody = f"<html>single {i}</html>".encode("utf-8")
@@ -160,6 +160,50 @@ noids = [
 (tmp / "noids.jsonl").write_text("\n".join(json.dumps(d) for d in noids) + "\n", encoding="utf-8")
 big_dedup = [{"record_id": f"d{i}", "url": f"https://example.org/{i}", "text": base_text, "char_count": len(base_text), "word_count": 10, "quality_score": 0.8, "content_sha256": hashlib.sha256(base_text.encode()).hexdigest()} for i in range(2000)]
 (tmp / "big-dedup-corpus.jsonl").write_text("\n".join(json.dumps(d) for d in big_dedup) + "\n", encoding="utf-8")
+zh_text = ("MoonBit 是一门面向云计算与边缘计算的现代编程语言，支持直接编译为高效紧凑的 WebAssembly、原生二进制与 JavaScript 目标代码，非常适合构建跨平台的网页归档与数据处理工具链。"
+    "遵循 ISO 28500 标准的 WARC 1.1 网页归档格式完整保留了 HTTP 响应头、内容编码与加密校验摘要，配合多成员 Gzip 压缩布局与 CDXJ 索引即可实现低内存流式解析与精确字节范围定位。"
+    "面向大语言模型训练的语料清洗流程需要去除脚本、样式表与导航栏噪声，自动识别文本语种并结合字符质量指标、SHA-256 精确去重以及 SimHash 与 MinHash 近似去重算法，持续沉淀高价值中文与多语种知识文档。")
+gz_text = ("Gzip encoded archival documents preserve compressed HTTP responses with deterministic decompression. "
+    "Streaming decoders validate checksums and member boundaries before corpus extraction begins. "
+    "Researchers rely on reproducible decoding across native binaries and WebAssembly runtimes. "
+    "Every capture records provenance so downstream datasets remain auditable and trustworthy. ")
+xhtml_text = ("XHTML documents follow XML serialization rules while sharing HTML text extraction semantics. "
+    "Archival pipelines normalize markup structure and remove navigation boilerplate before indexing. "
+    "Deterministic extraction keeps quality metrics comparable across document formats and languages. "
+    "Explicit content type filters ensure only intended captures enter the training corpus. ")
+short_text = "Too short to keep."
+low_text = "$$$ 99999 *** 88888 === !!! ### 123456 --- @@@ %%% 77777 *** $$$ 44444 === !!! ### 20260101 --- @@@ %%% 99% +++ *** === $$$ ### 55555 !!! @@@ 00000"
+def html_plain(text: str) -> bytes:
+    return f"<!DOCTYPE html><html><body><main><article><p>{text}</p></article></main></body></html>".encode("utf-8")
+def warc_response(rid, url, date, body, status="200 OK", ctype="text/html; charset=utf-8", extra=()):
+    payload = resp_payload(body, ctype=ctype, extra=extra, status=status)
+    return record([("WARC-Type", "response"), ("WARC-Record-ID", f"<urn:uuid:{rid}>"), ("WARC-Date", date), ("WARC-Target-URI", url), ("Content-Type", "application/http; msgtype=response"), ("Content-Length", str(len(payload)))], payload)
+extract_records = [
+    record([("WARC-Type", "warcinfo"), ("WARC-Record-ID", "<urn:uuid:info>"), ("WARC-Date", "2026-01-01T00:00:00Z"), ("Content-Length", "0")], b""),
+    record([("WARC-Type", "request"), ("WARC-Record-ID", "<urn:uuid:req>"), ("WARC-Date", "2026-01-01T00:00:01Z"), ("WARC-Target-URI", "https://example.org/a"), ("Content-Type", "application/http; msgtype=request"), ("Content-Length", "0")], b""),
+    warc_response("d1", "https://example.org/a", "2026-01-01T00:00:01Z", html_plain(base_text)),
+    warc_response("d2", "https://mirror.example.org/a", "2026-01-01T00:00:02Z", html_plain(base_text)),
+    warc_response("d3", "https://example.org/a2", "2026-01-02T00:00:03Z", html_plain(near_text)),
+    warc_response("d4", "https://other.example.net/b", "2026-01-03T00:00:04Z", html_plain(other_text)),
+    warc_response("zh1", "https://cn.example.org/zh", "2026-01-04T00:00:05Z", html_plain(zh_text)),
+    warc_response("s1", "https://example.org/short", "2026-01-05T00:00:06Z", html_plain(short_text)),
+    warc_response("lq1", "https://example.org/low", "2026-01-06T00:00:07Z", html_plain(low_text)),
+    warc_response("nf1", "https://example.org/missing", "2026-01-07T00:00:08Z", html_plain(other_text), status="404 Not Found"),
+    warc_response("tp1", "https://example.org/plain", "2026-01-08T00:00:09Z", other_text.encode("utf-8"), ctype="text/plain"),
+    warc_response("gz1", "https://example.org/gz", "2026-01-09T00:00:10Z", gzip.compress(html_plain(gz_text)), extra=[("Content-Encoding", "gzip")]),
+    warc_response("br1", "https://example.org/br", "2026-01-10T00:00:11Z", b"\x0b\x02\x80hello", extra=[("Content-Encoding", "br")]),
+    warc_response("xhtml1", "https://example.org/xhtml", "2026-01-11T00:00:12Z", html_plain(xhtml_text), ctype="application/xhtml+xml"),
+]
+w("extract-fixture.warc", b"".join(extract_records))
+long_words = [f"token{i:04d}" for i in range(250)]
+long_text = " ".join(long_words) + ". " + " ".join("cap" + w for w in long_words) + "."
+w("extract-long.warc", b"".join([
+    warc_response("long1", "https://example.org/long", "2026-02-01T00:00:01Z", html_plain(long_text)),
+    warc_response("short1", "https://example.org/short", "2026-02-01T00:00:02Z", html_plain(short_text)),
+]))
+w("extract-frac.warc", warc_response("frac1", "https://example.org/frac", "2026-01-01T00:00:00.500Z", html_plain(base_text)))
+w("extract-empty.warc", b"")
+w("extract-corrupt.warc", b"WARC/1.1\r\nContent-Length: abc\r\n\r\n")
 alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 def crockford(b):
     v = int.from_bytes(b, "big") << 2
@@ -215,12 +259,16 @@ for target in native js; do
   grep -q '^moon-warc ' <<< "$OUT" || { echo "ERROR: unexpected --version output: $OUT" >&2; exit 1; }
   run_capture "$target" --help
   [ "$CODE" -eq 0 ] || { echo "ERROR: --help exit $CODE" >&2; exit 1; }
-  for cmd in inspect validate index pack verify clean replay snapshot dedup quality export; do grep -q "$cmd" <<< "$OUT" || { echo "ERROR: --help missing command $cmd" >&2; exit 1; }; done
-  for cmd in snapshot dedup quality export; do
+  for cmd in inspect validate index pack verify clean replay snapshot extract dedup quality export; do grep -q "$cmd" <<< "$OUT" || { echo "ERROR: --help missing command $cmd" >&2; exit 1; }; done
+  for cmd in snapshot extract dedup quality export; do
     run_capture "$target" "$cmd" --help
     [ "$CODE" -eq 0 ] || { echo "ERROR: $cmd --help exit $CODE" >&2; exit 1; }
     grep -q "Usage: moon-warc $cmd" <<< "$OUT" || { echo "ERROR: $cmd --help missing usage" >&2; exit 1; }
   done
+  run_capture "$target" extract --help
+  [ "$CODE" -eq 0 ] || { echo "ERROR: extract --help exit $CODE" >&2; exit 1; }
+  grep -q -- "--mime <m>" <<< "$OUT" || { echo "ERROR: extract --help missing --mime" >&2; exit 1; }
+  grep -q -- "--status-min <n>" <<< "$OUT" || { echo "ERROR: extract --help missing --status-min" >&2; exit 1; }
   check 0 'd["format"] == "warc" and d["records"] == 4 and d["types"]["response"] == 2 and d["offsets"]["first"] == 0 and d["offsets"]["last"] == 1811' inspect docs/sample-cli.warc --json
   check 0 'd["format"] == "warc.gz" and d["records"] == 4 and d["offsets"]["first"] == 0 and d["offsets"]["last"] == 1199 and d["offsets"]["total_record_bytes"] == 1615' inspect docs/sample-cli.warc.gz --json
   check 0 'd["format"] == "wacz" and d["records"] == 5 and d["wacz"]["wacz_version"] == "1.1.1" and d["wacz"]["range_verified_records"] == 4' inspect docs/sample-timemachine.wacz --json
@@ -539,6 +587,76 @@ PY
   check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --split-bytes 100 --corpus-artifact-id art_SMOKE -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
   check 2 '' export "$TMPDIR/$target.jsonl" --format jsonl --name "bad name" --corpus-artifact-id art_SMOKE -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
   check 2 '' export "$TMPDIR/missing.jsonl" --format jsonl --corpus-artifact-id art_SMOKE -o "$TMPDIR/x" --manifest "$TMPDIR/m.json" --json
+  check 0 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-text.jsonl"
+  grep -q '^Extracted: 6 document(s) from 14 record(s)' <<< "$OUT" || { echo "ERROR: extract text summary missing: $OUT" >&2; exit 1; }
+  grep -q 'Dropped: non_html=4 http_status=1 too_short=1 low_quality=1 language=0 exact_dup=0 near_dup=0 unsupported_encoding=1' <<< "$OUT" || { echo "ERROR: extract text dropped summary missing: $OUT" >&2; exit 1; }
+  check 0 'd["ok"] is True and d["format"] == "jsonl" and d["records"] == 14 and d["html_candidates"] == 9 and d["kept_documents"] == 6 and d["dropped"] == {"non_html": 4, "http_status": 1, "too_short": 1, "low_quality": 1, "language": 0, "exact_dup": 0, "near_dup": 0, "unsupported_encoding": 1} and d["total_input_bytes"] == 6739 and d["total_output_chars"] == 2178 and d["languages"] == {"en": 5, "zh": 1} and d["jsonl_bytes"] == 5394' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract.jsonl" --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-extract.jsonl" <<'PY'
+import json, pathlib, sys
+docs = [json.loads(l) for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
+assert [d["record_id"] for d in docs] == ["<urn:uuid:d1>", "<urn:uuid:d2>", "<urn:uuid:d3>", "<urn:uuid:d4>", "<urn:uuid:zh1>", "<urn:uuid:gz1>"], [d["record_id"] for d in docs]
+assert docs[0]["url"] == "https://example.org/a" and docs[0]["language"] == "en" and "MoonBit is a modern programming language" in docs[0]["text"]
+assert docs[4]["language"] == "zh" and "MoonBit 是一门" in docs[4]["text"]
+assert docs[5]["language"] == "en" and "Gzip encoded archival documents" in docs[5]["text"]
+assert len(docs[0]) == 17 and docs[0]["title"] is None and len(docs[0]["content_sha256"]) == 64 and len(docs[0]["simhash"]) == 16
+PY
+  check 0 'd["kept_documents"] == 5 and d["dropped"]["exact_dup"] == 1 and d["dropped"]["near_dup"] == 0' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-exact.jsonl" --dedup exact --json
+  check 0 'd["kept_documents"] == 5 and d["dropped"]["exact_dup"] == 0 and d["dropped"]["near_dup"] == 1' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-simhash.jsonl" --dedup simhash --json
+  check 0 'd["kept_documents"] == 4 and d["dropped"]["exact_dup"] == 0 and d["dropped"]["near_dup"] == 2' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-minhash.jsonl" --dedup minhash --json
+  check 0 'd["kept_documents"] == 4 and d["dropped"]["exact_dup"] == 1 and d["dropped"]["near_dup"] == 1' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-hybrid.jsonl" --dedup hybrid --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-extract-hybrid.jsonl" <<'PY'
+import json, pathlib, sys
+docs = [json.loads(l) for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
+assert [d["record_id"] for d in docs] == ["<urn:uuid:d1>", "<urn:uuid:d4>", "<urn:uuid:zh1>", "<urn:uuid:gz1>"], [d["record_id"] for d in docs]
+PY
+  check 0 'd["kept_documents"] == 3 and d["dropped"]["non_html"] == 3 and d["dropped"]["http_status"] == 1 and d["dropped"]["too_short"] == 1 and d["dropped"]["low_quality"] == 1 and d["dropped"]["unsupported_encoding"] == 1' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-prefix.jsonl" --url-prefix https://example.org/ --json
+  check 0 'd["kept_documents"] == 2 and d["html_candidates"] == 2 and d["dropped"]["non_html"] == 0 and d["dropped"]["http_status"] == 0' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-date.jsonl" --from 20260102 --to 20260103 --json
+  check 0 'd["kept_documents"] == 1 and d["dropped"]["non_html"] == 13' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-xhtml.jsonl" --mime application/xhtml+xml --json
+  check 0 'd["kept_documents"] == 6 and d["dropped"]["non_html"] == 4 and d["total_input_bytes"] == 7392' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-textstar.jsonl" --mime 'text/*' --json
+  check 0 'd["kept_documents"] == 1 and d["dropped"]["language"] == 6 and d["languages"] == {"zh": 1}' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-zh.jsonl" --allowed-languages zh --json
+  check 0 'd["kept_documents"] == 1 and d["dropped"]["http_status"] == 9' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-404.jsonl" --status-min 400 --status-max 499 --json
+  check 0 'd["kept_documents"] == 0 and d["dropped"]["too_short"] == 8 and d["dropped"]["unsupported_encoding"] == 1 and d["jsonl_bytes"] == 0' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-min.jsonl" --min-chars 500 --json
+  check 0 'd["records"] == 4 and d["html_candidates"] == 2 and d["kept_documents"] == 2' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-maxdocs.jsonl" --max-docs 2 --json
+  check 0 'd["kept_documents"] == 0 and d["dropped"]["too_short"] == 8' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract-body.jsonl" --max-body-bytes 100 --json
+  check 0 'd["kept_documents"] == 1 and d["dropped"]["too_short"] == 1' extract "$TMPDIR/extract-long.warc" -o "$TMPDIR/$target-extract-long.jsonl" --json
+  check 0 'd["kept_documents"] == 0 and d["dropped"]["low_quality"] == 1 and d["dropped"]["too_short"] == 1' extract "$TMPDIR/extract-long.warc" -o "$TMPDIR/$target-extract-maxchars.jsonl" --max-chars 1000 --json
+  check 0 'd["kept_documents"] == 1 and d["dropped"]["too_short"] == 1' extract "$TMPDIR/extract-long.warc" -o "$TMPDIR/$target-extract-minchars.jsonl" --min-chars 1000 --json
+  check 0 'd["kept_documents"] == 1' extract "$TMPDIR/extract-frac.warc" -o "$TMPDIR/$target-extract-frac.jsonl" --from 20260101000000001 --json
+  check 0 'd["kept_documents"] == 0' extract "$TMPDIR/extract-frac.warc" -o "$TMPDIR/$target-extract-frac.jsonl" --from 20260101000000600 --json
+  check 0 'd["kept_documents"] == 0' extract "$TMPDIR/extract-frac.warc" -o "$TMPDIR/$target-extract-frac.jsonl" --to 20260101000000499 --json
+  check 0 'd["kept_documents"] == 1' extract "$TMPDIR/extract-frac.warc" -o "$TMPDIR/$target-extract-frac.jsonl" --to 20260101000000500 --json
+  check 0 'd["format"] == "jsonl.gz" and d["kept_documents"] == 6 and d["jsonl_bytes"] > 0' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/$target-extract.jsonl.gz" --artifact-format jsonl.gz --json
+  "${PYTHON_BIN}" - "$TMPDIR/$target-extract.jsonl.gz" "$TMPDIR/$target-extract.jsonl" <<'PY'
+import gzip, pathlib, sys
+raw = pathlib.Path(sys.argv[1]).read_bytes()
+assert raw[:2] == b"\x1f\x8b", raw[:2]
+assert gzip.decompress(raw) == pathlib.Path(sys.argv[2]).read_bytes()
+PY
+  check 0 'd["records"] == 0 and d["kept_documents"] == 0 and d["jsonl_bytes"] == 0' extract "$TMPDIR/extract-empty.warc" -o "$TMPDIR/$target-extract-empty.jsonl" --json
+  check 0 'd["records"] == 4 and d["html_candidates"] == 1 and d["kept_documents"] == 1 and d["languages"] == {"en": 1} and d["jsonl_bytes"] == 940' extract docs/sample-cli.warc -o "$TMPDIR/$target-extract-sample.jsonl" --json
+  check 0 'd["records"] == 4 and d["kept_documents"] == 1 and d["jsonl_bytes"] == 939' extract docs/sample-cli.warc.gz -o "$TMPDIR/$target-extract-sample-gz.jsonl" --json
+  check 0 'd["records"] == 5 and d["html_candidates"] == 3 and d["kept_documents"] == 3 and d["languages"] == {"en": 2, "zh": 1} and d["jsonl_bytes"] == 3129' extract docs/sample-timemachine.wacz -o "$TMPDIR/$target-extract-sample-wacz.jsonl" --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --dedup bogus --json
+  printf '%s' "$ERR" | grep -q -- "--dedup must be" || { echo "ERROR: extract dedup message missing: $ERR" >&2; exit 1; }
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --min-chars 100001 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --max-chars 999 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --min-chars 2000 --max-chars 1000 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --max-docs 0 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --max-body-bytes 16777217 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --artifact-format bogus --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --status-min 300 --status-max 200 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --mime "" --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --from 2026-01-01 --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --allowed-languages "$("${PYTHON_BIN}" -c 'print("a"*17)')" --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" --json
+  check 2 '' extract "$TMPDIR/missing.warc" -o "$TMPDIR/x.jsonl" --json
+  check 1 'd["ok"] is False and "error" in d' extract "$TMPDIR/unknown.bin" -o "$TMPDIR/x.jsonl" --json
+  check 1 'd["ok"] is False and "error" in d' extract "$TMPDIR/extract-corrupt.warc" -o "$TMPDIR/x.jsonl" --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --method exact --json
+  check 2 '' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" extra --json
+  check 0 'd["kept_documents"] == 6' extract "$TMPDIR/extract-fixture.warc" -o "$TMPDIR/x.jsonl" --mime text/html --status-min 200 --status-max 299 --json
+  check 2 '' dedup "$TMPDIR/dedup-corpus.jsonl" --method exact --mime text/html -o "$TMPDIR/x.jsonl" --report "$TMPDIR/x.json" --json
+  check 2 '' quality "$TMPDIR/dedup-corpus.jsonl" --status-min 200 --json
   check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000" and d["http_status"] == 200 and d["mime"] == "text/html" and d["body_bytes"] == 1103 and d["stats"]["request_count"] >= 4 and d["stats"]["bandwidth_saved_pct"] > 70 and d["requests"][0]["tag"] == "tail" and "MoonBit WARC Time Machine" in d["body_text"]' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/index.html --timestamp 20261204080000 --tail-bytes 2048 --json
   check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000"' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --tail-bytes 2048 --json
   check 0 'd["mime"] == "application/octet-stream" and d["body_bytes"] == 49152 and d["output"] is not None' replay "http://127.0.0.1:$RANGE_PORT/sample-timemachine.wacz" --url https://moonbit-archive.org/assets/dataset.bin --tail-bytes 2048 -o "$TMPDIR/$target-body.bin" --json

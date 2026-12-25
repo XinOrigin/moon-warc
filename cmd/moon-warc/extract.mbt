@@ -62,7 +62,8 @@ fn extract_params_from_options(opts : Options) -> ExtractParams raise CliError {
     raise Usage("--status-min must be <= --status-max")
   }
   let mime = opts.mime.unwrap_or("text/html")
-  if mime.trim().is_empty() || mime.length() > 128 {
+  let mime_trimmed = mime.trim()
+  if mime_trimmed.is_empty() || mime_trimmed.char_length() > 128 {
     raise Usage("--mime requires a non-empty value of at most 128 characters")
   }
   let from_ts = match opts.from_ts {
@@ -81,7 +82,7 @@ fn extract_params_from_options(opts : Options) -> ExtractParams raise CliError {
         if lang.is_empty() {
           continue
         }
-        if lang.length() > 16 {
+        if lang.char_length() > 16 {
           raise Usage("--allowed-languages entries must be <= 16 characters")
         }
         langs.push(lang)
@@ -140,7 +141,13 @@ fn validate_timestamp_flag(
 ///|
 fn normalize_warc_date(raw : String) -> String {
   match @header.WarcDate::parse(raw) {
-    Ok(d) => d.to_cdxj_timestamp() + "000"
+    Ok(d) => {
+      let frac = match d.fraction {
+        Some(f) => f.pad_end(3, '0')[:3].to_owned()
+        None => "000"
+      }
+      d.to_cdxj_timestamp() + frac
+    }
     Err(_) => {
       let sb = StringBuilder()
       for ch in raw {

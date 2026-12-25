@@ -28,6 +28,10 @@ import {
   "moonbitlang/core/async",
 }
 
+import {
+  "moonbitlang/core/async",
+} for "wbtest"
+
 pkgtype(kind: "executable")
 
 supported_targets = "native+js+wasm"
