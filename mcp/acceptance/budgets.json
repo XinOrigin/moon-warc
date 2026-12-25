@@ -2,41 +2,41 @@
   "gate": "G11",
   "name": "Resource budgets",
   "target": "100% enforced",
-  "generated_at": "2026-12-25T10:13:12.624Z",
-  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
-  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "generated_at": "2026-12-25T10:57:45.553Z",
+  "commit": "1a3662e0eabff6dae6636d357fb851e45d9875f7",
+  "branch": "HEAD",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
     "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
-    "moon_warc_cli": "moon-warc 0.8.8",
+    "moon_warc_cli": "moon-warc 0.9.0",
     "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
   },
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 2942
+      "duration_ms": 9115
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 33497
+      "duration_ms": 58928
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc",
       "exit_code": 0,
-      "duration_ms": 36516
+      "duration_ms": 68460
     }
   ],
   "suite": {
     "tests_total": 158,
-    "tests_passed": 141,
+    "tests_passed": 153,
     "tests_failed": 0,
-    "tests_todo_failed": 17,
+    "tests_todo_failed": 5,
     "tests_todo_passed": 0,
     "tests_skipped": 0,
     "exit_code": 0
@@ -45,17 +45,17 @@
   "status": "fail",
   "summary": {
     "total": 38,
-    "passed": 30,
+    "passed": 37,
     "failed": 0,
-    "todo_failed": 8,
+    "todo_failed": 1,
     "todo_passed": 0,
     "skipped": 0,
     "checks_total": 14,
-    "checks_passed": 6,
-    "checks_failed": 8,
+    "checks_passed": 13,
+    "checks_failed": 1,
     "limits_total": 46,
-    "limits_passed": 41,
-    "limits_failed": 4,
+    "limits_passed": 44,
+    "limits_failed": 1,
     "limits_not_applicable": 1,
     "limits_missing": 0
   },
@@ -64,8 +64,7 @@
       "gate": "G11",
       "id": "G11.1",
       "name": "MAX_RECORDS is enforced for inspect, validate, and extract",
-      "status": "fail",
-      "detail": "E_LIMIT_EXCEEDED\n\nfalse !== true\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
@@ -78,15 +77,13 @@
       "gate": "G11",
       "id": "G11.3",
       "name": "MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 268435456\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
       "id": "G11.4",
       "name": "WORKERS is configurable with documented default and hard cap",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n\nundefined !== 2\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
@@ -134,36 +131,31 @@
       "gate": "G11",
       "id": "G11.11",
       "name": "E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual",
-      "status": "fail",
-      "detail": "analyze_corpus_quality details.limit\n+ actual - expected\n\n+ '--max-documents'\n- 'MAX_ANALYZE_DOCUMENTS'\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
       "id": "G11.12",
       "name": "E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '--max-bytes'\n- 'MAX_EXPORT_BYTES'\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
       "id": "G11.13",
       "name": "E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual",
-      "status": "fail",
-      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'MAX_EXPORT_PARTS'\n"
+      "status": "pass"
     },
     {
       "gate": "G11",
       "id": "G11.14",
       "name": "E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name",
-      "status": "fail",
-      "detail": "The validation function is expected to return \"true\". Received false\n\nCaught error:\n\nAppError: File exceeds limit (100 bytes)."
+      "status": "pass"
     }
   ],
   "tests": [
     {
       "name": "[G11] G11.1 MAX_RECORDS is enforced for inspect, validate, and extract",
-      "status": "todo_failed",
-      "directive": "TODO D4 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.2 MAX_DECOMPRESSED_BYTES is configurable and enforced cumulatively",
@@ -172,13 +164,11 @@
     },
     {
       "name": "[G11] G11.3 MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable",
-      "status": "todo_failed",
-      "directive": "TODO D9 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.4 WORKERS is configurable with documented default and hard cap",
-      "status": "todo_failed",
-      "directive": "TODO D9 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.5 Config defaults, hard caps, and tool schema maxima match documented limits",
@@ -206,23 +196,19 @@
     },
     {
       "name": "[G11] G11.11 E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual",
-      "status": "todo_failed",
-      "directive": "TODO D5 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.12 E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual",
-      "status": "todo_failed",
-      "directive": "TODO D5 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.13 E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual",
-      "status": "todo_failed",
-      "directive": "TODO D5 open defect"
+      "status": "pass"
     },
     {
       "name": "[G11] G11.14 E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name",
-      "status": "todo_failed",
-      "directive": "TODO D5 open defect"
+      "status": "pass"
     },
     {
       "name": "search_snapshots reduces page size to stay within MAX_INLINE_BYTES and returns a valid cursor",
@@ -346,18 +332,18 @@
         "default": "256 MiB",
         "hard_cap": "256 MiB",
         "applies_to": "MoonBit Core ReaderLimits; CLI adapter",
-        "status": "fail",
-        "detail": "documented 256 MiB; core ReaderLimits defaults to 64 MiB and no config field exists (D9)",
-        "test": "[G11] G11.3"
+        "status": "pass",
+        "detail": "config.maxRecordBytes=268435456",
+        "test": "[G11] G11.5"
       },
       {
         "limit": "MAX_HEADER_BYTES",
         "default": "1 MiB",
         "hard_cap": "1 MiB",
         "applies_to": "MoonBit Core ReaderLimits",
-        "status": "fail",
-        "detail": "documented 1 MiB; core ReaderLimits defaults to 64 KiB and no config field exists (D9)",
-        "test": "[G11] G11.3"
+        "status": "pass",
+        "detail": "config.maxHeaderBytes=1048576",
+        "test": "[G11] G11.5"
       },
       {
         "limit": "MAX_DECOMPRESSED_BYTES",
@@ -652,9 +638,9 @@
         "default": "2",
         "hard_cap": "8",
         "applies_to": "worker processes/threads",
-        "status": "fail",
-        "detail": "documented 2 default / 8 cap; no config field or worker pool (D9)",
-        "test": "[G11] G11.4"
+        "status": "pass",
+        "detail": "config.workers=2",
+        "test": "[G11] G11.5"
       },
       {
         "limit": "RATE_LIMIT_RPM",
@@ -760,7 +746,8 @@
       "affected_gates": [
         "G11"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "ArchiveServiceImpl.inspect, executeValidate, and CorpusServiceImpl.runExtractJob enforce MAX_RECORDS with E_LIMIT_EXCEEDED details {limit:'MAX_RECORDS', max, actual}."
     },
     {
       "id": "D5",
@@ -772,7 +759,8 @@
         "G11",
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "CliExecutionAdapter maps document/export/parts/record/header limit failures to documented limit names with max/actual; CLI export reports actual part count; hashFile reports MAX_ARTIFACT_BYTES."
     },
     {
       "id": "D9",
@@ -783,7 +771,8 @@
       "affected_gates": [
         "G11"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "loadConfig exposes maxRecordBytes (256 MiB), maxHeaderBytes (1 MiB), and workers (2, cap 8); the CLI adapter passes limits to the CLI ReaderLimits and JobService runs a configurable worker pool."
     }
   ],
   "notes": []

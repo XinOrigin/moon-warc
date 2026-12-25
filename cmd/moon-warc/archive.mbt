@@ -15,6 +15,29 @@ fn ArchiveFormat::name(self : ArchiveFormat) -> String {
 }
 
 ///|
+fn env_reader_limit(name : String, fallback : Int32) -> Int32 {
+  match @env.get_env_var(name) {
+    Some(raw) => {
+      let parsed = @string.parse_int(raw.trim()) catch { _ => -1 }
+      if parsed > 0 {
+        parsed
+      } else {
+        fallback
+      }
+    }
+    None => fallback
+  }
+}
+
+///|
+fn cli_reader_limits() -> @codec.ReaderLimits {
+  {
+    max_header_bytes: env_reader_limit("MOON_WARC_MAX_HEADER_BYTES", 1048576),
+    max_payload_bytes: env_reader_limit("MOON_WARC_MAX_RECORD_BYTES", 268435456),
+  }
+}
+
+///|
 fn[T : Debug] repr(e : T) -> String {
   Debug::to_repr(e).to_string()
 }
@@ -144,7 +167,7 @@ async fn scan_warc_stream(
     Wacz =>
       raise Data("internal error: WACZ input must be loaded as a container")
     WarcGz => {
-      let reader = @warc.new_gz_reader()
+      let reader = @warc.new_gz_reader(limits=cli_reader_limits())
       stream_file(path, 65536, fn(chunk) {
         bytes_read += chunk.length().to_int64()
         reader.feed(chunk)
@@ -163,7 +186,7 @@ async fn scan_warc_stream(
       }
     }
     Warc => {
-      let reader = @warc.new_reader()
+      let reader = @warc.new_reader(limits=cli_reader_limits())
       stream_file(path, 65536, fn(chunk) {
         bytes_read += chunk.length().to_int64()
         reader.feed(chunk)
@@ -214,10 +237,11 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
     )
     let is_gz = (view.length() >= 2 && view[0] == b'\x1f' && view[1] == b'\x8b') ||
       archive_path.to_lower().has_suffix(".gz")
+    let limits = cli_reader_limits()
     let parsed = if is_gz {
-      @warc.parse_archive_gz(view)
+      @warc.parse_archive_gz(view, limits~)
     } else {
-      @warc.parse_archive(view)
+      @warc.parse_archive(view, limits~)
     }
     let recs = od(
       parsed,
