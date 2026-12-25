@@ -71,7 +71,7 @@ export class Engine {
     );
     const searchImpl = new SearchServiceImpl(store, this.config, this.adapter, this.clock, this.logger);
     this.search = searchImpl;
-    this.replay = new ReplayServiceImpl(store, this.config, this.adapter, searchImpl, this.clock, this.logger);
+    this.replay = new ReplayServiceImpl(store, this.config, this.adapter, searchImpl, this.clock);
     this.corpus = new CorpusServiceImpl();
   }
 

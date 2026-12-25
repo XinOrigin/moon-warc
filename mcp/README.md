@@ -40,10 +40,10 @@ flowchart LR
 ## Requirements
 
 - Node.js **>= 22.13** (`node:sqlite` is built in; Node 22.5–22.12 works with `--experimental-sqlite`, which `npm test` adds automatically when needed).
-- Moon-Warc CLI at v0.8.8 (`309858d`) or compatible for `inspect`, `validate`, and `index`:
+- Moon-Warc CLI at v0.9.0 or compatible for `inspect`, `validate`, `index`, and `snapshot`:
   - recommended: `moon build cmd/moon-warc --target native --release` from the repository root, or
   - `moon` on `PATH` for `moon-run` mode.
-- The CLI `snapshot` subcommand is not present in v0.8.8. `get_snapshot` and `compare_snapshots` first call `moon-warc snapshot` and, when the CLI reports an unknown command, fall back to the Engine's built-in extractor (WARC/WARC.GZ/WACZ, chunked, gzip/deflate; `br`/`zstd` returned raw). The adapter already matches the v0.9 CLI contract (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--`), and `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`). The fallback bounds record reads and decompression by `MAX_SNAPSHOT_BODY_BYTES`/`MAX_COMPARE_BODY_BYTES` plus record overhead, and is temporary until the v0.9 CLI subcommands land.
+- `get_snapshot` and `compare_snapshots` call `moon-warc snapshot` through `CliExecutionAdapter` (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--` before the archive path). The CLI decodes HTTP chunked transfer encoding and `gzip`/`deflate` content encoding; `br`/`zstd` are returned raw with `decoded=false`. CLI snapshot timestamps are 14-digit CDXJ timestamps and are normalized to 17 digits (`padEnd(17, "0")`) so they match `search_snapshots`; `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`).
 
 ## Quick start
 
@@ -227,7 +227,7 @@ Notes:
 | `E_NETWORK_BLOCKED` | SSRF/egress policy rejection (`details.reason`: `scheme`/`private_ip`/`loopback`/`link_local`/`redirect`/`dns`/`port`/`credentials`). |
 | `E_UPSTREAM_TIMEOUT` / `E_UPSTREAM_ERROR` | URL fetch timeout or remote HTTP error. |
 | `E_ADAPTER_ERROR` | CLI exited non-zero with an unclassified error; `details.exit_code` and sanitized `stderr_tail`. |
-| `E_NOT_IMPLEMENTED` | Capability not available in this build (e.g. CLI lacks `snapshot` and the fallback cannot handle the archive, or `replayRemote`). |
+| `E_NOT_IMPLEMENTED` | Capability not available in this build (e.g. the installed CLI lacks the `snapshot` subcommand, or `replayRemote`). |
 | `E_INTERNAL` | Unexpected server/filesystem error. |
 
 ## Security & permissions
@@ -254,7 +254,6 @@ The suite covers unit tests (config, canonical hashing, path jail, SSRF classifi
 
 ## Known limitations / next milestones
 
-- **CLI `snapshot` subcommand**: absent in v0.8.8; `get_snapshot`/`compare_snapshots` use the Engine fallback extractor until the v0.9 CLI lands. The adapter already passes `--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, and `--body-encoding`, and `snapshot_id` derivation matches the CLI, so the CLI path works unchanged once available.
 - **Async jobs / leases / cancel / resume**: `validate_archive` returns `accepted` for `async: true`/`wait_seconds: 0` and reuses `failed`/`cancelled`/`interrupted` jobs on `resume: true`; synchronous execution still runs in-process, and `cancel_job`/`get_job_status` plus background workers are Week 3.
 - **HTTP transport / auth / tokens**: stdio only; `register_archive` rejects local `path` sources when `transport === "http"` in preparation for Week 5.
 - **SSRF hardening**: baseline DNS/IP validation and redirect re-checks are in place; proxy/DNS-rebinding hardening and full threat-model coverage are Week 5.
