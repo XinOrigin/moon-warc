@@ -634,7 +634,7 @@ export interface JobService {
   registerExecutor(toolName: string, executor: JobExecutor): void;
   wake(): void;
   stop(): void;
-  checkSubmitRate(tenantId: string, agentId: string): { allowed: boolean; retryAfterMs: number };
+  checkSubmitRate(tenantId: string, agentId: string, count?: number): { allowed: boolean; retryAfterMs: number };
 }
 
 export interface ArtifactService {

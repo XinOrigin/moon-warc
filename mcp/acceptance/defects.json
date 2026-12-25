@@ -14,14 +14,14 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 92,
-    "p0_total": 2,
-    "p1_total": 26,
+    "total": 100,
+    "p0_total": 3,
+    "p1_total": 33,
     "p2_total": 64,
-    "fixed_total": 83,
+    "fixed_total": 91,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 7,
+    "open_p2": 9,
     "open_p2_in_review": 0,
     "open_p2_accepted": 2,
     "open_p2_unresolved": 7,
@@ -579,6 +579,78 @@
       "resolution": "tools/list normalizes emitted propertyNames subschemas to include type: string while keeping Zod validation unchanged; test asserts emitted metadata schema and validation behavior."
     },
     {
+      "id": "AI-001",
+      "severity": "P0",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "AUD-01: concurrent register_archive could delete the shared committed blob",
+      "source": "v0.9 adversarial audit AUD-01",
+      "resolution": "Serialized blob placement per (tenant_id, sha256), atomic link-if-absent, unique-constraint conflict resolves to the winner archive, and cleanup only unlinks an unreferenced blob it created; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-002",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-03: cancel_job could not cancel synchronous validate_archive",
+      "source": "v0.9 adversarial audit AUD-03",
+      "resolution": "Sync validate registers an abortable active run and passes its signal to the adapter; cancel_job marks the job cancelled and completion/failure are lease/state conditional; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-003",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/corpus",
+      "title": "AUD-05: unbounded gzip decompression in materializeCorpus",
+      "source": "v0.9 adversarial audit AUD-05",
+      "resolution": "materializeCorpus enforces the MAX_DECOMPRESSED_BYTES budget before and during decompression and returns E_LIMIT_EXCEEDED; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-004",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-06: post-commit audit failure deleted committed job artifacts",
+      "source": "v0.9 adversarial audit AUD-06",
+      "resolution": "Completion audit failures after the job commit are logged warnings and never delete committed artifacts; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-005",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/http",
+      "title": "AUD-07: HTTP rate limits counted requests instead of JSON-RPC batch messages",
+      "source": "v0.9 adversarial audit AUD-07",
+      "resolution": "Token and job-submit limiters charge every message in a JSON-RPC batch via checkMany; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-006",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/http",
+      "title": "AUD-08: unauthenticated HTTP failures were not rate-limited and wrote unbounded audit rows",
+      "source": "v0.9 adversarial audit AUD-08",
+      "resolution": "Per-client-address pre-auth failure limiter returns 429 with Retry-After and bounds auth-failure audit writes; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-007",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/ssrf",
+      "title": "AUD-09: SSRF IP classification missed IPv6 transition/site-local ranges and 192.88.99.0/24",
+      "source": "v0.9 adversarial audit AUD-09",
+      "resolution": "Classified IPv4-mapped/compatible, NAT64, 6to4, Teredo, site-local, documentation, benchmarking, ORCHID, discard, multicast, and 192.88.99.0/24 ranges; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
+      "id": "AI-008",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-11: sync validate lease expiry was overwritten by completion",
+      "source": "v0.9 adversarial audit AUD-11",
+      "resolution": "Sync validate heartbeats its lease and completion/failure are conditional on state, attempt, and lease owner so reaped leases are not overwritten; regression test in mcp/tests/audit-fixes.test.mjs."
+    },
+    {
       "id": "D-062",
       "severity": "P1",
       "status": "fixed",
@@ -866,6 +938,7 @@
     "MOON-109 acceptance evidence D4-D11 (fixed in this PR)",
     "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)",
     "mcp/acceptance/real-world-smoke.md F1/F2/F3 fixed (D-062..D-064)",
+    "v0.9 adversarial audit AUD-01/AUD-03/AUD-05/AUD-06/AUD-07/AUD-08/AUD-09/AUD-11 (fixed in this PR)",
     "mcp/acceptance/contract-audit-v0.9.md CA-05..CA-32 (fixed in MCP P2 alignment PR)"
   ]
 }

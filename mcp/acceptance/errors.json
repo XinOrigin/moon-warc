@@ -2,8 +2,8 @@
   "gate": "G12",
   "name": "Error taxonomy",
   "target": "All 24 codes mapped; >= 20 exercised",
-  "generated_at": "2026-12-25T13:00:50.584Z",
-  "commit": "3634beefe290cdfd8c512637ac37b91cf9f508f7",
+  "generated_at": "2026-12-25T13:18:47.526Z",
+  "commit": "a08b55d1499ade9e6ba517769c0d15d46c12786c",
   "branch": "fix/mcp-audit-p2-ca05-ca32",
   "environment": {
     "node": "v24.24.0",
@@ -17,24 +17,24 @@
       "command": "cd mcp && npm run build",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 1970
+      "duration_ms": 1907
     },
     {
-      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-p2.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/audit-p2.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 26667
+      "duration_ms": 27455
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
       "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc",
       "exit_code": 0,
-      "duration_ms": 28707
+      "duration_ms": 29439
     }
   ],
   "suite": {
-    "tests_total": 167,
-    "tests_passed": 167,
+    "tests_total": 175,
+    "tests_passed": 175,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,
@@ -526,7 +526,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HATJH3W0K6Z6WAD4G4H4DVK4",
+          "artifact_id": "art_06HATPMH3WMSG9EKWWRBC043C0",
           "expired_at": "2020-01-01T00:00:00.000Z"
         },
         "tool": "analyze_corpus_quality",
@@ -540,7 +540,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HATJH3W0K6Z6WAD4G4H4DVK4",
+          "artifact_id": "art_06HATPMH3WMSG9EKWWRBC043C0",
           "expected_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
           "actual_sha256": "sha256:92e78d0b032962f47792a9fa95fd981ef63e1e3ef074d536d6304c75eddbe29f"
         },
@@ -639,8 +639,8 @@
         "status": "pass",
         "exercised_retryable": true,
         "exercised_details": {
-          "job_id": "job_06HATJH20MZRF0CXH82ZZ37HCR",
-          "request_id": "req_06HATJH20K5C8BMMHPPJ96ASJ0"
+          "job_id": "job_06HATPMF31AD53YJ6PQYERT9DG",
+          "request_id": "req_06HATPMF2WFN0YT65M8Z4GE1SR"
         },
         "tool": "validate_archive",
         "test": "[G12] G12.2"

@@ -164,8 +164,8 @@ export class JobServiceImpl implements JobService {
     this.submitLimiter = new SlidingWindowLimiter(this.config.jobSubmitRpm, 60_000, () => this.clock().getTime());
   }
 
-  checkSubmitRate(tenantId: string, agentId: string): RateLimitDecision {
-    return this.submitLimiter.check(`${tenantId}:${agentId}`);
+  checkSubmitRate(tenantId: string, agentId: string, count = 1): RateLimitDecision {
+    return this.submitLimiter.checkMany(`${tenantId}:${agentId}`, count);
   }
 
   registerExecutor(toolName: string, executor: JobExecutor): void {
@@ -203,6 +203,10 @@ export class JobServiceImpl implements JobService {
   stop(): void {
     this.stopped = true;
     this.stopping = true;
+    for (const timer of this.syncHeartbeats.values()) {
+      clearInterval(timer);
+    }
+    this.syncHeartbeats.clear();
     for (const run of this.activeRuns.values()) {
       run.abort.abort();
     }
@@ -276,6 +280,7 @@ export class JobServiceImpl implements JobService {
     let checkpoint = parseJsonObject<Record<string, unknown>>(job.checkpoint_json, {});
     let leaseLost = false;
     let budgetExceeded = false;
+    let committed = false;
     const helpers: JobRunHelpers = {
       meta,
       updateProgress: (progress: Progress): void => {
@@ -411,17 +416,27 @@ export class JobServiceImpl implements JobService {
         }
         return;
       }
-      writeAudit(this.store, ctx, {
-        tool: job.tool_name,
-        action: "complete_job",
-        targetType: "job",
-        targetId: job.job_id,
-        outcome: "success",
-        now,
-      });
+      committed = true;
+      try {
+        writeAudit(this.store, ctx, {
+          tool: job.tool_name,
+          action: "complete_job",
+          targetType: "job",
+          targetId: job.job_id,
+          outcome: "success",
+          now,
+        });
+      } catch (err) {
+        this.logger.warn("failed to write completion audit event after job commit", {
+          job_id: job.job_id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       await this.cleanupJobTmp(job);
     } catch (err) {
-      await this.deleteArtifacts(createdArtifacts, ctx);
+      if (!committed) {
+        await this.deleteArtifacts(createdArtifacts, ctx);
+      }
       if (this.stopping) {
         return;
       }
@@ -643,9 +658,9 @@ export class JobServiceImpl implements JobService {
     return result;
   }
 
-  startSync(jobId: string, ctx: ServiceContext): { attempt: number; startedAt: string } {
+  startSync(jobId: string, ctx: ServiceContext): { attempt: number; startedAt: string; signal: AbortSignal } {
     const now = nowIso(this.clock);
-    return this.store.transaction(() => {
+    const started = this.store.transaction(() => {
       const row = this.store.getJob(jobId);
       if (!row) {
         throw new AppError("E_NOT_FOUND", "Job not found.", { details: { resource: "job", id: jobId } });
@@ -667,17 +682,6 @@ export class JobServiceImpl implements JobService {
         updated_at: now,
         progress_json: JSON.stringify({ phase: "running", done: 0, total: null, unit: "records", pct: null }),
       });
-      const existingHeartbeat = this.syncHeartbeats.get(jobId);
-      if (existingHeartbeat) {
-        clearInterval(existingHeartbeat);
-      }
-      const heartbeat = setInterval(() => {
-        const beatNow = nowIso(this.clock);
-        const nextLease = new Date(this.clock().getTime() + LEASE_MS).toISOString();
-        this.store.heartbeatJob(jobId, "sync-worker", beatNow, nextLease);
-      }, HEARTBEAT_MS);
-      heartbeat.unref?.();
-      this.syncHeartbeats.set(jobId, heartbeat);
       this.store.insertJobAttempt({
         job_id: jobId,
         attempt,
@@ -689,67 +693,111 @@ export class JobServiceImpl implements JobService {
       });
       return { attempt, startedAt: now };
     });
+    const abort = new AbortController();
+    const activeRun = { abort, workerId: "sync-worker", cancelRequested: false };
+    this.activeRuns.set(jobId, activeRun);
+    const heartbeat = setInterval(() => {
+      const heartbeatNow = nowIso(this.clock);
+      const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
+      if (!this.store.heartbeatJob(jobId, "sync-worker", heartbeatNow, leaseExpires)) {
+        activeRun.cancelRequested = true;
+        abort.abort();
+      }
+    }, HEARTBEAT_MS);
+    heartbeat.unref?.();
+    this.syncHeartbeats.set(jobId, heartbeat);
+    void ctx;
+    return { ...started, signal: abort.signal };
   }
 
-  completeSync(jobId: string, attempt: number, result: unknown, ctx: ServiceContext): void {
-    this.stopSyncHeartbeat(jobId);
-    const now = nowIso(this.clock);
-    const progress: Progress = { phase: "completed", done: 1, total: 1, unit: "records", pct: 100 };
-    this.store.transaction(() => {
-      this.store.updateJob(jobId, {
-        state: "succeeded",
-        result_json: JSON.stringify(result),
-        progress_json: JSON.stringify(progress),
-        lease_owner: null,
-        lease_expires_at: null,
-        finished_at: now,
-        updated_at: now,
-      });
-      this.store.updateJobAttempt(jobId, attempt, "succeeded", now, null);
-      writeAudit(this.store, ctx, {
-        tool: "validate_archive",
-        action: "complete_job",
-        targetType: "job",
-        targetId: jobId,
-        outcome: "success",
-        now,
-      });
-    });
-  }
-
-  failSync(jobId: string, attempt: number, err: AppError, ctx: ServiceContext): void {
-    this.stopSyncHeartbeat(jobId);
-    const now = nowIso(this.clock);
-    const errorJson = errorToJson(err);
-    this.store.transaction(() => {
-      this.store.updateJob(jobId, {
-        state: "failed",
-        error_json: errorJson,
-        lease_owner: null,
-        lease_expires_at: null,
-        finished_at: now,
-        updated_at: now,
-      });
-      this.store.updateJobAttempt(jobId, attempt, "failed", now, errorJson);
-      writeAudit(this.store, ctx, {
-        tool: "validate_archive",
-        action: "fail_job",
-        targetType: "job",
-        targetId: jobId,
-        outcome: "error",
-        errorCode: err.code,
-        now,
-      });
-    });
-  }
-
-  private stopSyncHeartbeat(jobId: string): void {
-    const heartbeat = this.syncHeartbeats.get(jobId);
-    if (heartbeat) {
-      clearInterval(heartbeat);
+  private finishSyncRun(jobId: string): void {
+    const timer = this.syncHeartbeats.get(jobId);
+    if (timer) {
+      clearInterval(timer);
       this.syncHeartbeats.delete(jobId);
     }
+    const active = this.activeRuns.get(jobId);
+    if (active?.workerId === "sync-worker") {
+      this.activeRuns.delete(jobId);
+    }
   }
+
+  completeSync(jobId: string, attempt: number, result: unknown, ctx: ServiceContext): boolean {
+    const now = nowIso(this.clock);
+    const progress: Progress = { phase: "completed", done: 1, total: 1, unit: "records", pct: 100 };
+    try {
+      return this.store.transaction(() => {
+        const ok = this.store.completeSyncJob(
+          jobId,
+          attempt,
+          JSON.stringify(result),
+          JSON.stringify(progress),
+          now,
+        );
+        if (!ok) {
+          return false;
+        }
+        writeAudit(this.store, ctx, {
+          tool: "validate_archive",
+          action: "complete_job",
+          targetType: "job",
+          targetId: jobId,
+          outcome: "success",
+          now,
+        });
+        return true;
+      });
+    } finally {
+      this.finishSyncRun(jobId);
+    }
+  }
+
+  failSync(jobId: string, attempt: number, err: AppError, ctx: ServiceContext): boolean {
+    const now = nowIso(this.clock);
+    const errorJson = errorToJson(err);
+    try {
+      return this.store.transaction(() => {
+        const ok = this.store.failSyncJob(jobId, attempt, errorJson, now);
+        if (!ok) {
+          return false;
+        }
+        writeAudit(this.store, ctx, {
+          tool: "validate_archive",
+          action: "fail_job",
+          targetType: "job",
+          targetId: jobId,
+          outcome: "error",
+          errorCode: err.code,
+          now,
+        });
+        return true;
+      });
+    } finally {
+      this.finishSyncRun(jobId);
+    }
+  }
+
+  cancelSync(jobId: string, ctx: ServiceContext, reason?: string): boolean {
+    const now = nowIso(this.clock);
+    try {
+      const cancelled = this.store.cancelJobLease(jobId, "sync-worker", now);
+      if (cancelled) {
+        writeAudit(this.store, ctx, {
+          tool: "validate_archive",
+          action: "cancel_job",
+          targetType: "job",
+          targetId: jobId,
+          outcome: "success",
+          detail: reason ? { reason } : undefined,
+          now,
+        });
+      }
+      return cancelled;
+    } finally {
+      this.finishSyncRun(jobId);
+    }
+  }
+
 
   private loadVisibleJob(jobId: string, ctx: ServiceContext): JobRow {
     const row = this.store.getJob(jobId);
