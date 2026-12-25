@@ -56,7 +56,13 @@ test("HTTP transport exposes the same tool contract, envelopes, and provenance a
     assert.deepEqual(
       tools.map((tool) => tool.name).sort(),
       [
+        "analyze_corpus_quality",
+        "cancel_job",
         "compare_snapshots",
+        "deduplicate_corpus",
+        "export_dataset",
+        "extract_content",
+        "get_job_status",
         "get_snapshot",
         "inspect_archive",
         "register_archive",
@@ -104,7 +110,7 @@ test("HTTP transport exposes the same tool contract, envelopes, and provenance a
 
     const search = await server.callTool("search_snapshots", { archive_id: archiveId });
     assert.equal(search.isError, false);
-    assert.equal(search.structuredContent.result.items.length, 2);
+    assert.equal(search.structuredContent.result.items.length, 4);
     const snapshotId = search.structuredContent.result.items[0].snapshot_id;
 
     const get = await server.callTool("get_snapshot", { archive_id: archiveId, snapshot_id: snapshotId });
@@ -138,7 +144,7 @@ test("HTTP transport exposes the same tool contract, envelopes, and provenance a
       { protocolVersion: null },
     );
     assert.equal(statelessList.status, 200);
-    assert.equal(statelessList.json.result.tools.length, 6);
+    assert.equal(statelessList.json.result.tools.length, 12);
     assert.equal(statelessList.headers.get("mcp-session-id"), null);
 
     const foreignSession = await server.postRpc(
@@ -223,7 +229,7 @@ test("bearer auth matrix rejects missing, malformed, invalid, expired, and revok
       body,
     });
     assert.equal(ok.status, 200);
-    assert.equal(JSON.parse(ok.body).result.tools.length, 6);
+    assert.equal(JSON.parse(ok.body).result.tools.length, 12);
 
     const db = openDb(tmp.dir);
     try {

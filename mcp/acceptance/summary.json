@@ -1,134 +1,48 @@
 {
   "schema": "moon-warc.acceptance/1",
-  "generated_at": "2026-12-25T08:34:39.099Z",
+  "generated_at": "2026-12-25T08:59:32.669Z",
   "transport": "stdio",
   "server_dir": "$SERVER",
-  "server_commit": "d8fa607",
+  "server_commit": "c89a029",
   "cli_version": "0.8.8",
   "node_version": "v24.24.0",
   "protocol_version_requested": "2026-07-28",
   "protocol_version_negotiated": "2025-11-25",
   "tools_expected": 12,
   "tools_available": [
+    "analyze_corpus_quality",
+    "cancel_job",
     "compare_snapshots",
+    "deduplicate_corpus",
+    "export_dataset",
+    "extract_content",
+    "get_job_status",
     "get_snapshot",
     "inspect_archive",
     "register_archive",
     "search_snapshots",
     "validate_archive"
   ],
-  "tools_missing": [
-    "extract_content",
-    "analyze_corpus_quality",
-    "deduplicate_corpus",
-    "export_dataset",
-    "get_job_status",
-    "cancel_job"
-  ],
+  "tools_missing": [],
   "total": 30,
-  "passed": 19,
+  "passed": 30,
   "failed": 0,
-  "pending": [
-    {
-      "id": "A09",
-      "missing_tools": [
-        "get_job_status"
-      ],
-      "reason": "missing_tools: get_job_status"
-    },
-    {
-      "id": "C01",
-      "missing_tools": [
-        "extract_content"
-      ],
-      "reason": "missing_tools: extract_content"
-    },
-    {
-      "id": "C02",
-      "missing_tools": [
-        "extract_content"
-      ],
-      "reason": "missing_tools: extract_content"
-    },
-    {
-      "id": "C03",
-      "missing_tools": [
-        "extract_content"
-      ],
-      "reason": "missing_tools: extract_content"
-    },
-    {
-      "id": "C04",
-      "missing_tools": [
-        "extract_content",
-        "analyze_corpus_quality"
-      ],
-      "reason": "missing_tools: extract_content, analyze_corpus_quality"
-    },
-    {
-      "id": "C05",
-      "missing_tools": [
-        "analyze_corpus_quality"
-      ],
-      "reason": "missing_tools: analyze_corpus_quality"
-    },
-    {
-      "id": "C06",
-      "missing_tools": [
-        "extract_content",
-        "deduplicate_corpus"
-      ],
-      "reason": "missing_tools: extract_content, deduplicate_corpus"
-    },
-    {
-      "id": "C07",
-      "missing_tools": [
-        "extract_content",
-        "deduplicate_corpus"
-      ],
-      "reason": "missing_tools: extract_content, deduplicate_corpus"
-    },
-    {
-      "id": "C08",
-      "missing_tools": [
-        "extract_content",
-        "export_dataset"
-      ],
-      "reason": "missing_tools: extract_content, export_dataset"
-    },
-    {
-      "id": "C09",
-      "missing_tools": [
-        "extract_content",
-        "export_dataset"
-      ],
-      "reason": "missing_tools: extract_content, export_dataset"
-    },
-    {
-      "id": "C10",
-      "missing_tools": [
-        "extract_content",
-        "get_job_status",
-        "cancel_job"
-      ],
-      "reason": "missing_tools: extract_content, get_job_status, cancel_job"
-    }
-  ],
-  "runnable": 19,
-  "success_rate": "19/30 (63.3%)",
-  "runnable_success_rate": "19/19 (100%)",
+  "pending": [],
+  "runnable": 30,
+  "success_rate": "30/30 (100%)",
+  "runnable_success_rate": "30/30 (100%)",
   "by_workflow": {
     "archive-audit": {
       "total": 10,
-      "passed": 9,
+      "passed": 10,
       "failed": 0,
-      "pending": 1
+      "pending": 0
     },
     "archive-to-corpus": {
       "total": 10,
-      "passed": 0,
+      "passed": 10,
       "failed": 0,
-      "pending": 10
+      "pending": 0
     },
     "historical-change-analysis": {
       "total": 10,
@@ -142,185 +56,134 @@
       "id": "A01",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 37
+      "duration_ms": 100
     },
     {
       "id": "A02",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 16
+      "duration_ms": 56
     },
     {
       "id": "A03",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 10
+      "duration_ms": 26
     },
     {
       "id": "A04",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 24
+      "duration_ms": 51
     },
     {
       "id": "A05",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 14
+      "duration_ms": 28
     },
     {
       "id": "A06",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 10
+      "duration_ms": 13
     },
     {
       "id": "A07",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 10
+      "duration_ms": 34
     },
     {
       "id": "A08",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 8
+      "duration_ms": 17
     },
     {
       "id": "A09",
       "workflow": "archive-audit",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: get_job_status",
-      "missing_tools": [
-        "get_job_status"
-      ]
+      "status": "passed",
+      "duration_ms": 40
     },
     {
       "id": "A10",
       "workflow": "archive-audit",
       "status": "passed",
-      "duration_ms": 1278,
+      "duration_ms": 1718,
       "adapted": true
     },
     {
       "id": "C01",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content",
-      "missing_tools": [
-        "extract_content"
-      ]
+      "status": "passed",
+      "duration_ms": 161
     },
     {
       "id": "C02",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content",
-      "missing_tools": [
-        "extract_content"
-      ]
+      "status": "passed",
+      "duration_ms": 158
     },
     {
       "id": "C03",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content",
-      "missing_tools": [
-        "extract_content"
-      ]
+      "status": "passed",
+      "duration_ms": 362
     },
     {
       "id": "C04",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, analyze_corpus_quality",
-      "missing_tools": [
-        "extract_content",
-        "analyze_corpus_quality"
-      ]
+      "status": "passed",
+      "duration_ms": 365
     },
     {
       "id": "C05",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: analyze_corpus_quality",
-      "missing_tools": [
-        "analyze_corpus_quality"
-      ]
+      "status": "passed",
+      "duration_ms": 158
     },
     {
       "id": "C06",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, deduplicate_corpus",
-      "missing_tools": [
-        "extract_content",
-        "deduplicate_corpus"
-      ]
+      "status": "passed",
+      "duration_ms": 314
     },
     {
       "id": "C07",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, deduplicate_corpus",
-      "missing_tools": [
-        "extract_content",
-        "deduplicate_corpus"
-      ]
+      "status": "passed",
+      "duration_ms": 518
     },
     {
       "id": "C08",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, export_dataset",
-      "missing_tools": [
-        "extract_content",
-        "export_dataset"
-      ]
+      "status": "passed",
+      "duration_ms": 312
     },
     {
       "id": "C09",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, export_dataset",
-      "missing_tools": [
-        "extract_content",
-        "export_dataset"
-      ]
+      "status": "passed",
+      "duration_ms": 633
     },
     {
       "id": "C10",
       "workflow": "archive-to-corpus",
-      "status": "pending",
-      "duration_ms": 0,
-      "pending_reason": "missing_tools: extract_content, get_job_status, cancel_job",
-      "missing_tools": [
-        "extract_content",
-        "get_job_status",
-        "cancel_job"
-      ]
+      "status": "passed",
+      "duration_ms": 322
     },
     {
       "id": "H01",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 25
+      "duration_ms": 22
     },
     {
       "id": "H02",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 8
+      "duration_ms": 9
     },
     {
       "id": "H03",
@@ -332,43 +195,43 @@
       "id": "H04",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 18
+      "duration_ms": 40
     },
     {
       "id": "H05",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 14
+      "duration_ms": 24
     },
     {
       "id": "H06",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 17
+      "duration_ms": 25
     },
     {
       "id": "H07",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 20
+      "duration_ms": 30
     },
     {
       "id": "H08",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 33
+      "duration_ms": 58
     },
     {
       "id": "H09",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 21
+      "duration_ms": 68
     },
     {
       "id": "H10",
       "workflow": "historical-change-analysis",
       "status": "passed",
-      "duration_ms": 470
+      "duration_ms": 514
     }
   ],
   "failures": [],
@@ -377,12 +240,12 @@
       "id": "archive-audit",
       "name": "Archive Audit",
       "workflow": "archive-audit",
-      "status": "pending",
+      "status": "passed",
       "tasks_total": 10,
       "tasks_executed": 10,
-      "passed": 9,
+      "passed": 10,
       "failed": 0,
-      "pending": 1,
+      "pending": 0,
       "tools": [
         "register_archive",
         "inspect_archive",
@@ -408,7 +271,7 @@
         "A06": "passed",
         "A07": "passed",
         "A08": "passed",
-        "A09": "pending",
+        "A09": "passed",
         "A10": "passed"
       }
     },
@@ -416,12 +279,12 @@
       "id": "archive-to-corpus",
       "name": "Archive-to-Corpus",
       "workflow": "archive-to-corpus",
-      "status": "pending",
+      "status": "passed",
       "tasks_total": 10,
       "tasks_executed": 10,
-      "passed": 0,
+      "passed": 10,
       "failed": 0,
-      "pending": 10,
+      "pending": 0,
       "tools": [
         "register_archive",
         "extract_content",
@@ -435,16 +298,16 @@
         "mcp/acceptance/fixtures/corpus.warc"
       ],
       "task_statuses": {
-        "C01": "pending",
-        "C02": "pending",
-        "C03": "pending",
-        "C04": "pending",
-        "C05": "pending",
-        "C06": "pending",
-        "C07": "pending",
-        "C08": "pending",
-        "C09": "pending",
-        "C10": "pending"
+        "C01": "passed",
+        "C02": "passed",
+        "C03": "passed",
+        "C04": "passed",
+        "C05": "passed",
+        "C06": "passed",
+        "C07": "passed",
+        "C08": "passed",
+        "C09": "passed",
+        "C10": "passed"
       }
     },
     {

@@ -1,4 +1,4 @@
-import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { chmod, mkdir, open, readdir, readFile, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { hashFile } from "../archive.js";
 import type { ServerConfig } from "../config.js";
@@ -52,6 +52,19 @@ async function copyFileWithFsync(source: string, dest: string): Promise<void> {
     if (dst) {
       await dst.close().catch(() => undefined);
     }
+  }
+}
+
+async function fsyncDir(dir: string): Promise<void> {
+  try {
+    const handle = await open(dir, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  } catch {
+    // Directory fsync is best-effort (not supported on all platforms).
   }
 }
 
@@ -154,6 +167,7 @@ export class ArtifactServiceImpl implements ArtifactService {
       await copyFileWithFsync(input.source_path, `${target}.tmp`);
       await rename(`${target}.tmp`, target);
       await chmod(target, 0o600);
+      await fsyncDir(dir);
       await writeFileAtomic(path.join(dir, "provenance.json"), JSON.stringify(input.provenance, null, 2));
     } catch (err) {
       await unlink(target).catch(() => undefined);
@@ -305,15 +319,36 @@ export class ArtifactServiceImpl implements ArtifactService {
     return { artifact_id: row.artifact_id, deleted_at: deletedAt };
   }
 
-  async verify(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; ok: boolean; expected_sha256: string; actual_sha256: string }> {
+  async resolveFile(
+    input: { artifact_id: string },
+    ctx: ServiceContext,
+  ): Promise<{ path: string; artifact: ArtifactRecord }> {
     requireScope(ctx, "read");
-    const row = this.store.getArtifact(input.artifact_id);
-    if (!row || row.tenant_id !== ctx.tenant_id) {
-      throw new AppError("E_NOT_FOUND", "Artifact not found.", {
-        details: { resource: "artifact", id: input.artifact_id },
+    const row = this.loadArtifact(input.artifact_id, ctx);
+    const filePath = this.artifactFilePath(row);
+    let hash: { sha256: string; sizeBytes: number };
+    try {
+      hash = await hashFile(filePath, { maxBytes: this.config.maxArtifactBytes });
+    } catch {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
+        details: { artifact_id: row.artifact_id },
       });
     }
-    authorizeArtifact(row, input.artifact_id, ctx);
+    if (hash.sha256 !== row.sha256) {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
+        details: {
+          artifact_id: row.artifact_id,
+          expected_sha256: row.sha256,
+          actual_sha256: hash.sha256,
+        },
+      });
+    }
+    return { path: filePath, artifact: artifactRowToRecord(row) };
+  }
+
+  async verify(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; ok: boolean; expected_sha256: string; actual_sha256: string }> {
+    requireScope(ctx, "read");
+    const row = this.loadArtifact(input.artifact_id, ctx);
     const filePath = this.artifactFilePath(row);
     let bytes: Buffer;
     try {
@@ -337,9 +372,20 @@ export class ArtifactServiceImpl implements ArtifactService {
 
   async gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<{ expired: number; deleted: number }> {
     requireScope(ctx, "admin");
-    const rows = this.store.listExpiredArtifacts(input.now);
+    const expiredRows = this.store.listExpiredArtifacts(input.now);
+    const cutoff = new Date(Date.parse(input.now) - 86_400_000).toISOString();
+    const partialRows = this.store.listPartialArtifacts(cutoff);
+    const seen = new Set<string>();
+    const rows: ArtifactRow[] = [];
+    for (const row of [...expiredRows, ...partialRows]) {
+      if (!seen.has(row.artifact_id)) {
+        seen.add(row.artifact_id);
+        rows.push(row);
+      }
+    }
+    const orphanTemps = await this.listOrphanTempDirs(cutoff);
     if (input.dry_run) {
-      return { expired: rows.length, deleted: 0 };
+      return { expired: expiredRows.length, deleted: 0 };
     }
     let deleted = 0;
     for (const row of rows) {
@@ -349,6 +395,49 @@ export class ArtifactServiceImpl implements ArtifactService {
       await unlink(path.join(path.dirname(filePath), "provenance.json")).catch(() => undefined);
       deleted += 1;
     }
-    return { expired: rows.length, deleted };
+    for (const dir of orphanTemps) {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+    return { expired: expiredRows.length, deleted };
+  }
+
+  private async listOrphanTempDirs(cutoff: string): Promise<string[]> {
+    const activeJobs = new Set(
+      this.store
+        .listJobsByStates(["queued", "running", "cancelling", "interrupted"])
+        .map((job) => job.job_id),
+    );
+    const tenantsRoot = path.join(this.config.homeDir, "tenants");
+    const orphans: string[] = [];
+    let tenants: string[];
+    try {
+      tenants = await readdir(tenantsRoot);
+    } catch {
+      return orphans;
+    }
+    for (const tenant of tenants) {
+      const tmpRoot = path.join(tenantsRoot, tenant, "tmp");
+      let entries: string[];
+      try {
+        entries = await readdir(tmpRoot);
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (activeJobs.has(entry)) {
+          continue;
+        }
+        const dir = path.join(tmpRoot, entry);
+        try {
+          const info = await stat(dir);
+          if (info.isDirectory() && info.mtime.toISOString() < cutoff) {
+            orphans.push(dir);
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    return orphans;
   }
 }

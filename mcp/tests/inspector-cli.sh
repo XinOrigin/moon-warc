@@ -104,7 +104,13 @@ const names = list.tools.map((tool) => tool.name).sort();
 assert(
   JSON.stringify(names) ===
     JSON.stringify([
+      "analyze_corpus_quality",
+      "cancel_job",
       "compare_snapshots",
+      "deduplicate_corpus",
+      "export_dataset",
+      "extract_content",
+      "get_job_status",
       "get_snapshot",
       "inspect_archive",
       "register_archive",

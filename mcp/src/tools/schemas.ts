@@ -9,6 +9,14 @@ const snapshotIdSchema = z
   .string()
   .regex(/^snap_[0-9A-HJKMNP-TV-Z]{26}$/, "snapshot_id must be snap_<26 Crockford Base32 chars>");
 
+const corpusArtifactIdSchema = z
+  .string()
+  .regex(/^art_[0-9A-HJKMNP-TV-Z]{26}$/, "corpus_artifact_id must be art_<26 Crockford Base32 chars>");
+
+const jobIdSchema = z
+  .string()
+  .regex(/^job_[0-9A-HJKMNP-TV-Z]{26}$/, "job_id must be job_<26 Crockford Base32 chars>");
+
 const timestampSchema = z
   .string()
   .regex(/^[0-9]{4,17}$/, "timestamp must be 4-17 digits (YYYY...YYYYMMDDhhmmssSSS)");
@@ -121,9 +129,132 @@ export const compareInputSchema = z
   })
   .strict();
 
+const corpusFilterSchema = z
+  .object({
+    url_prefix: z.string().max(2048).optional(),
+    from: timestampSchema.optional(),
+    to: timestampSchema.optional(),
+    mime: z.string().max(128).optional(),
+    status_min: z.number().int().min(100).max(599).optional(),
+    status_max: z.number().int().min(100).max(599).optional(),
+  })
+  .strict();
+
+const jobControlFields = {
+  idempotency_key: idempotencyKeySchema.optional(),
+  async: z.boolean().optional(),
+  wait_seconds: z.number().int().min(0).max(60).optional(),
+  resume: z.boolean().optional(),
+};
+
+export const extractInputSchema = z
+  .object({
+    archive_id: archiveIdSchema,
+    filter: corpusFilterSchema.optional(),
+    min_chars: z.number().int().min(0).max(100000).optional(),
+    max_chars: z.number().int().min(1000).max(2000000).optional(),
+    allowed_languages: z.array(z.string().max(16)).max(32).optional(),
+    dedup: z.enum(["none", "exact", "simhash", "minhash", "hybrid"]).optional(),
+    max_documents: z.number().int().min(1).max(100000).optional(),
+    max_body_bytes: z.number().int().min(1).max(16777216).optional(),
+    preview_documents: z.number().int().min(0).max(50).optional(),
+    artifact_format: z.enum(["jsonl", "jsonl.gz"]).optional(),
+    retention: retentionSchema.optional(),
+    require_valid: z.boolean().optional(),
+    ...jobControlFields,
+  })
+  .strict();
+
+export const qualityInputSchema = z
+  .object({
+    archive_id: archiveIdSchema.optional(),
+    corpus_artifact_id: corpusArtifactIdSchema.optional(),
+    filter: corpusFilterSchema.optional(),
+    min_chars: z.number().int().min(0).max(100000).optional(),
+    max_chars: z.number().int().min(1000).max(2000000).optional(),
+    max_documents: z.number().int().min(1).max(1000000).optional(),
+    preview_examples: z.number().int().min(0).max(20).optional(),
+    store_report: z.boolean().optional(),
+    retention: retentionSchema.optional(),
+    ...jobControlFields,
+  })
+  .strict();
+
+export const dedupInputSchema = z
+  .object({
+    corpus_artifact_id: corpusArtifactIdSchema,
+    method: z.enum(["exact", "simhash", "minhash", "hybrid"]).optional(),
+    simhash_max_hamming: z.number().int().min(0).max(16).optional(),
+    minhash_threshold: z.number().min(0.5).max(1.0).optional(),
+    keep: z.enum(["first", "longest", "highest_quality"]).optional(),
+    preview_clusters: z.number().int().min(0).max(100).optional(),
+    max_documents: z.number().int().min(1).max(1000000).optional(),
+    retention: retentionSchema.optional(),
+    ...jobControlFields,
+  })
+  .strict();
+
+const exportFieldSchema = z.enum([
+  "record_id",
+  "url",
+  "surt",
+  "date",
+  "title",
+  "language",
+  "text",
+  "char_count",
+  "word_count",
+  "alpha_ratio",
+  "duplicate_line_ratio",
+  "unique_token_ratio",
+  "quality_score",
+  "content_sha256",
+  "simhash",
+  "warc_offset",
+  "warc_length",
+]);
+
+export const exportInputSchema = z
+  .object({
+    corpus_artifact_id: corpusArtifactIdSchema,
+    format: z.enum(["jsonl", "jsonl.gz"]).optional(),
+    fields: z.array(exportFieldSchema).min(1).max(17).refine((value) => new Set(value).size === value.length, "fields must be unique").optional(),
+    include_provenance: z.boolean().optional(),
+    max_documents: z.number().int().min(1).max(1000000).optional(),
+    max_bytes: z.number().int().min(1).max(1073741824).optional(),
+    split_bytes: z.union([z.number().int().min(1048576).max(1073741824), z.null()]).optional(),
+    name: z.string().max(64).regex(/^[A-Za-z0-9._-]+$/, "name must match ^[A-Za-z0-9._-]+$").optional(),
+    retention: retentionSchema.optional(),
+    ...jobControlFields,
+  })
+  .strict();
+
+export const getJobStatusInputSchema = z
+  .object({
+    job_id: jobIdSchema,
+    wait_seconds: z.number().int().min(0).max(60).optional(),
+    include_result: z.boolean().optional(),
+    include_artifacts: z.boolean().optional(),
+  })
+  .strict();
+
+export const cancelJobInputSchema = z
+  .object({
+    job_id: jobIdSchema,
+    reason: z.string().max(500).optional(),
+    grace_seconds: z.number().int().min(0).max(30).optional(),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 export type InspectInput = z.infer<typeof inspectInputSchema>;
 export type ValidateInput = z.infer<typeof validateInputSchema>;
 export type SearchInput = z.infer<typeof searchInputSchema>;
 export type GetSnapshotInput = z.infer<typeof getSnapshotInputSchema>;
 export type CompareInput = z.infer<typeof compareInputSchema>;
+export type ExtractInput = z.infer<typeof extractInputSchema>;
+export type QualityInput = z.infer<typeof qualityInputSchema>;
+export type DedupInput = z.infer<typeof dedupInputSchema>;
+export type ExportInput = z.infer<typeof exportInputSchema>;
+export type GetJobStatusInput = z.infer<typeof getJobStatusInputSchema>;
+export type CancelJobInput = z.infer<typeof cancelJobInputSchema>;

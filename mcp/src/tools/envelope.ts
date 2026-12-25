@@ -195,6 +195,63 @@ function trimValidateDiagnostics(result: Record<string, unknown>): boolean {
   return true;
 }
 
+function trimExtractPreview(result: Record<string, unknown>): boolean {
+  const preview = result.documents_preview;
+  if (!Array.isArray(preview) || preview.length === 0) {
+    return false;
+  }
+  const nextLength = Math.max(0, Math.floor(preview.length / 2));
+  result.documents_preview = preview.slice(0, nextLength);
+  result.preview_truncated = true;
+  return true;
+}
+
+function trimQualityExamples(result: Record<string, unknown>): boolean {
+  const examples = result.examples;
+  if (Array.isArray(examples) && examples.length > 0) {
+    result.examples = examples.slice(0, Math.max(0, Math.floor(examples.length / 2)));
+    return true;
+  }
+  const domains = result.domains;
+  if (Array.isArray(domains) && domains.length > 0) {
+    result.domains = domains.slice(0, Math.max(0, Math.floor(domains.length / 2)));
+    return true;
+  }
+  const warnings = result.warnings;
+  if (Array.isArray(warnings) && warnings.length > 0) {
+    result.warnings = warnings.slice(0, Math.max(0, Math.floor(warnings.length / 2)));
+    return true;
+  }
+  return false;
+}
+
+function trimDedupClusters(result: Record<string, unknown>): boolean {
+  const clusters = result.clusters;
+  if (!Array.isArray(clusters) || clusters.length === 0) {
+    return false;
+  }
+  result.clusters = clusters.slice(0, Math.max(0, Math.floor(clusters.length / 2)));
+  result.clusters_truncated = true;
+  return true;
+}
+
+function trimJobStatusResult(result: Record<string, unknown>): boolean {
+  const inner = result.result;
+  if (inner === null || inner === undefined) {
+    return false;
+  }
+  const artifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
+  const artifactIds = artifacts
+    .map((artifact) =>
+      artifact !== null && typeof artifact === "object"
+        ? (artifact as Record<string, unknown>).artifact_id
+        : undefined,
+    )
+    .filter((id): id is string => typeof id === "string");
+  result.result = { truncated: true, artifact_ids: artifactIds };
+  return true;
+}
+
 function trimInspectWacz(result: Record<string, unknown>): boolean {
   const wacz = result.wacz as Record<string, unknown> | null | undefined;
   if (!wacz) {
@@ -235,6 +292,14 @@ export function fitEnvelopeToInlineLimit(engine: Engine, tool: ToolName, envelop
       changed = trimValidateDiagnostics(result);
     } else if (tool === "inspect_archive") {
       changed = trimInspectWacz(result);
+    } else if (tool === "extract_content") {
+      changed = trimExtractPreview(result);
+    } else if (tool === "analyze_corpus_quality") {
+      changed = trimQualityExamples(result);
+    } else if (tool === "deduplicate_corpus") {
+      changed = trimDedupClusters(result);
+    } else if (tool === "get_job_status" || tool === "cancel_job") {
+      changed = trimJobStatusResult(result);
     }
     if (!changed) {
       break;

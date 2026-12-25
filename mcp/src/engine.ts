@@ -44,6 +44,7 @@ export class Engine {
   readonly artifacts: ArtifactService;
   private readonly jobsImpl: JobServiceImpl;
   private readonly artifactsImpl: ArtifactServiceImpl;
+  private reaperTimer: NodeJS.Timeout | undefined;
   private closed = false;
 
   private constructor(
@@ -58,7 +59,7 @@ export class Engine {
     this.store = store;
     this.artifactsImpl = new ArtifactServiceImpl(store, this.config, this.clock, this.logger);
     this.artifacts = this.artifactsImpl;
-    this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger);
+    this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger, this.artifactsImpl);
     this.jobs = this.jobsImpl;
     this.archive = new ArchiveServiceImpl(
       store,
@@ -72,7 +73,15 @@ export class Engine {
     const searchImpl = new SearchServiceImpl(store, this.config, this.adapter, this.clock, this.logger);
     this.search = searchImpl;
     this.replay = new ReplayServiceImpl(store, this.config, this.adapter, searchImpl, this.clock);
-    this.corpus = new CorpusServiceImpl();
+    this.corpus = new CorpusServiceImpl(
+      store,
+      this.config,
+      this.adapter,
+      this.artifactsImpl,
+      this.jobsImpl,
+      this.clock,
+      this.logger,
+    );
   }
 
   static async create(options: EngineOptions): Promise<Engine> {
@@ -96,6 +105,7 @@ export class Engine {
         error: err instanceof Error ? err.message : String(err),
       });
     }
+    engine.startReaper();
     return engine;
   }
 
@@ -114,6 +124,20 @@ export class Engine {
     return this.adapter.cachedVersion() ?? "unknown";
   }
 
+  private startReaper(): void {
+    const runReap = (): void => {
+      const ctx = this.createContext({ scopes: [...this.config.scopes, "admin"] as Scope[] });
+      void this.jobsImpl.reap({ now: this.clock().toISOString() }, ctx).catch((err) => {
+        this.logger.debug("reaper failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    };
+    runReap();
+    this.reaperTimer = setInterval(runReap, 30_000);
+    this.reaperTimer.unref?.();
+  }
+
   killAll(): void {
     this.adapter.killAll();
   }
@@ -123,6 +147,11 @@ export class Engine {
       return;
     }
     this.closed = true;
+    if (this.reaperTimer) {
+      clearInterval(this.reaperTimer);
+      this.reaperTimer = undefined;
+    }
+    this.jobsImpl.stop();
     this.killAll();
     try {
       this.store.close();

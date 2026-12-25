@@ -93,6 +93,69 @@ if (firstSnapshot) {
   });
   compare = compareResponse.structuredContent;
 }
+const extractResponse = await client.callTool({
+  name: "extract_content",
+  arguments: { archive_id: archiveId, dedup: "none", min_chars: 80, preview_documents: 3 },
+});
+const extract = extractResponse.structuredContent;
+const corpusArtifactId = extract?.result?.artifact?.artifact_id ?? null;
+let qualityResponse = null;
+let quality = null;
+let dedupResponse = null;
+let dedup = null;
+let exportResponse = null;
+let exportResult = null;
+if (corpusArtifactId) {
+  qualityResponse = await client.callTool({
+    name: "analyze_corpus_quality",
+    arguments: { corpus_artifact_id: corpusArtifactId, preview_examples: 3, store_report: true },
+  });
+  quality = qualityResponse.structuredContent;
+  dedupResponse = await client.callTool({
+    name: "deduplicate_corpus",
+    arguments: { corpus_artifact_id: corpusArtifactId, method: "hybrid", keep: "first", preview_clusters: 5 },
+  });
+  dedup = dedupResponse.structuredContent;
+  exportResponse = await client.callTool({
+    name: "export_dataset",
+    arguments: { corpus_artifact_id: corpusArtifactId, format: "jsonl.gz", include_provenance: true, name: "demo-corpus" },
+  });
+  exportResult = exportResponse.structuredContent;
+}
+const jobStatusResponse = await client.callTool({
+  name: "get_job_status",
+  arguments: { job_id: extract?.provenance?.job_id, include_result: false },
+});
+const jobStatus = jobStatusResponse.structuredContent;
+const asyncResponse = await client.callTool({
+  name: "extract_content",
+  arguments: { archive_id: archiveId, async: true, idempotency_key: "demo-async-extract-0001" },
+});
+const asyncAccepted = asyncResponse.structuredContent;
+const asyncJobId = asyncAccepted?.job?.job_id ?? null;
+let asyncPollResponse = null;
+let asyncPoll = null;
+let cancelResponse = null;
+let cancel = null;
+let asyncFinalResponse = null;
+let asyncFinal = null;
+if (asyncJobId) {
+  asyncPollResponse = await client.callTool({
+    name: "get_job_status",
+    arguments: { job_id: asyncJobId, wait_seconds: 0 },
+  });
+  asyncPoll = asyncPollResponse.structuredContent;
+  cancelResponse = await client.callTool({
+    name: "cancel_job",
+    arguments: { job_id: asyncJobId, reason: "demo cancel", grace_seconds: 5 },
+  });
+  cancel = cancelResponse.structuredContent;
+  asyncFinalResponse = await client.callTool({
+    name: "get_job_status",
+    arguments: { job_id: asyncJobId, include_result: false },
+  });
+  asyncFinal = asyncFinalResponse.structuredContent;
+}
 await client.close();
 if (tempHome) {
   rmSync(tempHome, { recursive: true, force: true });
@@ -105,6 +168,15 @@ const calls = [
   ["search_snapshots", searchResponse, search],
   ...(getResponse ? [["get_snapshot", getResponse, get]] : []),
   ...(compareResponse ? [["compare_snapshots", compareResponse, compare]] : []),
+  ["extract_content", extractResponse, extract],
+  ...(qualityResponse ? [["analyze_corpus_quality", qualityResponse, quality]] : []),
+  ...(dedupResponse ? [["deduplicate_corpus", dedupResponse, dedup]] : []),
+  ...(exportResponse ? [["export_dataset", exportResponse, exportResult]] : []),
+  ["get_job_status", jobStatusResponse, jobStatus],
+  ["extract_content (async)", asyncResponse, asyncAccepted],
+  ...(asyncPollResponse ? [["get_job_status (poll)", asyncPollResponse, asyncPoll]] : []),
+  ...(cancelResponse ? [["cancel_job", cancelResponse, cancel]] : []),
+  ...(asyncFinalResponse ? [["get_job_status (final)", asyncFinalResponse, asyncFinal]] : []),
 ];
 const allOk = calls.every(([, response, sc]) => response.isError !== true && sc?.ok === true);
 const verdict = allOk && validate?.result?.valid === true ? "PASS" : "FAIL";
@@ -177,6 +249,25 @@ if (get?.result) {
 }
 if (compare?.result) {
   report.push(`- compare_snapshots: equal=${compare.result.body.equal}, mode=${compare.result.body.mode}, similarity=${compare.result.body.similarity ?? "n/a"}`);
+}
+report.push("");
+report.push("## 7. Corpus / job summary");
+report.push("");
+report.push(`- extract_content: ${extract?.result?.summary?.documents_extracted ?? "n/a"} documents extracted from ${extract?.result?.summary?.records_scanned ?? "n/a"} records; artifact \`${corpusArtifactId ?? "n/a"}\``);
+if (quality?.result) {
+  report.push(`- analyze_corpus_quality: ${quality.result.documents} documents, ${quality.result.total_chars} chars, mean quality ${quality.result.quality_score?.mean ?? "n/a"}; report artifact \`${quality.result.artifact?.artifact_id ?? "n/a"}\``);
+}
+if (dedup?.result) {
+  report.push(`- deduplicate_corpus: ${dedup.result.documents_in} in, ${dedup.result.documents_kept} kept, ${dedup.result.documents_dropped} dropped; clusters preview ${dedup.result.clusters?.length ?? 0}`);
+}
+if (exportResult?.result?.dataset) {
+  report.push(`- export_dataset: ${exportResult.result.dataset.documents} documents, ${exportResult.result.dataset.bytes} bytes, ${exportResult.result.dataset.parts?.length ?? 0} part(s), manifest \`${exportResult.result.dataset.manifest_artifact_id}\``);
+}
+if (jobStatus?.result) {
+  report.push(`- get_job_status: job \`${jobStatus.result.job_id}\` state \`${jobStatus.result.state}\`, attempt ${jobStatus.result.attempt}, artifacts ${jobStatus.result.artifacts?.length ?? 0}`);
+}
+if (asyncAccepted?.job) {
+  report.push(`- async extract_content: accepted job \`${asyncAccepted.job.job_id}\`; poll state \`${asyncPoll?.result?.state ?? "n/a"}\`; cancel state \`${cancel?.result?.state ?? "n/a"}\`; final state \`${asyncFinal?.result?.state ?? "n/a"}\``);
 }
 report.push("");
 report.push("## Appendix — Raw structured results");

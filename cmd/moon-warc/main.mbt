@@ -22,6 +22,8 @@ fn print_help(cmd : String) -> Unit {
       "Usage: moon-warc replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n\nReplay a capture from a remote .wacz over HTTP 206 Range requests.\nWithout --url, replays the first page in pages.jsonl; without\n--timestamp, replays the latest capture of that URL. -o writes the\nraw response body to a file. --tail-bytes sets the ZIP tail probe\nsize (default 65664)."
     "snapshot" =>
       "Usage: moon-warc snapshot <file> --url <url> [--timestamp <ts>] [--max-body-bytes <n>] [--body-encoding auto|utf8|base64] [--no-body] [--archive-id <id>] [--json]\n       moon-warc snapshot <file> --offset <n> [--length <n>] [--max-body-bytes <n>] [--body-encoding auto|utf8|base64] [--no-body] [--archive-id <id>] [--json]\n       moon-warc snapshot <file> --snapshot-id <id> --archive-id <id> [--json]\n\nFetch one snapshot's metadata and bounded body preview from a\n.warc, .warc.gz, or .wacz archive. --url selects the latest capture\nof the URL, or the capture at --timestamp (4-17 digits). --offset\nselects the record at that logical (decompressed) WARC stream offset\n(optionally verified by --length). --snapshot-id resolves the\ndeterministic snap_<26-char> ID derived from archive_id, logical\noffset, and length. Revisit records resolve to their payload record\nwhen possible. HTTP chunked transfer encoding and gzip/deflate\ncontent encodings are decoded; unsupported encodings are returned\nraw with decoded=false. --max-body-bytes defaults to 131072 (max\n67108864). Exit codes: 0 found, 1 not found/data error, 2 usage or\nI/O error."
+    "extract" =>
+      "Usage: moon-warc extract <file> -o <out.jsonl> [--dedup none|exact|simhash|minhash|hybrid] [--min-chars <n>] [--max-chars <n>] [--max-docs <n>] [--url-prefix <p>] [--from <ts>] [--to <ts>] [--mime <m>] [--status-min <n>] [--status-max <n>] [--allowed-languages <csv>] [--max-body-bytes <n>] [--artifact-format jsonl|jsonl.gz] [--json]\n\nExtract clean text documents from HTML captures in a WARC/WARC.GZ/WACZ\narchive into a corpus JSONL (or JSONL.GZ) file. --dedup defaults to none;\nclean (v0.8.8) keeps its hybrid default for human/CI use. Exit codes:\n0 success, 1 data error, 2 usage or I/O error."
     "dedup" =>
       "Usage: moon-warc dedup <corpus.jsonl> --method exact|simhash|minhash|hybrid [--simhash-max-hamming <n>] [--minhash-threshold <t>] [--keep first|longest|highest_quality] [--preview-clusters <n>] [--max-documents <n>] -o <out.jsonl> --report <report.json> [--json]\n\nDeduplicate an extracted corpus JSONL with exact SHA-256, SimHash\nLSH, MinHash LSH, or hybrid matching. Writes the kept corpus JSONL\nto -o and the full report (clusters + mapping) to --report. The\n--json output is a bounded summary with a cluster preview capped by\n--preview-clusters (default 20) and the 256 KiB inline limit; the\nfull mapping is only written to --report. Exit codes: 0 success,\n1 data error, 2 usage or I/O error."
     "quality" =>
@@ -110,6 +112,30 @@ fn reject(
   }
   if o.dedup_method is Some(_) {
     used.push("method")
+  }
+  if o.extract_dedup is Some(_) {
+    used.push("dedup")
+  }
+  if o.min_chars is Some(_) {
+    used.push("min-chars")
+  }
+  if o.max_chars is Some(_) {
+    used.push("max-chars")
+  }
+  if o.url_prefix is Some(_) {
+    used.push("url-prefix")
+  }
+  if o.from_ts is Some(_) {
+    used.push("from")
+  }
+  if o.to_ts is Some(_) {
+    used.push("to")
+  }
+  if o.allowed_languages is Some(_) {
+    used.push("allowed-languages")
+  }
+  if o.artifact_format is Some(_) {
+    used.push("artifact-format")
   }
   if o.simhash_max_hamming is Some(_) {
     used.push("simhash-max-hamming")
@@ -218,6 +244,15 @@ async fn dispatch(cmd : String, args : Array[String]) -> Int32 raise CliError {
         1,
         "snapshot requires exactly one <file>",
       )
+    "extract" =>
+      (
+        [
+          "json", "output", "dedup", "min-chars", "max-chars", "max-docs", "max-documents",
+          "url-prefix", "from", "to", "allowed-languages", "max-body-bytes", "artifact-format",
+        ],
+        1,
+        "extract requires exactly one <file>",
+      )
     "dedup" =>
       (
         [
@@ -275,6 +310,7 @@ async fn dispatch(cmd : String, args : Array[String]) -> Int32 raise CliError {
       )
     "replay" => cmd_replay(opts.positionals[0], opts)
     "snapshot" => cmd_snapshot(opts.positionals[0], opts)
+    "extract" => cmd_extract(opts.positionals[0], opts)
     "dedup" => cmd_dedup(opts.positionals[0], opts)
     "quality" => cmd_quality(opts.positionals[0], opts)
     _ => cmd_export(opts.positionals[0], opts)
@@ -306,6 +342,7 @@ async fn run_cli(args : Array[String]) -> Int32 raise CliError {
     | "clean"
     | "replay"
     | "snapshot"
+    | "extract"
     | "dedup"
     | "quality"
     | "export" => dispatch(first, rest)

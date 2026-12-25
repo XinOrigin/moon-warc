@@ -7,6 +7,12 @@ export const TOOL_NAMES = [
   "search_snapshots",
   "get_snapshot",
   "compare_snapshots",
+  "extract_content",
+  "analyze_corpus_quality",
+  "deduplicate_corpus",
+  "export_dataset",
+  "get_job_status",
+  "cancel_job",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -309,6 +315,285 @@ export const comparisonReportSchema = z
   })
   .strict();
 
+const extractDroppedSchema = z
+  .object({
+    non_html: z.number().int(),
+    http_status: z.number().int(),
+    too_short: z.number().int(),
+    low_quality: z.number().int(),
+    language: z.number().int(),
+    exact_dup: z.number().int(),
+    near_dup: z.number().int(),
+    unsupported_encoding: z.number().int(),
+  })
+  .strict();
+
+const extractPreviewDocumentSchema = z
+  .object({
+    record_id: z.string(),
+    url: z.string(),
+    surt: z.string(),
+    date: z.string(),
+    title: z.string().nullable(),
+    language: z.string(),
+    text: z.string().max(2000),
+    char_count: z.number().int(),
+    word_count: z.number().int(),
+    alpha_ratio: z.number(),
+    duplicate_line_ratio: z.number(),
+    unique_token_ratio: z.number(),
+    quality_score: z.number(),
+    content_sha256: z.string(),
+    simhash: z.string(),
+    warc_offset: z.number().int(),
+    warc_length: z.number().int(),
+  })
+  .strict();
+
+export const extractContentResultSchema = z
+  .object({
+    archive_id: z.string(),
+    summary: z
+      .object({
+        records_scanned: z.number().int(),
+        html_candidates: z.number().int(),
+        documents_extracted: z.number().int(),
+        documents_dropped: z.number().int(),
+        dropped: extractDroppedSchema,
+        total_input_bytes: z.number().int(),
+        total_output_chars: z.number().int(),
+        languages: z.record(z.number().int()),
+      })
+      .strict(),
+    documents_preview: z.array(extractPreviewDocumentSchema).max(50),
+    preview_truncated: z.boolean(),
+    artifact: artifactRefSchema,
+  })
+  .strict();
+
+export const qualityReportSchema = z
+  .object({
+    source: z
+      .object({
+        kind: z.enum(["archive", "artifact"]),
+        archive_id: z.string().optional(),
+        corpus_artifact_id: z.string().optional(),
+      })
+      .strict(),
+    documents: z.number().int(),
+    total_chars: z.number().int(),
+    total_words: z.number().int(),
+    avg_chars: z.number(),
+    median_chars: z.number(),
+    quality_score: z
+      .object({
+        mean: z.number(),
+        p50: z.number(),
+        p90: z.number(),
+      })
+      .strict(),
+    languages: z.record(z.number().int()),
+    domains: z
+      .array(
+        z
+          .object({
+            domain: z.string(),
+            documents: z.number().int(),
+          })
+          .strict(),
+      )
+      .max(10),
+    quality_histogram: z.array(
+      z
+        .object({
+          bucket: z.string(),
+          count: z.number().int(),
+        })
+        .strict(),
+    ),
+    duplicates: z
+      .object({
+        exact_sha256: z.number().int(),
+        simhash_near: z.number().int(),
+        minhash_near: z.number().int(),
+      })
+      .strict(),
+    extraction: z
+      .object({
+        records_scanned: z.number().int(),
+        html_candidates: z.number().int(),
+        kept: z.number().int(),
+        dropped: extractDroppedSchema,
+      })
+      .strict()
+      .nullable(),
+    warnings: z.array(z.string().max(512)),
+    examples: z
+      .array(
+        z
+          .object({
+            url: z.string(),
+            title: z.string().nullable(),
+            language: z.string(),
+            quality_score: z.number(),
+            char_count: z.number().int(),
+          })
+          .strict(),
+      )
+      .max(20),
+    artifact: artifactRefSchema.nullable(),
+  })
+  .strict();
+
+const dedupClusterSchema = z
+  .object({
+    cluster_id: z.string().regex(/^clu_[0-9A-HJKMNP-TV-Z]{26}$/),
+    kept_document: z
+      .object({
+        record_id: z.string(),
+        url: z.string(),
+        content_sha256: z.string(),
+      })
+      .strict(),
+    duplicates: z.array(
+      z
+        .object({
+          record_id: z.string(),
+          url: z.string(),
+          content_sha256: z.string(),
+          reason: z.enum(["exact", "simhash", "minhash"]),
+          distance: z.number().int().optional(),
+          similarity: z.number().optional(),
+        })
+        .strict(),
+    ),
+    size: z.number().int().min(2),
+  })
+  .strict();
+
+export const dedupResultSchema = z
+  .object({
+    input_artifact_id: z.string(),
+    method: z.enum(["exact", "simhash", "minhash", "hybrid"]),
+    documents_in: z.number().int(),
+    documents_kept: z.number().int(),
+    documents_dropped: z.number().int(),
+    dropped: z
+      .object({
+        exact: z.number().int(),
+        simhash: z.number().int(),
+        minhash: z.number().int(),
+      })
+      .strict(),
+    clusters: z.array(dedupClusterSchema).max(100),
+    clusters_truncated: z.boolean(),
+    artifacts: z
+      .object({
+        deduplicated_corpus: artifactRefSchema,
+        dedup_report: artifactRefSchema,
+      })
+      .strict(),
+  })
+  .strict();
+
+const datasetPartSchema = z
+  .object({
+    part: z.number().int().min(1),
+    artifact_id: z.string(),
+    filename: z.string(),
+    documents: z.number().int(),
+    size_bytes: z.number().int(),
+    sha256: z.string(),
+  })
+  .strict();
+
+const datasetManifestPartSchema = z
+  .object({
+    part: z.number().int(),
+    filename: z.string(),
+    documents: z.number().int(),
+    size_bytes: z.number().int(),
+    sha256: z.string(),
+  })
+  .strict();
+
+export const datasetManifestSchema = z
+  .object({
+    schema: z.literal("moon-warc.dataset/1"),
+    created_at: z.string(),
+    name: z.string(),
+    format: z.enum(["jsonl", "jsonl.gz"]),
+    documents: z.number().int(),
+    bytes: z.number().int(),
+    parts: z.array(datasetManifestPartSchema),
+    source: z
+      .object({
+        corpus_artifact_id: z.string(),
+        archive_id: z.string().nullable(),
+        archive_sha256: z.string().nullable(),
+      })
+      .strict(),
+    fields: z.array(z.string()),
+    include_provenance: z.boolean(),
+    provenance: provenanceSchema,
+    license_note: z.string(),
+  })
+  .strict();
+
+export const datasetExportResultSchema = z
+  .object({
+    dataset: z
+      .object({
+        name: z.string(),
+        format: z.enum(["jsonl", "jsonl.gz"]),
+        documents: z.number().int(),
+        bytes: z.number().int(),
+        parts: z.array(datasetPartSchema).max(64),
+        manifest_artifact_id: z.string(),
+        manifest: datasetManifestSchema,
+      })
+      .strict(),
+  })
+  .strict();
+
+const jobStatusErrorSchema = z
+  .object({
+    code: z.string(),
+    message: z.string().max(1024),
+    retryable: z.boolean(),
+    details: z.record(z.unknown()).optional(),
+  })
+  .strict();
+
+export const jobStatusSchema = z
+  .object({
+    job_id: z.string(),
+    tool: z.string(),
+    state: z.enum(["queued", "running", "cancelling", "interrupted", "succeeded", "failed", "cancelled"]),
+    attempt: z.number().int().min(0),
+    max_attempts: z.number().int().min(1),
+    progress: progressSchema,
+    created_at: z.string(),
+    started_at: z.string().nullable(),
+    updated_at: z.string(),
+    finished_at: z.string().nullable(),
+    cancel_requested: z.boolean(),
+    resumable: z.boolean(),
+    result: z.unknown().refine((value) => value !== undefined, { message: "result is required" }),
+    artifacts: z.array(artifactRefSchema).max(128),
+    artifacts_truncated: z.boolean(),
+    error: jobStatusErrorSchema.nullable(),
+    provenance: provenanceSchema,
+  })
+  .strict();
+
+export const cancelJobResultSchema = jobStatusSchema
+  .extend({
+    already_terminal: z.boolean(),
+    poll_after_ms: z.number().int().min(250).max(5000).optional(),
+  })
+  .strict();
+
 export const dataSchemas = {
   register_archive: archiveRecordSchema,
   inspect_archive: inspectReportSchema,
@@ -316,6 +601,12 @@ export const dataSchemas = {
   search_snapshots: snapshotPageSchema,
   get_snapshot: snapshotDetailSchema,
   compare_snapshots: comparisonReportSchema,
+  extract_content: extractContentResultSchema,
+  analyze_corpus_quality: qualityReportSchema,
+  deduplicate_corpus: dedupResultSchema,
+  export_dataset: datasetExportResultSchema,
+  get_job_status: jobStatusSchema,
+  cancel_job: cancelJobResultSchema,
 } as const;
 
 export const ENVELOPE_ALLOF = [

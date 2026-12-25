@@ -129,6 +129,188 @@ export interface SnapshotOutput {
   } | null;
 }
 
+export interface ExtractRequest {
+  path: string;
+  outputPath: string;
+  dedup: "none" | "exact" | "simhash" | "minhash" | "hybrid";
+  minChars: number;
+  maxChars: number;
+  maxDocs: number;
+  urlPrefix?: string;
+  from?: string;
+  to?: string;
+  mime?: string;
+  statusMin?: number;
+  statusMax?: number;
+  allowedLanguages?: string[];
+  maxBodyBytes: number;
+  artifactFormat: "jsonl" | "jsonl.gz";
+}
+
+export interface ExtractDroppedOutput {
+  non_html: number;
+  http_status: number;
+  too_short: number;
+  low_quality: number;
+  language: number;
+  exact_dup: number;
+  near_dup: number;
+  unsupported_encoding?: number;
+}
+
+export interface ExtractOutput {
+  ok?: boolean;
+  file?: string;
+  output?: string;
+  format?: string;
+  records: number;
+  html_candidates?: number;
+  kept_documents: number;
+  dropped: ExtractDroppedOutput;
+  jsonl_bytes: number;
+  total_input_bytes?: number;
+  total_output_chars?: number;
+  languages?: Record<string, number>;
+  [key: string]: unknown;
+}
+
+export interface DedupRequest {
+  path: string;
+  outputPath: string;
+  reportPath: string;
+  method: "exact" | "simhash" | "minhash" | "hybrid";
+  simhashMaxHamming: number;
+  minhashThreshold: number;
+  keep: "first" | "longest" | "highest_quality";
+  previewClusters: number;
+  maxDocuments: number;
+}
+
+export interface DedupClusterOutput {
+  cluster_id: string;
+  kept_document: { record_id: string; url: string; content_sha256: string };
+  duplicates: Array<{
+    record_id: string;
+    url: string;
+    content_sha256: string;
+    reason: "exact" | "simhash" | "minhash";
+    distance?: number;
+    similarity?: number;
+  }>;
+  size: number;
+}
+
+export interface DedupOutput {
+  schema?: string;
+  input?: string;
+  output?: string;
+  report?: string;
+  method: "exact" | "simhash" | "minhash" | "hybrid";
+  simhash_max_hamming?: number;
+  minhash_threshold?: number;
+  keep?: string;
+  documents_in: number;
+  documents_kept: number;
+  documents_dropped: number;
+  dropped: { exact: number; simhash: number; minhash: number };
+  clusters: DedupClusterOutput[];
+  clusters_truncated: boolean;
+  mapping?: unknown[];
+  [key: string]: unknown;
+}
+
+export interface QualityRequest {
+  path: string;
+  previewExamples: number;
+  maxDocuments: number;
+  reportPath?: string;
+}
+
+export interface QualityExampleOutput {
+  url: string;
+  title: string | null;
+  language: string;
+  quality_score: number;
+  char_count: number;
+}
+
+export interface QualityOutput {
+  file?: string;
+  source?: { kind?: string; path?: string };
+  documents: number;
+  total_chars: number;
+  total_words: number;
+  avg_chars: number;
+  median_chars: number;
+  quality_score: { mean: number; p50: number; p90: number };
+  languages: Record<string, number>;
+  domains: Array<{ domain: string; documents: number }>;
+  quality_histogram: Array<{ bucket: string; count: number }>;
+  duplicates: { exact_sha256: number; simhash_near: number; minhash_near: number };
+  warnings?: string[];
+  examples?: QualityExampleOutput[];
+  [key: string]: unknown;
+}
+
+export interface ExportRequest {
+  path: string;
+  outputPath: string;
+  manifestPath: string;
+  format: "jsonl" | "jsonl.gz";
+  fields?: string[];
+  includeProvenance: boolean;
+  splitBytes?: number | null;
+  name: string;
+  maxDocuments: number;
+  maxBytes: number;
+  archiveId?: string;
+  archiveSha256?: string;
+  corpusArtifactId?: string;
+}
+
+export interface ExportPartOutput {
+  part: number;
+  artifact_id?: string | null;
+  filename: string;
+  path?: string;
+  documents: number;
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface ExportManifestOutput {
+  schema: string;
+  created_at: string;
+  name: string;
+  format: "jsonl" | "jsonl.gz";
+  documents: number;
+  bytes: number;
+  parts: Array<{ part: number; filename: string; documents: number; size_bytes: number; sha256: string }>;
+  source: { corpus_artifact_id: string | null; archive_id: string | null; archive_sha256: string | null };
+  fields: string[];
+  include_provenance: boolean;
+  provenance: Record<string, unknown>;
+  license_note: string;
+  [key: string]: unknown;
+}
+
+export interface ExportOutput {
+  ok?: boolean;
+  file?: string;
+  output?: string;
+  manifest_path?: string;
+  dataset: {
+    name: string;
+    format: "jsonl" | "jsonl.gz";
+    documents: number;
+    bytes: number;
+    parts: ExportPartOutput[];
+    manifest_artifact_id?: string | null;
+    manifest: ExportManifestOutput;
+  };
+  [key: string]: unknown;
+}
+
 export interface ExecutionAdapter {
   readonly kind: "cli" | "native";
   resolveCommand(): Promise<AdapterCommand>;
@@ -138,5 +320,9 @@ export interface ExecutionAdapter {
   validate(path: string, mode: "strict" | "compat", options?: { signal?: AbortSignal }): Promise<ValidateOutput>;
   index(path: string, outPath: string, archiveId: string, options?: { signal?: AbortSignal }): Promise<IndexOutput>;
   snapshot(request: SnapshotRequest, options?: { signal?: AbortSignal }): Promise<SnapshotOutput>;
+  extract(request: ExtractRequest, options?: { signal?: AbortSignal }): Promise<ExtractOutput>;
+  dedup(request: DedupRequest, options?: { signal?: AbortSignal }): Promise<DedupOutput>;
+  quality(request: QualityRequest, options?: { signal?: AbortSignal }): Promise<QualityOutput>;
+  export(request: ExportRequest, options?: { signal?: AbortSignal }): Promise<ExportOutput>;
   killAll(): void;
 }

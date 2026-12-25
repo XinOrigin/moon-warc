@@ -44,7 +44,7 @@ test("3-agent HTTP isolation: cross-agent E_FORBIDDEN, cross-tenant E_NOT_FOUND,
     const tools = await server.listTools({ token: tokenA.token });
     const toolNames = tools.map((tool) => tool.name).sort();
     assert.ok(toolNames.includes("register_archive"));
-    assert.ok(!toolNames.includes("cancel_job"), "cancel_job is not implemented in this milestone");
+    assert.ok(toolNames.includes("cancel_job"));
 
     const register = async (token, filePath, extra = {}) => {
       const res = await server.callTool(

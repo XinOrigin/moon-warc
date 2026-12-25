@@ -9,10 +9,18 @@ import type { Logger } from "../log.js";
 import type {
   AdapterCommand,
   AdapterRunResult,
+  DedupOutput,
+  DedupRequest,
   ExecutionAdapter,
+  ExportOutput,
+  ExportRequest,
+  ExtractOutput,
+  ExtractRequest,
   IndexOutput,
   IndexRecord,
   InspectOutput,
+  QualityOutput,
+  QualityRequest,
   SnapshotOutput,
   SnapshotRequest,
   ValidateOutput,
@@ -187,7 +195,7 @@ function parseIndexJsonl(raw: string): IndexRecord[] {
 
 function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.Signals | null, command: string): AppError {
   const raw = sanitizeMessage(stderr, 512);
-  const lower = raw.toLowerCase();
+  const lower = raw.toLowerCase().replace(/moon-warc/g, "");
   if (/no such file or directory|failed to stat|enoent/.test(lower)) {
     return new AppError("E_PATH_NOT_FOUND", raw || `moon-warc ${command} could not find the file.`, {
       source: "cli",
@@ -247,7 +255,7 @@ function classifyCliError(
   signal: NodeJS.Signals | null,
 ): AppError {
   const raw = sanitizeMessage(message, 512);
-  const lower = raw.toLowerCase();
+  const lower = raw.toLowerCase().replace(/moon-warc/g, "");
   if (/snapshot not found|not found for|no matching snapshot/.test(lower)) {
     return new AppError("E_NOT_FOUND", raw, { source: "cli", details: { resource: "snapshot" } });
   }
@@ -263,11 +271,20 @@ function classifyCliError(
       hint: "Expected a .warc, .warc.gz, or .wacz file.",
     });
   }
-  const limitMatch = /(MAX_[A-Z0-9_]+)/.exec(raw);
-  if (limitMatch && /exceed|too large|limit/.test(lower)) {
+  const limitMatch = /(MAX_[A-Z0-9_]+|--[a-z][a-z-]*)/.exec(raw);
+  if (/exceed|exceeds|too many|too large|limit/.test(lower)) {
     return new AppError("E_LIMIT_EXCEEDED", raw, {
       source: "cli",
-      details: { limit: limitMatch[1] },
+      details: limitMatch ? { limit: limitMatch[1] } : undefined,
+    });
+  }
+  if (/unknown export field|duplicate export field|--name must be|--split-bytes|--format must be|--method must be|--keep must be|--simhash-max-hamming|--minhash-threshold|--preview-clusters|--max-documents|--max-bytes|--dedup/.test(lower)) {
+    return new AppError("E_INVALID_ARGUMENT", raw, { source: "cli" });
+  }
+  if (/invalid json|invalid corpus|invalid utf-8/.test(lower)) {
+    return new AppError("E_ARTIFACT_CORRUPT", raw, {
+      source: "cli",
+      details: { stage: command },
     });
   }
   if (/warc|gzip|zip|eof|truncat|corrupt|invalid|malformed|parse|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
@@ -694,6 +711,211 @@ export class CliExecutionAdapter implements ExecutionAdapter {
       }
     }
     throw classifyStderr(run.stderr, run.exitCode, run.signal, "snapshot");
+  }
+
+  private corpusFailure(
+    run: AdapterRunResult,
+    command: string,
+    parsed: { data: Record<string, unknown> | null },
+  ): never {
+    if (run.exitCode === 2 && /unknown command/i.test(run.stderr)) {
+      throw new AppError("E_NOT_IMPLEMENTED", `The installed moon-warc CLI does not provide the ${command} subcommand.`, {
+        details: { capability: command, adapter: "cli" },
+        hint: `Upgrade the moon-warc CLI to a v0.9 build with the ${command} subcommand.`,
+      });
+    }
+    if (run.exitCode === 2) {
+      const raw = sanitizeMessage(run.stderr, 512);
+      const lower = raw.toLowerCase();
+      if (/no such file or directory|failed to stat|enoent/.test(lower)) {
+        throw new AppError("E_PATH_NOT_FOUND", raw || `moon-warc ${command} could not find the file.`, {
+          source: "cli",
+        });
+      }
+      if (/permission denied|access is denied|eacces|eperm/.test(lower)) {
+        throw new AppError("E_FORBIDDEN", raw || `moon-warc ${command} permission denied.`, {
+          source: "cli",
+          details: { reason: "permission_denied" },
+        });
+      }
+      throw new AppError("E_INVALID_ARGUMENT", raw || `moon-warc ${command} usage error.`, {
+        source: "cli",
+      });
+    }
+    if (run.exitCode === 1) {
+      const message = stdoutErrorEnvelope(parsed.data);
+      if (message) {
+        throw classifyCliError(message, command, run.exitCode, run.signal);
+      }
+    }
+    throw classifyStderr(run.stderr, run.exitCode, run.signal, command);
+  }
+
+  async extract(request: ExtractRequest, options: { signal?: AbortSignal } = {}): Promise<ExtractOutput> {
+    const args = [
+      "extract",
+      "--json",
+      "--dedup",
+      request.dedup,
+      "--min-chars",
+      String(request.minChars),
+      "--max-chars",
+      String(request.maxChars),
+      "--max-docs",
+      String(request.maxDocs),
+      "--max-body-bytes",
+      String(request.maxBodyBytes),
+      "--artifact-format",
+      request.artifactFormat,
+      "-o",
+      request.outputPath,
+    ];
+    if (request.urlPrefix !== undefined) {
+      args.push("--url-prefix", request.urlPrefix);
+    }
+    if (request.from !== undefined) {
+      args.push("--from", request.from);
+    }
+    if (request.to !== undefined) {
+      args.push("--to", request.to);
+    }
+    if (request.mime !== undefined) {
+      args.push("--mime", request.mime);
+    }
+    if (request.statusMin !== undefined) {
+      args.push("--status-min", String(request.statusMin));
+    }
+    if (request.statusMax !== undefined) {
+      args.push("--status-max", String(request.statusMax));
+    }
+    if (request.allowedLanguages && request.allowedLanguages.length > 0) {
+      args.push("--allowed-languages", request.allowedLanguages.join(","));
+    }
+    args.push("--", request.path);
+    const run = await this.runChecked(args, "extract", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc extract exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as ExtractOutput;
+    }
+    this.corpusFailure(run, "extract", parsed);
+  }
+
+  async dedup(request: DedupRequest, options: { signal?: AbortSignal } = {}): Promise<DedupOutput> {
+    const args = [
+      "dedup",
+      "--json",
+      "--method",
+      request.method,
+      "--simhash-max-hamming",
+      String(request.simhashMaxHamming),
+      "--minhash-threshold",
+      String(request.minhashThreshold),
+      "--keep",
+      request.keep,
+      "--preview-clusters",
+      String(request.previewClusters),
+      "--max-documents",
+      String(request.maxDocuments),
+      "-o",
+      request.outputPath,
+      "--report",
+      request.reportPath,
+      "--",
+      request.path,
+    ];
+    const run = await this.runChecked(args, "dedup", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc dedup exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as DedupOutput;
+    }
+    this.corpusFailure(run, "dedup", parsed);
+  }
+
+  async quality(request: QualityRequest, options: { signal?: AbortSignal } = {}): Promise<QualityOutput> {
+    const args = [
+      "quality",
+      "--json",
+      "--preview-examples",
+      String(request.previewExamples),
+      "--max-documents",
+      String(request.maxDocuments),
+    ];
+    if (request.reportPath !== undefined) {
+      args.push("-o", request.reportPath);
+    }
+    args.push("--", request.path);
+    const run = await this.runChecked(args, "quality", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc quality exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as QualityOutput;
+    }
+    this.corpusFailure(run, "quality", parsed);
+  }
+
+  async export(request: ExportRequest, options: { signal?: AbortSignal } = {}): Promise<ExportOutput> {
+    const args = [
+      "export",
+      "--json",
+      "--format",
+      request.format,
+      "-o",
+      request.outputPath,
+      "--manifest",
+      request.manifestPath,
+      "--name",
+      request.name,
+      "--max-documents",
+      String(request.maxDocuments),
+      "--max-bytes",
+      String(request.maxBytes),
+    ];
+    if (request.fields && request.fields.length > 0) {
+      args.push("--fields", request.fields.join(","));
+    }
+    args.push(request.includeProvenance ? "--include-provenance" : "--no-provenance");
+    if (request.splitBytes !== undefined && request.splitBytes !== null) {
+      args.push("--split-bytes", String(request.splitBytes));
+    }
+    if (request.archiveId) {
+      args.push("--archive-id", request.archiveId);
+    }
+    if (request.archiveSha256) {
+      args.push("--archive-sha256", request.archiveSha256);
+    }
+    if (request.corpusArtifactId) {
+      args.push("--corpus-artifact-id", request.corpusArtifactId);
+    }
+    args.push("--", request.path);
+    const run = await this.runChecked(args, "export", options);
+    const parsed = parseJsonOutput(run.stdout);
+    if (run.exitCode === 0) {
+      if (!parsed.data) {
+        throw new AppError("E_ADAPTER_ERROR", "moon-warc export exited 0 but produced no JSON object on stdout.", {
+          source: "cli",
+          details: { exit_code: 0, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
+        });
+      }
+      return parsed.data as unknown as ExportOutput;
+    }
+    this.corpusFailure(run, "export", parsed);
   }
 
   killAll(): void {
