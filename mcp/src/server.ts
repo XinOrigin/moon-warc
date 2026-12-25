@@ -55,7 +55,7 @@ export function buildMcpServer(
       instructions: SERVER_INSTRUCTIONS,
     },
   );
-  registerToolsOnServer(server, registry, { logger });
+  registerToolsOnServer(server, registry, { logger, engine });
   return server;
 }
 

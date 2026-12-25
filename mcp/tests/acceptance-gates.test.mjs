@@ -88,7 +88,9 @@ const DEFECTS = [
     evidence:
       "inspect_archive with an unknown key returns content[0].text = 'MCP error -32602: Input validation error: ...' with no structuredContent, no provenance, no error.code/retryable/details.",
     affected_gates: ["G8", "G12"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "tools/call wrapper validates arguments with the registered Zod schema before SDK dispatch and returns the standard E_INVALID_ARGUMENT error envelope with provenance; tools/list JSON Schema remains accurate.",
   },
   {
     id: "D2",
@@ -99,7 +101,9 @@ const DEFECTS = [
     evidence:
       "register_archive replay: request_id changes and idempotency_replayed=true; extract_content replay: request_id and generated_at are identical to the first call while idempotency_replayed=true.",
     affected_gates: ["G8"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "submissionEnvelope uses the replay's own request_id/generated_at when idempotency_replayed is true while preserving original inputs_hash and job/artifact links.",
   },
   {
     id: "D3",
@@ -110,7 +114,9 @@ const DEFECTS = [
     evidence:
       "loadConfig({}).maxDecompressedBytes === undefined; a gzip WARC with cumulative decompressed bytes above a small configured cap is not rejected with E_LIMIT_EXCEEDED limit MAX_DECOMPRESSED_BYTES.",
     affected_gates: ["G11"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "Added config.maxDecompressedBytes (default/hard cap 8 GiB, MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES) and a per-archive cumulative DecompressionBudget enforced before CLI decompression for inspect/validate/index/snapshot/extract/quality/dedup/export.",
   },
   {
     id: "D4",
@@ -212,7 +218,9 @@ const DEFECTS = [
     evidence:
       "artifacts rows for corpus_quality_report, deduplicate_corpus corpus/report, dataset_export, and dataset_manifest have row.archive_id = arc_... while provenance_json.archive_id is undefined.",
     affected_gates: ["G8"],
-    status: "open",
+    status: "fixed",
+    resolution:
+      "Artifact provenance for analyze_corpus_quality (artifact source), deduplicate_corpus, and export_dataset now inherits archive_id/archive_sha256 from the linked corpus artifact so sidecars match artifacts.archive_id.",
   },
   {
     id: "D10",
@@ -947,10 +955,10 @@ gateTest("G8", "G8.2", "Idempotency replay sets idempotency_replayed and preserv
   }
 });
 
-gateTodo("G8", "G8.3", "Replayed job-capable tools record the replay's own request_id and generated_at", "D2", async () => {
+gateTest("G8", "G8.3", "Replayed job-capable tools record the replay's own request_id and generated_at", async () => {
   const host = await connectSdkHost();
   try {
-    const registerArgs = { source: { kind: "path", path: SAMPLE_WARC }, idempotency_key: "g8-d2-reg-00001" };
+    const registerArgs = { source: { kind: "path", path: SAMPLE_WARC }, idempotency_key: "g8-d2-reg-000001" };
     const firstRegister = await host.call("register_archive", registerArgs);
     const replayRegister = await host.call("register_archive", registerArgs);
     assert.equal(firstRegister.isError, false);
@@ -961,7 +969,7 @@ gateTodo("G8", "G8.3", "Replayed job-capable tools record the replay's own reque
       "register_archive replay should use the replay's own request_id",
     );
     const archiveId = firstRegister.structuredContent.result.archive_id;
-    const extractArgs = { archive_id: archiveId, idempotency_key: "g8-d2-ext-00001", dedup: "none", min_chars: 80 };
+    const extractArgs = { archive_id: archiveId, idempotency_key: "g8-d2-ext-000001", dedup: "none", min_chars: 80 };
     const firstExtract = await host.call("extract_content", extractArgs);
     const replayExtract = await host.call("extract_content", extractArgs);
     assert.equal(firstExtract.isError, false);
@@ -977,12 +985,40 @@ gateTodo("G8", "G8.3", "Replayed job-capable tools record the replay's own reque
       firstExtract.structuredContent.provenance.generated_at,
       "extract_content replay must record the replay's own generated_at",
     );
+    const corpusArtifactId = firstExtract.structuredContent.result.artifact.artifact_id;
+    const replayCases = [
+      ["analyze_corpus_quality", { corpus_artifact_id: corpusArtifactId, idempotency_key: "g8-d2-qual-000001" }],
+      ["deduplicate_corpus", { corpus_artifact_id: corpusArtifactId, idempotency_key: "g8-d2-dedup-00001" }],
+      ["export_dataset", { corpus_artifact_id: corpusArtifactId, idempotency_key: "g8-d2-export-0001", format: "jsonl" }],
+    ];
+    for (const [tool, args] of replayCases) {
+      const first = await host.call(tool, args);
+      const replay = await host.call(tool, args);
+      assert.equal(first.isError, false, `${tool} first: ${JSON.stringify(first.structuredContent?.error)}`);
+      assert.equal(replay.isError, false, `${tool} replay: ${JSON.stringify(replay.structuredContent?.error)}`);
+      assert.equal(replay.structuredContent.provenance.idempotency_replayed, true, `${tool} replay flag`);
+      assert.notEqual(
+        replay.structuredContent.provenance.request_id,
+        first.structuredContent.provenance.request_id,
+        `${tool} replay must record the replay's own request_id`,
+      );
+      assert.notEqual(
+        replay.structuredContent.provenance.generated_at,
+        first.structuredContent.provenance.generated_at,
+        `${tool} replay must record the replay's own generated_at`,
+      );
+      assert.equal(
+        replay.structuredContent.provenance.inputs_hash,
+        first.structuredContent.provenance.inputs_hash,
+        `${tool} replay must preserve inputs_hash`,
+      );
+    }
   } finally {
     await host.close();
   }
 });
 
-gateTodo("G8", "G8.4", "Schema validation errors carry provenance and the error envelope", "D1", async () => {
+gateTest("G8", "G8.4", "Schema validation errors carry provenance and the error envelope", async () => {
   const host = await connectSdkHost();
   try {
     const res = await host.call("inspect_archive", { archive_id: `arc_${"0".repeat(26)}`, extra_key: true });
@@ -1001,7 +1037,7 @@ gateTodo("G8", "G8.4", "Schema validation errors carry provenance and the error 
   }
 });
 
-gateTodo("G8", "G8.5", "Artifact sidecar provenance archive_id matches the artifacts row archive_id", "D12", async () => {
+gateTest("G8", "G8.5", "Artifact sidecar provenance archive_id matches the artifacts row archive_id", async () => {
   const host = await connectSdkHost();
   try {
     const record = await registerArchive(host, CORPUS_WARC);
@@ -2105,11 +2141,13 @@ gateTest("G11", "G11.1", "MAX_RECORDS is enforced for inspect, validate, and ext
   }
 });
 
-gateTodo("G11", "G11.2", "MAX_DECOMPRESSED_BYTES is configurable and enforced cumulatively", "D3", async () => {
+gateTest("G11", "G11.2", "MAX_DECOMPRESSED_BYTES is configurable and enforced cumulatively", async () => {
   const defaultConfig = loadConfig({});
   assert.equal(defaultConfig.maxDecompressedBytes, 8 * 1024 * 1024 * 1024);
   const overridden = loadConfig({ MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES: "1000" });
   assert.equal(overridden.maxDecompressedBytes, 1000);
+  const capped = loadConfig({ MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES: String(9 * 1024 * 1024 * 1024) });
+  assert.equal(capped.maxDecompressedBytes, 8 * 1024 * 1024 * 1024);
   const host = await connectSdkHost({ env: { MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES: "1000" } });
   try {
     const record = await registerArchive(host, SAMPLE_WARC_GZ);
@@ -2121,6 +2159,25 @@ gateTodo("G11", "G11.2", "MAX_DECOMPRESSED_BYTES is configurable and enforced cu
     });
   } finally {
     await host.close();
+  }
+  const cumulativeHost = await connectSdkHost({ env: { MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES: "3000" } });
+  try {
+    const record = await registerArchive(cumulativeHost, SAMPLE_WARC_GZ);
+    const inspect = await cumulativeHost.call("inspect_archive", { archive_id: record.archive_id });
+    assert.equal(inspect.isError, false, JSON.stringify(inspect.structuredContent));
+    const extract = await cumulativeHost.call("extract_content", {
+      archive_id: record.archive_id,
+      require_valid: true,
+      dedup: "none",
+      min_chars: 80,
+    });
+    assertErrorEnvelope(extract, {
+      code: "E_LIMIT_EXCEEDED",
+      retryable: false,
+      details: { limit: "MAX_DECOMPRESSED_BYTES", max: 3000 },
+    });
+  } finally {
+    await cumulativeHost.close();
   }
 });
 
@@ -2180,6 +2237,7 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
     MAX_RECORDS: ["maxRecords", 2000000],
     MAX_RECORD_BYTES: ["maxRecordBytes", 268435456],
     MAX_HEADER_BYTES: ["maxHeaderBytes", 1048576],
+    MAX_DECOMPRESSED_BYTES: ["maxDecompressedBytes", 8589934592],
     WORKERS: ["workers", 2],
     MAX_URL_FETCH_BYTES: ["maxUrlFetchBytes", 2147483648],
     URL_FETCH_TIMEOUT_MS: ["urlFetchTimeoutMs", 300000],
@@ -2297,7 +2355,6 @@ gateTest("G11", "G11.5", "Config defaults, hard caps, and tool schema maxima mat
     recordLimit(limit, "pass", detail, "[G11] G11.5");
   }
   recordLimit("MAX_REPLAY_BYTES", "not_applicable", "replayRemote is internal/v1.0 and not exposed in v0.9 (E_NOT_IMPLEMENTED)", "[G11] G11.5");
-  recordLimit("MAX_DECOMPRESSED_BYTES", "fail", "documented 8 GiB cumulative; no config field or enforcement (D3)", "[G11] G11.2");
 
   const documented = parseLimits();
   assert.equal(documented.length, 46);
@@ -3461,7 +3518,7 @@ gateTest("G12", "G12.5", "E_VALIDATION_FAILED details include documented warning
   }
 });
 
-gateTodo("G12", "G12.6", "Schema validation errors use the error envelope with code, retryable, and provenance", "D1", async () => {
+gateTest("G12", "G12.6", "Schema validation errors use the error envelope with code, retryable, and provenance", async () => {
   const host = await connectSdkHost();
   try {
     const res = await host.call("inspect_archive", { archive_id: `arc_${"0".repeat(26)}`, unknown_field: 1 });

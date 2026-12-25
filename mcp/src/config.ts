@@ -26,6 +26,7 @@ export interface ServerConfig {
   maxRecords: number;
   maxRecordBytes: number;
   maxHeaderBytes: number;
+  maxDecompressedBytes: number;
   workers: number;
   maxInlineBytes: number;
   maxBodyPreviewBytes: number;
@@ -70,6 +71,7 @@ export const DEFAULT_MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_MAX_RECORDS = 2_000_000;
 export const DEFAULT_MAX_RECORD_BYTES = 256 * 1024 * 1024;
 export const DEFAULT_MAX_HEADER_BYTES = 1024 * 1024;
+export const DEFAULT_MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024 * 1024;
 export const DEFAULT_WORKERS = 2;
 export const MAX_WORKERS = 8;
 export const DEFAULT_MAX_INLINE_BYTES = 262_144;
@@ -326,6 +328,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       DEFAULT_MAX_HEADER_BYTES,
       warnings,
       DEFAULT_MAX_HEADER_BYTES,
+    ),
+    maxDecompressedBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES",
+      DEFAULT_MAX_DECOMPRESSED_BYTES,
+      warnings,
+      DEFAULT_MAX_DECOMPRESSED_BYTES,
     ),
     workers: parsePositiveInt(env, "MOON_WARC_MCP_WORKERS", DEFAULT_WORKERS, warnings, MAX_WORKERS),
     maxInlineBytes: DEFAULT_MAX_INLINE_BYTES,

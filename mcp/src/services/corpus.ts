@@ -18,6 +18,7 @@ import type { Logger } from "../log.js";
 import type { Provenance } from "../result.js";
 import type { ArchiveRow, JobRow, SqliteMetadataStore, Visibility } from "../store/sqlite.js";
 import type { ArtifactServiceImpl } from "./artifacts.js";
+import type { DecompressionBudget } from "./decompression.js";
 import {
   artifactRecordToRef,
   authorizeArchive,
@@ -289,6 +290,7 @@ export class CorpusServiceImpl implements CorpusService {
     private readonly jobs: JobService,
     private readonly clock: () => Date,
     private readonly logger: Logger,
+    private readonly decompression: DecompressionBudget,
   ) {
     this.jobs.registerExecutor("extract_content", (job, ctx, signal, helpers) =>
       this.runExtractJob(job, ctx, signal, helpers),
@@ -338,6 +340,8 @@ export class CorpusServiceImpl implements CorpusService {
     artifactId: string,
     ctx: ServiceContext,
     tmpDir: string,
+    jobId: string,
+    signal?: AbortSignal,
   ): Promise<{ path: string; artifact: ArtifactRecord }> {
     const { path: filePath, artifact } = await this.artifacts.resolveFile(
       { artifact_id: artifactId },
@@ -349,6 +353,13 @@ export class CorpusServiceImpl implements CorpusService {
       });
     }
     if (artifact.encoding === "gzip" || artifact.filename.endsWith(".gz")) {
+      await this.decompression.consume(
+        jobId,
+        artifact.archive_id ?? artifact.artifact_id,
+        filePath,
+        "gzip",
+        { signal },
+      );
       const dest = path.join(tmpDir, "input.jsonl");
       try {
         await pipeline(createReadStream(filePath), createGunzip(), createWriteStream(dest, { mode: 0o600 }));
@@ -360,6 +371,16 @@ export class CorpusServiceImpl implements CorpusService {
       return { path: dest, artifact };
     }
     return { path: filePath, artifact };
+  }
+
+  private archiveLink(archiveId: string | null | undefined): { archiveId?: string; archiveSha256?: string } {
+    if (archiveId === null || archiveId === undefined) {
+      return {};
+    }
+    const archive = this.store.getArchive(archiveId);
+    return archive
+      ? { archiveId: archive.archive_id, archiveSha256: archive.sha256 }
+      : { archiveId };
   }
 
   private buildArtifactProvenance(
@@ -728,6 +749,7 @@ export class CorpusServiceImpl implements CorpusService {
     try {
       helpers.updateProgress({ phase: "extract", done: 0, total: null, unit: "records", pct: null });
       if (input.require_valid === true) {
+        await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal });
         const validation = await this.adapter.validate(blobPath, "strict", { signal });
         if (validation.valid !== true) {
           const codes = (validation.diagnostics ?? [])
@@ -754,6 +776,7 @@ export class CorpusServiceImpl implements CorpusService {
       const format = input.artifact_format ?? "jsonl";
       const outPath = path.join(tmpDir, format === "jsonl.gz" ? "corpus.jsonl.gz" : "corpus.jsonl");
       const filter: CorpusFilter = input.filter ?? {};
+      await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal });
       const output: ExtractOutput = await this.adapter.extract(
         {
           path: blobPath,
@@ -883,6 +906,7 @@ export class CorpusServiceImpl implements CorpusService {
         archiveRow = authorizeArchive(this.store.getArchive(input.archive_id), input.archive_id, ctx);
         visibility = archiveRow.visibility;
         const blobPath = await ensureBlob(this.config.homeDir, archiveRow.tenant_id, archiveRow.sha256);
+        await this.decompression.consume(job.job_id, archiveRow.archive_id, blobPath, archiveRow.format, { signal });
         const extractPath = path.join(tmpDir, "corpus.jsonl");
         const filter: CorpusFilter = input.filter ?? {};
         const maxDocs = Math.min(input.max_documents ?? 100000, 100000);
@@ -917,7 +941,7 @@ export class CorpusServiceImpl implements CorpusService {
         source = { kind: "archive", archive_id: archiveRow.archive_id };
       } else {
         const artifactId = input.corpus_artifact_id ?? "";
-        const materialized = await this.materializeCorpus(artifactId, ctx, tmpDir);
+        const materialized = await this.materializeCorpus(artifactId, ctx, tmpDir, job.job_id, signal);
         corpusPath = materialized.path;
         artifactRow = materialized.artifact;
         visibility = artifactRow.visibility;
@@ -967,7 +991,9 @@ export class CorpusServiceImpl implements CorpusService {
           job,
           ctx,
           helpers.meta,
-          archiveRow ? { archiveId: archiveRow.archive_id, archiveSha256: archiveRow.sha256 } : {},
+          archiveRow
+            ? { archiveId: archiveRow.archive_id, archiveSha256: archiveRow.sha256 }
+            : this.archiveLink(artifactRow?.archive_id),
         );
         const artifact = await helpers.putArtifact({
           tenant_id: ctx.tenant_id,
@@ -1008,7 +1034,7 @@ export class CorpusServiceImpl implements CorpusService {
     const tmpDir = await this.makeJobTmp(job, ctx);
     try {
       helpers.updateProgress({ phase: "dedup", done: 0, total: null, unit: "documents", pct: null });
-      const materialized = await this.materializeCorpus(input.corpus_artifact_id, ctx, tmpDir);
+      const materialized = await this.materializeCorpus(input.corpus_artifact_id, ctx, tmpDir, job.job_id, signal);
       const artifactRow = materialized.artifact;
       const method = input.method ?? "hybrid";
       const simhashMaxHamming = input.simhash_max_hamming ?? 3;
@@ -1058,7 +1084,13 @@ export class CorpusServiceImpl implements CorpusService {
       const preview = duplicateClusters.slice(0, previewClusters);
       const clustersTruncated =
         duplicateClusters.length > previewClusters || reportRaw.clusters_truncated === true;
-      const provenance = this.buildArtifactProvenance("deduplicate_corpus", job, ctx, helpers.meta);
+      const provenance = this.buildArtifactProvenance(
+        "deduplicate_corpus",
+        job,
+        ctx,
+        helpers.meta,
+        this.archiveLink(artifactRow.archive_id),
+      );
       const dedupCorpus = await helpers.putArtifact({
         tenant_id: ctx.tenant_id,
         agent_id: ctx.agent_id,
@@ -1144,7 +1176,7 @@ export class CorpusServiceImpl implements CorpusService {
     const tmpDir = await this.makeJobTmp(job, ctx);
     try {
       helpers.updateProgress({ phase: "export", done: 0, total: null, unit: "documents", pct: null });
-      const materialized = await this.materializeCorpus(input.corpus_artifact_id, ctx, tmpDir);
+      const materialized = await this.materializeCorpus(input.corpus_artifact_id, ctx, tmpDir, job.job_id, signal);
       const artifactRow = materialized.artifact;
       const format = input.format ?? "jsonl.gz";
       const includeProvenance = input.include_provenance !== false;
@@ -1184,7 +1216,10 @@ export class CorpusServiceImpl implements CorpusService {
         },
         { signal },
       );
-      const sidecarProvenance = this.buildArtifactProvenance("export_dataset", job, ctx, helpers.meta);
+      const sidecarProvenance = this.buildArtifactProvenance("export_dataset", job, ctx, helpers.meta, {
+        archiveId: archiveId ?? undefined,
+        archiveSha256: archiveSha256 ?? undefined,
+      });
       const parts: DatasetPart[] = [];
       for (const part of output.dataset.parts) {
         const sourcePath = part.path ?? path.join(outputPath, part.filename);

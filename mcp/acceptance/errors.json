@@ -2,9 +2,9 @@
   "gate": "G12",
   "name": "Error taxonomy",
   "target": "All 24 codes mapped; >= 20 exercised",
-  "generated_at": "2026-12-25T11:02:21.726Z",
-  "commit": "2af193ae3510babb8ef13489d0bd21d2382d7f3a",
-  "branch": "fix/mcp-p2-d4-d11",
+  "generated_at": "2026-12-25T10:49:47.641Z",
+  "commit": "9375b81bac65efd831323535c9ff3d7f48f3e66d",
+  "branch": "fix/mcp-d1-d2-d3-d12",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,28 +15,28 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 2639
+      "duration_ms": 8143
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 46179
+      "duration_ms": 86294
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPBVTB32F9PC057XJS5Y4H5/moon-warc",
       "exit_code": 0,
-      "duration_ms": 49194
+      "duration_ms": 94855
     }
   ],
   "suite": {
     "tests_total": 158,
-    "tests_passed": 153,
+    "tests_passed": 146,
     "tests_failed": 0,
-    "tests_todo_failed": 5,
+    "tests_todo_failed": 12,
     "tests_todo_passed": 0,
     "tests_skipped": 0,
     "exit_code": 0
@@ -45,19 +45,19 @@
   "status": "fail",
   "summary": {
     "total": 46,
-    "passed": 45,
+    "passed": 44,
     "failed": 0,
-    "todo_failed": 1,
+    "todo_failed": 2,
     "todo_passed": 0,
     "skipped": 0,
     "checks_total": 9,
-    "checks_passed": 8,
-    "checks_failed": 1,
+    "checks_passed": 7,
+    "checks_failed": 2,
     "codes_mapped": 24,
     "codes_exercised": 24,
     "codes_not_exercised": 0,
     "tool_error_lists": 12,
-    "tools_with_undocumented_exercised_codes": 0,
+    "tools_with_undocumented_exercised_codes": 1,
     "target_met": true
   },
   "checks": [
@@ -93,14 +93,14 @@
       "gate": "G12",
       "id": "G12.5",
       "name": "E_VALIDATION_FAILED details include documented warning_count",
-      "status": "pass"
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n\nundefined !== 0\n"
     },
     {
       "gate": "G12",
       "id": "G12.6",
       "name": "Schema validation errors use the error envelope with code, retryable, and provenance",
-      "status": "fail",
-      "detail": "schema validation error must include structuredContent"
+      "status": "pass"
     },
     {
       "gate": "G12",
@@ -113,7 +113,8 @@
       "gate": "G12",
       "id": "G12.9",
       "name": "Job-capable tool error lists include E_RATE_LIMITED",
-      "status": "pass"
+      "status": "fail",
+      "detail": "validate_archive error list must include E_RATE_LIMITED"
     },
     {
       "gate": "G12",
@@ -142,12 +143,12 @@
     },
     {
       "name": "[G12] G12.5 E_VALIDATION_FAILED details include documented warning_count",
-      "status": "pass"
+      "status": "todo_failed",
+      "directive": "TODO D6 open defect"
     },
     {
       "name": "[G12] G12.6 Schema validation errors use the error envelope with code, retryable, and provenance",
-      "status": "todo_failed",
-      "directive": "TODO D1 open defect"
+      "status": "pass"
     },
     {
       "name": "[G12] G12.7 Every tool's documented error list matches tools.md taxonomy",
@@ -155,7 +156,8 @@
     },
     {
       "name": "[G12] G12.9 Job-capable tool error lists include E_RATE_LIMITED",
-      "status": "pass"
+      "status": "todo_failed",
+      "directive": "TODO D11 open defect"
     },
     {
       "name": "[G12] G12.8 Error envelope invariants: bounds, sanitization, and control-char stripping",
@@ -430,8 +432,7 @@
           "top_codes": [
             "TRUNCATED_ARCHIVE"
           ],
-          "error_count": 1,
-          "warning_count": 0
+          "error_count": 1
         },
         "tool": "extract_content",
         "test": "[G12] G12.3"
@@ -528,7 +529,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HASQCRHMBS62KKVGDV1309V0",
+          "artifact_id": "art_06HASMG6QWC2RW5BFCBKP5JGPW",
           "expired_at": "2020-01-01T00:00:00.000Z"
         },
         "tool": "analyze_corpus_quality",
@@ -542,7 +543,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HASQCRHMBS62KKVGDV1309V0",
+          "artifact_id": "art_06HASMG6QWC2RW5BFCBKP5JGPW",
           "expected_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
           "actual_sha256": "sha256:92e78d0b032962f47792a9fa95fd981ef63e1e3ef074d536d6304c75eddbe29f"
         },
@@ -641,8 +642,8 @@
         "status": "pass",
         "exercised_retryable": true,
         "exercised_details": {
-          "job_id": "job_06HASQCN8APYC193T9QDVWD298",
-          "request_id": "req_06HASQCN84KARF4Z03VVQSB990"
+          "job_id": "job_06HASMG264YA5N3MFDR92QNMTW",
+          "request_id": "req_06HASMG260C3M6CXP2765XZ47W"
         },
         "tool": "validate_archive",
         "test": "[G12] G12.2"
@@ -708,7 +709,6 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
-          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_INTERNAL"
         ],
@@ -717,7 +717,9 @@
           "E_RATE_LIMITED",
           "E_BUDGET_EXCEEDED"
         ],
-        "undocumented_exercised": []
+        "undocumented_exercised": [
+          "E_RATE_LIMITED"
+        ]
       },
       {
         "tool": "search_snapshots",
@@ -780,7 +782,6 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
-          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -804,7 +805,6 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
-          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -827,7 +827,6 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
-          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -847,7 +846,6 @@
           "E_BUDGET_EXCEEDED",
           "E_IDEMPOTENCY_CONFLICT",
           "E_JOB_NOT_RESUMABLE",
-          "E_RATE_LIMITED",
           "E_ADAPTER_ERROR",
           "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
@@ -893,7 +891,8 @@
         "G8",
         "G12"
       ],
-      "status": "open"
+      "status": "fixed",
+      "resolution": "tools/call wrapper validates arguments with the registered Zod schema before SDK dispatch and returns the standard E_INVALID_ARGUMENT error envelope with provenance; tools/list JSON Schema remains accurate."
     },
     {
       "id": "D5",
@@ -905,8 +904,7 @@
         "G11",
         "G12"
       ],
-      "status": "fixed",
-      "resolution": "CliExecutionAdapter maps document/export/parts/record/header limit failures to documented limit names with max/actual; CLI export reports actual part count; hashFile reports MAX_ARTIFACT_BYTES."
+      "status": "open"
     },
     {
       "id": "D6",
@@ -917,8 +915,7 @@
       "affected_gates": [
         "G12"
       ],
-      "status": "fixed",
-      "resolution": "CorpusServiceImpl.runExtractJob includes warning_count in E_VALIDATION_FAILED details."
+      "status": "open"
     },
     {
       "id": "D11",
@@ -929,8 +926,7 @@
       "affected_gates": [
         "G12"
       ],
-      "status": "fixed",
-      "resolution": "docs/mcp/tools.md error lists for validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, and export_dataset now include E_RATE_LIMITED."
+      "status": "open"
     }
   ],
   "notes": []

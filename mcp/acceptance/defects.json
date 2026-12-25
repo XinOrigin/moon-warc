@@ -14,11 +14,11 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 52,
+    "total": 56,
     "p0_total": 1,
-    "p1_total": 18,
-    "p2_total": 33,
-    "fixed_total": 43,
+    "p1_total": 21,
+    "p2_total": 34,
+    "fixed_total": 47,
     "open_p0": 0,
     "open_p1": 0,
     "open_p2": 7,
@@ -277,7 +277,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
+      "title": "application-api.md §8.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
       "source": "MOON-104 report",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -286,7 +286,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 export row omitted required --corpus-artifact-id and other CLI flags",
+      "title": "application-api.md §8.1 export row omitted required --corpus-artifact-id and other CLI flags",
       "source": "MOON-99 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -295,7 +295,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 snapshot row said body_sha256 while CLI emits body.sha256",
+      "title": "application-api.md §8.1 snapshot row said body_sha256 while CLI emits body.sha256",
       "source": "MOON-98 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -358,7 +358,7 @@
       "severity": "P2",
       "status": "open",
       "component": "docs/mcp",
-      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md \u00a72",
+      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2",
       "source": "MOON-99 P2-1",
       "resolution": "Implementation concatenates in datapackage resource order; contract clarification pending"
     },
@@ -369,7 +369,7 @@
       "component": "mcp/schema",
       "title": "Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope",
       "source": "PR #75 contract note",
-      "resolution": "Accepted: matches application-api \u00a73 transport mapping; acceptance-metrics \u00a76.2 wording could be clarified"
+      "resolution": "Accepted: matches application-api §3 transport mapping; acceptance-metrics §6.2 wording could be clarified"
     },
     {
       "id": "D-039",
@@ -496,6 +496,42 @@
       "title": "D11: tools.md per-tool error lists omitted E_RATE_LIMITED for job-capable tools",
       "source": "MOON-109 acceptance evidence D11",
       "resolution": "docs/mcp/tools.md error lists for validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, and export_dataset include E_RATE_LIMITED; G12.9 passes."
+    },
+    {
+      "id": "D-053",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/errors",
+      "title": "D1: Schema validation errors bypassed the error envelope and provenance",
+      "source": "MOON-109 acceptance evidence D1",
+      "resolution": "tools/call wrapper validates arguments with the registered Zod schema before SDK dispatch and returns the standard E_INVALID_ARGUMENT error envelope with provenance and details {field, reason}; tools/list JSON Schema remains accurate; G8.4/G12.6 pass."
+    },
+    {
+      "id": "D-054",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/replay",
+      "title": "D2: Idempotent replay provenance was inconsistent for job-capable tools",
+      "source": "MOON-109 acceptance evidence D2",
+      "resolution": "submissionEnvelope uses the replay own request_id/generated_at when idempotency_replayed is true while preserving original inputs_hash and job/artifact links; G8.3 passes for extract_content, analyze_corpus_quality, deduplicate_corpus, export_dataset."
+    },
+    {
+      "id": "D-055",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/budgets",
+      "title": "D3: MAX_DECOMPRESSED_BYTES (8 GiB cumulative per archive across a job) was not implemented or configurable",
+      "source": "MOON-109 acceptance evidence D3",
+      "resolution": "loadConfig exposes maxDecompressedBytes (default/hard cap 8 GiB, MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES); DecompressionBudget enforces per-archive cumulative decompressed bytes before CLI decompression for inspect/validate/index/snapshot/extract/quality/dedup/export; G11.2 passes."
+    },
+    {
+      "id": "D-056",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "D12: Artifact sidecar provenance omitted archive_id while the artifacts row linked archive_id",
+      "source": "MOON-109 acceptance evidence D12",
+      "resolution": "Artifact provenance for analyze_corpus_quality (artifact source), deduplicate_corpus, and export_dataset inherits archive_id/archive_sha256 from the linked corpus artifact; G8.5 passes and G8 artifact_archive_link_mismatches=0."
     }
   ],
   "sources": [
@@ -503,6 +539,7 @@
     "GitHub PR history #61-#78 and CI runs",
     "mcp/acceptance/summary.json (stdio 30/30) and PR #78 HTTP evidence (30/30, in review)",
     "mcp/acceptance/latency.json, throughput.json, core-regression.json, hosts.json",
-    "MOON-109 acceptance evidence D4-D11 (fixed in this PR)"
+    "MOON-109 acceptance evidence D4-D11 (fixed in this PR)",
+    "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)"
   ]
 }
