@@ -430,6 +430,76 @@ test("get_snapshot resolves by snapshot_id, url, latest, and timestamp with boun
   assert.equal(Buffer.from(base64.structuredContent.result.body.data, "base64").length, 32);
 });
 
+test("get_snapshot URL selectors prefer capture records over request records sharing a timestamp", async () => {
+  const captureFile = path.join(tmp.dir, "capture-select.warc");
+  const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>smoke</text></svg>";
+  writeFileSync(
+    captureFile,
+    buildWarc([
+      {
+        type: "response",
+        url: "https://example.test/capture",
+        date: "2026-01-01T00:00:00Z",
+        body: HTML_V1,
+      },
+      {
+        type: "request",
+        url: "https://example.test/capture",
+        date: "2026-01-01T00:00:00Z",
+        body: "GET /capture HTTP/1.1\r\nHost: example.test\r\n\r\n",
+        contentType: "application/http; msgtype=request",
+      },
+      {
+        type: "response",
+        url: "https://example.test/tie",
+        date: "2026-01-02T00:00:00Z",
+        body: HTML_V1,
+      },
+      {
+        type: "request",
+        url: "https://example.test/tie",
+        date: "2026-01-02T00:00:00Z",
+        body: "GET /tie HTTP/1.1\r\nHost: example.test\r\n\r\n",
+        contentType: "application/http; msgtype=request",
+      },
+      {
+        type: "resource",
+        url: "https://example.test/icon.svg",
+        date: "2026-01-03T00:00:00Z",
+        body: svg,
+        contentType: "image/svg+xml",
+      },
+    ]),
+  );
+  const captureRecord = await registerArchive(host, captureFile);
+  const byUrl = await host.call("get_snapshot", {
+    archive_id: captureRecord.archive_id,
+    url: "https://example.test/capture",
+  });
+  assert.equal(byUrl.isError, false);
+  assert.equal(byUrl.structuredContent.result.record_type, "response");
+  assert.equal(byUrl.structuredContent.result.http_status, 200);
+  assert.equal(byUrl.structuredContent.result.mime, "text/html");
+
+  const byTimestamp = await host.call("get_snapshot", {
+    archive_id: captureRecord.archive_id,
+    url: "https://example.test/tie",
+    timestamp: "20260102",
+  });
+  assert.equal(byTimestamp.isError, false);
+  assert.equal(byTimestamp.structuredContent.result.record_type, "response");
+  assert.equal(byTimestamp.structuredContent.result.http_status, 200);
+
+  const svgAuto = await host.call("get_snapshot", {
+    archive_id: captureRecord.archive_id,
+    url: "https://example.test/icon.svg",
+  });
+  assert.equal(svgAuto.isError, false);
+  assert.equal(svgAuto.structuredContent.result.mime, "image/svg+xml");
+  assert.equal(svgAuto.structuredContent.result.body.encoding, "utf8");
+  assert.equal(svgAuto.structuredContent.result.body.data, svg);
+});
+
 test("get_snapshot decodes gzip and chunked bodies and returns unsupported encodings raw", async () => {
   const gz = await host.call("get_snapshot", { archive_id: synthId, url: "https://example.test/gz" });
   assert.equal(gz.isError, false);
