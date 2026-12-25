@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
@@ -100,25 +100,30 @@ test("search_snapshots builds the index lazily and returns deterministic snapsho
   assert.equal(sc.ok, true);
   const page = sc.result;
   assert.equal(page.archive_id, waczId);
-  assert.equal(page.items.length, 4);
-  assert.equal(page.total_estimate, 4);
+  assert.equal(page.items.length, 5);
+  assert.equal(page.total_estimate, 5);
   assert.equal(page.has_more, false);
   assert.equal(page.next_cursor, null);
-  assert.equal(page.index.records, 4);
+  assert.equal(page.index.records, 5);
   assert.ok(page.index.built_at);
   assert.deepEqual(
     page.items.map((item) => item.url),
     [
+      "",
       "https://moonbit-archive.org/assets/dataset.bin",
       "https://moonbit-archive.org/index.html",
       "https://moonbit-archive.org/index.html",
       "https://moonbit-archive.org/zh/guide.html",
     ],
   );
+  assert.equal(page.items[0].record_type, "warcinfo");
+  assert.equal(page.items[0].surt, "");
   for (const item of page.items) {
     assert.match(item.snapshot_id, /^snap_[0-9A-HJKMNP-TV-Z]{26}$/);
     assert.match(item.timestamp, /^\d{17}$/);
-    assert.ok(item.surt.length > 0);
+    if (item.record_type !== "warcinfo") {
+      assert.ok(item.surt.length > 0);
+    }
     assert.ok(Number.isInteger(item.offset));
     assert.ok(Number.isInteger(item.length));
   }
@@ -155,20 +160,102 @@ test("search_snapshots builds the index lazily and returns deterministic snapsho
   }
 });
 
+test("search_snapshots indexes jsonl records with logical offsets and CLI snapshot_ids", async () => {
+  const res = await host.call("search_snapshots", {
+    archive_id: waczId,
+    url: "https://moonbit-archive.org/index.html",
+  });
+  assert.equal(res.isError, false);
+  const items = res.structuredContent.result.items;
+  assert.equal(items.length, 2);
+  const first = items.find((item) => item.timestamp === "20261001080000000");
+  assert.ok(first);
+  assert.equal(first.offset, 431);
+  assert.equal(first.length, 1622);
+  assert.equal(first.snapshot_id, snapshotIdFor(waczId, 431, 1622));
+  assert.equal(first.record_id, "<urn:uuid:70000000-0000-4000-8000-000000000002>");
+  assert.equal(first.digest, "sha256:AQFQXWFBU56L54FGRIRM6WASUMF4ID4J7MGASKPOKD4I3KGQUERQ====");
+  assert.equal(first.mime, "text/html");
+  assert.equal(first.http_status, 200);
+  assert.equal(first.record_type, "response");
+  assert.equal("filename" in first, false);
+});
+
+test("search_snapshots enforces MAX_RECORDS over jsonl index records", async () => {
+  const script = path.join(tmp.dir, "index-limit-cli.sh");
+  const fixture = path.join(tmp.dir, "limit.jsonl");
+  writeFileSync(
+    fixture,
+    [
+      {
+        snapshot_id: `snap_${"0".repeat(26)}`,
+        record_id: null,
+        offset: 0,
+        length: 10,
+        url: "https://example.test/a",
+        surt: "test,example)/a",
+        timestamp: "20260101000000",
+        mime: "text/plain",
+        status: 200,
+        digest: null,
+        record_type: "response",
+        filename: "x.warc",
+      },
+      {
+        snapshot_id: `snap_${"1".repeat(26)}`,
+        record_id: null,
+        offset: 10,
+        length: 10,
+        url: "https://example.test/b",
+        surt: "test,example)/b",
+        timestamp: "20260101000000",
+        mime: "text/plain",
+        status: 200,
+        digest: null,
+        record_type: "response",
+        filename: "x.warc",
+      },
+    ]
+      .map((record) => JSON.stringify(record))
+      .join("\n") + "\n",
+  );
+  writeFileSync(
+    script,
+    `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-limit'; exit 0; fi\nif [ "$1" = "index" ]; then\n  out=""\n  prev=""\n  for arg in "$@"; do\n    if [ "$prev" = "-o" ]; then out="$arg"; fi\n    prev="$arg"\n  done\n  cp '${fixture}' "$out"\n  exit 0\nfi\nexit 2\n`,
+  );
+  chmodSync(script, 0o755);
+  const limitHost = await connectSdkHost({
+    env: { MOON_WARC_BIN: script, MOON_WARC_MCP_MAX_RECORDS: "1" },
+  });
+  try {
+    const record = await registerArchive(limitHost, SAMPLE_WARC);
+    const res = await limitHost.call("search_snapshots", { archive_id: record.archive_id });
+    assert.equal(res.isError, true);
+    assert.equal(res.structuredContent.error.code, "E_LIMIT_EXCEEDED");
+    assert.equal(res.structuredContent.error.details.limit, "MAX_RECORDS");
+    assert.equal(res.structuredContent.error.details.max, 1);
+    assert.equal(res.structuredContent.error.details.actual, 2);
+  } finally {
+    await limitHost.close();
+  }
+});
+
 test("search_snapshots applies URL, prefix, text, time, MIME, status, and record_type filters", async () => {
   const cases = [
     [{ url: "https://moonbit-archive.org/index.html" }, 2],
     [{ url_prefix: "https://moonbit-archive.org/zh/" }, 1],
     [{ surt_prefix: "org,moonbit-archive)/index" }, 2],
     [{ text: "GUIDE" }, 1],
-    [{ from: "20261204", to: "20261204" }, 3],
+    [{ from: "20261204", to: "20261204" }, 4],
     [{ from: "20261001", to: "20261001" }, 1],
     [{ mime: "text/*" }, 3],
     [{ mime: "application/octet-stream" }, 1],
+    [{ mime: "application/warc-fields" }, 1],
     [{ status: 200 }, 3],
     [{ status: 404 }, 0],
     [{ record_type: "resource" }, 1],
     [{ record_type: "response" }, 3],
+    [{ record_type: "warcinfo" }, 1],
     [{ url: "https://moonbit-archive.org/index.html", from: "20261201" }, 1],
   ];
   for (const [filter, expected] of cases) {
@@ -198,13 +285,22 @@ test("search_snapshots sorts and paginates with keyset cursors bound to the quer
     cursor: page1.structuredContent.result.next_cursor,
   });
   assert.equal(page2.structuredContent.result.items.length, 2);
-  assert.equal(page2.structuredContent.result.has_more, false);
-  assert.equal(page2.structuredContent.result.next_cursor, null);
+  assert.equal(page2.structuredContent.result.has_more, true);
+  assert.ok(page2.structuredContent.result.next_cursor);
+  const page3 = await host.call("search_snapshots", {
+    archive_id: waczId,
+    limit: 2,
+    cursor: page2.structuredContent.result.next_cursor,
+  });
+  assert.equal(page3.structuredContent.result.items.length, 1);
+  assert.equal(page3.structuredContent.result.has_more, false);
+  assert.equal(page3.structuredContent.result.next_cursor, null);
   const combined = [
     ...page1.structuredContent.result.items,
     ...page2.structuredContent.result.items,
+    ...page3.structuredContent.result.items,
   ].map((item) => item.snapshot_id);
-  assert.equal(new Set(combined).size, 4);
+  assert.equal(new Set(combined).size, 5);
 
   const mismatch = await host.call("search_snapshots", {
     archive_id: waczId,

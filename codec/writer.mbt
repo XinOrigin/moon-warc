@@ -4,7 +4,14 @@ type F = Array[(String, String)]
 ///|
 pub fn make_record(v : @header.WarcVersion, f : F, p : Bytes) -> WarcRecord {
   let header = @header.WarcHeader::new(v, f)
-  { header, payload: p, offset: 0L, record_length: 0L, }
+  {
+    header,
+    payload: p,
+    offset: 0L,
+    record_length: 0L,
+    logical_offset: 0L,
+    logical_length: 0L,
+  }
 }
 
 ///|

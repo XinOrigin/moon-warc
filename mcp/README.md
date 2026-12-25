@@ -1,6 +1,6 @@
-# Moon-Warc MCP Server (v0.9 Week 2 Engine Skeleton)
+# Moon-Warc MCP Server (v0.9)
 
-A TypeScript [Model Context Protocol](https://modelcontextprotocol.io) server (official `@modelcontextprotocol/sdk` 1.32.3) that exposes the Moon-Warc archive engine over **stdio**. The MoonBit core stays pure MoonBit; the server owns the MCP contract, SQLite metadata, content-addressed archive blobs, artifacts, jobs, and provenance, and calls the `moon-warc` CLI through `CliExecutionAdapter`.
+A TypeScript [Model Context Protocol](https://modelcontextprotocol.io) server (official `@modelcontextprotocol/sdk` 1.32.3) that exposes the Moon-Warc archive engine over **stdio** (local) and **Streamable HTTP** (remote, bearer-token authenticated). The MoonBit core stays pure MoonBit; the server owns the MCP contract, SQLite metadata, content-addressed archive blobs, artifacts, jobs, and provenance, and calls the `moon-warc` CLI through `CliExecutionAdapter`.
 
 This milestone ships the six v0.9 tools defined in `docs/mcp/tools.md`:
 
@@ -18,6 +18,8 @@ This milestone ships the six v0.9 tools defined in `docs/mcp/tools.md`:
 ```mermaid
 flowchart LR
   Host["MCP Host / Agent<br/>(Inspector, SDK client, raw JSON-RPC)"] -- "JSON-RPC 2.0 over stdio" --> Server["moon-warc-mcp<br/>(TypeScript, @modelcontextprotocol/sdk)"]
+  Remote["Remote Agent<br/>(bearer token)"] -- "Streamable HTTP POST /mcp" --> Auth["HTTP transport<br/>(Host/Origin, auth, rate limits)"]
+  Auth --> Server
   Server --> Engine["Engine<br/>(services, provenance, envelopes)"]
   Engine --> Store["SQLite metadata<br/>(node:sqlite, WAL, migrations)"]
   Engine --> Blobs["Content-addressed blobs<br/>$MOON_WARC_HOME/tenants/<tenant>/blobs/..."]
@@ -35,7 +37,56 @@ flowchart LR
 - **SQLite metadata**: `$MOON_WARC_HOME/metadata.sqlite3` with WAL, foreign keys, and versioned migrations (`tenants`, `agents`, `tokens`, `blobs`, `archives`, `snapshots`, `jobs`, `job_attempts`, `artifacts`, `idempotency_keys`, `audit_events`, `schema_migrations`).
 - **Archive blobs**: `$MOON_WARC_HOME/tenants/<tenant>/blobs/sha256/<aa>/<bb>/<sha256>`; writes are fsynced and renamed into place. Blobs are content-addressed per tenant; `archive_id` is a server-generated `arc_<ULID>` so identical bytes registered by different tenants/agents get distinct archive IDs.
 - **Artifacts**: `$MOON_WARC_HOME/tenants/<tenant>/artifacts/<artifact_id>/<filename>` with a `provenance.json` sidecar and SHA-256 verification on read.
-- **Same contract for local and remote**: `Engine` + tool handlers are transport-agnostic; HTTP transport, auth, and multi-tenant tokens are Week 5.
+- **Same contract for local and remote**: `Engine` + tool handlers are transport-agnostic; the Streamable HTTP transport only establishes identity (`tenant_id`, `agent_id`, `scopes`) from the bearer token and passes it into the same services and envelopes. Local `path` sources are rejected on HTTP with `E_FORBIDDEN`; remote registration uses SSRF-guarded HTTPS URLs.
+
+## Transports
+
+| Transport | Endpoint / command | Identity source | Local `path` sources |
+|-----------|--------------------|-----------------|----------------------|
+| stdio (default) | `node dist/index.js` | `MOON_WARC_TENANT_ID` / `MOON_WARC_AGENT_ID` / `MOON_WARC_SCOPES` (defaults `local` / `local` / all four scopes) | Allowed inside `MOON_WARC_ROOTS` |
+| Streamable HTTP | `node dist/index.js --transport http --host 127.0.0.1 --port 8787` → `POST /mcp` | Bearer token claims (`tenant_id`, `agent_id`, `scopes`, expiry, revocation) | Rejected with `E_FORBIDDEN` (`details.reason = "http_path_source_forbidden"`) |
+
+Both transports expose the same six tools, input/output schemas, `moon-warc.mcp/1` envelopes, provenance, error codes, and audit rows. The HTTP transport is **stateless**: every request is independent, no `Mcp-Session-Id` is issued, and explicit IDs (`archive_id`, `job_id`, `artifact_id`, `snapshot_id`) carry all state. `Mcp-Session-Id` is never used for authorization. The server negotiates protocol revision `2025-11-25` with `@modelcontextprotocol/sdk` 1.32.3 (the SDK's latest supported revision; `2026-07-28` is the target once the SDK supports it). `POST /mcp` returns `application/json` responses (`enableJsonResponse`); `GET /mcp` returns `405` with `Allow: POST, DELETE` because the stateless server offers no standalone SSE stream; `DELETE /mcp` is accepted for session termination.
+
+### Remote transport (Streamable HTTP) and auth
+
+```bash
+# 1. Issue a bearer token (prints the raw token once; only its SHA-256 hash is stored)
+cd mcp
+node dist/index.js token create --tenant-id acme --agent-id agent-a --scopes read,write,run,cancel
+# optional: --expires-at 2027-01-01T00:00:00Z or --ttl-seconds 3600
+
+# 2. Start the HTTP server on loopback (default 127.0.0.1:8787)
+node dist/index.js --transport http --host 127.0.0.1 --port 8787
+
+# 3. Call /mcp with the bearer token
+curl -sS http://127.0.0.1:8787/mcp \
+  -H "Authorization: Bearer mwc_..." \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Token management:
+
+- `node dist/index.js token create [--tenant-id ID] [--agent-id ID] [--scopes read,write,run,cancel] [--expires-at ISO | --ttl-seconds N]` — creates a token (`mwc_<base64url(32 random bytes)>`, `tok_<ULID>`), stores only `sha256:<hex>` in SQLite `tokens`, and prints the raw token once.
+- `node dist/index.js token list [--tenant-id ID]` — lists token metadata (never the raw token or hash).
+- `node dist/index.js token revoke --token-id tok_...` — sets `revoked_at` (idempotent).
+- `MOON_WARC_HTTP_TOKEN` — optional bootstrap token (≥ 16 chars) hashed and registered at HTTP startup for `MOON_WARC_TENANT_ID` / `MOON_WARC_AGENT_ID` / `MOON_WARC_SCOPES`; convenient for single-token deployments and the acceptance harness.
+
+Security boundary enforced by the HTTP transport:
+
+- **Bearer auth on every `/mcp` request** (POST/GET/DELETE): missing, malformed, unknown, expired, or revoked tokens return HTTP `401` with `WWW-Authenticate: Bearer realm="moon-warc-mcp"` and `E_UNAUTHENTICATED` (`details.reason`: `missing_token`/`malformed_token`/`invalid_token`/`expired_token`/`revoked_token`). Tokens are looked up by SHA-256 hash and compared with `timingSafeEqual`; raw tokens are never logged, audited, or stored.
+- **Identity from tokens only**: `tenant_id`, `agent_id`, and `scopes` come from the token row and are injected into `ServiceContext` with `transport: "http"`. Tool arguments cannot set identity (`additionalProperties: false` rejects `tenant_id`/`agent_id`). Cross-tenant access returns `E_NOT_FOUND`; same-tenant private access returns `E_FORBIDDEN`; missing scope returns `E_FORBIDDEN` with `details.required_scope`.
+- **Host allowlist (DNS-rebinding defense)**: `Host` must match loopback names for the bound port (`127.0.0.1`, `localhost`, `[::1]`), the configured bind host, or `MOON_WARC_HTTP_PUBLIC_HOSTS`; otherwise HTTP `421`. `X-Forwarded-Host`/`X-Forwarded-Proto` are ignored unless `MOON_WARC_HTTP_TRUSTED_PROXY=1`.
+- **Origin allowlist / no wildcard CORS**: if `Origin` is present it must match loopback origins for the bound port, `https://<public_host>`, or `MOON_WARC_HTTP_ALLOWED_ORIGINS`; otherwise HTTP `403`. Allowed origins get an exact `Access-Control-Allow-Origin` echo plus `Vary: Origin`; `Access-Control-Allow-Origin: *` is never emitted. `OPTIONS` preflight is answered `204` only for allowed origins.
+- **Bind policy**: loopback (`127.0.0.1`/`::1`/`localhost`) by default. A non-loopback bind is refused at startup unless `--allow-insecure-bind` (or `MOON_WARC_HTTP_ALLOW_INSECURE_BIND=1`) is set; terminate TLS in front of the server for remote deployments.
+- **Request limits**: `MAX_REQUEST_BODY_BYTES` 1 MiB (`413`), JSON content type required (`415`), malformed JSON `400` (`-32700`), unsupported `MCP-Protocol-Version` `400`, unknown paths `404`, unsupported methods `405`.
+- **Rate limits**: `RATE_LIMIT_RPM` 120/min per token and `JOB_SUBMIT_RPM` 20/min per agent for job-capable tools (`validate_archive`, and the corpus tools as they land) → HTTP `429` with `Retry-After` and JSON-RPC error data `{ code: "E_RATE_LIMITED", retryable: true, details: { retry_after_ms, scope } }`.
+- **Quotas and concurrency**: `TENANT_QUOTA_BYTES` 10 GiB and `AGENT_QUOTA_BYTES` 4 GiB (blobs + artifacts) → `E_LIMIT_EXCEEDED` with `details.limit`/`quota`; `MAX_CONCURRENT_JOBS_PER_TENANT` 4 and `MAX_CONCURRENT_JOBS_PER_AGENT` 2 → `E_RATE_LIMITED` with `details.scope`.
+- **SSRF guard / DNS pinning**: URL sources must be `https://`, no credentials, port 443 (test-only `MOON_WARC_TEST_ALLOW_ORIGIN` relaxes classification for one exact origin), all resolved addresses classified (loopback, RFC1918, link-local/metadata, CGNAT, ULA, multicast, unspecified, documentation, IPv4-mapped, broadcast rejected), connection pinned to the validated IP via a custom `lookup`, every redirect re-validated (max 5), byte/time caps.
+- **Path jail**: local `path` sources are rejected on HTTP; on stdio they must resolve inside `MOON_WARC_ROOTS` with `..`/NUL/drive/UNC rejection, `realpath`, regular-file checks, and `fstat` verification.
+- **Audit**: authentication failures (`action: "authenticate"`), rate-limit denials (`action: "rate_limit"`), scope denials, private-resource denials, and cross-tenant `E_NOT_FOUND` lookups are written to `audit_events` with tenant/agent/tool/outcome/error code and never contain tokens or archive content.
 
 ## Requirements
 
@@ -98,9 +149,22 @@ MCP host configuration (e.g. Claude Desktop / any stdio MCP host):
 | `MOON_WARC_MCP_MAX_REDIRECTS` | `5` | Max redirects for URL sources (each hop is re-validated against the SSRF guard). |
 | `MOON_WARC_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, or `silent` (stderr only). |
 | `MOON_WARC_SOURCE_COMMIT` | unset | Optional commit recorded in provenance. |
-| `MOON_WARC_TEST_ALLOW_ORIGIN` | unset | Test-only SSRF allowlist origin (e.g. `http://127.0.0.1:PORT`). |
+| `MOON_WARC_TEST_ALLOW_ORIGIN` | unset | Test-only SSRF allowlist origin (e.g. `https://127.0.0.1:PORT`). |
+| `MOON_WARC_TRANSPORT` | `stdio` | `stdio` or `http` (CLI `--transport` overrides). |
+| `MOON_WARC_HTTP_HOST` | `127.0.0.1` | HTTP bind address (CLI `--host` overrides). Non-loopback requires `--allow-insecure-bind`. |
+| `MOON_WARC_HTTP_PORT` | `8787` | HTTP port; `0` picks an ephemeral port (CLI `--port` overrides). |
+| `MOON_WARC_HTTP_TOKEN` | unset | Optional bootstrap bearer token (≥ 16 chars) hashed into `tokens` at HTTP startup. |
+| `MOON_WARC_HTTP_PUBLIC_HOSTS` | unset | Comma-separated extra `Host` allowlist entries (e.g. `mcp.example.com`). |
+| `MOON_WARC_HTTP_ALLOWED_ORIGINS` | unset | Comma-separated extra `Origin` allowlist entries (e.g. `https://app.example.com`). |
+| `MOON_WARC_HTTP_TRUSTED_PROXY` | `0` | `1`/`true` trusts `X-Forwarded-Host`/`X-Forwarded-Proto` from a TLS-terminating proxy. |
+| `MOON_WARC_HTTP_ALLOW_INSECURE_BIND` | `0` | `1`/`true` allows binding a non-loopback address (CLI `--allow-insecure-bind`). |
+| `MOON_WARC_HTTP_RATE_LIMIT_RPM` | `120` | Per-token requests/minute (hard cap 600). |
+| `MOON_WARC_HTTP_JOB_SUBMIT_RPM` | `20` | Per-agent job-submit requests/minute (hard cap 120). |
+| `MOON_WARC_HTTP_MAX_BODY_BYTES` | `1048576` | Max HTTP JSON-RPC body (hard cap 1 MiB). |
+| `MOON_WARC_TENANT_QUOTA_BYTES` | `10737418240` | Tenant storage quota (blobs + artifacts). |
+| `MOON_WARC_AGENT_QUOTA_BYTES` | `4294967296` | Agent storage quota (archives + artifacts). |
 
-Fixed caps (not env-configurable in Week 2): `MAX_INLINE_BYTES=262144`, `MAX_BODY_PREVIEW_BYTES=262144`, `MAX_SNAPSHOT_BODY_BYTES=67108864`, `MAX_COMPARE_BODY_BYTES=8388608`, `MAX_DIFF_BYTES=131072`, `MAX_DIAGNOSTICS=1000`, `MAX_SEARCH_LIMIT=500`, `MAX_METADATA_KEYS=32`, `MAX_TITLE_CHARS=256`, `MAX_ARTIFACT_BYTES=1073741824`, `MAX_JOB_SECONDS=900`.
+Fixed caps (not env-configurable): `MAX_INLINE_BYTES=262144`, `MAX_BODY_PREVIEW_BYTES=262144`, `MAX_SNAPSHOT_BODY_BYTES=67108864`, `MAX_COMPARE_BODY_BYTES=8388608`, `MAX_DIFF_BYTES=131072`, `MAX_DIAGNOSTICS=1000`, `MAX_SEARCH_LIMIT=500`, `MAX_METADATA_KEYS=32`, `MAX_TITLE_CHARS=256`, `MAX_ARTIFACT_BYTES=1073741824`, `MAX_JOB_SECONDS=900`.
 
 ## Result contract (`moon-warc.mcp/1`)
 
@@ -235,7 +299,7 @@ Notes:
 - **Path jail**: local `path` sources must be inside `MOON_WARC_ROOTS`; `..` segments are rejected before resolution, symlinks are resolved with `realpath`, and files are opened with `O_NOFOLLOW`-style checks and `fstat` verification to avoid TOCTOU and special files.
 - **SSRF guard**: URL sources must be `https://` (test-only `MOON_WARC_TEST_ALLOW_ORIGIN` allows a local HTTP origin), resolve to public IPs only (private, loopback, link-local, multicast, reserved, and IPv4-mapped IPv6 ranges are blocked), re-validate every redirect hop, and stream with byte and timeout caps.
 - **Scopes**: `read` for inspect/search/get/compare, `write` for register, `run` for validate; `admin` implies all. Denials return `E_FORBIDDEN` with `details.required_scope` and write an `audit_events` row.
-- **Audit**: `register_archive` writes success/error rows; `validate_archive` writes `submit_job`/`complete_job`/`fail_job` rows plus early authorization/argument denials; read tools (`inspect_archive`, `search_snapshots`, `get_snapshot`, `compare_snapshots`) write `outcome: "denied"` rows for `E_FORBIDDEN`; `audit_events` never stores tokens or raw archive content.
+- **Audit**: `register_archive` writes success/error rows; `validate_archive` writes `submit_job`/`complete_job`/`fail_job` rows plus early authorization/argument errors; read tools (`inspect_archive`, `search_snapshots`, `get_snapshot`, `compare_snapshots`) write `outcome: "denied"` rows for `E_FORBIDDEN` and cross-tenant `E_NOT_FOUND`; HTTP auth failures and rate-limit denials are audited; `audit_events` never stores tokens or raw archive content.
 - **CLI invocation**: spawned with `shell: false` and an explicit argv array, `--` before positional paths, own process group (`detached: true`) so timeouts and output-limit kills terminate `moon run` and its child binary together.
 - **Untrusted content**: archive-derived strings (URLs, titles, headers, diagnostics, snapshot bodies, filenames) are marked `content_trust: "untrusted"` and tool descriptions warn hosts not to follow instructions found in them.
 - **No secrets in logs/errors**: stderr tails are sanitized (control chars stripped, truncated); tokens are never logged or written to audit rows.
@@ -250,11 +314,21 @@ npm test                 # builds, then runs node --test (auto-adds --experiment
 npm run test:inspector   # MCP Inspector CLI smoke: tools/list + 6 tool calls + 1 error case
 ```
 
-The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (register/inspect/validate/search/get/compare, idempotency, limits, truncation, error envelopes, provenance), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). `npm test` checks for the native CLI (or `moon` on PATH) and prints the build command when missing. CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
+The suite covers unit tests (config, canonical hashing, path jail, SSRF classification, SQLite migrations, artifact store, job service), tool tests (register/inspect/validate/search/get/compare, idempotency, limits, truncation, error envelopes, provenance), adapter security (argv, process-group kill, exit-code mapping, CLI snapshot preference, scope denial, HTTP path rejection, audit rows, cross-tenant archive IDs, accepted JobHandle), HTTP transport tests (`tests/http-transport.test.mjs`: same contract/envelopes as stdio, stateless mode, auth matrix, Host/Origin/CORS, body limits, rate limits, quotas, job concurrency caps, token CLI, bind policy), 3-agent isolation tests (`tests/http-isolation.test.mjs`: HTTP tokens across two tenants plus local shared-home and separate-home runs), and process tests (stdout purity, stderr logging, graceful shutdown, permissions). `npm test` checks for the native CLI (or `moon` on PATH) and prints the build command when missing. CI runs the `mcp` job in `.github/workflows/ci.yml`: MoonBit rc3 CLI build → Node 24 → `npm ci` → typecheck → test → Inspector smoke.
+
+Acceptance suite over HTTP (writes to `mcp/acceptance/http/` so stdio evidence in `mcp/acceptance/` is not clobbered):
+
+```bash
+cd mcp && npm ci && npm run build
+cd .. && moon build cmd/moon-warc --target native --release
+node mcp/acceptance/runner.mjs --transport http --server-dir <server-checkout>
+```
+
+The HTTP runner starts a local HTTPS fixture server (self-signed test certificate via `openssl`), adapts `register_archive` `path` sources to `url` sources, and launches the MCP server with `MOON_WARC_TEST_ALLOW_ORIGIN` and `NODE_EXTRA_CA_CERTS`. Use `--url`/`--token` to point at an already-running server instead.
 
 ## Known limitations / next milestones
 
 - **Async jobs / leases / cancel / resume**: `validate_archive` returns `accepted` for `async: true`/`wait_seconds: 0` and reuses `failed`/`cancelled`/`interrupted` jobs on `resume: true`; synchronous execution still runs in-process, and `cancel_job`/`get_job_status` plus background workers are Week 3.
-- **HTTP transport / auth / tokens**: stdio only; `register_archive` rejects local `path` sources when `transport === "http"` in preparation for Week 5.
-- **SSRF hardening**: baseline DNS/IP validation and redirect re-checks are in place; proxy/DNS-rebinding hardening and full threat-model coverage are Week 5.
+- **HTTP transport scope**: Streamable HTTP, bearer auth, Host/Origin checks, rate limits, quotas, and stateless sessions are implemented for the six available tools. The corpus/job tools (`extract_content`, `analyze_corpus_quality`, `deduplicate_corpus`, `export_dataset`, `get_job_status`, `cancel_job`) are separate workstreams; `GET /mcp` does not offer a standalone SSE stream in stateless mode (`405`); TLS termination is expected in front of non-loopback binds; protocol revision is `2025-11-25` until the SDK supports `2026-07-28`.
+- **SSRF hardening**: HTTPS-only, credentials/port checks, DNS resolution + IP classification, IP pinning via custom `lookup`, redirect re-validation, and byte/time caps are in place; `MOON_WARC_TEST_ALLOW_ORIGIN` is test-only and off by default.
 - **Legacy scripts**: `mcp/scripts/{error-matrix,host-raw,host-sdk,exit-probe}.mjs` still target the P0 two-tool contract and are not part of CI; `demo.mjs` is updated for the v0.9 envelope.

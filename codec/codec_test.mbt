@@ -423,6 +423,54 @@ test "encode_all_gz and parse_all_gz preserve payloads and exact per-member comp
 }
 
 ///|
+test "logical offsets follow decompressed WARC stream across gzip members" {
+  let recs = mr()
+  let plain = p_(a_(recs)).unwrap()
+  let mut poff = 0L
+  for p in plain {
+    assert_eq((p.logical_offset, p.logical_length), (p.offset, p.record_length))
+    assert_eq(p.logical_offset, poff)
+    poff = poff + p.logical_length
+  }
+  let gz_wire = @codec.encode_all_gz(recs)
+  let parsed = g_(gz_wire).unwrap()
+  let mut loff = 0L
+  for i, p in parsed {
+    assert_eq(
+      (p.logical_offset, p.logical_length),
+      (loff, plain[i].record_length),
+    )
+    loff = loff + p.logical_length
+  }
+  let m0 = @gzip.compress(a_([recs[0], recs[1]]), level=6)
+  let c = m0 + @codec.encode_all_gz([recs[2], recs[3], recs[4], recs[5]])
+  let multi = g_(c).unwrap()
+  assert_eq(
+    (multi[0].logical_offset, multi[1].logical_offset),
+    (0L, plain[0].record_length),
+  )
+  assert_eq(
+    multi[2].logical_offset,
+    plain[0].record_length + plain[1].record_length,
+  )
+  let rd = ngz()
+  rd.feed(c)
+  let streamed : Array[Rec] = []
+  while rd.next_record() is Ok(Some(rec)) {
+    streamed.push(rec)
+  }
+  assert_eq(rd.finish(), Ok(()))
+  assert_eq(
+    streamed.map(r => (r.logical_offset, r.logical_length)),
+    multi.map(r => (r.logical_offset, r.logical_length)),
+  )
+  assert_eq(
+    streamed.map(r => (r.offset, r.record_length)),
+    multi.map(r => (r.offset, r.record_length)),
+  )
+}
+
+///|
 test "WarcGzReader and scan_all_gz enforce finish EOF, hard corrupt failures, and multi-record members" {
   let recs = mr()
   let m0 = @gzip.compress(a_([recs[0], recs[1]]), level=6)

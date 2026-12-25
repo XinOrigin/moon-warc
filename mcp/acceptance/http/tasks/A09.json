@@ -1,0 +1,15 @@
+{
+  "id": "A09",
+  "workflow": "archive-audit",
+  "title": "Store and verify a validation report artifact",
+  "tool": "validate_archive",
+  "status": "pending",
+  "duration_ms": 0,
+  "steps": [],
+  "assertions": [],
+  "failures": [],
+  "pending_reason": "missing_tools: get_job_status",
+  "missing_tools": [
+    "get_job_status"
+  ]
+}

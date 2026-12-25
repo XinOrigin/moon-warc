@@ -122,6 +122,33 @@ export interface IdempotencyRow {
   expires_at: string;
 }
 
+export interface TokenRow {
+  token_id: string;
+  token_hash: string;
+  tenant_id: string;
+  agent_id: string;
+  scopes: string;
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+
+export interface TenantRow {
+  tenant_id: string;
+  display_name: string | null;
+  quota_bytes: number;
+  created_at: string;
+}
+
+export interface AgentRow {
+  tenant_id: string;
+  agent_id: string;
+  display_name: string | null;
+  quota_bytes: number;
+  created_at: string;
+}
+
 export interface AuditRow {
   event_id: string;
   tenant_id: string;
@@ -342,15 +369,115 @@ export class SqliteMetadataStore {
     }
   }
 
-  ensureAgent(tenantId: string, agentId: string, now: string): void {
+  ensureAgent(
+    tenantId: string,
+    agentId: string,
+    now: string,
+    quotas?: { tenantQuotaBytes?: number; agentQuotaBytes?: number },
+  ): void {
+    const tenantQuota = quotas?.tenantQuotaBytes ?? 10 * 1024 * 1024 * 1024;
+    const agentQuota = quotas?.agentQuotaBytes ?? 4 * 1024 * 1024 * 1024;
     this.transaction(() => {
       this.stmt(
-        "INSERT OR IGNORE INTO tenants (tenant_id, display_name, quota_bytes, created_at) VALUES (?, NULL, 10737418240, ?)",
-      ).run(tenantId, now);
+        "INSERT OR IGNORE INTO tenants (tenant_id, display_name, quota_bytes, created_at) VALUES (?, NULL, ?, ?)",
+      ).run(tenantId, tenantQuota, now);
       this.stmt(
-        "INSERT OR IGNORE INTO agents (tenant_id, agent_id, display_name, quota_bytes, created_at) VALUES (?, ?, NULL, 4294967296, ?)",
-      ).run(tenantId, agentId, now);
+        "INSERT OR IGNORE INTO agents (tenant_id, agent_id, display_name, quota_bytes, created_at) VALUES (?, ?, NULL, ?, ?)",
+      ).run(tenantId, agentId, agentQuota, now);
     });
+  }
+
+  getTenant(tenantId: string): TenantRow | null {
+    const row = this.stmt("SELECT * FROM tenants WHERE tenant_id = ?").get(tenantId) as TenantRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  getAgent(tenantId: string, agentId: string): AgentRow | null {
+    const row = this.stmt("SELECT * FROM agents WHERE tenant_id = ? AND agent_id = ?").get(tenantId, agentId) as
+      | AgentRow
+      | undefined;
+    return row ? { ...row } : null;
+  }
+
+  tenantUsageBytes(tenantId: string): number {
+    const blobs = this.stmt("SELECT COALESCE(SUM(size_bytes), 0) AS total FROM blobs WHERE tenant_id = ?").get(tenantId) as
+      | { total: number }
+      | undefined;
+    const artifacts = this.stmt(
+      "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM artifacts WHERE tenant_id = ? AND deleted_at IS NULL",
+    ).get(tenantId) as { total: number } | undefined;
+    return Number(blobs?.total ?? 0) + Number(artifacts?.total ?? 0);
+  }
+
+  agentUsageBytes(tenantId: string, agentId: string): number {
+    const archives = this.stmt(
+      "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM archives WHERE tenant_id = ? AND owner_agent_id = ? AND deleted_at IS NULL",
+    ).get(tenantId, agentId) as { total: number } | undefined;
+    const artifacts = this.stmt(
+      "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM artifacts WHERE tenant_id = ? AND agent_id = ? AND deleted_at IS NULL",
+    ).get(tenantId, agentId) as { total: number } | undefined;
+    return Number(archives?.total ?? 0) + Number(artifacts?.total ?? 0);
+  }
+
+  countActiveJobs(tenantId: string, agentId?: string): number {
+    const row =
+      agentId === undefined
+        ? (this.stmt(
+            "SELECT COUNT(*) AS count FROM jobs WHERE tenant_id = ? AND state IN ('queued', 'running', 'cancelling')",
+          ).get(tenantId) as { count: number } | undefined)
+        : (this.stmt(
+            "SELECT COUNT(*) AS count FROM jobs WHERE tenant_id = ? AND agent_id = ? AND state IN ('queued', 'running', 'cancelling')",
+          ).get(tenantId, agentId) as { count: number } | undefined);
+    return Number(row?.count ?? 0);
+  }
+
+  insertToken(row: TokenRow): void {
+    this.stmt(
+      `INSERT INTO tokens (token_id, token_hash, tenant_id, agent_id, scopes, created_at, expires_at, revoked_at, last_used_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      row.token_id,
+      row.token_hash,
+      row.tenant_id,
+      row.agent_id,
+      row.scopes,
+      row.created_at,
+      row.expires_at,
+      row.revoked_at,
+      row.last_used_at,
+    );
+  }
+
+  getTokenByHash(tokenHash: string): TokenRow | null {
+    const row = this.stmt("SELECT * FROM tokens WHERE token_hash = ?").get(tokenHash) as TokenRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  getTokenById(tokenId: string): TokenRow | null {
+    const row = this.stmt("SELECT * FROM tokens WHERE token_id = ?").get(tokenId) as TokenRow | undefined;
+    return row ? { ...row } : null;
+  }
+
+  listTokens(tenantId?: string): TokenRow[] {
+    const rows =
+      tenantId === undefined
+        ? (this.stmt("SELECT * FROM tokens ORDER BY created_at ASC, token_id ASC").all() as unknown as TokenRow[])
+        : (this.stmt("SELECT * FROM tokens WHERE tenant_id = ? ORDER BY created_at ASC, token_id ASC").all(
+            tenantId,
+          ) as unknown as TokenRow[]);
+    return rows.map((row) => ({ ...row }));
+  }
+
+  revokeToken(tokenId: string, revokedAt: string): boolean {
+    const result = this.stmt("UPDATE tokens SET revoked_at = ? WHERE token_id = ? AND revoked_at IS NULL").run(
+      revokedAt,
+      tokenId,
+    );
+    return Number(result.changes) > 0;
+  }
+
+  touchToken(tokenId: string, now: string): void {
+    this.stmt("UPDATE tokens SET last_used_at = ? WHERE token_id = ?").run(now, tokenId);
   }
 
   getArchive(archiveId: string): ArchiveRow | null {

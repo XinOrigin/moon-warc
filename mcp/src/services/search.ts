@@ -1,11 +1,10 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import type { ExecutionAdapter } from "../adapter/types.js";
+import type { ExecutionAdapter, IndexRecord } from "../adapter/types.js";
 import { computeSurt } from "../archive.js";
 import { requestHash } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError, isAppError } from "../errors.js";
-import { snapshotIdFor } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { SnapshotRow, SqliteMetadataStore, SnapshotFilter, SnapshotSort } from "../store/sqlite.js";
 import {
@@ -73,55 +72,20 @@ function normalizeTo(value: string | undefined): string | undefined {
   return value === undefined ? undefined : value.padEnd(17, "9");
 }
 
-function parseCdxjLine(line: string, archiveId: string): SnapshotRow {
-  const match = /^(\S+)\s+(\d{4,17})\s+(\{.*\})$/.exec(line);
-  if (!match) {
-    throw new AppError("E_ARCHIVE_CORRUPT", "CDXJ index line is malformed.", {
-      details: { stage: "index" },
-    });
-  }
-  const surt = match[1] as string;
-  const timestamp = (match[2] as string).padEnd(17, "0");
-  let json: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(match[3] as string);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error("not an object");
-    }
-    json = parsed as Record<string, unknown>;
-  } catch {
-    throw new AppError("E_ARCHIVE_CORRUPT", "CDXJ index line contains invalid JSON.", {
-      details: { stage: "index" },
-    });
-  }
-  const offset = Number(json.offset);
-  const length = Number(json.length);
-  if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(length) || length < 0) {
-    throw new AppError("E_ARCHIVE_CORRUPT", "CDXJ index line has invalid offset or length.", {
-      details: { stage: "index" },
-    });
-  }
-  const rawStatus = json.status;
-  let httpStatus: number | null = null;
-  if (rawStatus !== undefined && rawStatus !== null && rawStatus !== "") {
-    const parsedStatus = Number(rawStatus);
-    httpStatus = Number.isInteger(parsedStatus) ? parsedStatus : null;
-  }
-  const url = typeof json.url === "string" ? json.url : "";
-  const recordType = typeof json["warc-type"] === "string" ? json["warc-type"].toLowerCase() : "response";
+function toSnapshotRow(record: IndexRecord, archiveId: string): SnapshotRow {
   return {
     archive_id: archiveId,
-    snapshot_id: snapshotIdFor(archiveId, offset, length),
-    surt,
-    url,
-    timestamp,
-    record_type: recordType,
-    http_status: httpStatus,
-    mime: typeof json.mime === "string" ? json.mime : null,
-    digest: typeof json.digest === "string" ? json.digest : null,
-    offset,
-    length,
-    record_id: typeof json.record_id === "string" ? json.record_id : null,
+    snapshot_id: record.snapshot_id,
+    surt: record.surt,
+    url: record.url,
+    timestamp: record.timestamp.padEnd(17, "0"),
+    record_type: record.record_type.toLowerCase(),
+    http_status: record.status,
+    mime: record.mime,
+    digest: record.digest,
+    offset: record.offset,
+    length: record.length,
+    record_id: record.record_id,
   };
 }
 
@@ -169,17 +133,17 @@ export class SearchServiceImpl implements SearchService {
     const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
     const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, ctx.request_id);
     await mkdir(tmpDir, { recursive: true, mode: 0o700 });
-    const outPath = path.join(tmpDir, "index.cdxj");
+    const outPath = path.join(tmpDir, "index.jsonl");
     try {
-      const output = await this.adapter.index(blobPath, outPath, { signal: ctx.signal });
-      if (output.lines.length > this.config.maxRecords) {
+      const output = await this.adapter.index(blobPath, outPath, row.archive_id, { signal: ctx.signal });
+      if (output.records.length > this.config.maxRecords) {
         throw new AppError("E_LIMIT_EXCEEDED", `Snapshot index exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
-          details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: output.lines.length },
+          details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: output.records.length },
         });
       }
       const byId = new Map<string, SnapshotRow>();
-      for (const line of output.lines) {
-        const parsed = parseCdxjLine(line, row.archive_id);
+      for (const record of output.records) {
+        const parsed = toSnapshotRow(record, row.archive_id);
         byId.set(parsed.snapshot_id, parsed);
       }
       const rows = [...byId.values()];

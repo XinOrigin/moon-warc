@@ -4,7 +4,7 @@
   "title": "Compare identical captures",
   "tool": "compare_snapshots",
   "status": "passed",
-  "duration_ms": 12,
+  "duration_ms": 20,
   "steps": [
     {
       "tool": "register_archive",
@@ -15,12 +15,12 @@
           "path": "$FIXTURE/history.warc"
         }
       },
-      "duration_ms": 3,
+      "duration_ms": 4,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -33,7 +33,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:46:16.410Z",
+          "created_at": "2026-12-25T08:34:38.431Z",
           "deduplicated": true
         },
         "job": null,
@@ -45,15 +45,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HARR91NYGDY7W0VRAC3HBKKM",
+          "request_id": "req_06HARNKV81JD5C9WDGH66NZ4TR",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:bcd420515d5454b963b4373e4c3c63bc18871a55a13c9a4702b743017c95bc2f",
-          "generated_at": "2026-12-25T08:46:16.495Z",
+          "inputs_hash": "sha256:339ffb05359d3fea3cb209c1b1a4a10124922554a4f25fe7b37152151fa71359",
+          "generated_at": "2026-12-25T08:34:38.528Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
           "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
-          "source_commit": "08560e1"
+          "source_commit": "d8fa607"
         },
         "warnings": []
       },
@@ -68,18 +68,18 @@
       "tool": "search_snapshots",
       "save": "search",
       "input": {
-        "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+        "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
         "url": "https://history.test/page"
       },
-      "duration_ms": 1,
+      "duration_ms": 2,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
           "items": [
             {
-              "snapshot_id": "snap_RJYXJMA4GYWRQXAJAQNSFK25R4",
+              "snapshot_id": "snap_SD4C2VBK9GEVRF642M1RGKNFFW",
               "url": "https://history.test/page",
               "surt": "test,history)/page",
               "timestamp": "20260101000000000",
@@ -89,10 +89,10 @@
               "digest": null,
               "offset": 256,
               "length": 455,
-              "record_id": null
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
             },
             {
-              "snapshot_id": "snap_WG33VB8WS17QGGNAMDNW81WC9G",
+              "snapshot_id": "snap_BCD48FRMBNWVPC1AM7NK1E3D2C",
               "url": "https://history.test/page",
               "surt": "test,history)/page",
               "timestamp": "20260201000000000",
@@ -102,10 +102,10 @@
               "digest": null,
               "offset": 711,
               "length": 478,
-              "record_id": null
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
             },
             {
-              "snapshot_id": "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0",
+              "snapshot_id": "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW",
               "url": "https://history.test/page",
               "surt": "test,history)/page",
               "timestamp": "20260301000000000",
@@ -115,15 +115,15 @@
               "digest": null,
               "offset": 1189,
               "length": 478,
-              "record_id": null
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
             }
           ],
           "next_cursor": null,
           "has_more": false,
           "total_estimate": 3,
           "index": {
-            "built_at": "2026-12-25T08:46:16.423Z",
-            "records": 11
+            "built_at": "2026-12-25T08:34:38.451Z",
+            "records": 12
           }
         },
         "job": null,
@@ -135,15 +135,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HARR91P8QZA366HDXG0MN7MW",
+          "request_id": "req_06HARNKV8QE1H5W9XAY54W7JDC",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:835a00b59d2e2a503e8d876af3f4762e62ff7d46806b2cb846597e41814ddf29",
-          "generated_at": "2026-12-25T08:46:16.498Z",
+          "inputs_hash": "sha256:9a8edd0f24e6a05f8271217abbfebb8ab370404f890f7ca48cf2ad11d6091c67",
+          "generated_at": "2026-12-25T08:34:38.533Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
           "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
-          "source_commit": "08560e1"
+          "source_commit": "d8fa607"
         },
         "warnings": []
       },
@@ -159,23 +159,23 @@
       "save": "compare",
       "input": {
         "left": {
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
-          "snapshot_id": "snap_WG33VB8WS17QGGNAMDNW81WC9G"
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
+          "snapshot_id": "snap_BCD48FRMBNWVPC1AM7NK1E3D2C"
         },
         "right": {
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
-          "snapshot_id": "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0"
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
+          "snapshot_id": "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW"
         },
         "mode": "text"
       },
-      "duration_ms": 8,
+      "duration_ms": 13,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
           "left": {
-            "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
-            "snapshot_id": "snap_WG33VB8WS17QGGNAMDNW81WC9G",
+            "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
+            "snapshot_id": "snap_BCD48FRMBNWVPC1AM7NK1E3D2C",
             "url": "https://history.test/page",
             "timestamp": "20260201000000000",
             "http_status": 200,
@@ -184,8 +184,8 @@
             "body_sha256": "sha256:b9df24c81f92be37bb834e07ada26bc59094923493df7bc29ca2dcb154568a84"
           },
           "right": {
-            "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
-            "snapshot_id": "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0",
+            "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
+            "snapshot_id": "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW",
             "url": "https://history.test/page",
             "timestamp": "20260301000000000",
             "http_status": 200,
@@ -226,7 +226,7 @@
             "left_sha256": "sha256:b9df24c81f92be37bb834e07ada26bc59094923493df7bc29ca2dcb154568a84",
             "right_sha256": "sha256:b9df24c81f92be37bb834e07ada26bc59094923493df7bc29ca2dcb154568a84"
           },
-          "summary": "timestamp changed 20260201000000000 \u2192 20260301000000000; 0 lines added, 0 removed; similarity 1"
+          "summary": "timestamp changed 20260201000000000 → 20260301000000000; 0 lines added, 0 removed; similarity 1"
         },
         "job": null,
         "provenance": {
@@ -237,19 +237,19 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HARR91PDR96ATFW51CZBY6TG",
+          "request_id": "req_06HARNKV8V4KX7ZNC6551YHRKC",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:5e82a9d7de357e0086da94ac5c214d060ce7d2c6e18bc4146a79084e24bdf4f9",
-          "generated_at": "2026-12-25T08:46:16.499Z",
+          "inputs_hash": "sha256:f64b1c7b87b64c6559bb2acb06999eb1ebeb468015fc643fcd78dc0f2dce4297",
+          "generated_at": "2026-12-25T08:34:38.534Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HARR91BNJ92ZPR6C0NVTGR7W",
+          "archive_id": "arc_06HARNKTWT8SQ0QMXW4MZVZZ1M",
           "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
           "snapshot_ids": [
-            "snap_WG33VB8WS17QGGNAMDNW81WC9G",
-            "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0"
+            "snap_BCD48FRMBNWVPC1AM7NK1E3D2C",
+            "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW"
           ],
-          "source_commit": "08560e1"
+          "source_commit": "d8fa607"
         },
         "warnings": []
       },
@@ -267,7 +267,7 @@
       "path": "result.left.snapshot_id",
       "op": "eq",
       "expected": "$search.result.items.1.snapshot_id",
-      "actual": "snap_WG33VB8WS17QGGNAMDNW81WC9G",
+      "actual": "snap_BCD48FRMBNWVPC1AM7NK1E3D2C",
       "ok": true
     },
     {
@@ -275,7 +275,7 @@
       "path": "result.right.snapshot_id",
       "op": "eq",
       "expected": "$search.result.items.2.snapshot_id",
-      "actual": "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0",
+      "actual": "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW",
       "ok": true
     },
     {
@@ -355,8 +355,8 @@
       "op": "length_eq",
       "expected": 2,
       "actual": [
-        "snap_WG33VB8WS17QGGNAMDNW81WC9G",
-        "snap_SHC7Y86TRBNT3DBGHRPSVXGYY0"
+        "snap_BCD48FRMBNWVPC1AM7NK1E3D2C",
+        "snap_FKCM9JQ3KDZA3VM2D5KKFNT2SW"
       ],
       "ok": true
     }

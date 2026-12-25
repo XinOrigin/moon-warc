@@ -151,6 +151,16 @@ fn dedup_classify_duplicate(
 }
 
 ///|
+fn dedup_cluster_id(doc : CorpusDoc, index : Int32) -> String {
+  let key = if doc.record_id.is_empty() {
+    "index:" + index.to_string() + ":" + doc.content_sha256
+  } else {
+    doc.record_id
+  }
+  cluster_id_for(key)
+}
+
+///|
 fn dedup_corpus_docs(
   docs : Array[CorpusDoc],
   params : DedupParams,
@@ -340,7 +350,7 @@ fn dedup_corpus_docs(
       }
     }
     out_clusters.push({
-      cluster_id: cluster_id_for(docs[survivor].record_id),
+      cluster_id: dedup_cluster_id(docs[survivor], survivor),
       kept_index: survivor,
       members,
       duplicates,
@@ -472,27 +482,12 @@ fn dedup_mapping_json(e : DedupMappingEntry) -> String {
 }
 
 ///|
-fn dedup_report_json(
+fn dedup_summary_prefix(
   outcome : DedupOutcome,
-  docs : Array[CorpusDoc],
   input_path : String,
   output_path : String,
   report_path : String,
-  preview_clusters : Int32,
-  full : Bool,
 ) -> String {
-  let total_clusters = outcome.clusters.length()
-  let shown = if full {
-    total_clusters
-  } else {
-    preview_clusters.min(total_clusters)
-  }
-  let clusters : Array[String] = []
-  for i in 0..<shown {
-    clusters.push(dedup_cluster_json(outcome.clusters[i], docs))
-  }
-  let mapping = outcome.mapping.map(dedup_mapping_json).join(",")
-  let truncated = !full && total_clusters > preview_clusters
   "{\"schema\":\"moon-warc.dedup/1\",\"input\":" +
   q(input_path) +
   ",\"output\":" +
@@ -519,13 +514,104 @@ fn dedup_report_json(
   outcome.dropped_simhash.to_string() +
   ",\"minhash\":" +
   outcome.dropped_minhash.to_string() +
-  "},\"clusters\":[" +
-  clusters.join(",") +
-  "],\"clusters_truncated\":" +
-  jbool(truncated) +
-  ",\"mapping\":[" +
+  "}"
+}
+
+///|
+fn dedup_report_json(
+  outcome : DedupOutcome,
+  docs : Array[CorpusDoc],
+  input_path : String,
+  output_path : String,
+  report_path : String,
+) -> String {
+  let clusters = outcome.clusters
+    .map(c => dedup_cluster_json(c, docs))
+    .join(",")
+  let mapping = outcome.mapping.map(dedup_mapping_json).join(",")
+  dedup_summary_prefix(outcome, input_path, output_path, report_path) +
+  ",\"clusters\":[" +
+  clusters +
+  "],\"clusters_truncated\":false,\"mapping\":[" +
   mapping +
   "]}"
+}
+
+///|
+fn dedup_cluster_preview_json(
+  c : DedupCluster,
+  docs : Array[CorpusDoc],
+  budget : Int32,
+) -> (String, Bool) {
+  let full = dedup_cluster_json(c, docs)
+  if utf8_len(full) <= budget {
+    return (full, false)
+  }
+  let head = "{\"cluster_id\":" +
+    q(c.cluster_id) +
+    ",\"kept_document\":" +
+    dedup_doc_ref_json(docs[c.kept_index]) +
+    ",\"duplicates\":["
+  let tail = "],\"size\":" + c.members.length().to_string() + "}"
+  let mut room = budget - utf8_len(head) - utf8_len(tail)
+  let dups : Array[String] = []
+  for d in c.duplicates {
+    let dj = dedup_duplicate_json(d, docs)
+    let need = utf8_len(dj) + (if dups.is_empty() { 0 } else { 1 })
+    if need > room {
+      break
+    }
+    dups.push(dj)
+    room -= need
+  }
+  (head + dups.join(",") + tail, dups.length() < c.duplicates.length())
+}
+
+///|
+fn dedup_preview_json(
+  outcome : DedupOutcome,
+  docs : Array[CorpusDoc],
+  input_path : String,
+  output_path : String,
+  report_path : String,
+  preview_clusters : Int32,
+) -> String {
+  let prefix = dedup_summary_prefix(
+      outcome, input_path, output_path, report_path,
+    ) +
+    ",\"clusters\":["
+  let suffix = "],\"clusters_truncated\":"
+  let total = outcome.clusters.length()
+  let limit = preview_clusters.min(total).max(0)
+  let budget = 262144 - utf8_len(prefix) - utf8_len(suffix) - 8
+  let clusters : Array[String] = []
+  let mut used = 0
+  let mut truncated = limit < total
+  for i in 0..<limit {
+    let sep = if clusters.is_empty() { 0 } else { 1 }
+    let remaining = budget - used - sep
+    if remaining <= 0 {
+      truncated = true
+      break
+    }
+    let (cj, cut) = dedup_cluster_preview_json(
+      outcome.clusters[i],
+      docs,
+      remaining,
+    )
+    let cj_len = utf8_len(cj)
+    if cj_len > remaining {
+      truncated = true
+      break
+    }
+    clusters.push(cj)
+    used += sep + cj_len
+    if cut {
+      truncated = true
+      break
+    }
+  }
+  prefix + clusters.join(",") + suffix + jbool(truncated) + "}"
 }
 
 ///|
@@ -556,25 +642,18 @@ async fn cmd_dedup(path : String, opts : Options) -> Int32 raise CliError {
   let kept_text = if kept_lines.is_empty() { "" } else { kept_lines + "\n" }
   write_file_bytes(out_path, @utf8.encode(kept_text))
   let report_json = dedup_report_json(
-    outcome,
-    docs,
-    path,
-    out_path,
-    report_path,
-    params.preview_clusters,
-    true,
+    outcome, docs, path, out_path, report_path,
   )
   write_file_bytes(report_path, @utf8.encode(report_json + "\n"))
   if opts.json {
     println(
-      dedup_report_json(
+      dedup_preview_json(
         outcome,
         docs,
         path,
         out_path,
         report_path,
         params.preview_clusters,
-        false,
       ),
     )
   } else {

@@ -31,6 +31,8 @@ pub(all) struct WarcRecord {
   payload : Bytes
   offset : Int64
   record_length : Int64
+  logical_offset : Int64
+  logical_length : Int64
 }
 
 ///|
@@ -41,12 +43,14 @@ priv enum ReaderState {
 }
 
 ///|
-let rec_at : (@header.WarcHeader, Bytes, Int64, Int64) -> WarcRecord = (
+let rec_at : (@header.WarcHeader, Bytes, Int64, Int64, Int64, Int64) -> WarcRecord = (
   header,
   payload,
   offset,
   record_length,
-) => { header, payload, offset, record_length, }
+  logical_offset,
+  logical_length,
+) => { header, payload, offset, record_length, logical_offset, logical_length, }
 
 ///|
 let header_limit_err : (Int32) -> CodecError = n => {
@@ -309,7 +313,13 @@ pub fn WarcReader::next_record(self : Self) -> Result[WarcRecord?, CodecError] {
         self.buf.scan = self.buf.cursor
         self.total_consumed = next_consumed
         self.state = SeekHeader
-        return Ok(Some(rec_at(hdr, payload, rec_offset, total_rec_len)))
+        return Ok(
+          Some(
+            rec_at(
+              hdr, payload, rec_offset, total_rec_len, rec_offset, total_rec_len,
+            ),
+          ),
+        )
       }
     }
   }
@@ -408,6 +418,7 @@ pub fn scan_all_gz(
   let (max_out, max_comp) = member_limits(limits)
   let max_member_out = max_out.min(2147483647L).to_int()
   let mut count = 0L
+  let mut logical_base = 0L
   let mut err_opt : CodecError? = None
   let gz_res = @gzip.scan_members_while(
     raw,
@@ -417,7 +428,19 @@ pub fn scan_all_gz(
       let (off, len) = (m.compressed_offset, m.compressed_length)
       match parse_all(m.uncompressed, limits~) {
         Ok(recs) => {
-          recs.each(rec => on_record(rec_at(rec.header, rec.payload, off, len)))
+          recs.each(rec => {
+            on_record(
+              rec_at(
+                rec.header,
+                rec.payload,
+                off,
+                len,
+                logical_base + rec.offset,
+                rec.record_length,
+              ),
+            )
+          })
+          logical_base = logical_base + m.uncompressed.length().to_int64()
           count = count + recs.length().to_int64()
           true
         }
@@ -458,6 +481,8 @@ struct WarcGzReader {
   mut ready : Array[WarcRecord]
   mut ready_idx : Int32
   mut compressed_consumed : Int64
+  mut logical_base : Int64
+  mut member_out_bytes : Int64
   mut gz_output_full : Bool
   mut sticky_err : CodecError?
 }
@@ -477,6 +502,8 @@ pub fn WarcGzReader::new(limits~ : ReaderLimits = dl) -> Self {
     ready: [],
     ready_idx: 0,
     compressed_consumed: 0L,
+    logical_base: 0L,
+    member_out_bytes: 0L,
     gz_output_full: false,
     sticky_err: None,
   }
@@ -532,11 +559,14 @@ pub fn WarcGzReader::next_record(
       self.sticky_err = Some(err)
       return Err(err)
     }
-    if step.produced > 0 && self.member_reader.sticky_err is None {
-      let plain_chunk = self.scratch_out.unsafe_reinterpret_as_bytes()[0:step.produced]
-      self.member_reader.feed(plain_chunk)
-      while self.member_reader.next_record() is Ok(Some(rec)) {
-        self.member_staging.push(rec)
+    if step.produced > 0 {
+      self.member_out_bytes = self.member_out_bytes + step.produced.to_int64()
+      if self.member_reader.sticky_err is None {
+        let plain_chunk = self.scratch_out.unsafe_reinterpret_as_bytes()[0:step.produced]
+        self.member_reader.feed(plain_chunk)
+        while self.member_reader.next_record() is Ok(Some(rec)) {
+          self.member_staging.push(rec)
+        }
       }
     }
     match step.status {
@@ -556,10 +586,15 @@ pub fn WarcGzReader::next_record(
           return Err(e)
         }
         self.compressed_consumed = self.compressed_consumed + l
-        let f = fn(r : WarcRecord) { rec_at(r.header, r.payload, o, l) }
+        let base = self.logical_base
+        let f = fn(r : WarcRecord) {
+          rec_at(r.header, r.payload, o, l, base + r.offset, r.record_length)
+        }
         self.ready = self.member_staging.map(f)
         self.member_staging.clear()
         self.member_reader.reset()
+        self.logical_base = self.logical_base + self.member_out_bytes
+        self.member_out_bytes = 0L
         self.ready_idx = 0
       }
       _ => ()

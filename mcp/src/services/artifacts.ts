@@ -9,6 +9,7 @@ import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
 import {
   artifactDirFor,
   artifactRowToRecord,
+  assertQuota,
   authorizeArtifact,
   expiryForRetention,
   nowIso,
@@ -148,30 +149,12 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { resource: "artifact_source" },
       });
     }
-    const tenantUsage = this.store.sumArtifactBytes(input.tenant_id);
-    const tenantQuota = this.store.getTenantQuota(input.tenant_id);
-    if (tenantUsage + sourceHash.sizeBytes > tenantQuota) {
-      throw new AppError("E_LIMIT_EXCEEDED", "Tenant artifact quota exceeded.", {
-        details: {
-          quota: "tenant",
-          limit: tenantQuota,
-          used: tenantUsage,
-          requested: sourceHash.sizeBytes,
-        },
-      });
-    }
-    const agentUsage = this.store.sumArtifactBytes(input.tenant_id, input.agent_id);
-    const agentQuota = this.store.getAgentQuota(input.tenant_id, input.agent_id);
-    if (agentUsage + sourceHash.sizeBytes > agentQuota) {
-      throw new AppError("E_LIMIT_EXCEEDED", "Agent artifact quota exceeded.", {
-        details: {
-          quota: "agent",
-          limit: agentQuota,
-          used: agentUsage,
-          requested: sourceHash.sizeBytes,
-        },
-      });
-    }
+    assertQuota(
+      this.store,
+      ctx,
+      { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
+      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+    );
     const sha256 = sourceHash.sha256;
     const artifactId = newArtifactId();
     const createdAt = nowIso(this.clock);

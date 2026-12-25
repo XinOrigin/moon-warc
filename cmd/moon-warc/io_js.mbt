@@ -77,6 +77,24 @@ async fn write_file_bytes(path : String, data : Bytes) -> Unit raise CliError {
 }
 
 ///|
+extern "js" fn nmtime(path : String) -> Double =
+  #| (path) => { try { return require("node:fs").statSync(path).mtimeMs; } catch (e) { return -1; } }
+
+///|
+async fn file_mtime_ms(path : String) -> UInt64 raise CliError {
+  @async.pause()
+  let ms = nmtime(path)
+  if ms < 0.0 {
+    raise Io("failed to stat '\{path}'")
+  }
+  if ms == 0.0 {
+    0UL
+  } else {
+    ms.to_uint64()
+  }
+}
+
+///|
 async fn ensure_dir(path : String) -> Unit raise CliError {
   @async.pause()
   nmkdir(path)

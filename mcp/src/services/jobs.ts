@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { rm, unlink } from "node:fs/promises";
 import { canonicalJson } from "../canonical.js";
-import type { ServerConfig } from "../config.js";
+import {
+  MAX_CONCURRENT_JOBS_PER_AGENT,
+  MAX_CONCURRENT_JOBS_PER_TENANT,
+  type ServerConfig,
+} from "../config.js";
 import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { newJobId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
@@ -527,6 +531,28 @@ export class JobServiceImpl implements JobService {
             }
           }
         }
+      }
+      const activeTenant = this.store.countActiveJobs(ctx.tenant_id);
+      if (activeTenant >= MAX_CONCURRENT_JOBS_PER_TENANT) {
+        throw new AppError("E_RATE_LIMITED", "Tenant job concurrency limit exceeded.", {
+          details: {
+            scope: "tenant",
+            retry_after_ms: 1000,
+            limit: "MAX_CONCURRENT_JOBS_PER_TENANT",
+            max: MAX_CONCURRENT_JOBS_PER_TENANT,
+          },
+        });
+      }
+      const activeAgent = this.store.countActiveJobs(ctx.tenant_id, ctx.agent_id);
+      if (activeAgent >= MAX_CONCURRENT_JOBS_PER_AGENT) {
+        throw new AppError("E_RATE_LIMITED", "Agent job concurrency limit exceeded.", {
+          details: {
+            scope: "agent",
+            retry_after_ms: 1000,
+            limit: "MAX_CONCURRENT_JOBS_PER_AGENT",
+            max: MAX_CONCURRENT_JOBS_PER_AGENT,
+          },
+        });
       }
       const jobId = newJobId(this.clock().getTime());
       const row: JobRow = {

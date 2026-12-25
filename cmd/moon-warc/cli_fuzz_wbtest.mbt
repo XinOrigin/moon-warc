@@ -81,7 +81,14 @@ fn wb20_rec(
   }
   let payload = Bytes::make(payload_len, b'x')
   let base = @codec.make_record(@header.Warc1_1, fields, payload)
-  { header: base.header, payload: base.payload, offset, record_length, }
+  {
+    header: base.header,
+    payload: base.payload,
+    offset,
+    record_length,
+    logical_offset: offset,
+    logical_length: record_length,
+  }
 }
 
 ///|
