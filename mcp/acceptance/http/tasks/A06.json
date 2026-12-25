@@ -4,7 +4,7 @@
   "title": "Inspect a real-world multi-record WARC",
   "tool": "inspect_archive",
   "status": "passed",
-  "duration_ms": 73,
+  "duration_ms": 13,
   "steps": [
     {
       "tool": "register_archive",
@@ -12,15 +12,15 @@
       "input": {
         "source": {
           "kind": "url",
-          "url": "https://127.0.0.1:34889/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
+          "url": "https://127.0.0.1:42083/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
         }
       },
-      "duration_ms": 9,
+      "duration_ms": 5,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HASBBPT2RNE904SHPYFQVTD0",
+          "archive_id": "arc_06HAWAJG33EQQ85GVNXTJ9AS34",
           "tenant_id": "acceptance",
           "owner_agent_id": "acceptance",
           "visibility": "private",
@@ -29,14 +29,14 @@
           "format": "warc.gz",
           "source": {
             "kind": "url",
-            "url": "https://127.0.0.1:34889/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
-            "final_url": "https://127.0.0.1:34889/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
+            "url": "https://127.0.0.1:42083/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
+            "final_url": "https://127.0.0.1:42083/f/0/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
             "fetched_bytes": 11823,
             "content_type": "application/octet-stream"
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T10:09:39.020Z",
+          "created_at": "2026-12-25T17:05:38.326Z",
           "deduplicated": false
         },
         "job": null,
@@ -48,15 +48,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HASBBPSJCDZSGVPYXQB9Z94R",
+          "request_id": "req_06HAWAJG2R86ZFCCRCDQT7K7N0",
           "tenant_id": "acceptance",
           "agent_id": "acceptance",
-          "inputs_hash": "sha256:e56979afe9e45aff48d1dd78f42447521a7fb17d6dd3e21efefbd99dcbf317f6",
-          "generated_at": "2026-12-25T10:09:39.020Z",
+          "inputs_hash": "sha256:a2cacf95ee4646b7fa1a79a51ee93f916dde9e2ba63cb5680fbac1312ccca6aa",
+          "generated_at": "2026-12-25T17:05:38.326Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HASBBPT2RNE904SHPYFQVTD0",
+          "archive_id": "arc_06HAWAJG33EQQ85GVNXTJ9AS34",
           "archive_sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
-          "source_commit": "39539c0"
+          "source_commit": "d73316b"
         },
         "warnings": []
       },
@@ -71,14 +71,14 @@
       "tool": "inspect_archive",
       "save": "inspect",
       "input": {
-        "archive_id": "arc_06HASBBPT2RNE904SHPYFQVTD0"
+        "archive_id": "arc_06HAWAJG33EQQ85GVNXTJ9AS34"
       },
-      "duration_ms": 63,
+      "duration_ms": 7,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HASBBPT2RNE904SHPYFQVTD0",
+          "archive_id": "arc_06HAWAJG33EQQ85GVNXTJ9AS34",
           "format": "warc.gz",
           "size_bytes": 11823,
           "sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
@@ -108,15 +108,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HASBBPTHKXDG0DFP1504YJGR",
+          "request_id": "req_06HAWAJG3E4DQ0WEEYGNNV8NG0",
           "tenant_id": "acceptance",
           "agent_id": "acceptance",
-          "inputs_hash": "sha256:649a168a85868520554f74f838c85162b39472171c2959beac7d9fd57a735f62",
-          "generated_at": "2026-12-25T10:09:39.028Z",
+          "inputs_hash": "sha256:3e05bc695557c246efa36571c24e57f6245351b0ba45f90e359d0d0675d82cc6",
+          "generated_at": "2026-12-25T17:05:38.331Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HASBBPT2RNE904SHPYFQVTD0",
+          "archive_id": "arc_06HAWAJG33EQQ85GVNXTJ9AS34",
           "archive_sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
-          "source_commit": "39539c0"
+          "source_commit": "d73316b"
         },
         "warnings": []
       },
@@ -256,7 +256,7 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "expected": "$archive.result.archive_id",
-      "actual": "arc_06HASBBPT2RNE904SHPYFQVTD0",
+      "actual": "arc_06HAWAJG33EQQ85GVNXTJ9AS34",
       "ok": true
     },
     {
