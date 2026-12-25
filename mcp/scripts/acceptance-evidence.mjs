@@ -519,7 +519,7 @@ async function main() {
         artifacts_audited: report.measurements?.g8_artifacts_audited ?? 0,
         sidecars_matched: report.measurements?.g8_sidecars_matched ?? 0,
         export_records_checked: report.measurements?.g8_export_records_checked ?? 0,
-        provenance_failures: report.measurements?.g8_provenance_failures ?? null,
+        audit_failures: report.measurements?.g8_audit_failures ?? null,
         artifact_archive_link_mismatches: report.measurements?.g8_artifact_archive_link_mismatches ?? null,
       },
       checks,

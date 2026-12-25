@@ -868,7 +868,7 @@ gateTest("G8", "G8.1", "Provenance audit: all 12 tools, artifact rows/sidecars, 
     recordMeasurement("g8_artifact_archive_link_mismatches", archiveLinkMismatches);
     recordMeasurement("g8_export_parts", dataset.parts.length);
     recordMeasurement("g8_export_records_checked", exportRecordsChecked);
-    recordMeasurement("g8_provenance_failures", 0);
+    recordMeasurement("g8_audit_failures", 0);
     note(`Dataset _provenance.tool_version carries the CLI library version (${moonWarcVersion}); envelope provenance.tool_version is 0.9.0.`);
     return `12 tools, ${artifactsAudited} artifacts, ${exportRecordsChecked} export records audited`;
   } finally {
