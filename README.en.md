@@ -9,7 +9,7 @@
 
 > 中文主文档：[README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md).
 
-> Current release `v0.9.0`: MCP-first 12 tools (stdio + Streamable HTTP), 30/30 stdio acceptance, CLI v0.9, 24 interop fixtures; **753** four-target tests (wasm-gc 694), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
+> Current release `v0.9.0`: MCP-first 12 tools (stdio + Streamable HTTP), 30/30 stdio acceptance, CLI v0.9, 24 interop fixtures; **771** four-target tests (wasm-gc 694), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
 
 ## Why MoonBit needs it
 
@@ -42,7 +42,7 @@ Other subcommands: `index`, `clean`, `snapshot`, `dedup`, `quality`, `export`, `
 
 | Claim | Reproduce | Evidence / fixture |
 | --- | --- | --- |
-| Tests pass on 4 targets (753 on main `1eac879`; wasm-gc 694) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
+| Tests pass on 4 targets (771 on main `b8c61dc`; wasm-gc 694) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
 | MCP v0.9 (12 tools / stdio+HTTP) | `node mcp/acceptance/runner.mjs --transport stdio` | 30/30 stdio; 202/202 tests; `mcp/acceptance/summary.json` |
 | Real-world interop: 24 fixtures + 3 reverse checks | `python3 scripts/verify_interop.py` | `fixtures/interop/`, [docs/INTEROP.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) |
 | Real-file CLI (replay/batch/compat) | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`, `docs/sample-timemachine.wacz` |
