@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { chmod, lstat, mkdir, open, readdir, readFile, rename, rm, stat, unlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
-import { hashFile } from "../archive.js";
+import { hashFile, isInsideRoot, noFollowOpenFlags } from "../archive.js";
 import { requestHash } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError } from "../errors.js";
-import { newArtifactId, sha256Prefixed } from "../ids.js";
+import { newArtifactId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
 import {
@@ -32,26 +31,62 @@ import type {
 
 const FILENAME_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 
-async function copyFileWithFsync(source: string, dest: string): Promise<void> {
-  const src = await open(source, "r");
+async function copyAndHashSource(
+  source: string,
+  dest: string,
+  maxBytes: number,
+): Promise<{ sha256: string; sizeBytes: number }> {
+  let src;
+  try {
+    src = await open(source, noFollowOpenFlags());
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ELOOP" || code === "ENOENT" || code === "ENOTDIR") {
+      throw new AppError("E_FORBIDDEN", "Artifact source must be a regular file inside the server-managed temp directory.", {
+        details: { reason: "artifact_source_path" },
+      });
+    }
+    throw new AppError("E_NOT_FOUND", "Artifact source file not found.", {
+      details: { resource: "artifact_source" },
+    });
+  }
   let dst;
   try {
+    const info = await src.stat();
+    if (!info.isFile()) {
+      throw new AppError("E_FORBIDDEN", "Artifact source must be a regular file.", {
+        details: { reason: "artifact_source_path" },
+      });
+    }
+    if (info.size > maxBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", `File exceeds limit (${maxBytes} bytes).`, {
+        details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: info.size },
+      });
+    }
+    const hash = createHash("sha256");
+    let size = 0;
     dst = await open(dest, "w", 0o600);
     const buffer = Buffer.alloc(64 * 1024);
-    let position = 0;
     for (;;) {
-      const { bytesRead } = await src.read(buffer, 0, buffer.length, position);
+      const { bytesRead } = await src.read(buffer, 0, buffer.length, size);
       if (bytesRead === 0) {
         break;
       }
+      size += bytesRead;
+      if (size > maxBytes) {
+        throw new AppError("E_LIMIT_EXCEEDED", `File exceeds limit (${maxBytes} bytes).`, {
+          details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: size },
+        });
+      }
+      hash.update(buffer.subarray(0, bytesRead));
       let written = 0;
       while (written < bytesRead) {
         const result = await dst.write(buffer, written, bytesRead - written);
         written += result.bytesWritten;
       }
-      position += bytesRead;
     }
     await dst.sync();
+    return { sha256: `sha256:${hash.digest("hex")}`, sizeBytes: size };
   } finally {
     await src.close().catch(() => undefined);
     if (dst) {
@@ -177,12 +212,15 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { reason: "artifact_source_path" },
       });
     }
-    let sourceHash: { sha256: string; sizeBytes: number };
+    let resolvedSource: string;
     try {
-      sourceHash = await hashFile(input.source_path, {
-        maxBytes: this.config.maxArtifactBytes,
-        limitName: "MAX_ARTIFACT_BYTES",
-      });
+      resolvedSource = await realpath(input.source_path);
+      const resolvedRoot = await realpath(tmpRoot);
+      if (!isInsideRoot(resolvedSource, resolvedRoot)) {
+        throw new AppError("E_FORBIDDEN", "Artifact source must be a server-managed temp file.", {
+          details: { reason: "artifact_source_path" },
+        });
+      }
     } catch (err) {
       if (err instanceof AppError) {
         throw err;
@@ -191,13 +229,6 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { resource: "artifact_source" },
       });
     }
-    assertQuota(
-      this.store,
-      ctx,
-      { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
-      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
-    );
-    const sha256 = sourceHash.sha256;
     const artifactId = newArtifactId();
     const createdAt = nowIso(this.clock);
     const expiresAt = expiryForRetention(input.retention_class, createdAt);
@@ -205,8 +236,9 @@ export class ArtifactServiceImpl implements ArtifactService {
     const target = path.join(dir, input.filename);
     const storageKey = `tenants/${input.tenant_id}/artifacts/${artifactId}/${input.filename}`;
     await mkdir(dir, { recursive: true, mode: 0o700 });
+    let sourceHash: { sha256: string; sizeBytes: number };
     try {
-      await copyFileWithFsync(input.source_path, `${target}.tmp`);
+      sourceHash = await copyAndHashSource(resolvedSource, `${target}.tmp`, this.config.maxArtifactBytes);
       await rename(`${target}.tmp`, target);
       await chmod(target, 0o600);
       await fsyncDir(dir);
@@ -217,6 +249,13 @@ export class ArtifactServiceImpl implements ArtifactService {
       await unlink(path.join(dir, "provenance.json")).catch(() => undefined);
       throw err;
     }
+    const sha256 = sourceHash.sha256;
+    assertQuota(
+      this.store,
+      ctx,
+      { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
+      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+    );
     const row: ArtifactRow = {
       artifact_id: artifactId,
       tenant_id: input.tenant_id,
@@ -240,6 +279,12 @@ export class ArtifactServiceImpl implements ArtifactService {
     };
     try {
       this.store.transaction(() => {
+        assertQuota(
+          this.store,
+          ctx,
+          { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
+          { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+        );
         this.store.insertArtifact(row);
         writeAudit(this.store, ctx, {
           tool: input.provenance.tool,
@@ -274,20 +319,9 @@ export class ArtifactServiceImpl implements ArtifactService {
     const row = this.loadArtifact(input.artifact_id, ctx);
     const maxBytes = Math.min(Math.max(input.max_bytes ?? 1024 * 1024, 1), 16 * 1024 * 1024);
     const filePath = this.artifactFilePath(row);
-    const hash = createHash("sha256");
-    const kept: Buffer[] = [];
-    let keptBytes = 0;
-    let totalBytes = 0;
+    let handle;
     try {
-      for await (const chunk of createReadStream(filePath) as AsyncIterable<Buffer>) {
-        hash.update(chunk);
-        totalBytes += chunk.length;
-        if (keptBytes < maxBytes) {
-          const slice = chunk.subarray(0, Math.min(chunk.length, maxBytes - keptBytes));
-          kept.push(slice);
-          keptBytes += slice.length;
-        }
-      }
+      handle = await open(filePath, noFollowOpenFlags());
     } catch {
       throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
         details: {
@@ -297,21 +331,44 @@ export class ArtifactServiceImpl implements ArtifactService {
         },
       });
     }
-    const actualSha = `sha256:${hash.digest("hex")}`;
-    if (actualSha !== row.sha256) {
-      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
-        details: {
-          artifact_id: row.artifact_id,
-          expected_sha256: row.sha256,
-          actual_sha256: actualSha,
-        },
-      });
+    let prefix: Buffer;
+    let totalBytes = 0;
+    try {
+      const hash = createHash("sha256");
+      const chunks: Buffer[] = [];
+      let collected = 0;
+      const buffer = Buffer.alloc(64 * 1024);
+      for (;;) {
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, totalBytes);
+        if (bytesRead === 0) {
+          break;
+        }
+        hash.update(buffer.subarray(0, bytesRead));
+        totalBytes += bytesRead;
+        if (collected < maxBytes) {
+          const take = Math.min(bytesRead, maxBytes - collected);
+          chunks.push(Buffer.from(buffer.subarray(0, take)));
+          collected += take;
+        }
+      }
+      prefix = Buffer.concat(chunks, collected);
+      const actualSha = `sha256:${hash.digest("hex")}`;
+      if (actualSha !== row.sha256) {
+        throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
+          details: {
+            artifact_id: row.artifact_id,
+            expected_sha256: row.sha256,
+            actual_sha256: actualSha,
+          },
+        });
+      }
+    } finally {
+      await handle.close().catch(() => undefined);
     }
     await this.warnSidecarFallback(row);
-    const truncated = totalBytes > maxBytes;
     return {
-      data: Buffer.concat(kept),
-      truncated,
+      data: prefix,
+      truncated: totalBytes > maxBytes,
       artifact: artifactRowToRecord(row),
     };
   }
@@ -355,6 +412,7 @@ export class ArtifactServiceImpl implements ArtifactService {
       jobId: input.job_id,
       archiveId: input.archive_id,
       kind: input.kind,
+      now: nowIso(this.clock),
       limit: limit + 1,
       cursorKey,
     });
@@ -436,9 +494,9 @@ export class ArtifactServiceImpl implements ArtifactService {
     requireScope(ctx, "read");
     const row = this.loadArtifact(input.artifact_id, ctx);
     const filePath = this.artifactFilePath(row);
-    let bytes: Buffer;
+    let actual: string;
     try {
-      bytes = await readFile(filePath);
+      actual = (await hashFile(filePath, { maxBytes: this.config.maxArtifactBytes })).sha256;
     } catch {
       return {
         artifact_id: row.artifact_id,
@@ -447,7 +505,6 @@ export class ArtifactServiceImpl implements ArtifactService {
         actual_sha256: "sha256:missing",
       };
     }
-    const actual = sha256Prefixed(bytes);
     const sidecar = await this.checkSidecar(row);
     return {
       artifact_id: row.artifact_id,

@@ -254,7 +254,7 @@ The `$defs` below are shared across tool schemas; the implementation inlines or 
       "properties": {
         "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
         "snapshot_id": { "type": "string", "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$" },
-        "url": { "type": "string", "maxLength": 2048 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
         "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$" }
       },
       "oneOf": [
@@ -663,7 +663,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 
 ## 6. Tool 4 — `search_snapshots`
 
-**Description.** Search the indexed snapshots of an archive by URL, URL/SURT prefix, URL substring, WARC timestamp range, MIME type, HTTP status, and record type. Returns snapshot summaries with deterministic `snapshot_id` values for use with `get_snapshot` and `compare_snapshots`. `offset`/`length` are logical (decompressed) WARC stream coordinates; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Builds the snapshot index lazily on first use. URLs and MIME types are untrusted data.
+**Description.** Search the indexed snapshots of an archive by URL, URL/SURT prefix, Unicode case-insensitive URL substring, WARC timestamp range, MIME type, HTTP status, and record type. Returns snapshot summaries with deterministic `snapshot_id` values for use with `get_snapshot` and `compare_snapshots`. `offset`/`length` are logical (decompressed) WARC stream coordinates; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Builds the snapshot index lazily on first use. URLs and MIME types are untrusted data.
 
 **Annotations.** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`.
 
@@ -676,7 +676,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
   "required": ["archive_id"],
   "properties": {
     "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
-    "url": { "type": "string", "maxLength": 2048 },
+    "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
     "url_prefix": { "type": "string", "maxLength": 2048 },
     "surt_prefix": { "type": "string", "maxLength": 2048 },
     "text": { "type": "string", "minLength": 1, "maxLength": 256 },
@@ -813,7 +813,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
   "properties": {
     "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
     "snapshot_id": { "type": "string", "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$" },
-    "url": { "type": "string", "maxLength": 2048 },
+    "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
     "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$", "description": "With url: a 17-digit timestamp matches that exact capture; a shorter 4–16 digit timestamp is a prefix range and returns the earliest capture in that period." },
     "include_body": { "type": "boolean", "default": true },
     "max_body_bytes": { "type": "integer", "minimum": 1, "maximum": 262144, "default": 131072 },

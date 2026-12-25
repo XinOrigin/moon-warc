@@ -446,6 +446,49 @@ fn snapshot_payload(rec : @codec.WarcRecord) -> SnapshotPayload raise CliError {
 }
 
 ///|
+fn snapshot_payload_meta(rec : @codec.WarcRecord) -> SnapshotPayload {
+  let wt = rec.header.warc_type()
+  let http_like = wt is Some(@header.Response) ||
+    wt is Some(@header.Revisit) ||
+    (rec.payload.length() >= 5 && rec.payload[:5] == b"HTTP/")
+  if http_like {
+    match @http_payload.parse_http_response(rec.payload) {
+      Ok(resp) => {
+        let mime = match resp.content_type_mime() {
+          Some(m) => Some(m)
+          None => rec.header.content_type().bind(strip_mime_params)
+        }
+        let ce = normalize_content_encoding(
+          @http_payload.header_value(resp.headers, "content-encoding"),
+        )
+        return {
+          http_status: Some(resp.status_code),
+          mime,
+          headers: build_headers(resp.headers),
+          body: b"",
+          decoded: false,
+          content_encoding: ce,
+        }
+      }
+      Err(_) => ()
+    }
+  }
+  let mime = if wt is Some(@header.Resource) || wt is Some(@header.Conversion) {
+    rec.header.content_type().bind(strip_mime_params)
+  } else {
+    None
+  }
+  {
+    http_status: None,
+    mime,
+    headers: [],
+    body: b"",
+    decoded: false,
+    content_encoding: None,
+  }
+}
+
+///|
 fn utf8_valid(data : BytesView) -> Bool {
   let decoded = @utf8.decode(data) catch { _ => return false }
   ignore(decoded)
@@ -513,10 +556,14 @@ fn snapshot_info_from_record(
 ) -> SnapshotInfo raise CliError {
   let off = logical_offset.unwrap_or(rec.logical_offset)
   let prec = payload_rec.unwrap_or(rec)
-  let payload = snapshot_payload(prec)
-  let total = payload.body.length()
-  if total > MAX_SNAPSHOT_BODY_BYTES {
-    raise Data("snapshot body exceeds MAX_SNAPSHOT_BODY_BYTES")
+  let payload = if q.include_body {
+    let p = snapshot_payload(prec)
+    if p.body.length() > MAX_SNAPSHOT_BODY_BYTES {
+      raise Data("snapshot body exceeds MAX_SNAPSHOT_BODY_BYTES")
+    }
+    p
+  } else {
+    snapshot_payload_meta(prec)
   }
   let body = if q.include_body {
     Some(

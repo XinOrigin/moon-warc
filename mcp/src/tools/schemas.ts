@@ -82,7 +82,7 @@ export const validateInputSchema = z
 export const searchInputSchema = z
   .object({
     archive_id: archiveIdSchema,
-    url: z.string().max(2048).optional(),
+    url: z.string().min(1).max(2048).optional(),
     url_prefix: z.string().max(2048).optional(),
     surt_prefix: z.string().max(2048).optional(),
     text: z.string().min(1).max(256).optional(),
@@ -101,7 +101,7 @@ export const getSnapshotInputSchema = z
   .object({
     archive_id: archiveIdSchema,
     snapshot_id: snapshotIdSchema.optional(),
-    url: z.string().max(2048).optional(),
+    url: z.string().min(1).max(2048).optional(),
     timestamp: timestampSchema.optional(),
     include_body: z.boolean().optional(),
     max_body_bytes: z.number().int().min(1).max(262144).optional(),
@@ -113,7 +113,7 @@ const selectorSchema = z
   .object({
     archive_id: archiveIdSchema,
     snapshot_id: snapshotIdSchema.optional(),
-    url: z.string().max(2048).optional(),
+    url: z.string().min(1).max(2048).optional(),
     timestamp: timestampSchema.optional(),
   })
   .strict();

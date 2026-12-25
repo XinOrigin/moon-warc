@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import type { ArchiveFormat } from "../archive.js";
@@ -222,7 +222,7 @@ function buildSnapshotWhere(query: SnapshotQuery, includeCursor: boolean): { sql
     clauses.push(prefixCondition("surt", filter.surt_prefix, params));
   }
   if (filter.text !== undefined) {
-    clauses.push("instr(lower(url), lower(?)) > 0");
+    clauses.push("mw_contains_ci(url, ?) = 1");
     params.push(filter.text);
   }
   if (filter.from !== undefined) {
@@ -302,6 +302,7 @@ export class SqliteMetadataStore {
     const store = new SqliteMetadataStore(db, dbPath);
     store.configure();
     store.migrate();
+    store.restrictFilePermissions();
     return store;
   }
 
@@ -311,6 +312,22 @@ export class SqliteMetadataStore {
     this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec("PRAGMA synchronous = NORMAL;");
     this.db.exec("PRAGMA temp_store = MEMORY;");
+    this.db.function("mw_contains_ci", { deterministic: true }, (haystack, needle) =>
+      String(haystack ?? "").toLocaleLowerCase().includes(String(needle ?? "").toLocaleLowerCase()) ? 1 : 0,
+    );
+  }
+
+  private restrictFilePermissions(): void {
+    if (this.dbPath === ":memory:") {
+      return;
+    }
+    for (const file of [this.dbPath, `${this.dbPath}-wal`, `${this.dbPath}-shm`]) {
+      try {
+        chmodSync(file, 0o600);
+      } catch {
+        // WAL/SHM files may not exist yet; they are chmod-ed on the next open.
+      }
+    }
   }
 
   private migrate(): void {
@@ -400,7 +417,7 @@ export class SqliteMetadataStore {
   }
 
   tenantUsageBytes(tenantId: string): number {
-    const blobs = this.stmt("SELECT COALESCE(SUM(size_bytes), 0) AS total FROM blobs WHERE tenant_id = ?").get(tenantId) as
+    const blobs = this.stmt("SELECT COALESCE(SUM(size_bytes), 0) AS total FROM blobs WHERE tenant_id = ? AND refcount > 0").get(tenantId) as
       | { total: number }
       | undefined;
     const artifacts = this.stmt(
@@ -456,6 +473,15 @@ export class SqliteMetadataStore {
   getTokenById(tokenId: string): TokenRow | null {
     const row = this.stmt("SELECT * FROM tokens WHERE token_id = ?").get(tokenId) as TokenRow | undefined;
     return row ? { ...row } : null;
+  }
+
+  updateTokenBinding(tokenId: string, tenantId: string, agentId: string, scopes: string): void {
+    this.stmt("UPDATE tokens SET tenant_id = ?, agent_id = ?, scopes = ? WHERE token_id = ?").run(
+      tenantId,
+      agentId,
+      scopes,
+      tokenId,
+    );
   }
 
   listTokens(tenantId?: string): TokenRow[] {
@@ -621,6 +647,12 @@ export class SqliteMetadataStore {
     ).run(tenantId, sha256, sizeBytes, now);
   }
 
+  decrementBlobRefcount(tenantId: string, sha256: string): void {
+    this.stmt(
+      "UPDATE blobs SET refcount = CASE WHEN refcount > 0 THEN refcount - 1 ELSE 0 END WHERE tenant_id = ? AND sha256 = ?",
+    ).run(tenantId, sha256);
+  }
+
   replaceSnapshots(
     archiveId: string,
     rows: SnapshotRow[],
@@ -770,6 +802,42 @@ export class SqliteMetadataStore {
     return rows.map((row) => ({ ...row }));
   }
 
+  updateJobIfState(
+    jobId: string,
+    expectedStates: JobState[],
+    patch: Partial<
+      Pick<
+        JobRow,
+        | "state"
+        | "attempt"
+        | "progress_json"
+        | "checkpoint_json"
+        | "result_json"
+        | "error_json"
+        | "cancel_requested_at"
+        | "cancel_reason"
+        | "lease_owner"
+        | "lease_expires_at"
+        | "heartbeat_at"
+        | "started_at"
+        | "updated_at"
+        | "finished_at"
+      >
+    >,
+  ): boolean {
+    const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
+    if (entries.length === 0 || expectedStates.length === 0) {
+      return false;
+    }
+    const assignments = entries.map(([key]) => `${key} = ?`).join(", ");
+    const values = entries.map(([, value]) => value);
+    const placeholders = expectedStates.map(() => "?").join(", ");
+    const result = this.stmt(
+      `UPDATE jobs SET ${assignments} WHERE job_id = ? AND state IN (${placeholders})`,
+    ).run(...([...values, jobId, ...expectedStates] as never[]));
+    return Number(result.changes) > 0;
+  }
+
   updateJob(
     jobId: string,
     patch: Partial<
@@ -858,9 +926,24 @@ export class SqliteMetadataStore {
     return row ? { ...row } : null;
   }
 
-  listArtifactsByJob(jobId: string): ArtifactRow[] {
+  listArtifactsByJob(jobId: string, now?: string): ArtifactRow[] {
+    if (now === undefined) {
+      const rows = this.stmt(
+        "SELECT * FROM artifacts WHERE job_id = ? AND deleted_at IS NULL ORDER BY created_at ASC, artifact_id ASC",
+      ).all(jobId) as unknown as ArtifactRow[];
+      return rows.map((row) => ({ ...row }));
+    }
     const rows = this.stmt(
-      "SELECT * FROM artifacts WHERE job_id = ? AND deleted_at IS NULL ORDER BY created_at ASC, artifact_id ASC",
+      `SELECT * FROM artifacts WHERE job_id = ? AND deleted_at IS NULL
+         AND (expires_at IS NULL OR expires_at > ?)
+       ORDER BY created_at ASC, artifact_id ASC`,
+    ).all(jobId, now) as unknown as ArtifactRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  listPartialArtifactsByJob(jobId: string): ArtifactRow[] {
+    const rows = this.stmt(
+      "SELECT * FROM artifacts WHERE job_id = ? AND partial = 1 AND deleted_at IS NULL ORDER BY created_at ASC, artifact_id ASC",
     ).all(jobId) as unknown as ArtifactRow[];
     return rows.map((row) => ({ ...row }));
   }
@@ -871,12 +954,17 @@ export class SqliteMetadataStore {
     jobId?: string;
     archiveId?: string;
     kind?: string;
+    now?: string;
     limit: number;
     cursorKey?: [string, string];
   }): ArtifactRow[] {
     const params: unknown[] = [filters.tenantId];
     const clauses = ["tenant_id = ?", "deleted_at IS NULL", "(agent_id = ? OR visibility = 'tenant')"];
     params.push(filters.agentId);
+    if (filters.now !== undefined) {
+      clauses.push("(expires_at IS NULL OR expires_at > ?)");
+      params.push(filters.now);
+    }
     if (filters.jobId !== undefined) {
       clauses.push("job_id = ?");
       params.push(filters.jobId);
@@ -1039,7 +1127,7 @@ export class SqliteMetadataStore {
         ).run(now, row.job_id, row.attempt);
       }
       const result = this.stmt(
-        "UPDATE jobs SET state = 'cancelled', finished_at = ?, updated_at = ? WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
+        "UPDATE jobs SET state = 'cancelled', lease_owner = NULL, lease_expires_at = NULL, finished_at = ?, updated_at = ? WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
       ).run(now, now, cutoff);
       return Number(result.changes);
     });
@@ -1069,9 +1157,9 @@ export class SqliteMetadataStore {
            WHERE j.state = 'queued'
              AND j.tool_name IN (${placeholders})
              AND (SELECT COUNT(*) FROM jobs r
-                  WHERE r.state = 'running' AND r.tenant_id = j.tenant_id AND r.agent_id = j.agent_id) < ?
+                  WHERE r.state IN ('running', 'cancelling') AND r.tenant_id = j.tenant_id AND r.agent_id = j.agent_id) < ?
              AND (SELECT COUNT(*) FROM jobs r
-                  WHERE r.state = 'running' AND r.tenant_id = j.tenant_id) < ?
+                  WHERE r.state IN ('running', 'cancelling') AND r.tenant_id = j.tenant_id) < ?
            ORDER BY j.priority DESC, j.created_at ASC, j.job_id ASC
            LIMIT 1`,
         )
@@ -1261,10 +1349,31 @@ export class SqliteMetadataStore {
     const rows = this.stmt(
       `SELECT * FROM jobs
        WHERE state IN ('succeeded', 'failed', 'cancelled')
-         AND finished_at IS NOT NULL AND finished_at < ?
+         AND finished_at IS NOT NULL AND finished_at <= ?
        ORDER BY finished_at ASC LIMIT ?`,
     ).all(cutoff, limit) as unknown as JobRow[];
     return rows.map((row) => ({ ...row }));
+  }
+
+  expireStaleInterruptedJobs(cutoff: string, now: string, errorJson: string): number {
+    return this.transaction(() => {
+      const stale = this.db
+        .prepare(
+          "SELECT job_id, attempt FROM jobs WHERE state = 'interrupted' AND updated_at < ?",
+        )
+        .all(cutoff) as Array<{ job_id: string; attempt: number }>;
+      for (const row of stale) {
+        this.stmt(
+          "UPDATE job_attempts SET state = 'failed', finished_at = ?, error_json = ? WHERE job_id = ? AND attempt = ?",
+        ).run(now, errorJson, row.job_id, row.attempt);
+      }
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'failed', error_json = ?, finished_at = ?, updated_at = ?
+         WHERE state = 'interrupted' AND updated_at < ?`,
+      ).run(errorJson, cutoff, now, cutoff);
+      return Number(result.changes);
+    });
   }
 
   deleteJob(jobId: string): void {

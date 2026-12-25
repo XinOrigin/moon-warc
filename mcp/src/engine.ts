@@ -1,3 +1,4 @@
+import { chmodSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { CliExecutionAdapter } from "./adapter/cli.js";
 import type { ExecutionAdapter } from "./adapter/types.js";
@@ -105,6 +106,12 @@ export class Engine {
 
   static async create(options: EngineOptions): Promise<Engine> {
     const adapter = options.adapter ?? new CliExecutionAdapter(options.config, options.logger);
+    mkdirSync(options.config.homeDir, { recursive: true, mode: 0o700 });
+    try {
+      chmodSync(options.config.homeDir, 0o700);
+    } catch {
+      // Best-effort on filesystems that do not support POSIX modes.
+    }
     const dbPath = path.join(options.config.homeDir, "metadata.sqlite3");
     const store = await SqliteMetadataStore.open(dbPath);
     const engine = new Engine(options, store, adapter);

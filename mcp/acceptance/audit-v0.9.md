@@ -14,6 +14,8 @@
 | P1 | 10 | AUD-02 … AUD-11 |
 | P2 | 36 | AUD-12 … AUD-47 |
 
+**Status (2026-12-25):** AUD-12 … AUD-47 are fixed in the P2 remediation PR (implementation, contract docs, and tests in `mcp/tests/aud-p2.test.mjs`); see each finding's **Status** line.
+
 **Highest-risk findings:** concurrent `register_archive` can delete a shared blob (AUD-01, P0); `validate_archive` async/wait_seconds=0 jobs never run and consume concurrency slots (AUD-02, P1); `cancel_job` cannot cancel synchronous `validate_archive` (AUD-03, P1); `MOON_WARC_HTTP_TOKEN` is passed to the CLI child environment (AUD-04, P1); corpus artifact gzip decompression is unbounded (AUD-05, P1); a post-commit audit failure deletes committed job artifacts (AUD-06, P1); HTTP rate limits are bypassable with JSON-RPC batches (AUD-07, P1); unauthenticated HTTP auth failures are not rate-limited and write unbounded audit rows (AUD-08, P1); SSRF IP classification misses IPv6 transition/site-local ranges (AUD-09, P1); archive-source quality analysis silently caps extraction at 100k documents (AUD-10, P1); sync validate lease expiry is overwritten by completion (AUD-11, P1).
 
 ## 2. Verification performed
@@ -290,6 +292,8 @@ AFTER_COMPLETE succeeded lease_owner null
 
 ### AUD-12 — P2 — `validate_archive` report artifact is orphaned if `completeSync` fails
 
+**Status (2026-12-25): Fixed.** services/archive.ts tracks the report artifact and deletes it when completeSync fails; test in mcp/tests/aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/archive.ts:686-742` (artifact `put` at `709-726`, then `completeSync` at `731-742`); catch at `744-759` calls `failSync` but does not delete the artifact.
 
 **What happens:** with `store_report: true`, the report artifact is committed before `completeSync()`. If `completeSync()` (or `setIdempotencyResponse`) throws, the catch marks the job failed but leaves the report artifact row/file committed (`partial = 0`), orphaned from any succeeded job.
@@ -302,6 +306,8 @@ AFTER_COMPLETE succeeded lease_owner null
 
 ### AUD-13 — P2 — `workerLoop` has no error boundary; exceptions in `runJob` catch become unhandled rejections
 
+**Status (2026-12-25): Fixed.** workerLoop and runJob cleanup wrapped in error boundaries; audit and cleanup failures are logged and bounded; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/jobs.ts:181-183` (`void this.workerLoop().finally(...)`); `mcp/src/services/jobs.ts:403-438` (catch block calls `writeAudit`, `failJobLease`, `markCancelled` without a surrounding try); `mcp/src/index.ts:250-256` (`unhandledRejection` logs and `process.exit(1)`).
 
 **What happens:** if an error is thrown inside `runJob`'s catch block (e.g., `writeAudit` fails on `fail_job`, `failJobLease` throws, `markCancelled` throws), the rejection propagates out of `workerLoop()`; because the loop is started with `void ...finally()`, it becomes an unhandled rejection and the process exits. The same applies if `claimJob` throws in `workerLoop`.
@@ -313,6 +319,8 @@ AFTER_COMPLETE succeeded lease_owner null
 ---
 
 ### AUD-14 — P2 — Archive delete never decrements blob refcount; orphan blob GC never runs; tenant quota not freed
+
+**Status (2026-12-25): Fixed.** archive.delete decrements blobs.refcount, restore increments it, tenantUsageBytes excludes refcount=0 blobs, reaper GC verified; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/services/archive.ts:779-805` (`delete` only calls `softDeleteArchive`); `mcp/src/store/sqlite.ts:604-610` (`upsertBlob` increments refcount); `mcp/src/store/sqlite.ts:1236-1247` (`listOrphanBlobs` requires `refcount <= 0`); `mcp/src/services/jobs.ts:961-965` (reaper GC); contract `docs/mcp/job-artifact-model.md:377` ("when an archive is deleted (soft delete + purge) its `blobs.refcount` is decremented; blobs with `refcount = 0` ... removed after 24 h"); `sqlite.ts:402-410` (`tenantUsageBytes` sums all blobs).
 
@@ -333,6 +341,8 @@ DELETED_ARCHIVE_BLOB_STILL_EXISTS true
 
 ### AUD-15 — P2 — Path jail TOCTOU; `openRegularFile` does not use `O_NOFOLLOW` despite docs claim
 
+**Status (2026-12-25): Fixed.** openRegularFile opens with O_NOFOLLOW|O_CLOEXEC and fstat verification; mcp/README.md aligned; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/archive.ts:67-122` (`resolveJailedPath` does `realpath` + `stat`; `openRegularFile` uses `open(resolvedPath, "r")` and only `fstat().isFile()`); `mcp/src/archive.ts:145-211` (`detectFormatFromFile` and `hashAndCopyFile` reopen by path); `mcp/README.md:305` claims "files are opened with `O_NOFOLLOW`-style checks and `fstat` verification to avoid TOCTOU and special files"; `docs/mcp/threat-model.md:107-116` claims fd recheck.
 
 **What happens:** after `resolveJailedPath()` returns a canonical path inside a root, `detectFormatFromFile()` opens it, closes it, and `hashAndCopyFile()` opens it again. `openRegularFile()` uses `open(path, "r")` without `O_NOFOLLOW` and does not verify the opened fd is still inside the configured root. A local attacker with write access to a configured root directory can swap the path to a symlink between `realpath` and `open`, causing the server to read a file outside the root into the managed blob store. The docs claim O_NOFOLLOW/TOCTOU protection that is not implemented.
@@ -346,6 +356,8 @@ DELETED_ARCHIVE_BLOB_STILL_EXISTS true
 ---
 
 ### AUD-16 — P2 — `artifacts.put` follows symlinks inside tmpRoot and hashes/copies in separate opens
+
+**Status (2026-12-25): Fixed.** put reports realpath containment, opens source O_NOFOLLOW, and hashes+copies from one descriptor; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/services/artifacts.ts:30-56` (`copyFileWithFsync` opens source by path); `mcp/src/services/artifacts.ts:128-177` (`put` checks `path.relative(tmpRoot, path.resolve(source_path))`, then `hashFile(source_path)` and `copyFileWithFsync(source_path)` separately); `mcp/src/archive.ts:213-241` (`hashFile` uses `openRegularFile` without O_NOFOLLOW).
 
@@ -365,6 +377,8 @@ SYMLINK_ARTIFACT art_06HASQ4EKXH8AP3BQ88CQV5R4W size 13 data "4cd71187fc67\n" ho
 
 ### AUD-17 — P2 — `artifacts.put` quota check races with concurrent puts
 
+**Status (2026-12-25): Fixed.** quota is re-checked inside the BEGIN IMMEDIATE artifact commit transaction; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/artifacts.ts:152-157` (`assertQuota` before copy/insert); `mcp/src/services/helpers.ts:14-50` (reads usage then compares).
 
 **What happens:** quota is checked before copying and before the SQLite insert, outside a transaction. Two concurrent `artifacts.put` calls can both observe usage below quota and both commit, exceeding tenant/agent quota.
@@ -376,6 +390,8 @@ SYMLINK_ARTIFACT art_06HASQ4EKXH8AP3BQ88CQV5R4W size 13 data "4cd71187fc67\n" ho
 ---
 
 ### AUD-18 — P2 — `artifacts.list` and `get_job_status` include expired artifacts until the reaper runs
+
+**Status (2026-12-25): Fixed.** listArtifacts/listArtifactsByJob filter expires_at > now; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/services/artifacts.ts:273-289` (`list` calls `store.listArtifacts`); `mcp/src/store/sqlite.ts:838-874` (`listArtifacts` filters `deleted_at IS NULL` but not `expires_at`); `mcp/src/services/jobs.ts:729-733` (`toStatus` lists artifacts by job, also only `deleted_at IS NULL`).
 
@@ -398,6 +414,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 
 ### AUD-19 — P2 — `artifacts.open`/`verify` read the entire artifact into memory
 
+**Status (2026-12-25): Fixed.** open streams and hashes chunks while retaining only max_bytes; verify uses streaming hashFile; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/artifacts.ts:227-259` (`open` calls `readFile(filePath)` then truncates to `max_bytes`); `mcp/src/services/artifacts.ts:349-371` (`verify` calls `readFile(filePath)`).
 
 **What happens:** `max_bytes` only truncates after the full file is read; `maxArtifactBytes` defaults to 1 GiB. A 1 GiB artifact read with `max_bytes: 1` still allocates 1 GiB in the server process. `verify` similarly loads the full file.
@@ -409,6 +427,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 ---
 
 ### AUD-20 — P2 — `claimJob` concurrency counts only `running`, not `cancelling`
+
+**Status (2026-12-25): Fixed.** claimJob subqueries count running and cancelling; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/store/sqlite.ts:1021-1071` (`claimJob` subqueries count `r.state = 'running'`); `mcp/src/services/jobs.ts:535-556` (`submit` counts `queued`, `running`, `cancelling`).
 
@@ -422,6 +442,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 
 ### AUD-21 — P2 — `cancel_job` (queued/interrupted) and `resume_job` do not delete partial artifacts
 
+**Status (2026-12-25): Fixed.** cancel and resume purge partial artifacts for the job; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/jobs.ts:806-825` (queued/interrupted cancel only updates job state); `mcp/src/services/jobs.ts:871-925` (`resume` only updates job state/checkpoint); contract `docs/mcp/job-artifact-model.md:239-241` ("partial artifacts are marked `partial = 1` and deleted on failure/cancel/resume").
 
 **What happens:** no executor currently sets `partial: true` (`grep partial` shows only `artifacts.put` and GC), so this is latent; if a future executor creates partial artifacts, cancelling a queued/interrupted job or resuming a failed/cancelled job leaves them until GC.
@@ -433,6 +455,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 ---
 
 ### AUD-22 — P2 — `reap` never transitions old `interrupted` jobs to failed/purges them
+
+**Status (2026-12-25): Fixed.** reaper expires interrupted jobs past 30 days as failed E_BUDGET_EXCEEDED and purges them per job-artifact-model 3.8; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/services/jobs.ts:939-968` (`reap`); `mcp/src/store/sqlite.ts:1184-1192` (`listTerminalJobsBefore` only selects `succeeded`, `failed`, `cancelled`).
 
@@ -446,6 +470,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 
 ### AUD-23 — P2 — `runJob` uses `config.scopes` for cleanup; missing `write` leaves artifacts on cancel/failure
 
+**Status (2026-12-25): Fixed.** internal cleanup context adds write/admin and cleanup failures log at warn; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/jobs.ts:250-257` (`ctx.scopes = [...this.config.scopes]`); `mcp/src/services/jobs.ts:469-488` (`deleteArtifacts` calls `artifacts.delete`); `mcp/src/services/artifacts.ts:291-303` (`delete` requires `write`).
 
 **What happens:** `artifacts.put` does not require `write`, so a worker can create artifacts even when `MOON_WARC_SCOPES` omits `write`; but cleanup calls `artifacts.delete`, which requires `write` and throws `E_FORBIDDEN`. `deleteArtifactRecord` catches and logs at debug, so cancelled/failed jobs leave artifacts behind.
@@ -457,6 +483,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 ---
 
 ### AUD-24 — P2 — `validate_archive` handler calls `archive.get` after job acceptance; error provenance lacks `job_id`
+
+**Status (2026-12-25): Fixed.** accepted/completed provenance tolerates a deleted archive; error extras include job_id; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/tools/registry.ts:254-318` (`validateHandler`; accepted path calls `engine.archive.get` at `262`; error path extras only `archiveExtras(args.archive_id)` at `314`).
 
@@ -470,6 +498,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 
 ### AUD-25 — P2 — `validateEnvelope`/`toCallToolResult` can emit an invalid error envelope when provenance is invalid
 
+**Status (2026-12-25): Fixed.** toCallToolResult validates and falls back to a schema-valid provenance; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/tools/envelope.ts:316-397` (`validateEnvelope` checks provenance; `toCallToolResult` builds an error envelope with `provenance: provenance as Provenance` without re-validating).
 
 **What happens:** if a handler returns an envelope whose provenance fails `provenanceSchema`, `validateEnvelope` reports issues, but `toCallToolResult` constructs the fallback error envelope using the same invalid/undefined provenance. The returned `structuredContent` can violate the error-envelope schema.
@@ -481,6 +511,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 ---
 
 ### AUD-26 — P2 — `trimQualityExamples` truncates without setting a truncation flag
+
+**Status (2026-12-25): Fixed.** examples_truncated/domains_truncated/warnings_truncated optional fields added to QualityReport and docs, set on inline trim; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/tools/envelope.ts:209-226`; contract `docs/mcp/tools.md:1997-2001` ("List/preview fields are truncated at their documented boundary and a `truncated`/`*_truncated` flag is set").
 
@@ -494,6 +526,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 
 ### AUD-27 — P2 — `trimSnapshotBody`/`trimCompareDiff` slice UTF-16 code units and can split surrogate pairs
 
+**Status (2026-12-25): Fixed.** truncation operates on UTF-8 code point boundaries and reports byte-accurate counts; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/tools/envelope.ts:150-185` (`trimSnapshotBody` uses `body.data.slice(0, nextLength)`; `trimCompareDiff` uses `body.diff.slice(0, nextLength)`).
 
 **What happens:** slicing a JS string by code units can split a surrogate pair, leaving a lone surrogate in `data`/`diff`; `body.bytes = Buffer.byteLength(nextData, "utf8")` then counts the replacement encoding, which may not match the actual truncated byte prefix.
@@ -505,6 +539,8 @@ STAT_AFTER_EXPIRY E_ARTIFACT_EXPIRED
 ---
 
 ### AUD-28 — P2 — Empty `url` selector accepted; `get_snapshot` with `url: ""` selects the `warcinfo` record
+
+**Status (2026-12-25): Fixed.** url selectors require minLength 1 in schemas/service and docs; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/tools/schemas.ts:85` (`searchInputSchema.url` no minLength), `:104` (`getSnapshotInputSchema.url` no minLength), `:116` (`selectorSchema.url` no minLength); `mcp/src/services/replay.ts:394-413` (`resolveSnapshot` treats `url !== undefined` as a URL selector; `computeSurt("")` returns null; `findSnapshotByUrl` matches `url = ""`).
 
@@ -524,6 +560,8 @@ EMPTY_URL_SNAPSHOT {"snapshot_id":"snap_N13H5DKNWDM38TP9SEC01X5RX8","url":"","re
 
 ### AUD-29 — P2 — `runDedupJob` reads the full dedup report into memory and re-serializes it
 
+**Status (2026-12-25): Fixed.** dedup report artifact is streamed with a merged header instead of parse/re-serialize; summary uses bounded CLI output.
+
 **Location:** `mcp/src/services/corpus.ts:1029-1077` (`JSON.parse(await readFile(reportPath, "utf8"))`, then `JSON.stringify(reportContent, null, 2)`).
 
 **What happens:** the CLI dedup report contains the full cluster/mapping data; the service reads the entire report into memory, spreads it into `reportContent`, and writes it again. For a large corpus (up to 100k documents from `extract_content`), this can spike server memory and duplicate the report in memory.
@@ -536,6 +574,8 @@ EMPTY_URL_SNAPSHOT {"snapshot_id":"snap_N13H5DKNWDM38TP9SEC01X5RX8","url":"","re
 
 ### AUD-30 — P2 — CLI `extract`/`index`/`snapshot`/`export` load all records (and sometimes full output) into memory
 
+**Status (2026-12-25): Fixed.** extract streams WARC records via scan_warc_stream; remaining bounded in-memory working sets documented as accepted residual risk in threat-model.md.
+
 **Location:** `cmd/moon-warc/commands.mbt:421-451` (`load_records_with_filenames` pushes every record into an array); `cmd/moon-warc/extract.mbt:341-434` (`all_docs`/`kept_docs` arrays + full JSONL string + gzip buffer); `cmd/moon-warc/export.mbt:250-348` (`lines` array + full part bytes); `cmd/moon-warc/snapshot.mbt:661-692` (`load_records`); `cmd/moon-warc/archive.mbt:198-239` (`load_wacz` reads the whole WACZ file and all records).
 
 **What happens:** these CLI paths materialize all WARC records and/or all output in memory before writing. A large archive (up to `MAX_ARCHIVE_BYTES` 2 GiB) or a large `max_documents`/`max_chars` request can exhaust the CLI child's memory; the Node server survives (child process), but the host can be under memory pressure. Related to D3/D4 (decompression/record budgets) and the accepted residual risk that CLI child memory is not hard-limited.
@@ -547,6 +587,8 @@ EMPTY_URL_SNAPSHOT {"snapshot_id":"snap_N13H5DKNWDM38TP9SEC01X5RX8","url":"","re
 ---
 
 ### AUD-31 — P2 — CLI `reject()` omits `--mime`, `--status-min`, `--status-max`; non-extract commands silently accept them
+
+**Status (2026-12-25): Fixed.** verified reject includes mime/status-min/status-max and extract allows them at main 992235d; CLI test added in aud-p2.test.mjs.
 
 **Location:** `cmd/moon-warc/main.mbt:50-188` (`reject` never pushes `mime`, `status_min`, `status_max`); `cmd/moon-warc/main.mbt:247-255` (`extract` allowed list omits them); `cmd/moon-warc/args.mbt:177-181` (parser accepts them).
 
@@ -567,6 +609,8 @@ $ moon-warc extract docs/sample-cli.warc -o /tmp/extract_mime.jsonl --mime text/
 ---
 
 ### AUD-32 — P2 — CLI error classification maps usage errors to `E_ADAPTER_ERROR`/`E_ARCHIVE_CORRUPT`; CLI stderr can include absolute paths
+
+**Status (2026-12-25): Fixed.** exit-2 usage errors map to E_INVALID_ARGUMENT, corrupt regex narrowed, host paths sanitized; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/adapter/cli.ts:196-300` (`classifyStderr`/`classifyCliError`); `mcp/src/adapter/cli.ts:545-580` (`runChecked`); `mcp/src/errors.ts:98-111` (`sanitizeMessage` does not strip paths).
 
@@ -589,6 +633,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 
 ### AUD-33 — P2 — `register_archive` ignores `format_hint`
 
+**Status (2026-12-25): Fixed.** format_hint contradicting magic bytes is rejected with E_UNSUPPORTED_FORMAT; application-api.md updated; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/archive.ts:194-199` (logs debug and ignores mismatch); contract `docs/mcp/application-api.md:410` ("Detect format from magic bytes ... with `format_hint` as a tie-breaker").
 
 **What happens:** `format_hint` is accepted by the schema but never used to influence detection or reject a mismatch; the service only logs a debug message. If magic bytes are ambiguous/unknown, `format_hint` cannot act as a tie-breaker.
@@ -600,6 +646,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 ---
 
 ### AUD-34 — P2 — `search_snapshots` text filter uses SQLite `lower()` (ASCII-only)
+
+**Status (2026-12-25): Fixed.** mw_contains_ci SQLite function provides Unicode-aware case-insensitive substring matching; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/store/sqlite.ts:224-227` (`instr(lower(url), lower(?)) > 0`).
 
@@ -613,6 +661,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 
 ### AUD-35 — P2 — `search_snapshots` concurrent `ensureIndex` builds duplicate CLI indexes
 
+**Status (2026-12-25): Fixed.** per-archive single-flight index build; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/search.ts:117-168` (`ensureIndex` checks `indexed_at`, then runs `adapter.index` and `replaceSnapshots` with no single-flight lock).
 
 **What happens:** two concurrent `search_snapshots` calls on an unindexed archive both observe `indexed_at === null`, both run the CLI `index` command, and both call `replaceSnapshots`. The last writer wins; work is duplicated and a slower build can overwrite a newer index.
@@ -624,6 +674,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 ---
 
 ### AUD-36 — P2 — Trusted proxy `X-Forwarded-Host` uses the first comma-separated value
+
+**Status (2026-12-25): Fixed.** last proxy-appended X-Forwarded-Host value is used; threat-model.md updated; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/transport/http.ts:282-287` (`headerValue(req.headers["x-forwarded-host"])` then `.split(",")[0]`).
 
@@ -637,6 +689,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 
 ### AUD-37 — P2 — `isLoopbackHost` accepts any hostname starting with `127.`
 
+**Status (2026-12-25): Fixed.** only exact localhost, ::1, and IPv4 loopback literals are accepted; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/transport/http.ts:49-52` (`normalized.startsWith("127.")`); `mcp/src/transport/http.ts:246-251` (bind refusal check).
 
 **What happens:** `MOON_WARC_HTTP_HOST=127.evil.com` (or any hostname beginning `127.`) is treated as loopback, bypassing the refusal to bind non-loopback addresses without `--allow-insecure-bind`. `server.listen()` then resolves the hostname via DNS; if it resolves to a non-loopback address, the server binds it without the warning/refusal.
@@ -648,6 +702,8 @@ error: failed to stat '/nonexistent/foo.warc': ...    # absolute path in stderr
 ---
 
 ### AUD-38 — P2 — `bootstrapToken` returns an existing token row without checking current config
+
+**Status (2026-12-25): Fixed.** explicit identity/scope config is compared and the row rebound; revoked bootstrap tokens error; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/auth/tokens.ts:124-165` (`bootstrapToken` looks up by hash and returns `existing` without comparing tenant/agent/scopes).
 
@@ -669,6 +725,8 @@ SECOND_RETURNED local local ["read","write","run","cancel"]
 
 ### AUD-39 — P2 — Authorization denials for corpus/job tools are not audited
 
+**Status (2026-12-25): Fixed.** extract/quality/dedup/export/job handlers audit E_FORBIDDEN/E_NOT_FOUND with target_type/target_id; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/tools/registry.ts:491-696` (extract/quality/dedup/export/get_job_status/cancel_job handlers do not call `auditReadDenial`); `mcp/src/services/corpus.ts:314-329` (`preflightArchive`/`preflightCorpusArtifact` throw without audit), `:621-715` (`extractContent`/`analyzeQuality`/`deduplicate`/`exportDataset` preflight before `submitAndRun`); `mcp/src/services/jobs.ts:698-711` (`loadVisibleJob` throws without audit), `:790-800` (`cancel`); contract `docs/mcp/threat-model.md:216,396` ("every authorization denial writes an `audit_events` row").
 
 **What happens:** `inspect_archive`, `search_snapshots`, `get_snapshot`, and `compare_snapshots` call `auditReadDenial`; `validate_archive`/`register_archive` audit errors in their service catch blocks (outcome `"error"`, not `"denied"`). The corpus tools (`extract_content`, `analyze_corpus_quality`, `deduplicate_corpus`, `export_dataset`) and job tools (`get_job_status`, `cancel_job`) throw `E_FORBIDDEN`/`E_NOT_FOUND` for missing scope, private/cross-tenant resources, or foreign jobs without writing any audit row. `compare_snapshots` only audits the left archive (known D-044).
@@ -682,6 +740,8 @@ SECOND_RETURNED local local ["read","write","run","cancel"]
 ---
 
 ### AUD-40 — P2 — `get_snapshot` with `include_body: false` still decodes the full body and enforces `MAX_SNAPSHOT_BODY_BYTES`
+
+**Status (2026-12-25): Fixed.** snapshot_payload_meta skips body decode/limit when --no-body; compare maps limit to MAX_COMPARE_BODY_BYTES; test in aud-p2.test.mjs.
 
 **Location:** `cmd/moon-warc/snapshot.mbt:511-538` (`snapshot_info_from_record` calls `snapshot_payload(prec)` before checking `q.include_body`; raises if `total > MAX_SNAPSHOT_BODY_BYTES`); `cmd/moon-warc/snapshot.mbt:401-450` (`snapshot_payload` decodes `Content-Encoding`); `mcp/src/services/replay.ts:454-478` (`getSnapshot` passes `includeBody: false` and `maxBodyBytes: 1`).
 
@@ -701,6 +761,8 @@ $ moon-warc snapshot /tmp/big-encoded.warc --url https://example.org/big --no-bo
 ---
 
 ### AUD-41 — P2 — Home directory and SQLite DB/WAL/SHM permissions are not enforced
+
+**Status (2026-12-25): Fixed.** home chmod 0700 at startup; SQLite db/wal/shm chmod 0600; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/store/sqlite.ts:287-305` (`mkdirSync(path.dirname(dbPath), { mode: 0o700 })` only if creating; `DatabaseSync` creates DB with default umask); `mcp/src/engine.ts:87-90`; contract `docs/mcp/job-artifact-model.md:357` ("`MOON_WARC_HOME` ... MUST be ... mode `0700`. Subdirectories are created with `0700`, files with `0600`"); `docs/mcp/threat-model.md:116`.
 
@@ -725,6 +787,8 @@ TENANT_DIR_MODE 700
 
 ### AUD-42 — P2 — Token CLI silently ignores unknown flags
 
+**Status (2026-12-25): Fixed.** token subcommand flags are allowlisted and unknown flags exit 2; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/index.ts:79-101` (`parseTokenArgs` accepts any `--key value`); `mcp/src/index.ts:121-176` (`runTokenCommand` only reads known keys).
 
 **What happens:** `moon-warc-mcp token create --bogus x` succeeds; typos such as `--scope` instead of `--scopes` or `--tenant` instead of `--tenant-id` are silently ignored and defaults are used.
@@ -736,6 +800,8 @@ TENANT_DIR_MODE 700
 ---
 
 ### AUD-43 — P2 — Job wait/cancel and corpus wait use `Date.now()` instead of the injected clock
+
+**Status (2026-12-25): Fixed.** wait/cancel/submitAndRun deadlines use this.clock().
 
 **Location:** `mcp/src/services/jobs.ts:780` (`wait` deadline), `:851` (`cancel` deadline); `mcp/src/services/corpus.ts:549` (`submitAndRun` deadline).
 
@@ -749,6 +815,8 @@ TENANT_DIR_MODE 700
 
 ### AUD-44 — P2 — `markStuckCancelling` does not clear lease fields
 
+**Status (2026-12-25): Fixed.** markStuckCancelling and queued/interrupted cancel clear lease_owner/lease_expires_at; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/store/sqlite.ts:997-1014` (`markStuckCancelling` updates `state`, `finished_at`, `updated_at` but not `lease_owner`/`lease_expires_at`).
 
 **What happens:** a stuck `cancelling` job becomes `cancelled` but retains the old `lease_owner`/`lease_expires_at`; `resume` sets it `queued` without clearing them, so the row has a stale lease until the next claim overwrites it.
@@ -760,6 +828,8 @@ TENANT_DIR_MODE 700
 ---
 
 ### AUD-45 — P2 — Generic `updateJob` has no state guard; multi-process races can overwrite terminal states
+
+**Status (2026-12-25): Fixed.** conditional updateJobIfState guards cancel/resume transitions; test in aud-p2.test.mjs.
 
 **Location:** `mcp/src/services/jobs.ts:806-844` (`cancel` running/queued updates), `:902-910` (`resume` update); `mcp/src/store/sqlite.ts:750+` (`updateJob` updates by `job_id` only).
 
@@ -773,6 +843,8 @@ TENANT_DIR_MODE 700
 
 ### AUD-46 — P2 — `executeValidate` calls `startSync` outside its try block
 
+**Status (2026-12-25): Fixed.** startSync moved inside the try; conflicts are wrapped with job_id; test in aud-p2.test.mjs.
+
 **Location:** `mcp/src/services/archive.ts:635-636` (`const { attempt } = this.jobs.startSync(...)` before `try {`).
 
 **What happens:** if `startSync` throws (e.g., the job was cancelled between `jobs.submit` and `executeValidate`), the error bypasses the `failSync` catch; the job remains in its current state (cancelled/queued) and the error propagates without a `job_id` wrapper. In a single process the window is small, but concurrent cancel/HTTP requests can hit it.
@@ -784,6 +856,8 @@ TENANT_DIR_MODE 700
 ---
 
 ### AUD-47 — P2 — URL fetch redirect response bodies are drained without a byte cap
+
+**Status (2026-12-25): Fixed.** redirect responses are destroyed after reading headers; test asserts source.
 
 **Location:** `mcp/src/archive.ts:412-414` (`response.resume()` for 3xx responses).
 

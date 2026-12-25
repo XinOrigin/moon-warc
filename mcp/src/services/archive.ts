@@ -264,9 +264,9 @@ export class ArchiveServiceImpl implements ArchiveService {
           };
         }
         if (input.format_hint !== undefined && input.format_hint !== format) {
-          this.logger.debug("format_hint ignored because magic bytes are authoritative", {
-            format_hint: input.format_hint,
-            detected: format,
+          throw new AppError("E_UNSUPPORTED_FORMAT", "format_hint does not match the format detected from magic bytes.", {
+            details: { detected: format, format_hint: input.format_hint },
+            hint: "Omit format_hint or pass the format matching the archive magic bytes.",
           });
         }
         if (format === null) {
@@ -343,6 +343,8 @@ export class ArchiveServiceImpl implements ArchiveService {
               this.store.transaction(() => {
                 if (blobCreated) {
                   this.store.ensureBlobRow(ctx.tenant_id, sha256, sizeBytes, now);
+                } else {
+                  this.store.upsertBlob(ctx.tenant_id, sha256, sizeBytes, now);
                 }
                 this.store.restoreArchive(restored);
                 if (idempotencyKey) {
@@ -775,11 +777,12 @@ export class ArchiveServiceImpl implements ArchiveService {
     },
     ctx: ServiceContext,
   ): Promise<ValidateReport> {
-    const sync = this.jobs.startSync(job.job_id, ctx);
-    const { attempt } = sync;
-    const signal = ctx.signal ? AbortSignal.any([ctx.signal, sync.signal]) : sync.signal;
+    let attempt = 0;
     let reportArtifactId: string | null = null;
     try {
+      const sync = this.jobs.startSync(job.job_id, ctx);
+      attempt = sync.attempt;
+      const signal = ctx.signal ? AbortSignal.any([ctx.signal, sync.signal]) : sync.signal;
       const report = await this.performValidate(
         job,
         row,
@@ -809,9 +812,6 @@ export class ArchiveServiceImpl implements ArchiveService {
         return true;
       });
       if (!completed) {
-        if (reportArtifactId !== null) {
-          await this.artifacts.delete({ artifact_id: reportArtifactId }, ctx).catch(() => undefined);
-        }
         const latest = this.store.getJob(job.job_id);
         if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
           this.jobs.cancelSync(job.job_id, ctx);
@@ -829,14 +829,16 @@ export class ArchiveServiceImpl implements ArchiveService {
         await this.artifacts.delete({ artifact_id: reportArtifactId }, ctx).catch(() => undefined);
       }
       const latest = this.store.getJob(job.job_id);
-      try {
-        if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
-          this.jobs.cancelSync(job.job_id, ctx);
-        } else {
-          this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+      if (attempt > 0) {
+        try {
+          if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
+            this.jobs.cancelSync(job.job_id, ctx);
+          } else {
+            this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+          }
+        } catch {
+          // Preserve the original error.
         }
-      } catch {
-        // Preserve the original error.
       }
       throw new AppError(appErr.code, appErr.message, {
         retryable: appErr.retryable,
@@ -1026,6 +1028,7 @@ export class ArchiveServiceImpl implements ArchiveService {
     const deletedAt = nowIso(this.clock);
     this.store.transaction(() => {
       this.store.softDeleteArchive(row.archive_id, deletedAt);
+      this.store.decrementBlobRefcount(row.tenant_id, row.sha256);
       writeAudit(this.store, ctx, {
         tool: "archive_service",
         action: "delete_archive",

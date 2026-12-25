@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import type { ServerConfig } from "../config.js";
-import { AppError, sanitizeMessage, sanitizeStderrTail } from "../errors.js";
+import { AppError, sanitizeHostPaths, sanitizeMessage, sanitizeStderrTail } from "../errors.js";
 import type { Logger } from "../log.js";
 import type {
   AdapterCommand,
@@ -232,7 +232,7 @@ function limitDetailsFromMessage(
 }
 
 function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.Signals | null, command: string): AppError {
-  const raw = sanitizeMessage(stderr, 512);
+  const raw = sanitizeMessage(sanitizeHostPaths(stderr), 512);
   const lower = raw.toLowerCase().replace(/moon-warc/g, "");
   const limitDetails = limitDetailsFromMessage(raw, command);
   if (limitDetails) {
@@ -255,7 +255,12 @@ function classifyStderr(stderr: string, exitCode: number | null, signal: NodeJS.
       hint: "Expected a .warc, .warc.gz, or .wacz file.",
     });
   }
-  if (/warc|gzip|zip|eof|truncat|corrupt|invalid|malformed|parse|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
+  if (exitCode === 2) {
+    return new AppError("E_INVALID_ARGUMENT", raw || `moon-warc ${command} usage error.`, {
+      source: "cli",
+    });
+  }
+  if (/warc|gzip|zip|eof|truncat|corrupt|malformed|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
     return new AppError("E_ARCHIVE_CORRUPT", raw || `moon-warc ${command} reported a corrupt archive.`, {
       source: "cli",
       details: { stage: command },
@@ -296,7 +301,7 @@ function classifyCliError(
   exitCode: number | null,
   signal: NodeJS.Signals | null,
 ): AppError {
-  const raw = sanitizeMessage(message, 512);
+  const raw = sanitizeMessage(sanitizeHostPaths(message), 512);
   const lower = raw.toLowerCase().replace(/moon-warc/g, "");
   const limitDetails = limitDetailsFromMessage(raw, command);
   if (limitDetails) {
@@ -333,13 +338,16 @@ function classifyCliError(
       details: { stage: command },
     });
   }
-  if (/warc|gzip|zip|eof|truncat|corrupt|invalid|malformed|parse|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
+  if (exitCode === 2) {
+    return new AppError("E_INVALID_ARGUMENT", raw, { source: "cli" });
+  }
+  if (/warc|gzip|zip|eof|truncat|corrupt|malformed|manifest|datapackage|cdxj|pages\.jsonl/.test(lower)) {
     return new AppError("E_ARCHIVE_CORRUPT", raw, {
       source: "cli",
       details: { stage: command },
     });
   }
-  return new AppError("E_ARCHIVE_CORRUPT", raw, {
+  return new AppError("E_ADAPTER_ERROR", raw, {
     source: "cli",
     details: { stage: command, exit_code: exitCode ?? undefined, signal: signal ?? undefined },
   });
@@ -774,7 +782,7 @@ export class CliExecutionAdapter implements ExecutionAdapter {
       });
     }
     if (run.exitCode === 2) {
-      const raw = sanitizeMessage(run.stderr, 512);
+      const raw = sanitizeMessage(sanitizeHostPaths(run.stderr), 512);
       const lower = raw.toLowerCase();
       if (/no such file or directory|failed to stat|enoent/.test(lower)) {
         throw new AppError("E_PATH_NOT_FOUND", raw || `moon-warc ${command} could not find the file.`, {

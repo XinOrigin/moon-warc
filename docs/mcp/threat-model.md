@@ -288,7 +288,7 @@ flowchart TB
 - **No session-based auth:** `Mcp-Session-Id` is optional transport metadata, never an authorization credential; all state is keyed by explicit IDs and scoped by token identity. Stateless mode is supported.
 - **TLS:** remote deployment MUST terminate TLS (built-in or trusted reverse proxy); plain HTTP is allowed only on loopback (`127.0.0.1`/`::1`) for local development. Non-loopback binds without TLS are refused at startup unless an explicit `--allow-insecure-bind` operator flag is set.
 - **Bind address:** default `127.0.0.1`; `0.0.0.0`/`::` requires explicit operator configuration and TLS/auth.
-- **Host and Origin validation:** `Host` header must match the configured `public_hosts` allowlist (default: loopback hosts + configured hostnames); unknown Host → HTTP `421`/`403`. If `Origin` is present, it must match the allowlist; no wildcard CORS (`Access-Control-Allow-Origin: *` is forbidden). `X-Forwarded-Host`/`X-Forwarded-Proto` are trusted only when `trusted_proxy` is configured.
+- **Host and Origin validation:** `Host` header must match the configured `public_hosts` allowlist (default: loopback hosts + configured hostnames); unknown Host → HTTP `421`/`403`. If `Origin` is present, it must match the allowlist; no wildcard CORS (`Access-Control-Allow-Origin: *` is forbidden). `X-Forwarded-Host`/`X-Forwarded-Proto` are trusted only when `trusted_proxy` is configured; when present, the last comma-separated `X-Forwarded-Host` value (the proxy-appended value) is used so a client-supplied leading value cannot override the allowlist check.
 - **Request limits:** `MAX_REQUEST_BODY_BYTES` 1 MiB (HTTP `413`), JSON depth/size limits, rate limits (`RATE_LIMIT_RPM` 120/min per token, `JOB_SUBMIT_RPM` 20/min per agent) → HTTP `429` with `Retry-After` / `E_RATE_LIMITED`.
 - **Audit:** authentication failures, authorization denials, and mutating calls are audited (without tokens or archive content).
 - **Local stdio:** no network listener; the host spawns the process and controls stdin/stdout. Logs go to stderr only.
@@ -406,6 +406,7 @@ Every tool call follows this order:
 | Replay returns archived bytes without HTML/JS rewriting | Core is Sans-IO and does not rewrite HTML/CSS/JS (see [LIMITATIONS.md](../LIMITATIONS.md)) | Hosts must render in a sandboxed iframe/CSP; see [REPLAYWEB.md](../REPLAYWEB.md) |
 | Public IP can proxy to internal services | Network-layer intent is unknowable | Optional egress allowlist; operator network policy |
 | CLI child memory not hard-limited by Node spawn | Node has no portable rlimit API | Wall-clock timeout, output caps, process isolation; v1.0 OS sandbox (cgroups/bubblewrap/seatbelt) |
+| Large corpus/export CLI working sets | `extract` streams WARC records; `export`/`snapshot` still materialize the bounded corpus or record selection in the CLI child | Job wall-clock and `--max-documents`/`--max-bytes`/`--max-body-bytes` caps bound input; CLI runs in an isolated child process; server stays healthy |
 | SQLite single-writer throughput ceiling | Single-node v0.9 scope | WAL, short transactions, concurrency caps; `MetadataStore` port for future Postgres |
 | Token theft from a compromised host | Host security is outside server control | Short expiry, scoping, rotation, revocation, audit |
 

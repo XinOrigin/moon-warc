@@ -132,6 +132,37 @@ export function bootstrapToken(store: SqliteMetadataStore, config: ServerConfig,
   const hash = hashToken(raw);
   const existing = store.getTokenByHash(hash);
   if (existing) {
+    if (existing.revoked_at !== null) {
+      throw new AppError(
+        "E_INVALID_ARGUMENT",
+        "MOON_WARC_HTTP_TOKEN refers to a revoked token; issue a new token with `moon-warc-mcp token create` or remove the token from the configuration.",
+      );
+    }
+    const expectedScopes = config.scopesExplicit ? JSON.stringify(config.scopes) : existing.scopes;
+    const expectedTenant = config.tenantIdExplicit ? config.tenantId : existing.tenant_id;
+    const expectedAgent = config.agentIdExplicit ? config.agentId : existing.agent_id;
+    if (
+      existing.tenant_id !== expectedTenant ||
+      existing.agent_id !== expectedAgent ||
+      existing.scopes !== expectedScopes
+    ) {
+      store.ensureAgent(expectedTenant, expectedAgent, new Date().toISOString(), {
+        tenantQuotaBytes: config.tenantQuotaBytes,
+        agentQuotaBytes: config.agentQuotaBytes,
+      });
+      store.updateTokenBinding(existing.token_id, expectedTenant, expectedAgent, expectedScopes);
+      logger.warn("http bootstrap token binding updated to match current configuration", {
+        token_id: existing.token_id,
+        tenant_id: expectedTenant,
+        agent_id: expectedAgent,
+      });
+      return {
+        ...existing,
+        tenant_id: expectedTenant,
+        agent_id: expectedAgent,
+        scopes: expectedScopes,
+      };
+    }
     logger.info("http bootstrap token already registered", {
       token_id: existing.token_id,
       tenant_id: existing.tenant_id,

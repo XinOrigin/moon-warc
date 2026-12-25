@@ -320,10 +320,6 @@ fn extract_summary_json(
 async fn cmd_extract(path : String, opts : Options) -> Int32 raise CliError {
   let params = extract_params_from_options(opts)
   let out_path = require_output(opts, "extract requires -o <out.jsonl>")
-  let (records, _format, _source) = load_records(path) catch {
-    Data(msg) => return report_data_error(opts.json, msg)
-    e => raise e
-  }
   let cfg : @corpus.CorpusConfig = {
     ..@corpus.CorpusConfig::default(),
     min_chars: params.min_chars,
@@ -346,14 +342,17 @@ async fn cmd_extract(path : String, opts : Options) -> Int32 raise CliError {
   let mut total_input_bytes = 0L
   let unsupported : Map[String, Int32] = Map([])
   let all_docs : Array[@corpus.CorpusDocument] = []
-  for rec in records {
+  let process_record = fn(rec : @codec.WarcRecord) {
+    if all_docs.length() >= params.max_docs {
+      return
+    }
     records_scanned += 1
     if !extract_record_matches_filter(rec, params) {
-      continue
+      return
     }
     if !extract_record_matches_mime(rec, params) {
       dropped_non_html += 1
-      continue
+      return
     }
     let pipe = @corpus.CorpusPipeline::new(config=cfg)
     let _ = pipe.feed_record(rec)
@@ -374,8 +373,26 @@ async fn cmd_extract(path : String, opts : Options) -> Int32 raise CliError {
     if docs.length() > 0 {
       all_docs.push(docs[0])
     }
-    if all_docs.length() >= params.max_docs {
-      break
+  }
+  let format = detect_format(path, read_prefix(path, 8)) catch {
+    Data(msg) => return report_data_error(opts.json, msg)
+    e => raise e
+  }
+  if format is Wacz {
+    let loaded = load_wacz(path) catch {
+      Data(msg) => return report_data_error(opts.json, msg)
+      e => raise e
+    }
+    for rec in loaded.records {
+      process_record(rec)
+    }
+  } else {
+    let outcome = scan_warc_stream(path, format, fn(rec) { process_record(rec) }) catch {
+      Data(msg) => return report_data_error(opts.json, msg)
+      e => raise e
+    }
+    if outcome.parse_error is Some(msg) {
+      return report_data_error(opts.json, msg)
     }
   }
   let kept_docs : Array[@corpus.CorpusDocument] = []

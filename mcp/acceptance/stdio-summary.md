@@ -1,8 +1,8 @@
 # MCP v0.9 Acceptance Summary
 
-- Generated: 2026-12-25T13:18:18.019Z
+- Generated: 2026-12-25T13:35:44.000Z
 - Transport: stdio
-- Server commit: a08b55d
+- Server commit: c928c78
 - CLI version: 0.9.0
 - Node: v24.24.0
 - Protocol: requested 2026-07-28, negotiated 2025-11-25
@@ -21,36 +21,36 @@
 
 | ID | Workflow | Status | Duration (ms) | Note |
 | --- | --- | --- | --- | --- |
-| [A01](tasks/A01.json) | archive-audit | passed | 52 |  |
-| [A02](tasks/A02.json) | archive-audit | passed | 90 |  |
-| [A03](tasks/A03.json) | archive-audit | passed | 42 |  |
-| [A04](tasks/A04.json) | archive-audit | passed | 88 |  |
-| [A05](tasks/A05.json) | archive-audit | passed | 94 |  |
-| [A06](tasks/A06.json) | archive-audit | passed | 22 |  |
-| [A07](tasks/A07.json) | archive-audit | passed | 25 |  |
-| [A08](tasks/A08.json) | archive-audit | passed | 12 |  |
-| [A09](tasks/A09.json) | archive-audit | passed | 29 |  |
-| [A10](tasks/A10.json) | archive-audit | passed | 2140 | adapted fixture |
-| [C01](tasks/C01.json) | archive-to-corpus | passed | 164 |  |
-| [C02](tasks/C02.json) | archive-to-corpus | passed | 161 |  |
-| [C03](tasks/C03.json) | archive-to-corpus | passed | 313 |  |
-| [C04](tasks/C04.json) | archive-to-corpus | passed | 365 |  |
-| [C05](tasks/C05.json) | archive-to-corpus | passed | 159 |  |
-| [C06](tasks/C06.json) | archive-to-corpus | passed | 313 |  |
-| [C07](tasks/C07.json) | archive-to-corpus | passed | 462 |  |
-| [C08](tasks/C08.json) | archive-to-corpus | passed | 311 |  |
-| [C09](tasks/C09.json) | archive-to-corpus | passed | 620 |  |
-| [C10](tasks/C10.json) | archive-to-corpus | passed | 318 |  |
-| [H01](tasks/H01.json) | historical-change-analysis | passed | 13 |  |
-| [H02](tasks/H02.json) | historical-change-analysis | passed | 9 |  |
-| [H03](tasks/H03.json) | historical-change-analysis | passed | 5 |  |
-| [H04](tasks/H04.json) | historical-change-analysis | passed | 12 |  |
-| [H05](tasks/H05.json) | historical-change-analysis | passed | 8 |  |
-| [H06](tasks/H06.json) | historical-change-analysis | passed | 12 |  |
-| [H07](tasks/H07.json) | historical-change-analysis | passed | 10 |  |
-| [H08](tasks/H08.json) | historical-change-analysis | passed | 18 |  |
-| [H09](tasks/H09.json) | historical-change-analysis | passed | 17 |  |
-| [H10](tasks/H10.json) | historical-change-analysis | passed | 359 |  |
+| [A01](tasks/A01.json) | archive-audit | passed | 37 |  |
+| [A02](tasks/A02.json) | archive-audit | passed | 16 |  |
+| [A03](tasks/A03.json) | archive-audit | passed | 8 |  |
+| [A04](tasks/A04.json) | archive-audit | passed | 18 |  |
+| [A05](tasks/A05.json) | archive-audit | passed | 9 |  |
+| [A06](tasks/A06.json) | archive-audit | passed | 8 |  |
+| [A07](tasks/A07.json) | archive-audit | passed | 6 |  |
+| [A08](tasks/A08.json) | archive-audit | passed | 7 |  |
+| [A09](tasks/A09.json) | archive-audit | passed | 13 |  |
+| [A10](tasks/A10.json) | archive-audit | passed | 1044 | adapted fixture |
+| [C01](tasks/C01.json) | archive-to-corpus | passed | 161 |  |
+| [C02](tasks/C02.json) | archive-to-corpus | passed | 160 |  |
+| [C03](tasks/C03.json) | archive-to-corpus | passed | 310 |  |
+| [C04](tasks/C04.json) | archive-to-corpus | passed | 312 |  |
+| [C05](tasks/C05.json) | archive-to-corpus | passed | 156 |  |
+| [C06](tasks/C06.json) | archive-to-corpus | passed | 312 |  |
+| [C07](tasks/C07.json) | archive-to-corpus | passed | 464 |  |
+| [C08](tasks/C08.json) | archive-to-corpus | passed | 315 |  |
+| [C09](tasks/C09.json) | archive-to-corpus | passed | 519 |  |
+| [C10](tasks/C10.json) | archive-to-corpus | passed | 322 |  |
+| [H01](tasks/H01.json) | historical-change-analysis | passed | 12 |  |
+| [H02](tasks/H02.json) | historical-change-analysis | passed | 6 |  |
+| [H03](tasks/H03.json) | historical-change-analysis | passed | 4 |  |
+| [H04](tasks/H04.json) | historical-change-analysis | passed | 21 |  |
+| [H05](tasks/H05.json) | historical-change-analysis | passed | 7 |  |
+| [H06](tasks/H06.json) | historical-change-analysis | passed | 23 |  |
+| [H07](tasks/H07.json) | historical-change-analysis | passed | 9 |  |
+| [H08](tasks/H08.json) | historical-change-analysis | passed | 19 |  |
+| [H09](tasks/H09.json) | historical-change-analysis | passed | 16 |  |
+| [H10](tasks/H10.json) | historical-change-analysis | passed | 356 |  |
 
 ## Commands
 

@@ -14,11 +14,11 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 100,
+    "total": 136,
     "p0_total": 3,
     "p1_total": 33,
-    "p2_total": 64,
-    "fixed_total": 91,
+    "p2_total": 100,
+    "fixed_total": 127,
     "open_p0": 0,
     "open_p1": 0,
     "open_p2": 9,
@@ -928,6 +928,330 @@
       "title": "Quality inline trimming dropped fields without setting a truncation flag",
       "source": "mcp/acceptance/contract-audit-v0.9.md CA-32",
       "resolution": "analyze_corpus_quality result now includes examples_truncated/domains_truncated/warnings_truncated, set by inline trimming and documented in tools.md."
+    },
+    {
+      "id": "AUD-12",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/services/archive",
+      "title": "AUD-12: validate_archive report artifact is removed when job completion fails",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: services/archive.ts tracks the report artifact and deletes it when completeSync fails; test in mcp/tests/aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-13",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/services/jobs",
+      "title": "AUD-13: workerLoop has no error boundary",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: workerLoop and runJob cleanup wrapped in error boundaries; audit and cleanup failures are logged and bounded; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-14",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-14: Archive delete never decrements blob refcount; orphan blob GC never runs; tenant quota not freed",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: archive.delete decrements blobs.refcount, restore increments it, tenantUsageBytes excludes refcount=0 blobs, reaper GC verified; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-15",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "AUD-15: Path jail TOCTOU; openRegularFile does not use O_NOFOLLOW",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: openRegularFile opens with O_NOFOLLOW|O_CLOEXEC and fstat verification; mcp/README.md aligned; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-16",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "AUD-16: artifacts.put follows symlinks inside tmpRoot and hashes/copies in separate opens",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: put reports realpath containment, opens source O_NOFOLLOW, and hashes+copies from one descriptor; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-17",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "AUD-17: artifacts.put quota check races with concurrent puts",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: quota is re-checked inside the BEGIN IMMEDIATE artifact commit transaction; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-18",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "AUD-18: artifacts.list and get_job_status include expired artifacts until the reaper runs",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: listArtifacts/listArtifactsByJob filter expires_at > now; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-19",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "AUD-19: artifacts.open/verify read the entire artifact into memory",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: open streams and hashes chunks while retaining only max_bytes; verify uses streaming hashFile; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-20",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-20: claimJob concurrency counts only running, not cancelling",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: claimJob subqueries count running and cancelling; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-21",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-21: cancel_job (queued/interrupted) and resume_job do not delete partial artifacts",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: cancel and resume purge partial artifacts for the job; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-22",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-22: reap never transitions old interrupted jobs to failed/purges them",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: reaper expires interrupted jobs past 30 days as failed E_BUDGET_EXCEEDED and purges them per job-artifact-model 3.8; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-23",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-23: runJob uses config.scopes for cleanup; missing write leaves artifacts on cancel/failure",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: internal cleanup context adds write/admin and cleanup failures log at warn; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-24",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-24: validate_archive handler calls archive.get after job acceptance; error provenance lacks job_id",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: accepted/completed provenance tolerates a deleted archive; error extras include job_id; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-25",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-25: validateEnvelope/toCallToolResult can emit an invalid error envelope when provenance is invalid",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: toCallToolResult validates and falls back to a schema-valid provenance; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-26",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-26: trimQualityExamples truncates without setting a truncation flag",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: examples_truncated/domains_truncated/warnings_truncated optional fields added to QualityReport and docs, set on inline trim; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-27",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-27: trimSnapshotBody/trimCompareDiff slice UTF-16 code units and can split surrogate pairs",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: truncation operates on UTF-8 code point boundaries and reports byte-accurate counts; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-28",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-28: Empty url selector accepted; get_snapshot with url: \"\" selects the warcinfo record",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: url selectors require minLength 1 in schemas/service and docs; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-29",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/corpus",
+      "title": "AUD-29: runDedupJob reads the full dedup report into memory and re-serializes it",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: dedup report artifact is streamed with a merged header instead of parse/re-serialize; summary uses bounded CLI output"
+    },
+    {
+      "id": "AUD-30",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "cli/corpus",
+      "title": "AUD-30: CLI extract/index/snapshot/export load all records (and sometimes full output) into memory",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: extract streams WARC records via scan_warc_stream; remaining bounded in-memory working sets documented as accepted residual risk in threat-model.md"
+    },
+    {
+      "id": "AUD-31",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "cli/args",
+      "title": "AUD-31: CLI reject() omits --mime, --status-min, --status-max; non-extract commands silently accept them",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: verified reject includes mime/status-min/status-max and extract allows them at main 992235d; CLI test added in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-32",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/adapter",
+      "title": "AUD-32: CLI error classification maps usage errors to E_ADAPTER_ERROR/E_ARCHIVE_CORRUPT; CLI stderr can include absolute paths",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: exit-2 usage errors map to E_INVALID_ARGUMENT, corrupt regex narrowed, host paths sanitized; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-33",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "AUD-33: register_archive ignores format_hint",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: format_hint contradicting magic bytes is rejected with E_UNSUPPORTED_FORMAT; application-api.md updated; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-34",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-34: search_snapshots text filter uses SQLite lower() (ASCII-only)",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: mw_contains_ci SQLite function provides Unicode-aware case-insensitive substring matching; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-35",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/search",
+      "title": "AUD-35: search_snapshots concurrent ensureIndex builds duplicate CLI indexes",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: per-archive single-flight index build; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-36",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/http",
+      "title": "AUD-36: Trusted proxy X-Forwarded-Host uses the first comma-separated value",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: last proxy-appended X-Forwarded-Host value is used; threat-model.md updated; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-37",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/http",
+      "title": "AUD-37: isLoopbackHost accepts any hostname starting with 127.",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: only exact localhost, ::1, and IPv4 loopback literals are accepted; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-38",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/auth",
+      "title": "AUD-38: bootstrapToken returns an existing token row without checking current config",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: explicit identity/scope config is compared and the row rebound; revoked bootstrap tokens error; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-39",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/tools",
+      "title": "AUD-39: Authorization denials for corpus/job tools are not audited",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: extract/quality/dedup/export/job handlers audit E_FORBIDDEN/E_NOT_FOUND with target_type/target_id; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-40",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "cli/snapshot",
+      "title": "AUD-40: get_snapshot with include_body: false still decodes the full body and enforces MAX_SNAPSHOT_BODY_BYTES",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: snapshot_payload_meta skips body decode/limit when --no-body; compare maps limit to MAX_COMPARE_BODY_BYTES; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-41",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-41: Home directory and SQLite DB/WAL/SHM permissions are not enforced",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: home chmod 0700 at startup; SQLite db/wal/shm chmod 0600; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-42",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/index",
+      "title": "AUD-42: Token CLI silently ignores unknown flags",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: token subcommand flags are allowlisted and unknown flags exit 2; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-43",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/jobs",
+      "title": "AUD-43: Job wait/cancel and corpus wait use Date.now() instead of the injected clock",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: wait/cancel/submitAndRun deadlines use this.clock()"
+    },
+    {
+      "id": "AUD-44",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-44: markStuckCancelling does not clear lease fields",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: markStuckCancelling and queued/interrupted cancel clear lease_owner/lease_expires_at; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-45",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "AUD-45: Generic updateJob has no state guard; multi-process races can overwrite terminal states",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: conditional updateJobIfState guards cancel/resume transitions; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-46",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "AUD-46: executeValidate calls startSync outside its try block",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: startSync moved inside the try; conflicts are wrapped with job_id; test in aud-p2.test.mjs"
+    },
+    {
+      "id": "AUD-47",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/archive",
+      "title": "AUD-47: URL fetch redirect response bodies are drained without a byte cap",
+      "source": "v0.9 adversarial audit (MOON-115) — mcp/acceptance/audit-v0.9.md",
+      "resolution": "Fixed: redirect responses are destroyed after reading headers; test asserts source"
     }
   ],
   "sources": [

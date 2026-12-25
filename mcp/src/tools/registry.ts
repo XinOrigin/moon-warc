@@ -142,6 +142,7 @@ function auditReadDenial(
   targetId: string | undefined,
   err: AppError,
   now: string,
+  targetType: "archive" | "artifact" | "job" = "archive",
 ): void {
   if (err.code !== "E_FORBIDDEN" && err.code !== "E_NOT_FOUND") {
     return;
@@ -150,7 +151,7 @@ function auditReadDenial(
     writeAudit(engine.store, ctx, {
       tool,
       action: tool,
-      targetType: "archive",
+      targetType,
       targetId,
       outcome: "denied",
       errorCode: err.code,
@@ -285,8 +286,15 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     const generatedAt = engine.clock().toISOString();
     try {
       const submission = await engine.archive.validate(args, ctx);
+      const archiveSha256 = async (archiveId: string): Promise<string | undefined> => {
+        try {
+          return (await engine.archive.get({ archive_id: archiveId }, ctx)).sha256;
+        } catch {
+          return undefined;
+        }
+      };
       if (submission.status === "accepted") {
-        const archive = await engine.archive.get({ archive_id: args.archive_id }, ctx);
+        const sha256 = await archiveSha256(args.archive_id);
         return fitEnvelopeToInlineLimit(
           engine,
           "validate_archive",
@@ -300,15 +308,15 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
             job: submission.job,
             warnings: [],
             contentTrust: "untrusted",
-            extras: { ...archiveExtras(args.archive_id, archive.sha256), jobId: submission.job.job_id },
+            extras: { ...archiveExtras(args.archive_id, sha256), jobId: submission.job.job_id },
             generatedAt,
           }),
         );
       }
       const report = submission.result;
-      const archive = await engine.archive.get({ archive_id: report.archive_id }, ctx);
+      const archive = await archiveSha256(report.archive_id);
       const extras: ProvenanceExtras = {
-        ...archiveExtras(report.archive_id, archive.sha256),
+        ...archiveExtras(report.archive_id, archive),
         jobId: submission.job_id,
         ...(report.artifact ? { artifactIds: [report.artifact.artifact_id] } : {}),
         ...(submission.idempotency_replayed ? { idempotencyReplayed: true } : {}),
@@ -338,7 +346,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
         inputsHash,
         error: appErr,
         contentTrust: errorContentTrust(appErr),
-        extras: archiveExtras(args.archive_id),
+        extras: errorExtrasFor(args as unknown as Record<string, unknown>, appErr),
         generatedAt,
       });
     }
@@ -530,6 +538,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "extract_content", args.archive_id, appErr, generatedAt, "archive");
       return makeErrorEnvelope({
         engine,
         tool: "extract_content",
@@ -557,6 +566,19 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      if (args.archive_id !== undefined) {
+        auditReadDenial(engine, ctx, "analyze_corpus_quality", args.archive_id, appErr, generatedAt, "archive");
+      } else {
+        auditReadDenial(
+          engine,
+          ctx,
+          "analyze_corpus_quality",
+          args.corpus_artifact_id,
+          appErr,
+          generatedAt,
+          "artifact",
+        );
+      }
       return makeErrorEnvelope({
         engine,
         tool: "analyze_corpus_quality",
@@ -584,6 +606,15 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(
+        engine,
+        ctx,
+        "deduplicate_corpus",
+        args.corpus_artifact_id,
+        appErr,
+        generatedAt,
+        "artifact",
+      );
       return makeErrorEnvelope({
         engine,
         tool: "deduplicate_corpus",
@@ -611,6 +642,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "export_dataset", args.corpus_artifact_id, appErr, generatedAt, "artifact");
       return makeErrorEnvelope({
         engine,
         tool: "export_dataset",
@@ -674,6 +706,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       return fitEnvelopeToInlineLimit(engine, "get_job_status", envelope);
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "get_job_status", args.job_id, appErr, generatedAt, "job");
       return makeErrorEnvelope({
         engine,
         tool: "get_job_status",
@@ -718,6 +751,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       return fitEnvelopeToInlineLimit(engine, "cancel_job", envelope);
     } catch (err) {
       const appErr = normalizeError(err);
+      auditReadDenial(engine, ctx, "cancel_job", args.job_id, appErr, generatedAt, "job");
       return makeErrorEnvelope({
         engine,
         tool: "cancel_job",

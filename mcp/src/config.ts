@@ -47,6 +47,9 @@ export interface ServerConfig {
   tenantId: string;
   agentId: string;
   scopes: Scope[];
+  tenantIdExplicit?: boolean;
+  agentIdExplicit?: boolean;
+  scopesExplicit?: boolean;
   sourceCommit: string | null;
   logLevel: LogLevel;
   transport: TransportKind;
@@ -369,6 +372,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     tenantId: parseIdentity(env, "MOON_WARC_TENANT_ID", "local", warnings),
     agentId: parseIdentity(env, "MOON_WARC_AGENT_ID", "local", warnings),
     scopes: parseScopes(env, warnings),
+    tenantIdExplicit: (env.MOON_WARC_TENANT_ID?.trim() ?? "").length > 0,
+    agentIdExplicit: (env.MOON_WARC_AGENT_ID?.trim() ?? "").length > 0,
+    scopesExplicit: (env.MOON_WARC_SCOPES?.trim() ?? "").length > 0,
     sourceCommit,
     logLevel,
     transport: parseTransport(env, warnings),

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { constants as fsConstants, createWriteStream } from "node:fs";
 import { mkdir, open, realpath, stat, unlink, type FileHandle } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -96,10 +96,16 @@ export async function resolveJailedPath(
   return { resolvedPath, sizeBytes: info.size };
 }
 
+export function noFollowOpenFlags(): number {
+  const noFollow = (fsConstants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
+  const cloexec = (fsConstants as { O_CLOEXEC?: number }).O_CLOEXEC ?? 0;
+  return fsConstants.O_RDONLY | noFollow | cloexec;
+}
+
 export async function openRegularFile(resolvedPath: string): Promise<FileHandle> {
   let handle: FileHandle;
   try {
-    handle = await open(resolvedPath, "r");
+    handle = await open(resolvedPath, noFollowOpenFlags());
   } catch (err) {
     throw mapErrno(err, resolvedPath);
   }
@@ -486,7 +492,8 @@ export async function fetchUrlToFile(
     const response = await requestOnce(target, options, deadline);
     if (response.statusCode !== undefined && response.statusCode >= 300 && response.statusCode < 400) {
       const location = response.headers.location;
-      response.resume();
+      response.on("error", () => undefined);
+      response.destroy();
       if (typeof location !== "string" || location.length === 0) {
         throw new AppError("E_UPSTREAM_ERROR", "Redirect response missing Location header.", {
           details: { status: response.statusCode, host: target.url.hostname },

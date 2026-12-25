@@ -302,7 +302,7 @@ Notes:
 
 ## Security & permissions
 
-- **Path jail**: local `path` sources must be inside `MOON_WARC_ROOTS`; `..` segments are rejected before resolution, symlinks are resolved with `realpath`, and files are opened with `O_NOFOLLOW`-style checks and `fstat` verification to avoid TOCTOU and special files.
+- **Path jail**: local `path` sources must be inside `MOON_WARC_ROOTS`; `..` segments are rejected before resolution, symlinks are resolved with `realpath`, and files are opened once with `O_NOFOLLOW` (where the platform supports it) and verified with `fstat`; archive bytes are hashed and copied from that same descriptor to avoid TOCTOU and special files.
 - **SSRF guard**: URL sources must be `https://` (test-only `MOON_WARC_TEST_ALLOW_ORIGIN` allows a local HTTP origin), resolve to public IPs only (private, loopback, link-local, multicast, reserved, and IPv4-mapped IPv6 ranges are blocked), re-validate every redirect hop, and stream with byte and timeout caps.
 - **Scopes**: `read` for inspect/search/get/compare, `write` for register, `run` for validate; `admin` implies all. Denials return `E_FORBIDDEN` with `details.required_scope` and write an `audit_events` row.
 - **Audit**: `register_archive` writes success/error rows; `validate_archive` writes `submit_job`/`complete_job`/`fail_job` rows plus early authorization/argument errors; read tools (`inspect_archive`, `search_snapshots`, `get_snapshot`, `compare_snapshots`) write `outcome: "denied"` rows for `E_FORBIDDEN` and cross-tenant `E_NOT_FOUND`; HTTP auth failures and rate-limit denials are audited; `audit_events` never stores tokens or raw archive content.

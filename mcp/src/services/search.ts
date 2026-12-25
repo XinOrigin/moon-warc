@@ -107,6 +107,8 @@ function toSummary(row: SnapshotRow): SnapshotSummary {
 }
 
 export class SearchServiceImpl implements SearchService {
+  private readonly indexBuilds = new Map<string, Promise<IndexStatus>>();
+
   constructor(
     private readonly store: SqliteMetadataStore,
     private readonly config: ServerConfig,
@@ -119,6 +121,32 @@ export class SearchServiceImpl implements SearchService {
   async ensureIndex(input: { archive_id: string }, ctx: ServiceContext): Promise<IndexStatus> {
     requireScope(ctx, "read");
     const row = authorizeArchive(this.store.getArchive(input.archive_id), input.archive_id, ctx);
+    if (
+      row.indexed_at !== null &&
+      row.indexed_sha256 === row.sha256 &&
+      row.indexed_records !== null
+    ) {
+      return {
+        archive_id: row.archive_id,
+        indexed: true,
+        indexed_at: row.indexed_at,
+        records: row.indexed_records,
+        source_sha256: row.sha256,
+      };
+    }
+    const inFlight = this.indexBuilds.get(row.archive_id);
+    if (inFlight !== undefined) {
+      return inFlight;
+    }
+    const build = this.buildIndex(row.archive_id, ctx).finally(() => {
+      this.indexBuilds.delete(row.archive_id);
+    });
+    this.indexBuilds.set(row.archive_id, build);
+    return build;
+  }
+
+  private async buildIndex(archiveId: string, ctx: ServiceContext): Promise<IndexStatus> {
+    const row = authorizeArchive(this.store.getArchive(archiveId), archiveId, ctx);
     if (
       row.indexed_at !== null &&
       row.indexed_sha256 === row.sha256 &&
