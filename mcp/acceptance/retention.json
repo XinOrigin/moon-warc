@@ -2,9 +2,9 @@
   "gate": "G15",
   "name": "Retention / GC",
   "target": "100% pass",
-  "generated_at": "2026-12-25T11:15:31.227Z",
-  "commit": "8c16360af8170debe4166b6b266f33dc40f46dad",
-  "branch": "fix/mcp-p2-d4-d11",
+  "generated_at": "2026-12-25T12:40:45.425Z",
+  "commit": "720f2bf369f6cb93531070ed68009c14eb2e026e",
+  "branch": "capy/resolve-audit-ca-01ca",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,26 +15,26 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 7418
+      "duration_ms": 2072
     },
     {
       "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 62160
+      "duration_ms": 31466
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPBVTK8WYANP7YSK9DS8EVQ/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80B2KCM9VV3SHCHSWYBJ/moon-warc",
       "exit_code": 0,
-      "duration_ms": 69915
+      "duration_ms": 33704
     }
   ],
   "suite": {
-    "tests_total": 158,
-    "tests_passed": 158,
+    "tests_total": 161,
+    "tests_passed": 161,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,
