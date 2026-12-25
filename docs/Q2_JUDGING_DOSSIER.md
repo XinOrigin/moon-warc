@@ -2,7 +2,7 @@
 
 > **仓库**：[`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc)（Apache-2.0，核心源码原创，零外部 `[deps]`）
 > **注册中心**：[`XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc) · **在线演示**：[`https://xinorigin.github.io/moon-warc/`](https://xinorigin.github.io/moon-warc/)
-> **版本**：当前发布 `v0.8.8`（见 [CHANGELOG](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)）：真实文件 CLI（`replay`/批处理/`--compat`）、24 个真实互操作夹具、strict/compat、WARC/0.17、WACZ MD5、CDX-11 与 SURT 非 ASCII；**711** 项四端测试（wasm-gc 675）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁，以及 MCP-first v0.9 架构冻结 + stdio Spike。
+> **版本**：当前发布 `v0.9.0`（见 [CHANGELOG](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)）：MCP-first v0.9（12 工具、stdio + Streamable HTTP、30/30 stdio 验收）、CLI v0.9、24 个真实互操作夹具；**732** 项四端测试（wasm-gc 688）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁。
 > **工具链**：`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（最低支持 rc3；旧 `v0.10.22`/`rc1`/`rc2` 未验证）。
 
 ## 一句话定位
@@ -19,10 +19,10 @@
 | :-: | --- | --- | --- |
 | 1 | 公开开源仓库、原创实现与合规协议 | [LICENSE](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE) · [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) · [moon.mod](https://github.com/XinOrigin/moon-warc/blob/main/moon.mod) · [PROJECT_PROPOSAL.md](https://github.com/XinOrigin/moon-warc/blob/main/PROJECT_PROPOSAL.md) | `cat moon.mod; sha256sum NOTICE LICENSE` |
 | 2 | `mooncakes.io` 正式发版且构建洁净 | [mooncakes.io](https://mooncakes.io/docs/XinOrigin/moon_warc) · [.moonignore](https://github.com/XinOrigin/moon-warc/blob/main/.moonignore) · CI `moon package --list` | `moon package --list` |
-| 3 | 语义化版本与完整变更日志 | [CHANGELOG.md](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)（22 个已发布版本 `0.1.0`–`0.8.8`；21 个 git tag `v0.2.0`–`v0.8.8`；`v0.1.0` 为打 tag 前初始原型；19 个 GitHub Release） | `git tag --list \| wc -l; grep -c '^## \[' CHANGELOG.md` |
+| 3 | 语义化版本与完整变更日志 | [CHANGELOG.md](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)（23 个版本 `0.1.0`–`0.9.0`；21 个 git tag `v0.2.0`–`v0.8.8`；`v0.1.0` 为打 tag 前初始原型；`v0.9.0` 待合并后打 tag；19 个 GitHub Release） | `git tag --list \| wc -l; grep -c '^## \[' CHANGELOG.md` |
 | 4 | 严格静态检查、格式规范与 `.mbti` 契约 | [.github/workflows/ci.yml](https://github.com/XinOrigin/moon-warc/blob/main/.github/workflows/ci.yml)（`--warn-list '@a'`、`moon fmt --check`、`moon info`） | `moon check --warn-list '@a' --target all && moon fmt --check && moon info && git diff --exit-code -- '*.mbti'` |
-| 5 | 全目标自动化测试与可执行文档测试 | [README.mbt.md](https://github.com/XinOrigin/moon-warc/blob/main/README.mbt.md)（3 个 `moonbit check` 文档测试）· [EVIDENCE.md](EVIDENCE.md) | `moon test --warn-list '@a' --target all`（711 项；wasm-gc 675，main `309858d`） |
-| 6 | 多平台自动化 CI 全绿 | [Actions](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml) · main `309858d` [run 51627342805](https://github.com/XinOrigin/moon-warc/actions/runs/51627342805)（3 OS + interop）· tag `v0.8.7` [run 51611075214](https://github.com/XinOrigin/moon-warc/actions/runs/51611075214) · nightly `docs-actual` | `gh run list --workflow ci.yml --limit 5` |
+| 5 | 全目标自动化测试与可执行文档测试 | [README.mbt.md](https://github.com/XinOrigin/moon-warc/blob/main/README.mbt.md)（3 个 `moonbit check` 文档测试）· [EVIDENCE.md](EVIDENCE.md) | `moon test --warn-list '@a' --target all`（732 项；wasm-gc 688，main `a1ed1d3`） |
+| 6 | 多平台自动化 CI 全绿 | [Actions](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml) · main `a1ed1d3` [run 51760391318](https://github.com/XinOrigin/moon-warc/actions/runs/51760391318)（3 OS + interop）· tag `v0.8.7` [run 51611075214](https://github.com/XinOrigin/moon-warc/actions/runs/51611075214) · nightly `docs-actual` | `gh run list --workflow ci.yml --limit 5` |
 | 7 | 端到端示例、CLI 与跨语言差分预言机 | [cmd/moon-warc](https://github.com/XinOrigin/moon-warc/tree/main/cmd/moon-warc)（`inspect`/`validate`/`index`/`pack`/`verify`/`clean`/`replay`，批处理与 `--compat`）· [examples/crawler_to_rag](https://github.com/XinOrigin/moon-warc/tree/main/examples/crawler_to_rag) · [examples/corpus_to_jsonl](https://github.com/XinOrigin/moon-warc/tree/main/examples/corpus_to_jsonl) · [scripts/verify_cli.sh](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_cli.sh) · [scripts/verify_oracle.py](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_oracle.py) · [scripts/verify_interop.py](https://github.com/XinOrigin/moon-warc/blob/main/scripts/verify_interop.py) | `bash scripts/verify_cli.sh && python3 scripts/verify_oracle.py && python3 scripts/verify_interop.py` |
 | 8 | 量化性能基准与在线可交互演示 | [docs/BENCHMARKS.md](BENCHMARKS.md) · [moon_warc_bench_test.mbt](https://github.com/XinOrigin/moon-warc/blob/main/moon_warc_bench_test.mbt) · [在线演示](https://xinorigin.github.io/moon-warc/)（Pages run [51627340114](https://github.com/XinOrigin/moon-warc/actions/runs/51627340114)） | `moon bench --release --target native; python3 scripts/run_benchmarks.py` |
 | 9 | 完整工程文档与 AI 使用透明披露 | [README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [FAQ.md](FAQ.md) · [EVIDENCE.md](EVIDENCE.md) · [LIMITATIONS.md](LIMITATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [INTEROP.md](INTEROP.md) · [CORPUS_EVAL.md](CORPUS_EVAL.md) · [AI_USAGE.md](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) | `ls docs/; wc -c README.md docs/Q2_JUDGING_DOSSIER.md` |
@@ -44,7 +44,7 @@
 
 ## 性能与验证摘要
 
-- **测试**：711 项四端测试（main `309858d`；wasm-gc 675；`--warn-list '@a'`，0 告警）；3 个可执行文档测试；40 个诊断码；新增 162/154 项 bug→属性测试（#57/#62）。
+- **测试**：732 项四端测试（main `a1ed1d3`；wasm-gc 688；`--warn-list '@a'`，0 告警）；3 个可执行文档测试；40 个诊断码；新增 162/154 项 bug→属性测试（#57/#62）。
 - **基准（rc3，2026-12-24）**：10/10 `moon bench --release --target native`；92.37 MiB 四端吞吐 native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（steady 62.16/58.52/17.12/27.98；CPython 180.18）；v0.5.0 CNB 历史基线 76.26/68.42/43.76/31.74（CPython 184.19，是 C zlib+hashlib 而非 warcio）。真实 WARC（CC-MAIN-2025-38 31.57 MB 前缀，11,668 记录）：moon-warc inspect 1.066 s / validate 2.307 s / index 1.126 s；warcio check 1.071 s / scan 0.751 s；FastWARC scan 0.209 s / block-digest 0.299 s——真实 WARC 上 moon-warc 慢于 C 后端，卖点是纯 MoonBit 零 FFI 四端可移植。详见 [BENCHMARKS.md](BENCHMARKS.md)。
 - **压缩**：合成 240 条 L6 118,906 B vs CPython per-record 118,547 B（+0.30%）；真实 400 条子集 L6 376,424 B vs 372,531 B（+1.04%，vs L9 +1.73%）。
 - **浏览器产物**：WasmGC 347,262 B（GNU gzip 139,623 B / zlib 139,731 B）、Wasm 373,370 B（GNU 157,300 B / zlib 157,738 B）、JS 2,306,347 B（GNU 292,095 B / zlib 291,907 B）；`sample-timemachine.wacz` 56,113 B（GNU 54,565 B / zlib 54,497 B）；zlib 与 gzip wrapper 差异 68–438 B（随文件而异）。
@@ -56,7 +56,7 @@
 - **瘦身 −50.3%**：全项目 `.mbt` + `scripts/*`（不含新增 `bug_property` 测试）**40,649** 行（基线 81,801）；zip 3,458、validate 3,167、pipeline 9,742（wacz_remote 4,354 + 其余 5,388）、corpus 5,049、cmd 2,629、gzip 3,436、codec 2,392、root+examples 1,078、scripts 3,357、header 等 5 包 6,341；公共 API/行为/测试名不变（`moon info` 无 `.mbti` 漂移）。
 - **可执行验证**：`verification/formal/`（inflate/ZIP Range/CDXJ/WACZ 模型、穷举/有界检查、z3 SMT 证明、10 个注入缺陷变异自测）、`verification/concurrency/`（远程 206 会话 743 状态/1254 迁移、分片重组 865 用例、gzip 流 977 次运行）、`verification/invariants/{core,pipeline}/`（核心 8 包与 pipeline/validate/corpus/CLI 模型 + z3 证明）。模型为 Python 可执行模型，非 MoonBit 机器证明；反例记录 witness。
 - **自动化门禁**：`tools/gates/`（`check_docs`/`check_notice`/`check_package`/`check_bench`/`mutation_spot_check`/pre-commit）、`.github/CODEOWNERS`、`.github/workflows/nightly.yml`（nightly + `docs-actual` + mutation）。
-- **MCP-first v0.9 方向**：`docs/mcp/` 7 份冻结文档（ADR-001、12 工具 schema、API、Job/Artifact、威胁模型、验收指标）；`mcp/` 为 TypeScript MCP SDK 1.32.3 stdio Spike（`inspect_archive`/`validate_archive`，27/27 测试，3 hosts）；v0.9 完整 Engine/Job/Artifact/HTTP 待实施，v0.8.8 不宣称已交付。
+- **MCP-first v0.9 已交付**：`docs/mcp/` 契约 + `mcp/` 12 工具（stdio + Streamable HTTP）、Job/Artifact、SQLite、30/30 stdio 验收（111 测试）；G2 宿主本机无宿主、外部阻塞；G8–G12/G15 证据另线程；G16/G17/G13/G7 证据见 `mcp/acceptance/`。
 
 ## 飞书文案与链接
 

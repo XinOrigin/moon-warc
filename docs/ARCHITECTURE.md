@@ -1,6 +1,6 @@
-# moon-warc Architecture Guide (`v0.8.8`)
+# moon-warc Architecture Guide (`v0.9.0`)
 
-`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1) + WARC/0.17**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.8.8`; adds the real-file CLI including `replay` and directory batch mode, 24 interop fixtures, strict/compat validation, WARC/0.17, WACZ MD5, CDX-11 and SURT non-ASCII interop; **711 tests** on main `309858d` (wasm-gc 675), across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`; **40,649** lines after the −50.3% slimming pass, executable verification models, automated gates, and the MCP-first v0.9 architecture freeze + stdio spike). Minimum toolchain: `moonc v1.0.0-rc3`.
+`XinOrigin/moon_warc` is a pure-MoonBit, zero-external-dependency implementation of **ISO 28500 (WARC 1.0 / 1.1) + WARC/0.17**, **32 KiB sliding-window resumable `InflateStream` / Dynamic-Huffman `.warc.gz`**, **zero-copy `BytesView` binary WebRecorder WACZ 1.1.1 (`PKWARE STORE` `.wacz`) + Sans-IO HTTP `206 Range` remote Time Machine**, and a **FineWeb-inspired AI corpus cleaning & SimHash/MinHash near-duplicate engine**, built as a layered **Sans-IO** protocol engine across 14 workspace packages (`moon.mod` version `0.9.0`; adds the real-file CLI including `replay` and directory batch mode, 24 interop fixtures, strict/compat validation, WARC/0.17, WACZ MD5, CDX-11 and SURT non-ASCII interop; **732 tests** on main `a1ed1d3` (wasm-gc 688), across `wasm`, `wasm-gc`, `js`, and `native` + **10/10** `moon bench` native benchmarks + Browser 3-Backend Live Performance Arena `WasmGC` vs `Wasm 1.0` vs `JS`; **40,649** lines after the −50.3% slimming pass, executable verification models, automated gates, and the MCP-first v0.9 implementation: 12 tools over stdio + Streamable HTTP, durable jobs/artifacts, 30/30 stdio acceptance). Minimum toolchain: `moonc v1.0.0-rc3`.
 
 ---
 
@@ -208,11 +208,11 @@ See [LIMITATIONS.md](LIMITATIONS.md) for the explicit list: ISO 28500 WARC 1.0/1
 
 ---
 
-## 7. Slimming, Verification, Gates & MCP-first v0.9 (`v0.8.8`)
+## 7. Slimming, Verification, Gates & MCP-first v0.9 (`v0.9.0`)
 
 ### 7.1 Slimming pass (−50.3%)
 
-The `.mbt` + `scripts/*` tree (excluding the newly added `bug_property` tests) is **40,649** lines vs the 81,801-line baseline: zip 3,458; validate 3,167; pipeline 9,742 (`wacz_remote` 4,354 + rest 5,388); corpus 5,049; cmd 2,629; gzip 3,436; codec 2,392; root+examples 1,078; scripts 3,357; header/http_payload/surt/cdxj/digest 6,341. Public API, behavior, error messages, and test names are unchanged (`moon info` produces no `.mbti` diff). The new `bug_property_test.mbt` / `bug_property_wbtest.mbt` suites add 162 main / 154 wasm-gc tests (549/521 → 711/675).
+The `.mbt` + `scripts/*` tree (excluding the newly added `bug_property` tests) is **40,649** lines vs the 81,801-line baseline: zip 3,458; validate 3,167; pipeline 9,742 (`wacz_remote` 4,354 + rest 5,388); corpus 5,049; cmd 2,629; gzip 3,436; codec 2,392; root+examples 1,078; scripts 3,357; header/http_payload/surt/cdxj/digest 6,341. Public API, behavior, error messages, and test names are unchanged (`moon info` produces no `.mbti` diff). The new `bug_property_test.mbt` / `bug_property_wbtest.mbt` suites add 162 main / 154 wasm-gc tests (549/521 → 711/675); v0.9 adds 21/13 more (732/688).
 
 ### 7.2 Executable verification models (`verification/`)
 
@@ -228,4 +228,4 @@ These are Python re-implementations, not machine proofs of the MoonBit implement
 
 ### 7.4 MCP-first v0.9 architecture freeze + spike
 
-`docs/mcp/` contains 7 frozen documents (ADR-001 MCP-first architecture, 12 tool schemas, Application API, Job/Artifact model, threat model, acceptance metrics) for the v0.9–v1.0 product line. `mcp/` is a TypeScript MCP SDK 1.32.3 stdio spike exposing `inspect_archive` and `validate_archive` over the existing CLI (`--json`, `shell: false`), with 27/27 tests and 3-host evidence. The MoonBit core stays pure MoonBit; the CLI is the phase-1 execution adapter. Full Engine/Job/Artifact services, Streamable HTTP, auth/tenant isolation, and the 30-task acceptance suite remain v0.9 work and are not claimed as delivered in v0.8.8.
+`docs/mcp/` contains the frozen contracts (ADR-001 MCP-first architecture, 12 tool schemas, Application API, Job/Artifact model, threat model, acceptance metrics) for the v0.9–v1.0 product line. `mcp/` is a TypeScript MCP SDK 1.32.3 server exposing all 12 tools over stdio and Streamable HTTP, with SQLite metadata, durable jobs/artifacts, bearer auth and 3-agent isolation, 111/111 tests, and 30/30 stdio acceptance (HTTP 30/30 evidence in PR #78). The MoonBit core stays pure MoonBit; the CLI is the phase-1 execution adapter. G16 latency, G17 throughput, G13 core regression, and G7 defects (0 open P0/P1) evidence live in `mcp/acceptance/`; G2 (>=2 independent hosts) is blocked on this device (no host installed), and G8-G12/G15 evidence is tracked by separate threads.

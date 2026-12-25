@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { REPO_ROOT, SAMPLE_WACZ, SAMPLE_WARC, SERVER_ENTRY, serverEnv } from "../tests/helpers.mjs";
+import { REPO_ROOT, SAMPLE_WACZ, SAMPLE_WARC, SERVER_ENTRY, nodeServerArgs, serverEnv } from "../tests/helpers.mjs";
 
 const args = process.argv.slice(2);
 let outFile = null;
@@ -19,9 +20,26 @@ if (paths.length === 0) {
   paths.push(SAMPLE_WACZ, SAMPLE_WARC);
 }
 
-const child = spawn(process.execPath, [SERVER_ENTRY], {
+function resolveBin() {
+  for (const parts of [
+    ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc.exe"],
+    ["_build", "native", "release", "build", "cmd", "moon-warc", "moon-warc"],
+  ]) {
+    const candidate = path.join(REPO_ROOT, ...parts);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+const tempHome = mkdtempSync(path.join(os.tmpdir(), "moon-warc-raw-host-"));
+const bin = resolveBin();
+const child = spawn(process.execPath, nodeServerArgs(), {
   cwd: REPO_ROOT,
-  env: serverEnv({ MOON_WARC_MCP_LOG_LEVEL: "info" }),
+  env: serverEnv({
+    MOON_WARC_HOME: tempHome,
+    MOON_WARC_MCP_LOG_LEVEL: "error",
+    ...(bin ? { MOON_WARC_BIN: bin } : {}),
+  }),
   stdio: ["pipe", "pipe", "pipe"],
 });
 
@@ -67,14 +85,12 @@ function request(method, params) {
   const id = nextId;
   nextId += 1;
   const payload = { jsonrpc: "2.0", id, method };
-  if (params !== undefined) {
-    payload.params = params;
-  }
+  if (params !== undefined) payload.params = params;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(`timeout waiting for ${method}`));
-    }, 15000);
+    }, 30000);
     pending.set(id, {
       resolve: (message) => {
         clearTimeout(timer);
@@ -86,38 +102,55 @@ function request(method, params) {
 }
 function notify(method, params) {
   const payload = { jsonrpc: "2.0", method };
-  if (params !== undefined) {
-    payload.params = params;
-  }
+  if (params !== undefined) payload.params = params;
   child.stdin.write(`${JSON.stringify(payload)}\n`);
 }
 
 const initResponse = await request("initialize", {
-  protocolVersion: "2025-06-18",
+  protocolVersion: "2025-11-25",
   capabilities: {},
-  clientInfo: { name: "raw-jsonrpc-host", version: "0.1.0" },
+  clientInfo: { name: "raw-jsonrpc-host", version: "0.9.0" },
 });
 notify("notifications/initialized");
 
 const listResponse = await request("tools/list", {});
 const calls = [];
 for (const archivePath of paths) {
+  const register = await request("tools/call", {
+    name: "register_archive",
+    arguments: { source: { kind: "path", path: archivePath } },
+  });
+  const archiveId = register.result?.structuredContent?.result?.archive_id ?? null;
+  calls.push({
+    tool: "register_archive",
+    arguments: { source: { kind: "path", path: archivePath } },
+    isError: register.result?.isError === true,
+    archive_id: archiveId,
+  });
+  if (!archiveId) continue;
   for (const [tool, toolArgs] of [
-    ["inspect_archive", { path: archivePath }],
-    ["validate_archive", { path: archivePath }],
+    ["inspect_archive", { archive_id: archiveId }],
+    ["validate_archive", { archive_id: archiveId, mode: "strict" }],
   ]) {
     const response = await request("tools/call", { name: tool, arguments: toolArgs });
+    const envelope = response.result?.structuredContent ?? null;
     calls.push({
       tool,
       arguments: toolArgs,
       isError: response.result?.isError === true,
-      result: response.result?.structuredContent ?? null,
+      ok: envelope?.ok === true,
+      status: envelope?.status ?? null,
+      result_summary:
+        tool === "inspect_archive"
+          ? { format: envelope?.result?.format ?? null, records: envelope?.result?.records ?? null }
+          : { valid: envelope?.result?.valid ?? null, error_count: envelope?.result?.error_count ?? null },
     });
   }
 }
 
 child.stdin.end();
 const exit = await exitPromise;
+rmSync(tempHome, { recursive: true, force: true });
 
 const allStdoutJsonRpc = stdoutLines.every((line) => {
   try {
@@ -127,13 +160,20 @@ const allStdoutJsonRpc = stdoutLines.every((line) => {
     return false;
   }
 });
+const workflowCompleted =
+  calls.length > 0 &&
+  calls.every((call) => call.isError === false && (call.tool === "register_archive" ? Boolean(call.archive_id) : call.ok === true));
 
 const session = {
   host: "raw-jsonrpc-stdio-client (no SDK; hand-written JSON-RPC 2.0)",
-  client: { name: "raw-jsonrpc-host", version: "0.1.0" },
+  host_kind: "validator",
+  counts_toward_g2: false,
+  client: { name: "raw-jsonrpc-host", version: "0.9.0" },
   server: initResponse.result?.serverInfo ?? null,
   protocol_version: initResponse.result?.protocolVersion ?? null,
   tools: listResponse.result?.tools?.map((tool) => tool.name) ?? [],
+  workflow: "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+  workflow_completed: workflowCompleted,
   calls,
   stdout_lines: stdoutLines.length,
   stdout_all_jsonrpc: allStdoutJsonRpc,
@@ -145,7 +185,5 @@ const session = {
 };
 
 const json = JSON.stringify(session, null, 2);
-if (outFile) {
-  writeFileSync(path.resolve(outFile), `${json}\n`);
-}
+if (outFile) writeFileSync(path.resolve(outFile), `${json}\n`);
 process.stdout.write(`${json}\n`);

@@ -3,13 +3,13 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)
 [![CI](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-XinOrigin%2Fmoon__warc-blue)](https://mooncakes.io/docs/XinOrigin/moon_warc)
-[![Version: v0.8.8](https://img.shields.io/badge/Version-v0.8.8-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
+[![Version: v0.8.8](https://img.shields.io/badge/Version-v0.9.0-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
 
 **A zero-dependency, pure-MoonBit web-archive and corpus toolkit**: ISO 28500 WARC 1.0/1.1 and WARC/0.17, multi-member `.warc.gz`, five digest algorithms, HTTP/1.x chunked decoding, SURT/CDXJ/CDX-11, WACZ 1.1.1 (SHA-256/MD5 manifests), Sans-IO HTTP `206` remote `.wacz` replay, FineWeb-inspired cleaning/dedup, and a real-file CLI. One source tree compiles to `wasm`, `wasm-gc`, `js`, and `native`.
 
 > 中文主文档：[README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md).
 
-> Current release `v0.8.8`: real-file CLI, 24 interop fixtures, strict/compat, WARC/0.17, WACZ MD5 and CDX-11 interop; **711** four-target tests (wasm-gc 675), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates, and the MCP-first v0.9 architecture freeze + stdio spike. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
+> Current release `v0.9.0`: MCP-first 12 tools (stdio + Streamable HTTP), 30/30 stdio acceptance, CLI v0.9, 24 interop fixtures; **732** four-target tests (wasm-gc 688), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
 
 ## Why MoonBit needs it
 
@@ -36,13 +36,14 @@ moon run cmd/moon-warc --target native -- replay https://xinorigin.github.io/moo
 moon run cmd/moon-warc --target native -- validate docs/ --compat --json
 ```
 
-Other subcommands: `index`, `clean`, `--help`, `--version`. `inspect`/`validate`/`clean` accept multiple files or directories; `validate --compat` delegates to the library strict/compat profiles (raw-chunked/raw-body/versionless request lines downgrade to warnings, structural corruption stays an error, truncated archives report `TRUNCATED_ARCHIVE`). See [docs/QUICKSTART.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md).
+Other subcommands: `index`, `clean`, `snapshot`, `dedup`, `quality`, `export`, `extract`, `--help`, `--version`. `inspect`/`validate`/`clean` accept multiple files or directories; `validate --compat` delegates to the library strict/compat profiles (raw-chunked/raw-body/versionless request lines downgrade to warnings, structural corruption stays an error, truncated archives report `TRUNCATED_ARCHIVE`). See [docs/QUICKSTART.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md).
 
 ## Evidence table (claim → command / fixture)
 
 | Claim | Reproduce | Evidence / fixture |
 | --- | --- | --- |
-| Tests pass on 4 targets (711 on main `309858d`; wasm-gc 675) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
+| Tests pass on 4 targets (732 on main `a1ed1d3`; wasm-gc 688) | `moon test --warn-list '@a' --target all` | CI 3 OS; [docs/EVIDENCE.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) |
+| MCP v0.9 (12 tools / stdio+HTTP) | `node mcp/acceptance/runner.mjs --transport stdio` | 30/30 stdio; 111/111 tests; `mcp/acceptance/summary.json` |
 | Real-world interop: 24 fixtures + 3 reverse checks | `python3 scripts/verify_interop.py` | `fixtures/interop/`, [docs/INTEROP.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) |
 | Real-file CLI (replay/batch/compat) | `bash scripts/verify_cli.sh` | `docs/sample-cli.warc(.gz)`, `docs/sample-timemachine.wacz` |
 | 10 native microbenchmarks | `moon bench --release --target native` | `moon_warc_bench_test.mbt`; see [docs/BENCHMARKS.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) |
@@ -64,7 +65,7 @@ Other subcommands: `index`, `clean`, `--help`, `--version`. `inspect`/`validate`
 ## Ecosystem & docs
 
 - Compared with `xiaojing012/moon-warc@0.1.0`, this library adds `.warc.gz` streaming, five digest algorithms, HTTP chunked decoding, SURT/CDXJ/CDX-11, WACZ 1.1.1, remote 206 replay, `corpus/` cleaning/dedup, and a real-file CLI; boundaries are documented in [docs/FAQ.md](https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md).
-- **MCP-first v0.9 direction**: `docs/mcp/` freezes 12 tools, Job/Artifact model, threat model, and acceptance metrics; `mcp/` ships a TypeScript MCP SDK 1.32.3 stdio spike exposing `inspect_archive` / `validate_archive` (27/27 tests). The MoonBit core stays pure MoonBit; the CLI is the phase-1 execution adapter.
+- **MCP-first v0.9**: 12 tools (stdio + Streamable HTTP), durable jobs/artifacts, SQLite metadata, 30/30 stdio acceptance (111 tests); `docs/mcp/` contracts and `mcp/` implementation. The MoonBit core stays pure MoonBit; the CLI is the phase-1 execution adapter.
 - **Verification & gates**: `verification/formal/` (executable models, exhaustive/bounded checks, z3 SMT proofs, mutation self-test), `verification/concurrency/` (remote 206 session BFS, segment reassembly, gzip stream), `verification/invariants/{core,pipeline}/`; `tools/gates/` (`check_docs`, `check_notice`, `check_package`, `check_bench`, `mutation_spot_check`, pre-commit) and `.github/workflows/nightly.yml`.
 - Docs: [ARCHITECTURE](https://github.com/XinOrigin/moon-warc/blob/main/docs/ARCHITECTURE.md) · [FAQ](https://github.com/XinOrigin/moon-warc/blob/main/docs/FAQ.md) · [EVIDENCE](https://github.com/XinOrigin/moon-warc/blob/main/docs/EVIDENCE.md) · [LIMITATIONS](https://github.com/XinOrigin/moon-warc/blob/main/docs/LIMITATIONS.md) · [QUICKSTART](https://github.com/XinOrigin/moon-warc/blob/main/docs/QUICKSTART.md) · [INTEROP](https://github.com/XinOrigin/moon-warc/blob/main/docs/INTEROP.md) · [BENCHMARKS](https://github.com/XinOrigin/moon-warc/blob/main/docs/BENCHMARKS.md) · [CORPUS_EVAL](https://github.com/XinOrigin/moon-warc/blob/main/docs/CORPUS_EVAL.md) · [Q2_JUDGING_DOSSIER](https://github.com/XinOrigin/moon-warc/blob/main/docs/Q2_JUDGING_DOSSIER.md) · [CHANGELOG](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md) · [AI_USAGE](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) · [README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md)
 - Live demo: <https://xinorigin.github.io/moon-warc/> · License: [Apache-2.0](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE) · Notices: [NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/NOTICE) / [docs/NOTICE](https://github.com/XinOrigin/moon-warc/blob/main/docs/NOTICE)
