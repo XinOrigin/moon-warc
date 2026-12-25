@@ -1,27 +1,28 @@
 # MCP v0.9 Real-World Smoke Report
 
 - Date: 2026-12-25 (UTC)
-- Repository: `XinOrigin/moon-warc`, commit `1a3662e0eabff6dae6636d357fb851e45d9875f7`
+- Repository: `XinOrigin/moon-warc`, commit `992235d8aca2cb5c1f10153789ab2862448aee8f` + F1/F2/F3 fix (working tree)
 - CLI: `moon-warc 0.9.0` (`_build/native/release/build/cmd/moon-warc/moon-warc.exe`)
 - Runtime: Node `v24.24.0`, `linux`, device `4cd71187fc67`
 - Transports: stdio and Streamable HTTP (`--transport http`, bearer auth, local HTTPS fixture server for URL registration)
 - Fixtures: 23 real repository fixtures (`docs/sample-cli.warc`, `docs/sample-cli.warc.gz`, `docs/sample-timemachine.wacz`, and `fixtures/interop/*`)
 - Script: [mcp/scripts/real-world-smoke.mjs](../scripts/real-world-smoke.mjs)
-- Run window: `2026-12-25T11:17:56.414Z` → `2026-12-25T11:18:34.485Z`
+- Run window (after fix): `2026-12-25T12:25:49.349Z` → `2026-12-25T12:26:30.777Z`
+- Baseline run window (same environment, before fix): `2026-12-25T12:24:04.104Z` → `2026-12-25T12:24:45.629Z`
 
 ## 1. Verdict
 
-All 12 MCP tools are registered and callable over both stdio and Streamable HTTP on the real fixtures. The smoke recorded **906 cases** (primary pipeline + variants + negative cases): **794 pass**, **33 expected errors**, **47 mismatches**, **2 schema-validation errors**, **30 skipped** (invalid archives with no index/corpus), **0 crashes**, and **0 unexpected errors**. Every valid fixture's `inspect`, `validate` (strict + compat), `search`, `extract`, `quality`, `dedup`, and `export` output matched the CLI cross-check; the mismatches are concentrated in three findings:
+All 12 MCP tools are registered and callable over both stdio and Streamable HTTP on the real fixtures. After the F1/F2/F3 fixes the smoke recorded **906 cases**: **841 pass**, **35 expected errors**, **0 mismatches**, **0 schema-validation errors**, **30 skipped** (invalid archives with no index/corpus), **0 crashes**, and **0 unexpected errors** (before the fixes, same environment: 795 pass, 35 expected errors, 46 mismatches — 17 URL-selector, 19 URL+timestamp-selector, 6 CLI-snapshot-vs-index MIME, 4 SVG body encoding). Every fixture and tool cross-check now matches the CLI. Findings:
 
 | ID | Severity | Area | Summary |
 | --- | --- | --- | --- |
-| F1 | **P1** | `get_snapshot` / `compare_snapshots` URL selectors | URL selector can return a `request` or `metadata` record instead of the `response`/`revisit` capture when records share a timestamp; CLI `snapshot` consistently returns the response/revisit. Nondeterministic across archive IDs. |
-| F2 | P2 | CLI `snapshot` vs CLI `index` MIME | For non-HTTP-response records (DNS response, request records), CLI `snapshot` reports `mime: null` while CLI `index` and MCP `search`/`get_snapshot`/`compare` report the WARC Content-Type (`text/dns`, `application/http`). |
-| F3 | P2 | `get_snapshot` auto body encoding | For `image/svg+xml`, CLI `snapshot` auto-encodes `utf8`; MCP `get_snapshot` auto-encodes `base64` (`TEXTUAL_MIME_EXACT` lacks `image/svg+xml`). Body bytes are identical. |
-| F4 | **P1** (known D1) | Schema validation envelope | Unknown `export_dataset` field is rejected by SDK schema validation as bare `MCP error -32602` with no `structuredContent`/provenance (open defect D1 from MOON-109). |
-| F5 | P2 (known D5) | `E_LIMIT_EXCEEDED` details | `export_dataset` `max_documents` limit reports `details.limit: "--max-documents"` without `max`/`actual` (open defect D5). |
+| F1 | **Fixed** (was P1) | `get_snapshot` / `compare_snapshots` URL selectors | Fixed: `findSnapshotByUrl` restricts URL selection to `response`/`revisit`/`resource`/`conversion` records and orders by `timestamp DESC, offset DESC, snapshot_id DESC`, matching CLI `snapshot --url`. |
+| F2 | **Fixed** (was P2) | CLI `snapshot` vs CLI `index` MIME | Fixed: CLI `snapshot` falls back to the WARC `Content-Type` header for non-HTTP records (`text/dns`, `application/http`), matching CLI `index` and MCP. |
+| F3 | **Fixed** (was P2) | `get_snapshot` auto body encoding | Fixed: `image/svg+xml` added to `TEXTUAL_MIME_EXACT`; SVG bodies auto-encode `utf8` like CLI. |
+| F4 | Not reproduced (was known D1) | Schema validation envelope | D1 (fixed on main before this branch) — the after-fix run recorded 0 schema-validation errors. |
+| F5 | Not reproduced (was known D5) | `E_LIMIT_EXCEEDED` details | D5 (fixed on main before this branch) — the after-fix run recorded 0 schema-validation errors. |
 
-No defects were fixed in this PR (out of scope); `mcp/src/` is untouched.
+This PR fixes F1/F2/F3 and adds focused CLI + MCP tests; F4/F5 were already fixed on main (D1/D5).
 
 ## 2. Commands
 
@@ -70,30 +71,30 @@ Notes: `example-iana.org-chunked.warc` is strict-invalid (raw-chunked payload di
 
 | Tool | Transport | Cases | Pass | Expected error | Mismatch | Schema error | Skipped | p50 ms | p95 ms | Max ms |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `register_archive` | stdio | 24 | 24 | 0 | 0 | 0 | 0 | 4.26 | 6.82 | 16.12 |
-| `register_archive` | http | 25 | 24 | 1 | 0 | 0 | 0 | 5.64 | 19.92 | 21.56 |
-| `inspect_archive` | stdio | 23 | 20 | 3 | 0 | 0 | 0 | 4.17 | 5.43 | 21.29 |
-| `inspect_archive` | http | 23 | 20 | 3 | 0 | 0 | 0 | 6.05 | 8.77 | 28.72 |
-| `validate_archive` | stdio | 46 | 46 | 0 | 0 | 0 | 0 | 4.58 | 13.19 | 30.33 |
-| `validate_archive` | http | 46 | 46 | 0 | 0 | 0 | 0 | 6.41 | 11.24 | 16.05 |
-| `search_snapshots` | stdio | 33 | 29 | 4 | 0 | 0 | 0 | 5.85 | 9.15 | 14.44 |
-| `search_snapshots` | http | 33 | 29 | 4 | 0 | 0 | 0 | 7.35 | 12.1 | 13.24 |
-| `get_snapshot` | stdio | 66 | 42 | 0 | 21 | 0 | 3 | 3.91 | 8.65 | 26.57 |
-| `get_snapshot` | http | 66 | 42 | 0 | 21 | 0 | 3 | 5.15 | 9.31 | 31.86 |
-| `compare_snapshots` | stdio | 39 | 33 | 1 | 2 | 0 | 3 | 6.51 | 16.94 | 26.19 |
-| `compare_snapshots` | http | 39 | 32 | 1 | 3 | 0 | 3 | 8.31 | 15.7 | 16.89 |
-| `extract_content` | stdio | 33 | 29 | 4 | 0 | 0 | 0 | 152.62 | 154.04 | 154.76 |
-| `extract_content` | http | 33 | 29 | 4 | 0 | 0 | 0 | 154.72 | 156.86 | 204.46 |
-| `analyze_corpus_quality` | stdio | 25 | 21 | 1 | 0 | 0 | 3 | 152.93 | 153.48 | 153.74 |
-| `analyze_corpus_quality` | http | 25 | 21 | 1 | 0 | 0 | 3 | 155.11 | 157 | 227.83 |
-| `deduplicate_corpus` | stdio | 27 | 24 | 0 | 0 | 0 | 3 | 153.19 | 154.78 | 202.93 |
-| `deduplicate_corpus` | http | 27 | 24 | 0 | 0 | 0 | 3 | 154.75 | 156.53 | 206.57 |
-| `export_dataset` | stdio | 28 | 23 | 1 | 0 | 1 | 3 | 152.85 | 154.22 | 212.93 |
-| `export_dataset` | http | 28 | 23 | 1 | 0 | 1 | 3 | 154.87 | 156.33 | 157.22 |
-| `get_job_status` | stdio | 104 | 104 | 0 | 0 | 0 | 0 | 0.54 | 0.79 | 152.15 |
-| `get_job_status` | http | 104 | 104 | 0 | 0 | 0 | 0 | 1.56 | 2.73 | 153.68 |
-| `cancel_job` | stdio | 4 | 2 | 2 | 0 | 0 | 0 | 0.48 | 0.76 | 152.53 |
-| `cancel_job` | http | 4 | 2 | 2 | 0 | 0 | 0 | 1.82 | 4.26 | 154.56 |
+| `register_archive` | stdio | 24 | 24 | 0 | 0 | 0 | 0 | 4.19 | 14.83 | 25.87 |
+| `register_archive` | http | 25 | 24 | 1 | 0 | 0 | 0 | 5.42 | 21.07 | 25.22 |
+| `inspect_archive` | stdio | 23 | 20 | 3 | 0 | 0 | 0 | 5.73 | 23.88 | 48.91 |
+| `inspect_archive` | http | 23 | 20 | 3 | 0 | 0 | 0 | 6.68 | 12.66 | 60.32 |
+| `validate_archive` | stdio | 46 | 46 | 0 | 0 | 0 | 0 | 5 | 31.94 | 65.46 |
+| `validate_archive` | http | 46 | 46 | 0 | 0 | 0 | 0 | 6.44 | 13.32 | 48.89 |
+| `search_snapshots` | stdio | 33 | 29 | 4 | 0 | 0 | 0 | 5.87 | 21.2 | 48.63 |
+| `search_snapshots` | http | 33 | 29 | 4 | 0 | 0 | 0 | 7.72 | 15.15 | 27.04 |
+| `get_snapshot` | stdio | 66 | 63 | 0 | 0 | 0 | 3 | 4.49 | 24.99 | 36.94 |
+| `get_snapshot` | http | 66 | 63 | 0 | 0 | 0 | 3 | 5.82 | 11.95 | 19.35 |
+| `compare_snapshots` | stdio | 39 | 35 | 1 | 0 | 0 | 3 | 7.87 | 59.41 | 77.28 |
+| `compare_snapshots` | http | 39 | 35 | 1 | 0 | 0 | 3 | 8.68 | 22.45 | 27.88 |
+| `extract_content` | stdio | 33 | 29 | 4 | 0 | 0 | 0 | 152.41 | 204.46 | 207.28 |
+| `extract_content` | http | 33 | 29 | 4 | 0 | 0 | 0 | 155.1 | 206.79 | 212.87 |
+| `analyze_corpus_quality` | stdio | 25 | 21 | 1 | 0 | 0 | 3 | 152.68 | 156.12 | 205.89 |
+| `analyze_corpus_quality` | http | 25 | 21 | 1 | 0 | 0 | 3 | 155.23 | 156.66 | 205.67 |
+| `deduplicate_corpus` | stdio | 27 | 24 | 0 | 0 | 0 | 3 | 153.11 | 207.99 | 210.53 |
+| `deduplicate_corpus` | http | 27 | 24 | 0 | 0 | 0 | 3 | 155.43 | 204.73 | 207.93 |
+| `export_dataset` | stdio | 28 | 23 | 2 | 0 | 0 | 3 | 153.31 | 205.69 | 258.02 |
+| `export_dataset` | http | 28 | 23 | 2 | 0 | 0 | 3 | 155.82 | 204.81 | 357.16 |
+| `get_job_status` | stdio | 104 | 104 | 0 | 0 | 0 | 0 | 0.39 | 0.59 | 151.04 |
+| `get_job_status` | http | 104 | 104 | 0 | 0 | 0 | 0 | 1.72 | 2.75 | 155.66 |
+| `cancel_job` | stdio | 4 | 2 | 2 | 0 | 0 | 0 | 0.46 | 0.7 | 151.84 |
+| `cancel_job` | http | 4 | 2 | 2 | 0 | 0 | 0 | 3.92 | 4.05 | 155.59 |
 
 ### Primary pipeline results by tool and fixture
 
@@ -103,436 +104,451 @@ Each cell lists `result (ms)` for the primary pipeline call(s) on that fixture; 
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (16.12) | pass (19.92) |  |
-| `docs/sample-cli.warc.gz` | pass (4.64) | pass (6.46) |  |
-| `docs/sample-timemachine.wacz` | pass (7.25) | pass (5.9) |  |
-| `fixtures/interop/warcio/example.warc` | pass (4.08) | pass (5.43) |  |
-| `fixtures/interop/warcio/example.warc.gz` | pass (5.13) | pass (6.82) |  |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (4.06) | pass (5.05) |  |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (4.01) | pass (6.11) |  |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (4.56) | pass (5.25) |  |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (5.27) | pass (5.25) |  |
-| `fixtures/interop/replayweb/example.wacz` | pass (6.82) | pass (6.35) |  |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (3.66) | pass (20.49) |  |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (5.33) | pass (6.89) |  |
-| `fixtures/interop/warcio/example-digest.warc` | pass (4.07) | pass (6) |  |
-| `fixtures/interop/warcio/example-trunc.warc` | pass (3.79) | pass (5.07) |  |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (3.82) | pass (4.9) |  |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (3.67) | pass (5.17) |  |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (5.17) | pass (4.87) |  |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (3.97) | pass (4.84) |  |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (4.42) | pass (4.93) |  |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (4.26) | pass (5.64) |  |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (4.62) | pass (21.56) |  |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (3.87) | pass (6.43) |  |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (4.26) | pass (6.07) |  |
+| `docs/sample-cli.warc` | pass (14.83) | pass (21.07) |  |
+| `docs/sample-cli.warc.gz` | pass (4.19) | pass (6.93) |  |
+| `docs/sample-timemachine.wacz` | pass (4.78) | pass (8.03) |  |
+| `fixtures/interop/warcio/example.warc` | pass (4.07) | pass (4.63) |  |
+| `fixtures/interop/warcio/example.warc.gz` | pass (4.08) | pass (5.04) |  |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (12.44) | pass (5.53) |  |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (3.91) | pass (5.05) |  |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (25.18) | pass (5.17) |  |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (10.45) | pass (5.42) |  |
+| `fixtures/interop/replayweb/example.wacz` | pass (25.87) | pass (7.08) |  |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (6.57) | pass (25.22) |  |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (6.77) | pass (8.46) |  |
+| `fixtures/interop/warcio/example-digest.warc` | pass (3.22) | pass (7.25) |  |
+| `fixtures/interop/warcio/example-trunc.warc` | pass (5.59) | pass (4.4) |  |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (3.28) | pass (5.21) |  |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (3.38) | pass (5.14) |  |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (4.92) | pass (4.54) |  |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (3.79) | pass (4.77) |  |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (3.31) | pass (4.61) |  |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (3.23) | pass (5.81) |  |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (4.61) | pass (21.15) |  |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (2.86) | pass (6.98) |  |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.62) | pass (7.52) |  |
 
 #### `inspect_archive`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (5.43) | pass (6.51) |  |
-| `docs/sample-cli.warc.gz` | pass (5.32) | pass (6.05) |  |
-| `docs/sample-timemachine.wacz` | pass (5.36) | pass (6.14) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
-| `fixtures/interop/warcio/example.warc` | pass (3.88) | pass (5.06) |  |
-| `fixtures/interop/warcio/example.warc.gz` | pass (4.5) | pass (5.22) |  |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (4.17) | pass (5.58) |  |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (4.4) | pass (6.5) |  |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (21.29) | pass (5.69) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (5) | pass (5.76) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
-| `fixtures/interop/replayweb/example.wacz` | pass (9.03) | pass (8.77) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (4.19) | pass (8.38) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (3.8) | pass (6.17) |  |
-| `fixtures/interop/warcio/example-digest.warc` | pass (3.83) | pass (5.89) |  |
-| `fixtures/interop/warcio/example-trunc.warc` | expected-error (3.71) | expected-error (5.44) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (3.62) | pass (4.91) |  |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (4.7) | expected-error (5.45) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (3.98) | pass (13.53) |  |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (4.9) | pass (5.26) |  |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (4.15) | pass (5.02) |  |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (3.59) | pass (6.08) |  |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (3.55) | pass (7.32) |  |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (3.45) | expected-error (28.72) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.68) | pass (7.9) |  |
+| `docs/sample-cli.warc` | pass (5.22) | pass (6.68) |  |
+| `docs/sample-cli.warc.gz` | pass (6.82) | pass (9.16) |  |
+| `docs/sample-timemachine.wacz` | pass (7.51) | pass (10.21) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
+| `fixtures/interop/warcio/example.warc` | pass (6.82) | pass (4.64) |  |
+| `fixtures/interop/warcio/example.warc.gz` | pass (4.94) | pass (10.73) |  |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (5.73) | pass (5.97) |  |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (5.33) | pass (6.36) |  |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (23.88) | pass (60.32) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (29.92) | pass (6.94) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
+| `fixtures/interop/replayweb/example.wacz` | pass (48.91) | pass (12.43) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (15.11) | pass (12.66) | MCP adds wacz.lists_truncated (CLI inspect omits it) |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (12.91) | pass (7.25) |  |
+| `fixtures/interop/warcio/example-digest.warc` | pass (3.15) | pass (5.6) |  |
+| `fixtures/interop/warcio/example-trunc.warc` | expected-error (3.9) | expected-error (4.91) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (15.05) | pass (16.1) |  |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (3.71) | expected-error (5.51) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (3.97) | pass (5.07) |  |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (7.87) | pass (5.32) |  |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (4.48) | pass (5.41) |  |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (19.28) | pass (6.34) |  |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (4.42) | pass (9.84) |  |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (3.69) | expected-error (9.04) | CLI inspect exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.53) | pass (6.1) |  |
 
 #### `validate_archive`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (6.67); pass (5.22) | pass (8.69); pass (6.66) | mode=strict; mode=compat |
-| `docs/sample-cli.warc.gz` | pass (4.58); pass (30.33) | pass (6.76); pass (6.26) | mode=strict; mode=compat |
-| `docs/sample-timemachine.wacz` | pass (5.28); pass (5.09) | pass (6.66); pass (6.54) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example.warc` | pass (4.08); pass (4.08) | pass (5.78); pass (5.16) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example.warc.gz` | pass (27.25); pass (5.18) | pass (16.05); pass (6.12) | mode=strict; mode=compat |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (4.43); pass (4.03) | pass (6.09); pass (5.44) | mode=strict; mode=compat |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (23.13); pass (4.67) | pass (7.07); pass (7.03) | mode=strict; mode=compat |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (4.63); pass (4.81) | pass (5.72); pass (5.21) | mode=strict; mode=compat |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (5.41); pass (5.13) | pass (7.74); pass (6.86) | mode=strict; mode=compat |
-| `fixtures/interop/replayweb/example.wacz` | pass (12.62); pass (13.19) | pass (11.54); pass (11.24) | mode=strict; mode=compat |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (4.7); pass (4.38) | pass (10.58); pass (8.15) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (5.38); pass (4.21) | pass (6.92); pass (6.63) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-digest.warc` | pass (4.29); pass (4.21) | pass (7.8); pass (7.01) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-trunc.warc` | pass (3.75); pass (12.23) | pass (5.86); pass (5.18) | CLI {valid:false,error} mapped to synthetic PARSE_ERROR diagnostic; mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (4.08); pass (3.66) | pass (5.54); pass (4.93) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (4.43); pass (4.34) | pass (6.36); pass (5.75) | CLI {valid:false,error} mapped to synthetic TRUNCATED_ARCHIVE diagnostic; mode=strict; CLI {valid:false,error} mapped to synthetic TRUNCATED_ARCHIVE diagnostic… |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (4.44); pass (4.25) | pass (5.44); pass (4.85) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (5.49); pass (4.62) | pass (6.05); pass (5.63) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (5.29); pass (4.83) | pass (5.54); pass (5.48) | mode=strict; mode=compat |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (6.27); pass (3.97) | pass (6.64); pass (12.59) | mode=strict; mode=compat |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (4.11); pass (3.78) | pass (9.25); pass (6.69) | mode=strict; mode=compat |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (3.7); pass (3.45) | pass (6.41); pass (5.88) | CLI {valid:false,error} mapped to synthetic PARSE_ERROR diagnostic; mode=strict; CLI {valid:false,error} mapped to synthetic PARSE_ERROR diagnostic; mode=compat |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.92); pass (3.59) | pass (6.54); pass (6) | mode=strict; mode=compat |
+| `docs/sample-cli.warc` | pass (7.03); pass (4.44) | pass (8.79); pass (6.32) | mode=strict; mode=compat |
+| `docs/sample-cli.warc.gz` | pass (4.68); pass (4.46) | pass (6.43); pass (10.24) | mode=strict; mode=compat |
+| `docs/sample-timemachine.wacz` | pass (5.13); pass (5.07) | pass (8.31); pass (7.52) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example.warc` | pass (5); pass (5.13) | pass (5.46); pass (4.93) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example.warc.gz` | pass (5.04); pass (4.5) | pass (19.57); pass (7.42) | mode=strict; mode=compat |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (5.54); pass (5.3) | pass (6.02); pass (6.09) | mode=strict; mode=compat |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (5.45); pass (4.98) | pass (6.3); pass (6.09) | mode=strict; mode=compat |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (31.94); pass (65.46) | pass (6.89); pass (5.86) | mode=strict; mode=compat |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (18.85); pass (13.69) | pass (5.61); pass (5.19) | mode=strict; mode=compat |
+| `fixtures/interop/replayweb/example.wacz` | pass (48.43); pass (39) | pass (13.77); pass (13.32) | mode=strict; mode=compat |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (11.72); pass (12.39) | pass (10.39); pass (7.51) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (6.38); pass (5.78) | pass (8.21); pass (7.34) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-digest.warc` | pass (3.83); pass (3.67) | pass (6.64); pass (6.44) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-trunc.warc` | pass (3.93); pass (10.97) | pass (5.5); pass (5.07) | CLI {valid:false,error} mapped to synthetic PARSE_ERROR diagnostic; mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (4.16); pass (3.6) | pass (7.13); pass (5.89) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (22.52); pass (3.86) | pass (5.25); pass (4.69) | CLI {valid:false,error} mapped to synthetic TRUNCATED_ARCHIVE diagnostic; mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (4.17); pass (3.42) | pass (5.02); pass (4.53) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (6.44); pass (6.27) | pass (5.5); pass (5.74) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (4.51); pass (4.43) | pass (12.67); pass (5.18) | mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (4.06); pass (4.23) | pass (6.44); pass (11.84) | mode=strict; mode=compat |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (4.43); pass (3.8) | pass (48.89); pass (8.83) | mode=strict; mode=compat |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (3.48); pass (23.28) | pass (8.95); pass (10.83) | CLI {valid:false,error} mapped to synthetic PARSE_ERROR diagnostic; mode=strict; mode=compat |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.59); pass (3.38) | pass (6.57); pass (6.29) | mode=strict; mode=compat |
 
 #### `search_snapshots`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (9.15) | pass (12.12) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `docs/sample-cli.warc.gz` | pass (6.72) | pass (7.66) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `docs/sample-timemachine.wacz` | pass (8.49) | pass (8.57) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example.warc` | pass (6.92) | pass (7.68) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example.warc.gz` | pass (7.75) | pass (7.32) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (7.04) | pass (7.28) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (6.4) | pass (10.21) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (8.01) | pass (7.35) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (7.6) | pass (9.39) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/replayweb/example.wacz` | pass (14.44) | pass (11.94) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (7.21) | pass (13.24) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (6.07) | pass (7.35) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-digest.warc` | pass (6.47) | pass (8.82) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-trunc.warc` | expected-error (3) | expected-error (4.25) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (5.55) | pass (12.1) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (3.64) | expected-error (4.72) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (9.22) | pass (6.75) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (7) | pass (9.29) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (7.27) | pass (7.88) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (5.85) | pass (8.46) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (5.49) | pass (10.39) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (2.81) | expected-error (5.16) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (5.81) | pass (9.15) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `docs/sample-cli.warc` | pass (9.4) | pass (9.09) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `docs/sample-cli.warc.gz` | pass (7.03) | pass (10.34) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `docs/sample-timemachine.wacz` | pass (7.63) | pass (9.89) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example.warc` | pass (8.85) | pass (7.22) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example.warc.gz` | pass (7.81) | pass (9.31) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (6.63) | pass (6.91) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (7.81) | pass (8.04) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (45.18) | pass (8.64) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (21.2) | pass (7.72) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/replayweb/example.wacz` | pass (48.63) | pass (15.15) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (9.82) | pass (10.87) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (9.89) | pass (27.04) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-digest.warc` | pass (12.46) | pass (7.39) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-trunc.warc` | expected-error (3.1) | expected-error (4.04) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (5.87) | pass (8.06) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (3.1) | expected-error (3.99) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (5.16) | pass (6.52) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (6.6) | pass (7.79) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (6.47) | pass (6.04) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (5.74) | pass (9.57) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (6.08) | pass (11.77) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (2.66) | expected-error (10.21) | CLI inspect failed; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (5.01) | pass (10.12) | CLI index timestamps are 14 digits; MCP pads to 17 digits (normalized) |
 
 #### `get_snapshot`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (5.94); pass (4.76); pass (4.78) | pass (9.04); pass (6.95); pass (6.18) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `docs/sample-cli.warc.gz` | pass (3.5); pass (3.71); pass (3.73) | pass (7.49); pass (6.48); pass (6.14) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `docs/sample-timemachine.wacz` | pass (4.64); pass (4.94); pass (4.79) | pass (6.84); pass (5.81); pass (5.37) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `fixtures/interop/warcio/example.warc` | pass (3.99); pass (3.91); pass (3.56); pass (3.49) | pass (4.7); mismatch (4.53); pass (4.78); mismatch (5.37) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `fixtures/interop/warcio/example.warc.gz` | pass (4.09); pass (4.07); mismatch (3.92); pass (3.96) | pass (4.79); pass (4.85); mismatch (4.56); pass (4.52) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; get_snaps… |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (4.39); mismatch (3.41); mismatch (3.77) | pass (5.66); mismatch (5.15); mismatch (5.01) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="metadata" cli="response"; get_snap… |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (18.54); mismatch (4.4); mismatch (4.32) | pass (6.31); mismatch (6.56); mismatch (5.99) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="response"; get_snaps… |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (4.15); pass (4.05); pass (3.91) | pass (4.58); mismatch (4.4); mismatch (4.47) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (7.02); mismatch (4.2); mismatch (26.57); mismatch (4.57) | pass (5.07); pass (4.89); mismatch (5); pass (4.64) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="revisit"; get_snapsh… |
-| `fixtures/interop/replayweb/example.wacz` | pass (23.14); mismatch (9.17); mismatch (8.65) | pass (9.89); mismatch (10.95); mismatch (9.31) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="response"; get_snaps… |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (3.46); mismatch (3.64); mismatch (3.27) | pass (10.97); mismatch (9.25); mismatch (8.27) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="response"; get_snaps… |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (3.75); pass (4.21); pass (3.94) | pass (31.86); pass (7.22); pass (6.31) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
-| `fixtures/interop/warcio/example-digest.warc` | mismatch (3.3) | mismatch (6.91) | get_snapshot.mime mismatch (snapshot_id): mcp="application/http" cli=null; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
+| `docs/sample-cli.warc` | pass (5.12); pass (4.88); pass (4.41) | pass (6.01); pass (5.82); pass (5.47) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20261224000002000 |
+| `docs/sample-cli.warc.gz` | pass (3.84); pass (4.02); pass (3.95) | pass (5.75); pass (5.78); pass (5.5) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20261224000002000 |
+| `docs/sample-timemachine.wacz` | pass (3.96); pass (4.78); pass (4.34) | pass (6.75); pass (6.84); pass (7.33) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20261204080500000 |
+| `fixtures/interop/warcio/example.warc` | pass (5.84); pass (4.9); pass (4.79); pass (4.65) | pass (4.81); pass (4.71); pass (4.5); pass (6.7) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20170306040206000; selector=url+timestamp=20170306040348000 |
+| `fixtures/interop/warcio/example.warc.gz` | pass (3.92); pass (4.52); pass (4.52); pass (4.45) | pass (7.39); pass (5.54); pass (5.1); pass (4.64) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20170306040206000; selector=url+timestamp=20170306040348000 |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (5.28); pass (5.6); pass (5.35) | pass (5.95); pass (8.51); pass (6.06) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20250905130728000 |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (4.49); pass (4.33); pass (4.45) | pass (5.18); pass (5.12); pass (5.24) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20080430204825000 |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (36.94); pass (35.38); pass (19.48) | pass (5.66); pass (5.02); pass (4.64) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20201007212236000 |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (11.6); pass (9.97); pass (22.82); pass (19.98) | pass (4.95); pass (4.47); pass (4.64); pass (4.35) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20170306040206000; selector=url+timestamp=20170306040348000 |
+| `fixtures/interop/replayweb/example.wacz` | pass (25.64); pass (24.99); pass (26.19) | pass (11.95); pass (19.35); pass (11.09) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20220916191507000 |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (9.01); pass (15.16); pass (9.12) | pass (7.83); pass (7.36); pass (7.54) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20250508195248000 |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (8.51); pass (6.95); pass (7.54) | pass (10.48); pass (8.48); pass (9.12) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20170306165409000 |
+| `fixtures/interop/warcio/example-digest.warc` | pass (3.13) | pass (5.39) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
 | `fixtures/interop/warcio/example-trunc.warc` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (3.2); mismatch (3.32); mismatch (2.92); mismatch (2.97) | pass (4.84); mismatch (4.59); mismatch (5.08); mismatch (4.53) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="revisit"; get_snapsh… |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (3.55); pass (3.32); pass (3.05); pass (3.19) | pass (4.87); pass (4.6); pass (5.05); pass (5.13) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20170306040206000; selector=url+timestamp=20170306040348000 |
 | `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (3.3) | pass (4.72) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (3.63); mismatch (3.58); mismatch (3.42) | pass (4.74); pass (4.82); pass (4.73) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="response"; get_snaps… |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (4.3); mismatch (3.97); mismatch (3.59) | pass (4.74); mismatch (4.57); mismatch (4.44) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; get_snapshot.record_type mismatch (url): mcp="request" cli="response"; get_snaps… |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (3.07) | pass (4.99) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (3.55); pass (3.37); pass (3.52) | pass (6.31); pass (6.33); pass (6.06) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (3.02) | pass (4.1) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (3.75); pass (3.66); pass (3.38) | pass (5.95); pass (4.56); pass (4.63) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20180209151211000 |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (3.59); pass (3.53); pass (3.41) | pass (4.53); pass (4.45); pass (17.19) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20140610001255000 |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (15.89) | pass (5.78) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (3.15); pass (3.4); pass (3.08) | pass (7.73); pass (7.31); pass (7.83) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20210520231356000 |
 | `fixtures/interop/py-wacz/invalid_example_1.wacz` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.72); pass (3.91); pass (3.58) | pass (5.73); pass (5.62); pass (5.84) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=url; CLI snaps… |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (3.37); pass (3.28); pass (3.22) | pass (8.11); pass (6.51); pass (6.77) | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; selector=snapshot_id; selector=url; selector=url+timestamp=20140128051539000 |
 
 #### `compare_snapshots`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (8.9); pass (6.75) | pass (9.22); pass (7.57) | same snapshot; pair |
-| `docs/sample-cli.warc.gz` | pass (5.95); pass (6.16) | pass (10.48); pass (9.94) | same snapshot; pair |
-| `docs/sample-timemachine.wacz` | pass (7.98); pass (7.91) | pass (7.94); pass (8.31) | same snapshot; pair |
-| `fixtures/interop/warcio/example.warc` | pass (5.51); pass (5.56) | pass (8.25); pass (8.64) | same snapshot; pair |
-| `fixtures/interop/warcio/example.warc.gz` | pass (6.89); pass (7.37) | pass (6.76); pass (7.09) | same snapshot; pair |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (7.31) | pass (8.78) | same snapshot |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (7.5); mismatch (8.39) | pass (10.39); mismatch (10.46) | same snapshot; compare.left.mime mismatch: mcp=text/dns cli=null; pair |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (6.51) | pass (7.53) | same snapshot |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (7.49); pass (6.67) | pass (7.15); pass (7.49) | same snapshot; pair |
-| `fixtures/interop/replayweb/example.wacz` | pass (17.21); pass (16.94) | pass (14.9); pass (16.2) | same snapshot; pair |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (5.99); pass (6.04) | pass (10.66); pass (9.41) | same snapshot; pair |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (5.91) | pass (8.55) | same snapshot |
-| `fixtures/interop/warcio/example-digest.warc` | mismatch (5.66) | mismatch (12.85) | compare.left.mime mismatch: mcp=application/http cli=null; compare.right.mime mismatch: mcp=application/http cli=null; same snapshot |
+| `docs/sample-cli.warc` | pass (7.99); pass (7.35) | pass (8.33); pass (7.13) | same snapshot; pair |
+| `docs/sample-cli.warc.gz` | pass (7.17); pass (6.92) | pass (8.14); pass (8.73) | same snapshot; pair |
+| `docs/sample-timemachine.wacz` | pass (7.6); pass (8.67) | pass (10.82); pass (13.81) | same snapshot; pair |
+| `fixtures/interop/warcio/example.warc` | pass (10.45); pass (8.82) | pass (7.44); pass (7.08) | same snapshot; pair |
+| `fixtures/interop/warcio/example.warc.gz` | pass (7.92); pass (8.47) | pass (7.05); pass (6.68) | same snapshot; pair |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (8.5) | pass (8.68) | same snapshot |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (7.74); pass (7.87) | pass (10.44); pass (10.11) | same snapshot; pair |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (74.32) | pass (6.88) | same snapshot |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (38.73); pass (54.16) | pass (6.72); pass (6.65) | same snapshot; pair |
+| `fixtures/interop/replayweb/example.wacz` | pass (59.41); pass (77.28) | pass (17.72); pass (19.08) | same snapshot; pair |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (15.85); pass (12.51) | pass (11.02); pass (9.31) | same snapshot; pair |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (35.37) | pass (10.34) | same snapshot |
+| `fixtures/interop/warcio/example-digest.warc` | pass (5.04) | pass (7.86) | same snapshot |
 | `fixtures/interop/warcio/example-trunc.warc` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (5.94); pass (5.66) | pass (6.62); pass (7.3) | same snapshot; pair |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (5.47); pass (5.82) | pass (6.94); pass (7.37) | same snapshot; pair |
 | `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (6.28) | pass (7.12) | same snapshot |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (5.97) | pass (7.02) | same snapshot |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (7.67); pass (7.8) | pass (6.71); pass (7.06) | same snapshot; pair |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (5.74) | pass (7.89) | same snapshot |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (26.19) | pass (9.83) | same snapshot |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (22.61) | pass (6.11) | same snapshot |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (6.34) | pass (6.51) | same snapshot |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (5.43); pass (5.75) | pass (7.2); pass (7.08) | same snapshot; pair |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (5.61) | pass (9.13) | same snapshot |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (5.6) | pass (12.96) | same snapshot |
 | `fixtures/interop/py-wacz/invalid_example_1.wacz` | skipped (0) | skipped (0) | no snapshots (search failed or empty index) |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (6.17); pass (6.07) | pass (9.78); pass (8.71) | same snapshot; pair |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (5.65); pass (6.32) | pass (10.3); pass (10.46) | same snapshot; pair |
 
 #### `extract_content`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (154.76) | pass (154.84) |  |
-| `docs/sample-cli.warc.gz` | pass (152.26) | pass (156.57) |  |
-| `docs/sample-timemachine.wacz` | pass (154.41) | pass (155.02) |  |
-| `fixtures/interop/warcio/example.warc` | pass (152.62) | pass (154.77) |  |
-| `fixtures/interop/warcio/example.warc.gz` | pass (152.63) | pass (153.14) |  |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (152.26) | pass (153.24) |  |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (152) | pass (155.36) |  |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (152.58) | pass (154.72) |  |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (153.18) | pass (160.9) |  |
-| `fixtures/interop/replayweb/example.wacz` | pass (154.04) | pass (153.08) |  |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (152.93) | pass (156.86) |  |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (152.47) | pass (155.07) |  |
-| `fixtures/interop/warcio/example-digest.warc` | pass (152.69) | pass (155.7) |  |
-| `fixtures/interop/warcio/example-trunc.warc` | expected-error (151.73) | expected-error (153.52) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (152.23) | pass (154.41) |  |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (152.68) | expected-error (153.58) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.7) | pass (154.18) |  |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (151.93) | pass (153.31) |  |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (151.61) | pass (154.13) |  |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (153.14) | pass (153.97) |  |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (152.91) | pass (156.22) |  |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (151.96) | expected-error (155.77) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (152.44) | pass (154.95) |  |
+| `docs/sample-cli.warc` | pass (153.48) | pass (155.83) |  |
+| `docs/sample-cli.warc.gz` | pass (152.99) | pass (155.03) |  |
+| `docs/sample-timemachine.wacz` | pass (152.78) | pass (156.04) |  |
+| `fixtures/interop/warcio/example.warc` | pass (153.86) | pass (203.56) |  |
+| `fixtures/interop/warcio/example.warc.gz` | pass (152.93) | pass (152.83) |  |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (152.03) | pass (153.84) |  |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (152.96) | pass (153.49) |  |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (205.65) | pass (153.67) |  |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (204.46) | pass (162.15) |  |
+| `fixtures/interop/replayweb/example.wacz` | pass (207.28) | pass (155.33) |  |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (203.33) | pass (155.54) |  |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (154) | pass (156.45) |  |
+| `fixtures/interop/warcio/example-digest.warc` | pass (152.06) | pass (155.1) |  |
+| `fixtures/interop/warcio/example-trunc.warc` | expected-error (152.11) | expected-error (153.86) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (151.44) | pass (154.25) |  |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | expected-error (151.43) | expected-error (152.53) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.19) | pass (153.06) |  |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (152.07) | pass (153.22) |  |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (152.08) | pass (156.72) |  |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (152.16) | pass (153.77) |  |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (152.33) | pass (158.47) |  |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | expected-error (150.72) | expected-error (154.8) | CLI extract exit=1; MCP error E_ARCHIVE_CORRUPT |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (151.98) | pass (156.2) |  |
 
 #### `analyze_corpus_quality`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (153.74) | pass (155.12) | source=artifact |
-| `docs/sample-cli.warc.gz` | pass (153.17) | pass (157) | source=artifact |
-| `docs/sample-timemachine.wacz` | pass (152.34) | pass (155.11) | source=artifact |
-| `fixtures/interop/warcio/example.warc` | pass (152.83) | pass (154.76) | source=artifact |
-| `fixtures/interop/warcio/example.warc.gz` | pass (152.96) | pass (154.43) | source=artifact |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (152.56) | pass (154.55) | source=artifact |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (153.56) | pass (155.88) | source=artifact |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (152.9) | pass (154.86) | source=artifact |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (153.42) | pass (154.7) | source=artifact |
-| `fixtures/interop/replayweb/example.wacz` | pass (153.1) | pass (155.18) | source=artifact |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (153.48) | pass (155.78) | source=artifact |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (153.41) | pass (156.11) | source=artifact |
-| `fixtures/interop/warcio/example-digest.warc` | pass (152.84) | pass (154.58) | source=artifact |
+| `docs/sample-cli.warc` | pass (153.69) | pass (155.55) | source=artifact |
+| `docs/sample-cli.warc.gz` | pass (153.23) | pass (154.62) | source=artifact |
+| `docs/sample-timemachine.wacz` | pass (153.96) | pass (205.67) | source=artifact |
+| `fixtures/interop/warcio/example.warc` | pass (153.46) | pass (154.3) | source=artifact |
+| `fixtures/interop/warcio/example.warc.gz` | pass (153.64) | pass (153.64) | source=artifact |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (154.99) | pass (153.47) | source=artifact |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (153.66) | pass (153.84) | source=artifact |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (205.89) | pass (153.93) | source=artifact |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (156.12) | pass (155.68) | source=artifact |
+| `fixtures/interop/replayweb/example.wacz` | pass (204.71) | pass (155.23) | source=artifact |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (154.98) | pass (156.06) | source=artifact |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (152.68) | pass (156.21) | source=artifact |
+| `fixtures/interop/warcio/example-digest.warc` | pass (152.01) | pass (155.95) | source=artifact |
 | `fixtures/interop/warcio/example-trunc.warc` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (152.73) | pass (157.54) | source=artifact |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (151.8) | pass (154.51) | source=artifact |
 | `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.93) | pass (154.9) | source=artifact |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (153.21) | pass (154.77) | source=artifact |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (153.21) | pass (155.5) | source=artifact |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (152.26) | pass (155.93) | source=artifact |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (153.36) | pass (227.83) | source=artifact |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.31) | pass (154.14) | source=artifact |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (152.67) | pass (154.06) | source=artifact |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (151.9) | pass (156.39) | source=artifact |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (152.21) | pass (155.83) | source=artifact |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (151.31) | pass (157.84) | source=artifact |
 | `fixtures/interop/py-wacz/invalid_example_1.wacz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (152.89) | pass (155.54) | source=artifact |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (151.72) | pass (156.66) | source=artifact |
 
 #### `deduplicate_corpus`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (202.93) | pass (155.4) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `docs/sample-cli.warc.gz` | pass (152.72) | pass (156.31) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `docs/sample-timemachine.wacz` | pass (152.63) | pass (154.97) | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/warcio/example.warc` | pass (153.19) | pass (154.11) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/warcio/example.warc.gz` | pass (153.22) | pass (154.46) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (152.42) | pass (154.07) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (153.01) | pass (153.8) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (152.48) | pass (154.52) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (153.69) | pass (155.2) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/replayweb/example.wacz` | pass (153.65) | pass (154.07) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (153.04) | pass (154.75) | method=hybrid |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (153.61) | pass (155.53) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/warcio/example-digest.warc` | pass (153.32) | pass (156.53) | method=hybrid |
+| `docs/sample-cli.warc` | pass (152.97) | pass (154.98) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `docs/sample-cli.warc.gz` | pass (203.36) | pass (155.1) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `docs/sample-timemachine.wacz` | pass (153.16) | pass (155.12) | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/example.warc` | pass (155.08) | pass (154.08) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/example.warc.gz` | pass (153.95) | pass (154) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (156.09) | pass (154.29) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (204.62) | pass (155.08) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (210.53) | pass (155.43) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (207.99) | pass (156.09) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/replayweb/example.wacz` | pass (208.23) | pass (155.65) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (153.04) | pass (155.99) | method=hybrid |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (153.48) | pass (156.05) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/example-digest.warc` | pass (152.32) | pass (158.4) | method=hybrid |
 | `fixtures/interop/warcio/example-trunc.warc` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (152.59) | pass (154.74) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (152.51) | pass (204.73) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
 | `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.48) | pass (154.65) | method=hybrid |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (152.57) | pass (154.55) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (179.98) | pass (155.42) | method=hybrid |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (152.74) | pass (154.17) | method=hybrid |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (152.93) | pass (157.94) | method=hybrid |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (153.05) | pass (155) | method=hybrid |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (152.91) | pass (153.8) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (162.46) | pass (157.12) | method=hybrid |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (201.89) | pass (155.69) | method=hybrid |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (151.96) | pass (156.2) | method=hybrid |
 | `fixtures/interop/py-wacz/invalid_example_1.wacz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (154.01) | pass (206.57) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (151.79) | pass (154.97) | CLI report has 1 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid |
 
 #### `export_dataset`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (152.48) | pass (155.94) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `docs/sample-cli.warc.gz` | pass (153.84) | pass (155.26) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `docs/sample-timemachine.wacz` | pass (153.33) | pass (154.51) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/warcio/example.warc` | pass (155.68) | pass (154.59) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/warcio/example.warc.gz` | pass (152.47) | pass (154.34) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (151.74) | pass (154.87) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (152.8) | pass (154.9) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (153.6) | pass (154.96) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (212.93) | pass (154.01) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/replayweb/example.wacz` | pass (151.97) | pass (154.19) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (152.82) | pass (155.74) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (152.73) | pass (156.33) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/warcio/example-digest.warc` | pass (153.4) | pass (153.94) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `docs/sample-cli.warc` | pass (153.72) | pass (157.01) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `docs/sample-cli.warc.gz` | pass (153.6) | pass (155.88) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `docs/sample-timemachine.wacz` | pass (153.57) | pass (154.23) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example.warc` | pass (153.92) | pass (155.58) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example.warc.gz` | pass (153.88) | pass (154.65) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (153.31) | pass (154.89) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (207.43) | pass (153.63) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (205.69) | pass (154.27) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (258.02) | pass (155.82) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/replayweb/example.wacz` | pass (155.07) | pass (156.25) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (203.83) | pass (357.16) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (153.02) | pass (155.61) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example-digest.warc` | pass (151.92) | pass (154.96) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
 | `fixtures/interop/warcio/example-trunc.warc` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (152.85) | pass (155.02) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (151.92) | pass (204.81) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
 | `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (153.06) | pass (155.01) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (153.49) | pass (154.08) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (153.58) | pass (155.14) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (152.85) | pass (153.65) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (152.99) | pass (157.22) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (152.37) | pass (156.08) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (152.84) | pass (153.35) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (152.96) | pass (155.82) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (203.39) | pass (155.48) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (151.86) | pass (156.54) | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
 | `fixtures/interop/py-wacz/invalid_example_1.wacz` | skipped (0) | skipped (0) | no corpus artifact (extract failed) |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (154.09) | pass (156.9) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (ti… |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (151.74) | pass (155.26) | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); format=jsonl.gz |
 
 #### `get_job_status`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
-| `docs/sample-cli.warc` | pass (2.38); pass (1.22); pass (0.71); pass (0.66); pass (0.79) | pass (4.45); pass (3.43); pass (2.73); pass (2.62); pass (2.28) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `docs/sample-cli.warc.gz` | pass (0.55); pass (0.55); pass (0.54); pass (0.66); pass (0.59) | pass (2.17); pass (1.94); pass (2.34); pass (3.66); pass (1.8) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `docs/sample-timemachine.wacz` | pass (0.53); pass (0.56); pass (0.51); pass (0.56); pass (0.83) | pass (1.62); pass (1.69); pass (1.58); pass (1.61); pass (1.59) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example.warc` | pass (0.48); pass (0.5); pass (0.49); pass (0.53); pass (0.54) | pass (1.6); pass (1.83); pass (1.63); pass (1.72); pass (1.6) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example.warc.gz` | pass (0.55); pass (0.57); pass (0.54); pass (0.61); pass (2.01) | pass (1.55); pass (1.79); pass (1.55); pass (1.73); pass (1.63) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (0.56); pass (0.58); pass (0.54); pass (0.6); pass (0.7) | pass (1.61); pass (1.77); pass (1.5); pass (1.64); pass (1.65) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (0.55); pass (0.55); pass (0.53); pass (0.55); pass (0.56) | pass (1.55); pass (1.52); pass (1.49); pass (1.43); pass (1.65) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (0.45); pass (0.54); pass (0.55); pass (0.57); pass (0.53) | pass (1.44); pass (1.75); pass (2.72); pass (1.54); pass (1.51) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/py-wacz/generated-example.wacz` | pass (0.49); pass (0.51); pass (0.52); pass (0.62); pass (0.54) | pass (1.52); pass (1.47); pass (1.48); pass (1.5); pass (1.58) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/replayweb/example.wacz` | pass (0.46); pass (0.57); pass (0.54); pass (0.51); pass (0.57) | pass (1.62); pass (1.5); pass (1.44); pass (1.5); pass (1.47) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/replayweb/iframetest.wacz` | pass (0.5); pass (0.56); pass (0.51); pass (0.6); pass (0.59) | pass (1.45); pass (1.49); pass (1.49); pass (1.54); pass (1.48) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (0.49); pass (0.55); pass (0.53); pass (0.58); pass (0.52) | pass (1.43); pass (1.4); pass (1.4); pass (1.44); pass (1.67) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-digest.warc` | pass (0.49); pass (0.52); pass (0.53); pass (0.62); pass (0.6) | pass (1.39); pass (1.44); pass (1.48); pass (1.63); pass (1.47) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-trunc.warc` | pass (0.51) | pass (2.51) | job for validate_archive |
-| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (0.47); pass (0.52); pass (0.53); pass (0.61); pass (0.56) | pass (1.49); pass (1.6); pass (1.54); pass (1.58); pass (1.56) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (0.48) | pass (1.44) | job for validate_archive |
-| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (0.43); pass (0.69); pass (0.56); pass (0.57); pass (0.53) | pass (1.43); pass (1.43); pass (1.35); pass (1.42); pass (1.53) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (0.48); pass (0.49); pass (0.56); pass (1.54); pass (0.6) | pass (1.46); pass (1.42); pass (1.43); pass (1.74); pass (1.47) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/post-test.warc.gz` | pass (0.5); pass (0.56); pass (0.53); pass (0.5); pass (0.51) | pass (1.45); pass (1.41); pass (1.93); pass (1.56); pass (1.45) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/warcio/example-resource.warc.gz` | pass (0.43); pass (0.54); pass (0.5); pass (0.54); pass (0.49) | pass (2.79); pass (1.89); pass (1.79); pass (4.16); pass (2.18) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (0.48); pass (0.51); pass (0.52); pass (0.5); pass (0.51) | pass (1.68); pass (1.82); pass (2.59); pass (1.63); pass (1.65) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
-| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (0.48) | pass (1.56) | job for validate_archive |
-| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (0.59); pass (0.58); pass (0.56); pass (0.63); pass (0.59) | pass (1.49); pass (1.45); pass (1.45); pass (1.48); pass (1.51) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `docs/sample-cli.warc` | pass (1.74); pass (0.84); pass (0.49); pass (0.47); pass (0.49) | pass (4.06); pass (2.95); pass (2.75); pass (2.95); pass (2.47) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `docs/sample-cli.warc.gz` | pass (0.42); pass (0.36); pass (0.34); pass (0.48); pass (0.41) | pass (2.22); pass (3.86); pass (2.27); pass (2.01); pass (2.05) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `docs/sample-timemachine.wacz` | pass (0.41); pass (0.44); pass (0.42); pass (0.43); pass (0.4) | pass (1.69); pass (1.79); pass (1.69); pass (1.69); pass (1.6) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example.warc` | pass (0.37); pass (0.36); pass (0.39); pass (0.36); pass (0.35) | pass (1.5); pass (1.53); pass (1.7); pass (1.62); pass (1.94) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example.warc.gz` | pass (0.36); pass (0.35); pass (0.29); pass (0.41); pass (0.39) | pass (1.98); pass (2.51); pass (1.63); pass (1.48); pass (1.48) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` | pass (0.34); pass (0.41); pass (0.33); pass (0.43); pass (0.33) | pass (2.32); pass (1.58); pass (1.42); pass (1.82); pass (1.71) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | pass (0.32); pass (0.53); pass (0.5); pass (0.38); pass (0.4) | pass (1.51); pass (1.77); pass (1.6); pass (1.67); pass (2.66) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` | pass (0.35); pass (1.54); pass (0.34); pass (0.45); pass (0.44) | pass (2.01); pass (1.74); pass (1.78); pass (1.73); pass (1.79) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/py-wacz/generated-example.wacz` | pass (0.36); pass (0.32); pass (0.3); pass (0.45); pass (0.38) | pass (1.51); pass (1.69); pass (1.44); pass (1.37); pass (1.41) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/replayweb/example.wacz` | pass (0.27); pass (0.38); pass (0.39); pass (0.53); pass (0.5) | pass (1.56); pass (1.49); pass (1.62); pass (1.47); pass (1.79) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/replayweb/iframetest.wacz` | pass (0.49); pass (0.45); pass (0.53); pass (0.46); pass (0.4) | pass (1.7); pass (1.84); pass (1.54); pass (1.74); pass (2.27) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` | pass (0.43); pass (0.39); pass (0.35); pass (0.37); pass (0.48) | pass (2.14); pass (2.02); pass (1.92); pass (1.99); pass (2.05) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-digest.warc` | pass (0.37); pass (0.34); pass (0.38); pass (0.52); pass (0.48) | pass (1.41); pass (1.58); pass (2.28); pass (1.57); pass (1.49) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-trunc.warc` | pass (0.36) | pass (1.48) | job for validate_archive |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` | pass (0.35); pass (0.34); pass (0.31); pass (0.46); pass (0.37) | pass (1.41); pass (2.14); pass (2.01); pass (2.18); pass (2.17) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` | pass (0.27) | pass (2.01) | job for validate_archive |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` | pass (0.32); pass (0.59); pass (0.44); pass (0.43); pass (0.39) | pass (1.94); pass (1.97); pass (2.06); pass (4.57); pass (2.23) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` | pass (0.38); pass (0.45); pass (0.35); pass (0.4); pass (0.33) | pass (1.94); pass (1.88); pass (1.65); pass (1.71); pass (1.61) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/post-test.warc.gz` | pass (0.28); pass (0.48); pass (0.39); pass (0.45); pass (0.4) | pass (1.59); pass (1.57); pass (1.55); pass (1.6); pass (1.53) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/warcio/example-resource.warc.gz` | pass (0.35); pass (0.36); pass (0.28); pass (0.37); pass (0.42) | pass (1.57); pass (1.51); pass (1.77); pass (2.68); pass (1.63) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` | pass (1.19); pass (0.43); pass (0.67); pass (0.43); pass (0.54) | pass (2.17); pass (1.76); pass (1.62); pass (1.85); pass (1.68) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` | pass (0.37) | pass (1.79) | job for validate_archive |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` | pass (0.36); pass (0.41); pass (0.36); pass (0.33); pass (0.34) | pass (1.72); pass (1.58); pass (1.48); pass (1.49); pass (1.48) | job for validate_archive; job for extract_content; job for analyze_corpus_quality; job for deduplicate_corpus; job for export_dataset |
 
 #### `cancel_job`
 
 | Fixture | stdio | HTTP | Notes |
 | --- | --- | --- | --- |
+| `docs/sample-cli.warc` |  |  |  |
+| `docs/sample-cli.warc.gz` |  |  |  |
+| `docs/sample-timemachine.wacz` |  |  |  |
+| `fixtures/interop/warcio/example.warc` |  |  |  |
+| `fixtures/interop/warcio/example.warc.gz` |  |  |  |
+| `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz` |  |  |  |
+| `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` |  |  |  |
+| `fixtures/interop/py-wacz/valid_example_2.wacz` |  |  |  |
+| `fixtures/interop/py-wacz/generated-example.wacz` |  |  |  |
+| `fixtures/interop/replayweb/example.wacz` |  |  |  |
+| `fixtures/interop/replayweb/iframetest.wacz` |  |  |  |
+| `fixtures/interop/warcio/example-iana.org-chunked.warc` |  |  |  |
+| `fixtures/interop/warcio/example-digest.warc` |  |  |  |
+| `fixtures/interop/warcio/example-trunc.warc` |  |  |  |
+| `fixtures/interop/warcio/example-bad-non-chunked.warc.gz` |  |  |  |
+| `fixtures/interop/warcio/example-wrong-chunks.warc.gz` |  |  |  |
+| `fixtures/interop/warcio/example-space-in-target-uri.warc.gz` |  |  |  |
+| `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz` |  |  |  |
+| `fixtures/interop/warcio/post-test.warc.gz` |  |  |  |
+| `fixtures/interop/warcio/example-resource.warc.gz` |  |  |  |
+| `fixtures/interop/py-wacz/example-resource.warc.gz` |  |  |  |
+| `fixtures/interop/py-wacz/invalid_example_1.wacz` |  |  |  |
+| `fixtures/interop/warcio/example-bad.warc.gz.bad` |  |  |  |
 
 ### Variant and negative cases
 
-| Tool | Fixture | Transport | Result | Timing (ms) | Notes |
+| Tool | Fixture | Transport | Result | ms | Note |
 | --- | --- | --- | --- | ---: | --- |
-| `register_archive` | `docs/sample-cli.warc` | stdio | pass | 4.36 | repeat register deduplicated=true |
-| `extract_content` | `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | stdio | pass | 153.4 | artifact jsonl.gz decompressed bytes identical to CLI output; compressed bytes differ; artifact_format=jsonl.gz |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 151.88 | preview_documents=0 |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 152.6 | allowed_languages=zh |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 153.61 | min_chars=490 |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 153.76 | max_documents=1 |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 152.43 | filter.url_prefix=zh |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 153.48 | filter.from/to=202612 |
-| `extract_content` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 153.59 | filter.mime=text/html |
-| `extract_content` | `fixtures/interop/warcio/example-iana.org-chunked.warc` | stdio | expected-error | 152.24 | require_valid=true -> E_VALIDATION_FAILED |
-| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | stdio | pass | 152.46 | source=archive |
-| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | stdio | expected-error | 1.17 | filter with artifact source -> E_INVALID_ARGUMENT |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 154.1 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=exact |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 154.67 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=simhash keep=longest |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 154.78 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=minhash keep=highest_quality |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 153.34 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid keep=longest |
-| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | pass | 152.75 | format=jsonl fields=url,title,text no-provenance |
-| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | pass | 154.22 | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP proven… |
-| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | expected-error | 152.84 | max_documents=1 -> E_LIMIT_EXCEEDED (details.limit=--max-documents) |
-| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | schema-error | 1.04 | schema validation rejected unknown field without error envelope/provenance (known D1): MCP error -32602: Input validation error: Invalid arguments for tool export_dataset: Invalid… |
-| `export_dataset` | `fixtures/interop/warcio/post-test.warc.gz` | stdio | pass | 152.31 | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); empty corpus |
-| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 15.1 | binary auto -> metadata mode |
-| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 13.62 | binary mode=text -> E_INVALID_ARGUMENT |
-| `compare_snapshots` | `docs/sample-cli.warc` | stdio | pass | 5.73 | cross-archive sample-cli.warc vs .gz |
-| `compare_snapshots` | `docs/sample-cli.warc` | stdio | pass | 6 | cross-archive different content |
-| `get_snapshot` | `docs/sample-cli.warc.gz` | stdio | pass | 2.9 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; max_body_bytes=256 |
-| `get_snapshot` | `docs/sample-cli.warc.gz` | stdio | pass | 2.83 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; include_body=false |
-| `get_snapshot` | `docs/sample-timemachine.wacz` | stdio | pass | 3.3 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=base64 |
-| `get_snapshot` | `fixtures/interop/warcio/example.warc` | stdio | pass | 2.89 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; revisit resolution |
-| `get_snapshot` | `fixtures/interop/replayweb/example.wacz` | stdio | mismatch | 6.98 | get_snapshot.body.encoding mismatch (svg-auto): mcp="base64" cli="utf8"; get_snapshot.body.data mismatch (svg-auto): mcp="PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtL… |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 4.47 | pagination limit=5: 6 pages, 29 unique items |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.54 | mime=text/html |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.65 | record_type=response |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.95 | url_prefix |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.68 | surt_prefix |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.54 | text=favicon |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.69 | status=200 |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 2.45 | sort=time_desc |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.91 | sort=time_asc |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.4 | cursor reused with different filter -> E_INVALID_ARGUMENT |
-| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 1.53 | async accepted |
-| `get_job_status` | `docs/sample-timemachine.wacz` | stdio | pass | 152.15 | async poll succeeded; result matches sync extract |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 152.53 | cancel state=cancelled already_terminal=false |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.76 | idempotent second cancel already_terminal=true |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.48 | cancel succeeded job -> E_JOB_NOT_CANCELLABLE |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.32 | cancel unknown job -> E_NOT_FOUND |
-| `register_archive` | `docs/sample-cli.warc` | http | pass | 3.87 | repeat register deduplicated=true |
-| `extract_content` | `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | http | pass | 204.46 | artifact jsonl.gz decompressed bytes identical to CLI output; compressed bytes differ; artifact_format=jsonl.gz |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 153.55 | preview_documents=0 |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 154.7 | allowed_languages=zh |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 155.61 | min_chars=490 |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 154.57 | max_documents=1 |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 155.1 | filter.url_prefix=zh |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 154.23 | filter.from/to=202612 |
-| `extract_content` | `fixtures/interop/replayweb/example.wacz` | http | pass | 155.65 | filter.mime=text/html |
-| `extract_content` | `fixtures/interop/warcio/example-iana.org-chunked.warc` | http | expected-error | 153.25 | require_valid=true -> E_VALIDATION_FAILED |
-| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | http | pass | 154.7 | source=archive |
-| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | http | expected-error | 2.31 | filter with artifact source -> E_INVALID_ARGUMENT |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 154.18 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=exact |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 155.26 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=simhash keep=longest |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 154.76 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=minhash keep=highest_quality |
-| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 154.76 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid keep=longest |
-| `export_dataset` | `docs/sample-timemachine.wacz` | http | pass | 154.7 | format=jsonl fields=url,title,text no-provenance |
-| `export_dataset` | `docs/sample-timemachine.wacz` | http | pass | 154.79 | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP proven… |
-| `export_dataset` | `docs/sample-timemachine.wacz` | http | expected-error | 154.58 | max_documents=1 -> E_LIMIT_EXCEEDED (details.limit=--max-documents) |
-| `export_dataset` | `docs/sample-timemachine.wacz` | http | schema-error | 2.78 | schema validation rejected unknown field without error envelope/provenance (known D1): MCP error -32602: Input validation error: Invalid arguments for tool export_dataset: Invalid… |
-| `export_dataset` | `fixtures/interop/warcio/post-test.warc.gz` | http | pass | 155.49 | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); empty corpus |
-| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 16.89 | binary auto -> metadata mode |
-| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 15.7 | binary mode=text -> E_INVALID_ARGUMENT |
-| `compare_snapshots` | `docs/sample-cli.warc` | http | pass | 8.14 | cross-archive sample-cli.warc vs .gz |
-| `compare_snapshots` | `docs/sample-cli.warc` | http | mismatch | 7.14 | compare.right.http_status mismatch: mcp=null cli=200; compare.right.mime mismatch: mcp=application/http cli=text/html; compare.right.body_bytes mismatch: mcp=493 cli=1270; compare… |
-| `get_snapshot` | `docs/sample-cli.warc.gz` | http | pass | 4.3 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; max_body_bytes=256 |
-| `get_snapshot` | `docs/sample-cli.warc.gz` | http | pass | 4.21 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; include_body=false |
-| `get_snapshot` | `docs/sample-timemachine.wacz` | http | pass | 4.84 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=base64 |
-| `get_snapshot` | `fixtures/interop/warcio/example.warc` | http | pass | 4.3 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; revisit resolution |
-| `get_snapshot` | `fixtures/interop/replayweb/example.wacz` | http | mismatch | 8.53 | get_snapshot.body.encoding mismatch (svg-auto): mcp="base64" cli="utf8"; get_snapshot.body.data mismatch (svg-auto): mcp="PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtL… |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 11.13 | pagination limit=5: 6 pages, 29 unique items |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 1.5 | mime=text/html |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 1.92 | record_type=response |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.49 | url_prefix |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.19 | surt_prefix |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 1.81 | text=favicon |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.42 | status=200 |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.8 | sort=time_desc |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.51 | sort=time_asc |
-| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 1.61 | cursor reused with different filter -> E_INVALID_ARGUMENT |
-| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 2.55 | async accepted |
-| `get_job_status` | `docs/sample-timemachine.wacz` | http | pass | 153.68 | async poll succeeded; result matches sync extract |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | pass | 154.56 | cancel state=cancelled already_terminal=false |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | pass | 4.26 | idempotent second cancel already_terminal=true |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 1.82 | cancel succeeded job -> E_JOB_NOT_CANCELLABLE |
-| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 1.48 | cancel unknown job -> E_NOT_FOUND |
-| `register_archive` | `docs/sample-cli.warc` | http | expected-error | 1.58 | HTTP path source -> E_FORBIDDEN (http_path_source_forbidden) |
-| `http_auth` | `n/a` | http | pass | 0.95 | missing bearer token -> HTTP 401 E_UNAUTHENTICATED |
+| `register_archive` | `docs/sample-cli.warc` | stdio | pass | 4.32 | repeat register deduplicated=true |
+| `extract_content` | `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | stdio | pass | 152.11 | artifact jsonl.gz decompressed bytes identical to CLI output; compressed bytes differ; artifact_format=jsonl.gz |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 151.83 | preview_documents=0 |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 153.32 | allowed_languages=zh |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 152.58 | min_chars=490 |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 152.64 | max_documents=1 |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 151.4 | filter.url_prefix=zh |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 152.69 | filter.from/to=202612 |
+| `extract_content` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 153.35 | filter.mime=text/html |
+| `extract_content` | `fixtures/interop/warcio/example-iana.org-chunked.warc` | stdio | expected-error | 152.41 | require_valid=true -> E_VALIDATION_FAILED |
+| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | stdio | pass | 152.49 | source=archive |
+| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | stdio | expected-error | 0.85 | filter with artifact source -> E_INVALID_ARGUMENT |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 151.62 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=exact |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 153.11 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=simhash keep=longest |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 152.62 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=minhash keep=highest_quality |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | stdio | pass | 152.52 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid keep=longest |
+| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | pass | 152.68 | format=jsonl fields=url,title,text no-provenance |
+| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | pass | 153.47 | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from… |
+| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | expected-error | 151.94 | max_documents=1 -> E_LIMIT_EXCEEDED (details.limit=--max-documents) |
+| `export_dataset` | `docs/sample-timemachine.wacz` | stdio | expected-error | 0.94 | unknown field -> E_INVALID_ARGUMENT |
+| `export_dataset` | `fixtures/interop/warcio/post-test.warc.gz` | stdio | pass | 152.6 | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); empty corpus |
+| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 14.07 | binary auto -> metadata mode |
+| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 13.44 | binary mode=text -> E_INVALID_ARGUMENT |
+| `compare_snapshots` | `docs/sample-cli.warc` | stdio | pass | 5.47 | cross-archive sample-cli.warc vs .gz |
+| `compare_snapshots` | `docs/sample-cli.warc` | stdio | pass | 5.85 | cross-archive different content |
+| `get_snapshot` | `docs/sample-cli.warc.gz` | stdio | pass | 3.26 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; max_body_bytes=256 |
+| `get_snapshot` | `docs/sample-cli.warc.gz` | stdio | pass | 17.99 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; include_body=false |
+| `get_snapshot` | `docs/sample-timemachine.wacz` | stdio | pass | 3.46 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=base64 |
+| `get_snapshot` | `fixtures/interop/warcio/example.warc` | stdio | pass | 2.81 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; revisit resolution |
+| `get_snapshot` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 7.03 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=auto svg |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 4.65 | pagination limit=5: 6 pages, 29 unique items |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.6 | mime=text/html |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.75 | record_type=response |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.85 | url_prefix |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.84 | surt_prefix |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.51 | text=favicon |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 2.11 | status=200 |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 1.02 | sort=time_desc |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.87 | sort=time_asc |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.38 | cursor reused with different filter -> E_INVALID_ARGUMENT |
+| `extract_content` | `docs/sample-timemachine.wacz` | stdio | pass | 1.49 | async accepted |
+| `get_job_status` | `docs/sample-timemachine.wacz` | stdio | pass | 151.04 | async poll succeeded; result matches sync extract |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 151.84 | cancel state=cancelled already_terminal=false |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | pass | 0.7 | idempotent second cancel already_terminal=true |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.46 | cancel succeeded job -> E_JOB_NOT_CANCELLABLE |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | stdio | expected-error | 0.29 | cancel unknown job -> E_NOT_FOUND |
+| `register_archive` | `docs/sample-cli.warc` | http | pass | 3.93 | repeat register deduplicated=true |
+| `extract_content` | `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz` | http | pass | 153.91 | artifact jsonl.gz decompressed bytes identical to CLI output; compressed bytes differ; artifact_format=jsonl.gz |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 154.9 | preview_documents=0 |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 155.29 | allowed_languages=zh |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 205.07 | min_chars=490 |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 206.79 | max_documents=1 |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 212.87 | filter.url_prefix=zh |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 156.74 | filter.from/to=202612 |
+| `extract_content` | `fixtures/interop/replayweb/example.wacz` | http | pass | 208.8 | filter.mime=text/html |
+| `extract_content` | `fixtures/interop/warcio/example-iana.org-chunked.warc` | http | expected-error | 154.87 | require_valid=true -> E_VALIDATION_FAILED |
+| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | http | pass | 155.68 | source=archive |
+| `analyze_corpus_quality` | `docs/sample-timemachine.wacz` | http | expected-error | 2.73 | filter with artifact source -> E_INVALID_ARGUMENT |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 205.73 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=exact |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 155.21 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=simhash keep=longest |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 156.3 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=minhash keep=highest_quality |
+| `deduplicate_corpus` | `docs/sample-timemachine.wacz` | http | pass | 207.93 | CLI report has 3 singleton cluster(s); MCP preview filters to duplicate clusters (size>=2) per contract; method=hybrid keep=longest |
+| `export_dataset` | `docs/sample-timemachine.wacz` | http | pass | 206.97 | format=jsonl fields=url,title,text no-provenance |
+| `export_dataset` | `docs/sample-timemachine.wacz` | http | pass | 159.3 | export part bytes differ only in _provenance.exported_at timestamp (gzip size/sha256 vary); manifest created_at/provenance/bytes/sha256 differ from… |
+| `export_dataset` | `docs/sample-timemachine.wacz` | http | expected-error | 156.77 | max_documents=1 -> E_LIMIT_EXCEEDED (details.limit=--max-documents) |
+| `export_dataset` | `docs/sample-timemachine.wacz` | http | expected-error | 4 | unknown field -> E_INVALID_ARGUMENT |
+| `export_dataset` | `fixtures/interop/warcio/post-test.warc.gz` | http | pass | 157.76 | manifest created_at/provenance/bytes/sha256 differ from CLI run (timestamp + MCP provenance); empty corpus |
+| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 27.88 | binary auto -> metadata mode |
+| `compare_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 24.85 | binary mode=text -> E_INVALID_ARGUMENT |
+| `compare_snapshots` | `docs/sample-cli.warc` | http | pass | 16.17 | cross-archive sample-cli.warc vs .gz |
+| `compare_snapshots` | `docs/sample-cli.warc` | http | pass | 22.45 | cross-archive different content |
+| `get_snapshot` | `docs/sample-cli.warc.gz` | http | pass | 9.62 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; max_body_bytes=256 |
+| `get_snapshot` | `docs/sample-cli.warc.gz` | http | pass | 16.63 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; include_body=false |
+| `get_snapshot` | `docs/sample-timemachine.wacz` | http | pass | 12.05 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=base64 |
+| `get_snapshot` | `fixtures/interop/warcio/example.warc` | http | pass | 6.35 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; revisit resolution |
+| `get_snapshot` | `fixtures/interop/replayweb/example.wacz` | http | pass | 11.54 | CLI snapshot timestamp 14 digits; MCP pads to 17 digits; body_encoding=auto svg |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 20 | pagination limit=5: 6 pages, 29 unique items |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.64 | mime=text/html |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 3.3 | record_type=response |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 3.22 | url_prefix |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 3.37 | surt_prefix |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 2.8 | text=favicon |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 3.48 | status=200 |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 3.3 | sort=time_desc |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | pass | 4.72 | sort=time_asc |
+| `search_snapshots` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 2.33 | cursor reused with different filter -> E_INVALID_ARGUMENT |
+| `extract_content` | `docs/sample-timemachine.wacz` | http | pass | 3.46 | async accepted |
+| `get_job_status` | `docs/sample-timemachine.wacz` | http | pass | 155.66 | async poll succeeded; result matches sync extract |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | pass | 155.59 | cancel state=cancelled already_terminal=false |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | pass | 4.05 | idempotent second cancel already_terminal=true |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 3 | cancel succeeded job -> E_JOB_NOT_CANCELLABLE |
+| `cancel_job` | `fixtures/interop/replayweb/example.wacz` | http | expected-error | 3.92 | cancel unknown job -> E_NOT_FOUND |
+| `register_archive` | `docs/sample-cli.warc` | http | expected-error | 2.4 | HTTP path source -> E_FORBIDDEN (http_path_source_forbidden) |
+| `http_auth` | `n/a` | http | pass | 1.44 | missing bearer token -> HTTP 401 E_UNAUTHENTICATED |
 
 ### CLI baseline timings
 
 | CLI command | Fixtures | p50 ms | p95 ms | Max ms |
 | --- | ---: | ---: | ---: | ---: |
-| `inspect` | 23 | 1.57 | 2.41 | 17.03 |
-| `validate_strict` | 23 | 1.59 | 2.34 | 7.95 |
-| `validate_compat` | 23 | 1.74 | 3.24 | 8.26 |
-| `extract` | 23 | 3.04 | 4.27 | 7.18 |
-| `quality` | 20 | 1.31 | 1.78 | 1.98 |
-| `dedup` | 20 | 4.03 | 6.83 | 7.04 |
+| `inspect` | 23 | 1.81 | 2.37 | 6.21 |
+| `validate_strict` | 23 | 1.87 | 2.73 | 9.16 |
+| `validate_compat` | 23 | 1.78 | 2.86 | 8.65 |
+| `extract` | 23 | 3.24 | 4.84 | 8.16 |
+| `quality` | 20 | 1.55 | 2.19 | 3.91 |
+| `dedup` | 20 | 4.22 | 5.02 | 5.75 |
 
 ### Mismatch summary
 
-| Severity | Tool | Kind | Count | Fixtures |
-| --- | --- | --- | ---: | --- |
-| P1 | `get_snapshot` | url-timestamp-selector-record-mismatch | 21 | `fixtures/interop/warcio/example.warc.gz`, `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz`, `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz`, `fixtures/interop/py-wacz/generated-example.wacz`, `fixtures/interop/replayweb/example.wacz`, `fixtures/interop/replayweb/iframetest.wacz`, `fixtures/interop/warcio/example-bad-non-chunked.warc.gz`, `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz`, `fixtures/interop/warcio/post-test.warc.gz`, `fixtures/interop/warcio/example.warc`, `fixtures/interop/py-wacz/valid_example_2.wacz` |
-| P1 | `get_snapshot` | url-selector-record-mismatch | 15 | `fixtures/interop/commoncrawl/cc-main-2025-38-excerpt.warc.gz`, `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz`, `fixtures/interop/py-wacz/generated-example.wacz`, `fixtures/interop/replayweb/example.wacz`, `fixtures/interop/replayweb/iframetest.wacz`, `fixtures/interop/warcio/example-bad-non-chunked.warc.gz`, `fixtures/interop/warcio/example-wget-bad-target-uri.warc.gz`, `fixtures/interop/warcio/post-test.warc.gz`, `fixtures/interop/warcio/example.warc`, `fixtures/interop/py-wacz/valid_example_2.wacz` |
-| P2 | `compare_snapshots` | cli-snapshot-index-mime | 4 | `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz`, `fixtures/interop/warcio/example-digest.warc` |
-| P2 | `get_snapshot` | cli-snapshot-index-mime | 2 | `fixtures/interop/warcio/example-digest.warc` |
-| P1 | `export_dataset` | schema-error-envelope | 2 | `docs/sample-timemachine.wacz` |
-| P2 | `get_snapshot` | cli-snapshot-body-encoding | 4 | `fixtures/interop/replayweb/example.wacz` |
-| P1 | `compare_snapshots` | url-selector-record-mismatch | 1 | `docs/sample-cli.warc` |
+No mismatches recorded in this run (0 across all transports and fixtures).
 
 
 ## 5. Findings and reproduction
@@ -564,6 +580,8 @@ node mcp/scripts/real-world-smoke.mjs --out /tmp/real-world-smoke.json
 
 **Root cause (read-only observation).** `mcp/src/store/sqlite.ts` `findSnapshotByUrl` uses `ORDER BY timestamp DESC, snapshot_id DESC LIMIT 1` with no preference for `response`/`revisit` over `request`/`metadata`; the CLI `snapshot --url` selector prefers the response/revisit capture. **Severity P1**: URL selectors are the contract's primary way to address captures in Historical Change Analysis; returning a request record yields wrong metadata/body and breaks `compare_snapshots` URL selectors.
 
+**Status: Fixed.** `mcp/src/store/sqlite.ts` `findSnapshotByUrl` now filters `record_type IN ('response','revisit','resource','conversion')` (matching CLI `@cdxj.from_record`) and orders by `timestamp DESC, offset DESC, snapshot_id DESC`. Test: `mcp/tests/search-replay.test.mjs` "get_snapshot URL selectors prefer capture records over request records sharing a timestamp". After-fix smoke: 0 URL-selector mismatches.
+
 ### F2 — P2: CLI `snapshot` vs CLI `index` MIME for non-HTTP-response records
 
 **Observed.** For `fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz`, the DNS response (`snap_KMAC5P06MBMNF7XP84CSFCP1TR`) has `mime: "text/dns"` in CLI `index --format jsonl` and in MCP `search_snapshots`/`get_snapshot`/`compare_snapshots`, but CLI `snapshot` returns `mime: null`. Same for request records in `fixtures/interop/warcio/example-digest.warc` (`application/http` in index/MCP, `null` in CLI snapshot). MCP `get_snapshot` falls back to the index row MIME, so MCP is internally consistent; the mismatch is CLI snapshot vs CLI index (and therefore MCP vs CLI snapshot).
@@ -578,7 +596,9 @@ moon-warc snapshot fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz
 # ... "mime":null ...
 ```
 
-**Severity P2**: metadata inconsistency only; record identity, offsets, and body bytes match. Affects `ia-blackbook-excerpt.warc.gz` and `example-digest.warc` in this run.
+**Severity P2**: metadata inconsistency only; record identity, offsets, and body bytes match. Affected `ia-blackbook-excerpt.warc.gz` and `example-digest.warc`.
+
+**Status: Fixed.** `cmd/moon-warc/snapshot.mbt` `snapshot_payload` now falls back to `rec.header.content_type().bind(strip_mime_params)` for non-HTTP records. Test: `cmd/moon-warc/v09_wbtest.mbt` "v09 snapshot: non-http records report header mime and svg auto-encodes utf8". After-fix smoke: 0 MIME mismatches.
 
 ### F3 — P2: `get_snapshot` auto body encoding for `image/svg+xml`
 
@@ -595,17 +615,23 @@ moon-warc snapshot fixtures/interop/replayweb/example.wacz \
 # body.encoding = "base64"
 ```
 
-**Severity P2**: body bytes are intact and `decoded` is true; clients relying on `auto` UTF-8 text for SVG must base64-decode. Affects `replayweb/example.wacz` (both transports; explicit `svg-auto` variant and HTTP URL selector).
+**Severity P2**: body bytes are intact and `decoded` is true; clients relying on `auto` UTF-8 text for SVG must base64-decode. Affected `replayweb/example.wacz` (both transports; explicit `svg-auto` variant and HTTP URL selector).
 
-### F4 — P1 (known D1): schema validation bypasses error envelope/provenance
+**Status: Fixed.** `image/svg+xml` added to `TEXTUAL_MIME_EXACT` in `mcp/src/services/replay.ts`. Tests: `mcp/tests/search-replay.test.mjs` capture-selection test asserts SVG `utf8`; MoonBit test above asserts CLI `utf8`. After-fix smoke: 0 encoding mismatches.
+
+### F4 — P1 (known D1, fixed on main): schema validation bypasses error envelope/provenance
 
 **Observed.** `export_dataset` with `fields: ["url", "bogus"]` returns `isError: true` with `structuredContent: null` and `content[0].text` = `MCP error -32602: Input validation error: Invalid arguments for tool export_dataset: Invalid enum value...`; no `ok/error/provenance` envelope. Confirmed on both transports (`docs/sample-timemachine.wacz`). This is the already-open P1 defect D1 recorded in [mcp/acceptance/defects.json](defects.json) and MOON-109; the real-world smoke confirms it with a real fixture.
 
 **Reproduction.** Register `docs/sample-timemachine.wacz`, extract a corpus artifact, then call `export_dataset {"corpus_artifact_id": "<art_...>", "fields": ["url", "bogus"]}`.
 
-### F5 — P2 (known D5): `E_LIMIT_EXCEEDED` details shape for `max_documents`
+**Status on 992235d:** Not reproduced — the after-fix smoke recorded 0 schema-validation errors (D1 fixed on main).
 
-**Observed.** `export_dataset` with `max_documents: 1` on the 3-document `sample-timemachine.wacz` corpus returns `E_LIMIT_EXCEEDED` with message `corpus has 3 documents, exceeding --max-documents 1` and `details: {"limit": "--max-documents", "job_id": "...", "state": "failed", "attempt": 1, "max_attempts": 3}` — no `max`/`actual` and a CLI flag name instead of a limit name. This is the already-open P2 defect D5; the real-world smoke confirms it.
+### F5 — P2 (known D5, fixed on main): `E_LIMIT_EXCEEDED` details shape for `max_documents`
+
+**Observed.** `export_dataset` with `max_documents: 1` on the 3-document `sample-timemachine.wacz` corpus returns `E_LIMIT_EXCEEDED` with message `corpus has 3 documents, exceeding --max-documents 1` and `details: {"limit": "--max-documents", "job_id": "...", "state": "failed", "attempt": 1, "max_attempts": 3}` — no `max`/`actual` and a CLI flag name instead of a limit name. This is the already-open P2 defect D5.
+
+**Status on 992235d:** Not reproduced in the after-fix smoke (0 schema-validation errors; D5 fixed on main).
 
 ### F6 — P2 (docs/contract): timestamp digit normalization
 
@@ -629,4 +655,4 @@ CLI `index --format jsonl` and `snapshot` emit 14-digit timestamps (e.g., `20261
 - HTTP registration uses a local self-signed HTTPS fixture server with `MOON_WARC_TEST_ALLOW_ORIGIN` + `NODE_EXTRA_CA_CERTS`; public-internet URL fetching, SSRF, and redirect behavior are covered by the security/acceptance suites, not this smoke.
 - The 34 MB synthetic `large.warc.gz` and generated `big.warc`/`split.warc` fixtures are covered by the 30-task acceptance suite; this smoke uses the committed real fixtures only.
 - No independent MCP host (G2) was exercised; stdio uses the official SDK client and HTTP uses the server's JSON-RPC endpoint.
-- The URL-selector finding is nondeterministic across archive IDs; the exact fixture/transport mismatch counts in the tables reflect this run's archive IDs. The 10-registration probe (6 response / 4 request) is the stability evidence.
+- The pre-fix URL-selector finding was nondeterministic across archive IDs; the tables above reflect the after-fix run, where all URL selectors matched the CLI. The baseline mismatch counts (46) were measured on the same device and fixtures immediately before the fix.

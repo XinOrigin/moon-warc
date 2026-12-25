@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T10:54:29.883Z",
-  "source_commit": "9375b81",
+  "generated_at": "2026-12-25T12:30:00.000Z",
+  "source_commit": "992235d",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,
@@ -14,11 +14,11 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 48,
+    "total": 51,
     "p0_total": 1,
-    "p1_total": 21,
-    "p2_total": 26,
-    "fixed_total": 39,
+    "p1_total": 22,
+    "p2_total": 28,
+    "fixed_total": 42,
     "open_p0": 0,
     "open_p1": 0,
     "open_p2": 9,
@@ -460,6 +460,33 @@
       "title": "D12: Artifact sidecar provenance omitted archive_id while the artifacts row linked archive_id",
       "source": "MOON-109 acceptance evidence D12",
       "resolution": "Artifact provenance for analyze_corpus_quality (artifact source), deduplicate_corpus, and export_dataset inherits archive_id/archive_sha256 from the linked corpus artifact; G8.5 passes and G8 artifact_archive_link_mismatches=0."
+    },
+    {
+      "id": "D-057",
+      "severity": "P1",
+      "status": "fixed",
+      "component": "mcp/store",
+      "title": "F1: get_snapshot/compare_snapshots URL selectors could return a request/metadata record instead of the response/revisit capture",
+      "source": "mcp/acceptance/real-world-smoke.md F1 (PR #89)",
+      "resolution": "findSnapshotByUrl restricts URL selection to response/revisit/resource/conversion records and orders by timestamp DESC, offset DESC, snapshot_id DESC, matching CLI snapshot --url. Verified by real-world smoke (0 URL-selector mismatches) and mcp/tests/search-replay.test.mjs."
+    },
+    {
+      "id": "D-058",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "cli/snapshot",
+      "title": "F2: CLI snapshot reported mime null for non-HTTP-response records while CLI index/MCP reported the WARC Content-Type",
+      "source": "mcp/acceptance/real-world-smoke.md F2 (PR #89)",
+      "resolution": "snapshot_payload falls back to WARC Content-Type header for records that are not HTTP responses. Verified by moon-warc snapshot cross-checks in real-world smoke and cmd/moon-warc/v09_wbtest.mbt."
+    },
+    {
+      "id": "D-059",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/replay",
+      "title": "F3: get_snapshot auto body encoding base64 for image/svg+xml while CLI snapshot used utf8",
+      "source": "mcp/acceptance/real-world-smoke.md F3 (PR #89)",
+      "resolution": "Added image/svg+xml to TEXTUAL_MIME_EXACT. Verified by real-world smoke (svg-auto and URL selector variants) and search-replay tests."
     }
   ],
   "sources": [
@@ -467,6 +494,7 @@
     "GitHub PR history #61-#78 and CI runs",
     "mcp/acceptance/summary.json (stdio 30/30) and PR #78 HTTP evidence (30/30, in review)",
     "mcp/acceptance/latency.json, throughput.json, core-regression.json, hosts.json",
-    "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)"
+    "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)",
+    "mcp/acceptance/real-world-smoke.md F1/F2/F3 fixed in PR #89"
   ]
 }
