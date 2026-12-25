@@ -296,6 +296,66 @@ test(
   },
 );
 
+test(
+  "ReplayService normalizes 14-digit CLI snapshot timestamps to 17 digits",
+  { skip: !existsSync(REAL_BIN) && "native CLI not built; run moon build cmd/moon-warc --target native --release" },
+  async () => {
+    const tmp = makeTempDir("moon-warc-cli-timestamp-");
+    try {
+      const body = "timestamp-body";
+      const bodySha = `sha256:${createHash("sha256").update(body).digest("hex")}`;
+      const argsFile = path.join(tmp.dir, "snapshot-args.txt");
+      const script = path.join(tmp.dir, "snapshot-cli.sh");
+      writeFileSync(
+        script,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'moon-warc 0.9.0-snap'; exit 0; fi\nif [ "$1" = "snapshot" ]; then\n  printf '%s\\n' "$@" > '${argsFile}'\n  echo '{"url":"https://cli.example/snap","surt":"example,cli)/snap","timestamp":"20260101080000","record_type":"response","http_status":200,"mime":"text/plain","offset":0,"length":10,"headers":{"content-type":"text/plain"},"body":{"encoding":"utf8","data":"${body}","bytes":${body.length},"total_bytes":${body.length},"sha256":"${bodySha}","truncated":false,"decoded":true,"content_encoding":null}}'\n  exit 0\nfi\nexec '${REAL_BIN}' "$@"\n`,
+      );
+      chmodSync(script, 0o755);
+      const host = await connectSdkHost({ env: { MOON_WARC_BIN: script } });
+      try {
+        const record = await registerArchive(host, SAMPLE_WACZ);
+        const search = await host.call("search_snapshots", { archive_id: record.archive_id });
+        const item = search.structuredContent.result.items[0];
+        const res = await host.call("get_snapshot", {
+          archive_id: record.archive_id,
+          snapshot_id: item.snapshot_id,
+          max_body_bytes: 64,
+        });
+        assert.equal(res.isError, false);
+        assert.equal(res.structuredContent.result.timestamp, "20260101080000000");
+        assert.match(res.structuredContent.result.timestamp, /^\d{17}$/);
+        const { readFileSync } = await import("node:fs");
+        const args = readFileSync(argsFile, "utf8").trim().split("\n");
+        assert.ok(args.includes("--snapshot-id"));
+        assert.equal(args[args.indexOf("--snapshot-id") + 1], item.snapshot_id);
+        assert.ok(args.includes("--archive-id"));
+        assert.equal(args[args.indexOf("--archive-id") + 1], record.archive_id);
+        assert.equal(args[args.indexOf("--max-body-bytes") + 1], "64");
+        assert.equal(args[args.indexOf("--body-encoding") + 1], "auto");
+        const separator = args.indexOf("--");
+        assert.ok(separator > 0);
+        assert.ok(separator < args.length - 1);
+        assert.ok(args[separator + 1].includes("blobs"));
+
+        const compare = await host.call("compare_snapshots", {
+          left: { archive_id: record.archive_id, snapshot_id: item.snapshot_id },
+          right: { archive_id: record.archive_id, snapshot_id: item.snapshot_id },
+        });
+        assert.equal(compare.isError, false);
+        assert.equal(compare.structuredContent.result.left.timestamp, "20260101080000000");
+        assert.equal(compare.structuredContent.result.right.timestamp, "20260101080000000");
+        const compareArgs = readFileSync(argsFile, "utf8").trim().split("\n");
+        assert.equal(compareArgs[compareArgs.indexOf("--body-encoding") + 1], "base64");
+        assert.equal(compareArgs[compareArgs.indexOf("--max-body-bytes") + 1], "8388608");
+      } finally {
+        await host.close();
+      }
+    } finally {
+      tmp.cleanup();
+    }
+  },
+);
+
 test("search_snapshots reduces page size to stay within MAX_INLINE_BYTES and returns a valid cursor", async () => {
   const tmp = makeTempDir("moon-warc-search-inline-");
   try {
