@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T10:54:29.883Z",
-  "source_commit": "9375b81",
+  "generated_at": "2026-12-25T10:12:00.000Z",
+  "source_commit": "39539c0",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,
@@ -14,14 +14,14 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 48,
+    "total": 56,
     "p0_total": 1,
     "p1_total": 21,
-    "p2_total": 26,
-    "fixed_total": 39,
+    "p2_total": 34,
+    "fixed_total": 47,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 9,
+    "open_p2": 7,
     "open_p2_in_review": 0,
     "open_p2_accepted": 2,
     "open_p2_unresolved": 7,
@@ -426,6 +426,78 @@
       "resolution": "Not addressed in this PR (non-blocking)"
     },
     {
+      "id": "D-045",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/budgets",
+      "title": "D4: MAX_RECORDS was enforced only for search index records, not inspect/validate/extract",
+      "source": "MOON-109 acceptance evidence D4",
+      "resolution": "ArchiveServiceImpl.inspect, executeValidate, and CorpusServiceImpl.runExtractJob enforce MAX_RECORDS with E_LIMIT_EXCEEDED details {limit:'MAX_RECORDS', max, actual}; G11.1 passes."
+    },
+    {
+      "id": "D-046",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/errors",
+      "title": "D5: E_LIMIT_EXCEEDED details shape gaps for document/export/parts/artifact limits",
+      "source": "MOON-109 acceptance evidence D5",
+      "resolution": "CliExecutionAdapter maps CLI limit failures to documented limit names with max/actual; CLI export reports actual part count; hashFile reports MAX_ARTIFACT_BYTES; G11.11-G11.14 pass."
+    },
+    {
+      "id": "D-047",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/errors",
+      "title": "D6: E_VALIDATION_FAILED details omitted documented warning_count",
+      "source": "MOON-109 acceptance evidence D6",
+      "resolution": "CorpusServiceImpl.runExtractJob includes warning_count in E_VALIDATION_FAILED details; G12.5 passes."
+    },
+    {
+      "id": "D-048",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/cleanup",
+      "title": "D7: Orphan artifact directories without DB rows were not garbage-collected",
+      "source": "MOON-109 acceptance evidence D7",
+      "resolution": "ArtifactServiceImpl.gc scans tenants/*/artifacts/* and removes directories without an active artifacts row older than 24 h; JobService.reap invokes gc; G9.11 passes."
+    },
+    {
+      "id": "D-049",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/log",
+      "title": "D8: Structured JSONL logs under $MOON_WARC_HOME/logs/ were not implemented",
+      "source": "MOON-109 acceptance evidence D8",
+      "resolution": "Logger writes structured JSONL to $MOON_WARC_HOME/logs/mcp-YYYY-MM-DD.jsonl with daily rotation and 14-day retention while preserving stderr text output; G9.10 passes."
+    },
+    {
+      "id": "D-050",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/budgets",
+      "title": "D9: Documented MAX_RECORD_BYTES, MAX_HEADER_BYTES, and WORKERS limits did not match implementation",
+      "source": "MOON-109 acceptance evidence D9",
+      "resolution": "loadConfig exposes maxRecordBytes (256 MiB), maxHeaderBytes (1 MiB), and workers (2, cap 8); the CLI adapter passes limits to CLI ReaderLimits; JobService runs a configurable worker pool; G11.3/G11.4 pass."
+    },
+    {
+      "id": "D-051",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/artifacts",
+      "title": "D10: Artifact sidecar provenance deletion was not detected and no fallback warning was logged",
+      "source": "MOON-109 acceptance evidence D10",
+      "resolution": "ArtifactServiceImpl.verify reports ok:false when provenance.json is missing or invalid; open/resolveFile fall back to artifacts.provenance_json and log a warning; G9.8 passes."
+    },
+    {
+      "id": "D-052",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "docs/mcp",
+      "title": "D11: tools.md per-tool error lists omitted E_RATE_LIMITED for job-capable tools",
+      "source": "MOON-109 acceptance evidence D11",
+      "resolution": "docs/mcp/tools.md error lists for validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, and export_dataset include E_RATE_LIMITED; G12.9 passes."
+    },
+    {
       "id": "D-053",
       "severity": "P1",
       "status": "fixed",
@@ -467,6 +539,7 @@
     "GitHub PR history #61-#78 and CI runs",
     "mcp/acceptance/summary.json (stdio 30/30) and PR #78 HTTP evidence (30/30, in review)",
     "mcp/acceptance/latency.json, throughput.json, core-regression.json, hosts.json",
+    "MOON-109 acceptance evidence D4-D11 (fixed in this PR)",
     "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)"
   ]
 }

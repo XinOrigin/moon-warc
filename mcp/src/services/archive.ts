@@ -406,6 +406,12 @@ export class ArchiveServiceImpl implements ArchiveService {
     const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
     await this.decompression.consume(ctx.request_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
     const output = await this.adapter.inspect(blobPath, { signal: ctx.signal });
+    const records = Number(output.records ?? 0);
+    if (records > this.config.maxRecords) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Archive exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
+        details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: records },
+      });
+    }
     const format = normalizeFormat(output.format) ?? row.format;
     const includeWacz = input.include_wacz !== false;
     let wacz: InspectReport["wacz"] = null;
@@ -439,7 +445,7 @@ export class ArchiveServiceImpl implements ArchiveService {
       format,
       size_bytes: row.size_bytes,
       sha256: row.sha256,
-      records: Number(output.records ?? 0),
+      records,
       types: output.types ?? {},
       offsets: {
         first: output.offsets?.first ?? null,
@@ -640,6 +646,12 @@ export class ArchiveServiceImpl implements ArchiveService {
       const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
       await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
       const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
+      const recordCount = Number(output.record_count ?? 0);
+      if (recordCount > this.config.maxRecords) {
+        throw new AppError("E_LIMIT_EXCEEDED", `Archive exceeds MAX_RECORDS (${this.config.maxRecords}).`, {
+          details: { limit: "MAX_RECORDS", max: this.config.maxRecords, actual: recordCount },
+        });
+      }
       const allDiagnostics: ValidateDiagnostic[] = [];
       if (Array.isArray(output.diagnostics)) {
         for (const diag of output.diagnostics) {
@@ -678,7 +690,7 @@ export class ArchiveServiceImpl implements ArchiveService {
         format: normalizeFormat(output.format) ?? row.format,
         mode: params.mode,
         valid,
-        record_count: Number(output.record_count ?? 0),
+        record_count: recordCount,
         error_count: errorCount,
         warning_count: warningCount,
         diagnostics,
