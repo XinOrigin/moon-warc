@@ -58,7 +58,7 @@ pub fn WarcType::to_wire_string(self : WarcType) -> String {
 
 ///|
 fn eq_ci(a : StringView, b : StringView) -> Bool {
-  a.length() == b.length() && a.to_lower() == b.to_lower()
+  a.equal_ignore_ascii_case(b)
 }
 
 ///|
@@ -102,7 +102,13 @@ fn is_tchar(c : Int32) -> Bool {
 
 ///|
 fn valid_hname(name : StringView) -> Bool {
-  name.length() > 0 && name.to_array().all(fn(ch) { is_tchar(ch.to_int()) })
+  if name.length() == 0 {
+    return false
+  }
+  for ch in name {
+    guard is_tchar(ch.to_int()) else { return false }
+  }
+  true
 }
 
 ///|
@@ -173,10 +179,21 @@ pub fn WarcHeader::parse(raw : BytesView) -> Result[WarcHeader, HeaderError] {
 }
 
 ///|
+fn name_matches(raw : String, name : StringView) -> Bool {
+  if valid_hname(raw) {
+    eq_ci(raw, name)
+  } else {
+    let c = san_name(raw)
+    !c.is_empty() && eq_ci(c, name)
+  }
+}
+
+///|
 pub fn WarcHeader::get(self : WarcHeader, name : StringView) -> String? {
   for p in self.fields {
-    let c = san_name(p.0)
-    let _ = if !c.is_empty() && eq_ci(c, name) { return Some(p.1) } else { () }
+    if name_matches(p.0, name) {
+      return Some(p.1)
+    }
   }
   None
 }
@@ -187,8 +204,7 @@ pub fn WarcHeader::get_all(
   name : StringView,
 ) -> Array[String] {
   self.fields.filter_map(fn(p) {
-    let c = san_name(p.0)
-    if !c.is_empty() && eq_ci(c, name) {
+    if name_matches(p.0, name) {
       Some(p.1)
     } else {
       None

@@ -55,7 +55,44 @@ fn sanitize_file(raw : String) -> String {
 }
 
 ///|
+fn recs_gz_indexed(recs : Recs, gz : BytesView) -> Bool {
+  if recs.is_empty() {
+    return false
+  }
+  let total = gz.length().to_int64()
+  let mut pos = 0L
+  let mut prev_off = -1L
+  let mut prev_len = 0L
+  for rec in recs {
+    let (off, len) = (rec.offset, rec.record_length)
+    if len <= 0L || off < 0L || off > total - len {
+      return false
+    }
+    if off == prev_off && len == prev_len {
+      continue
+    }
+    if off != pos {
+      return false
+    }
+    let o = off.to_int()
+    if o + 2 >= gz.length() ||
+      gz[o] != b'\x1f' ||
+      gz[o + 1] != b'\x8b' ||
+      gz[o + 2] != b'\x08' {
+      return false
+    }
+    pos = off + len
+    prev_off = off
+    prev_len = len
+  }
+  pos == total
+}
+
+///|
 fn norm_recs(recs : Recs, gz : BytesView) -> Recs {
+  if recs_gz_indexed(recs, gz) {
+    return recs
+  }
   match @codec.parse_all_gz(gz) {
     Ok(parsed) if parsed.length() == recs.length() => parsed
     _ => recs
