@@ -209,27 +209,39 @@ fn select_snapshot_record(
       let mut best_idx = -1
       let mut best_ts = ""
       for idx, rec in records {
-        let target = rec.header.target_uri()
-        let matched = match target {
-          Some(u) => u == url || @surt.uris_equivalent(u, url)
-          None => false
-        }
-        if !matched {
-          continue
-        }
-        let entry = match @cdxj.from_record(rec) {
-          Some(e) => e
+        let target = match rec.header.target_uri() {
+          Some(u) => u
           None => continue
         }
+        if target != url && !@surt.uris_equivalent(target, url) {
+          continue
+        }
+        match rec.header.warc_type() {
+          Some(@header.Response)
+          | Some(@header.Resource)
+          | Some(@header.Revisit)
+          | Some(@header.Conversion) => ()
+          _ => continue
+        }
+        if @surt.to_surt(target) is Err(_) {
+          continue
+        }
+        let raw_date = match rec.header.warc_date() {
+          Some(d) => d
+          None => continue
+        }
+        // An unparseable date sorts before every dated capture and matches no timestamp.
+        let ts = match @header.WarcDate::parse(raw_date) {
+          Ok(d) => d.to_cdxj_timestamp()
+          Err(_) => ""
+        }
         match q.timestamp {
-          Some(ts) => if !timestamp_matches(entry.timestamp, ts) { continue }
+          Some(prefix) => if !timestamp_matches(ts, prefix) { continue }
           None => ()
         }
-        if best_idx < 0 ||
-          entry.timestamp.compare(best_ts) > 0 ||
-          (entry.timestamp == best_ts && idx > best_idx) {
+        if ts >= best_ts {
           best_idx = idx
-          best_ts = entry.timestamp
+          best_ts = ts
         }
       }
       if best_idx >= 0 {
