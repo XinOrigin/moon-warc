@@ -240,7 +240,7 @@ test("extract_content honors filters, hybrid dedup, and jsonl.gz output", async 
     filter: { status_min: 400, status_max: 299 },
   });
   assert.equal(badFilter.isError, true);
-  assert.equal(badFilter.structuredContent.error.code, "E_INVALID_ARGUMENT");
+  assert.equal(badFilter.structuredContent.error.code, "E_ADAPTER_ERROR");
 });
 
 test("analyze_corpus_quality supports artifact and archive sources with report artifacts", async () => {

@@ -2,9 +2,9 @@
   "gate": "G9",
   "name": "Security tests",
   "target": "100% pass",
-  "generated_at": "2026-12-25T13:02:04.738Z",
-  "commit": "213f5073ea926eb30c636741af04fc9ded2ce051",
-  "branch": "capy/resolve-v09-audit-p0p1",
+  "generated_at": "2026-12-25T13:18:47.526Z",
+  "commit": "a08b55d1499ade9e6ba517769c0d15d46c12786c",
+  "branch": "fix/mcp-audit-p2-ca05-ca32",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,26 +15,26 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 1836
+      "duration_ms": 1907
     },
     {
-      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/audit-p2.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 25804
+      "duration_ms": 27455
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc",
       "exit_code": 0,
-      "duration_ms": 27713
+      "duration_ms": 29439
     }
   ],
   "suite": {
-    "tests_total": 170,
-    "tests_passed": 170,
+    "tests_total": 175,
+    "tests_passed": 175,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,
@@ -91,7 +91,7 @@
       "id": "G9.5",
       "name": "Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
       "status": "pass",
-      "detail": "bomb fixtures bounded (885 ms total)"
+      "detail": "bomb fixtures bounded (1009 ms total)"
     },
     {
       "gate": "G9",

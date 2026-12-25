@@ -2,9 +2,9 @@
   "gate": "G12",
   "name": "Error taxonomy",
   "target": "All 24 codes mapped; >= 20 exercised",
-  "generated_at": "2026-12-25T13:02:04.738Z",
-  "commit": "213f5073ea926eb30c636741af04fc9ded2ce051",
-  "branch": "capy/resolve-v09-audit-p0p1",
+  "generated_at": "2026-12-25T13:18:47.526Z",
+  "commit": "a08b55d1499ade9e6ba517769c0d15d46c12786c",
+  "branch": "fix/mcp-audit-p2-ca05-ca32",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,26 +15,26 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 1836
+      "duration_ms": 1907
     },
     {
-      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/audit-p2.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 25804
+      "duration_ms": 27455
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80N4G74AKW5B0T6TVD9Y/moon-warc",
       "exit_code": 0,
-      "duration_ms": 27713
+      "duration_ms": 29439
     }
   ],
   "suite": {
-    "tests_total": 170,
-    "tests_passed": 170,
+    "tests_total": 175,
+    "tests_passed": 175,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,
@@ -526,7 +526,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HATJT5KFPFDVY5AYRMPDH1D0",
+          "artifact_id": "art_06HATPMH3WMSG9EKWWRBC043C0",
           "expired_at": "2020-01-01T00:00:00.000Z"
         },
         "tool": "analyze_corpus_quality",
@@ -540,7 +540,7 @@
         "status": "pass",
         "exercised_retryable": false,
         "exercised_details": {
-          "artifact_id": "art_06HATJT5KFPFDVY5AYRMPDH1D0",
+          "artifact_id": "art_06HATPMH3WMSG9EKWWRBC043C0",
           "expected_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
           "actual_sha256": "sha256:92e78d0b032962f47792a9fa95fd981ef63e1e3ef074d536d6304c75eddbe29f"
         },
@@ -639,8 +639,8 @@
         "status": "pass",
         "exercised_retryable": true,
         "exercised_details": {
-          "job_id": "job_06HATJT3QW7054C56VZBAKFY4R",
-          "request_id": "req_06HATJT3QWW2MG7MX522AHNESW"
+          "job_id": "job_06HATPMF31AD53YJ6PQYERT9DG",
+          "request_id": "req_06HATPMF2WFN0YT65M8Z4GE1SR"
         },
         "tool": "validate_archive",
         "test": "[G12] G12.2"
@@ -761,6 +761,7 @@
           "E_LIMIT_EXCEEDED",
           "E_BUDGET_EXCEEDED",
           "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
           "E_INTERNAL"
         ],
         "exercised": [],
@@ -773,6 +774,7 @@
           "E_NOT_FOUND",
           "E_FORBIDDEN",
           "E_ARCHIVE_CORRUPT",
+          "E_ARTIFACT_CORRUPT",
           "E_VALIDATION_FAILED",
           "E_LIMIT_EXCEEDED",
           "E_BUDGET_EXCEEDED",

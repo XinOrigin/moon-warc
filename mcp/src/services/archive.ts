@@ -10,7 +10,7 @@ import {
   type ArchiveFormat,
 } from "../archive.js";
 import { requestHash as hashRequest, stripControlFields } from "../canonical.js";
-import type { ServerConfig } from "../config.js";
+import { MAX_REPORT_BYTES, type ServerConfig } from "../config.js";
 import { AppError, ERROR_CODES, isAppError, sanitizeMessage, type ErrorCode } from "../errors.js";
 import { newArchiveId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
@@ -25,6 +25,8 @@ import {
   authorizeArchive,
   blobPathFor,
   checkIdempotency,
+  decodeKeysetCursor,
+  encodeKeysetCursor,
   ensureBlob,
   nowIso,
   parseJsonObject,
@@ -924,7 +926,7 @@ export class ArchiveServiceImpl implements ArchiveService {
         artifact: null,
       };
       if (params.storeReport) {
-        const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, ctx.request_id || newRequestId());
+        const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, job.job_id);
         await mkdir(tmpDir, { recursive: true, mode: 0o700 });
         const reportPath = path.join(tmpDir, "report.json");
         const fullReport: ValidateReport = {
@@ -932,7 +934,14 @@ export class ArchiveServiceImpl implements ArchiveService {
           diagnostics: allDiagnostics.slice(0, this.config.maxDiagnostics),
           diagnostics_truncated: allDiagnostics.length > this.config.maxDiagnostics,
         };
-        await writeFile(reportPath, JSON.stringify(fullReport, null, 2), { mode: 0o600 });
+        const reportJson = JSON.stringify(fullReport, null, 2);
+        const reportBytes = Buffer.byteLength(reportJson, "utf8");
+        if (reportBytes > MAX_REPORT_BYTES) {
+          throw new AppError("E_LIMIT_EXCEEDED", `Validation report exceeds MAX_REPORT_BYTES (${MAX_REPORT_BYTES}).`, {
+            details: { limit: "MAX_REPORT_BYTES", max: MAX_REPORT_BYTES, actual: reportBytes },
+          });
+        }
+        await writeFile(reportPath, reportJson, { mode: 0o600 });
         try {
           const artifactProvenance = buildProvenance({
             config: this.config,
@@ -980,9 +989,25 @@ export class ArchiveServiceImpl implements ArchiveService {
   ): Promise<Page<ArchiveRecord>> {
     requireScope(ctx, "read");
     const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
-    const rows = this.store.listArchives(ctx.tenant_id, ctx.agent_id, input.visibility ?? "all", limit);
-    const items = rows.map((row) => archiveRowToRecord(row, false));
-    return { items, next_cursor: null, has_more: false, total_estimate: items.length };
+    const visibility = input.visibility ?? "all";
+    const queryHash = hashRequest({ visibility });
+    let cursorKey: [string, string] | undefined;
+    if (input.cursor !== undefined) {
+      const payload = decodeKeysetCursor(input.cursor);
+      if (payload.queryHash !== queryHash) {
+        throw new AppError("E_INVALID_ARGUMENT", "Cursor does not match the current query.", {
+          details: { field: "cursor", reason: "query_mismatch" },
+        });
+      }
+      cursorKey = [payload.key[0] as string, payload.key[1] as string];
+    }
+    const rows = this.store.listArchives(ctx.tenant_id, ctx.agent_id, visibility, limit + 1, cursorKey);
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const items = pageRows.map((row) => archiveRowToRecord(row, false));
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last ? encodeKeysetCursor(queryHash, [last.created_at, last.archive_id]) : null;
+    return { items, next_cursor: nextCursor, has_more: hasMore, total_estimate: items.length };
   }
 
   async delete(input: { archive_id: string }, ctx: ServiceContext): Promise<{ archive_id: string; deleted_at: string }> {

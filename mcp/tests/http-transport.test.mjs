@@ -73,7 +73,7 @@ test("HTTP transport exposes the same tool contract, envelopes, and provenance a
     for (const tool of tools) {
       assert.ok(tool.outputSchema, tool.name);
       assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
-      assert.ok(Array.isArray(tool.outputSchema.allOf), tool.name);
+      assert.ok(Array.isArray(tool.outputSchema.oneOf), tool.name);
     }
 
     const registerArgs = { source: { kind: "url", url: fixtures.urlFor(SAMPLE_WARC_GZ) } };

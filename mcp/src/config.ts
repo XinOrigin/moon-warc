@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
+import { BUILD_SOURCE_COMMIT } from "./build-info.generated.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isLogLevel, type LogLevel } from "./log.js";
@@ -84,6 +85,7 @@ export const DEFAULT_MAX_SEARCH_LIMIT = 500;
 export const DEFAULT_MAX_METADATA_KEYS = 32;
 export const DEFAULT_MAX_TITLE_CHARS = 256;
 export const DEFAULT_MAX_ARTIFACT_BYTES = 1024 * 1024 * 1024;
+export const MAX_REPORT_BYTES = 64 * 1024 * 1024;
 export const DEFAULT_MAX_JOB_SECONDS = 900;
 export const DEFAULT_MAX_URL_FETCH_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_URL_FETCH_TIMEOUT_MS = 300_000;
@@ -294,7 +296,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     }
   }
   const serverVersion = readServerVersion();
-  const sourceCommit = env.MOON_WARC_SOURCE_COMMIT?.trim() || null;
+  const sourceCommit = env.MOON_WARC_SOURCE_COMMIT?.trim() || BUILD_SOURCE_COMMIT;
   return {
     serverVersion,
     engineVersion: serverVersion,

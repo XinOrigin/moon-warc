@@ -57,19 +57,56 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
 
   for (const tool of tools) {
     assert.ok(tool.outputSchema, tool.name);
-    assert.deepEqual(tool.outputSchema.required, ["ok", "provenance"], tool.name);
-    assert.equal(tool.outputSchema.additionalProperties, false, tool.name);
-    assert.ok(Array.isArray(tool.outputSchema.allOf), tool.name);
-    assert.equal(tool.outputSchema.allOf.length, 1, tool.name);
-    assert.deepEqual(tool.outputSchema.allOf[0].then.required, ["status"], tool.name);
-    assert.deepEqual(tool.outputSchema.allOf[0].else.required, ["error"], tool.name);
+    assert.equal(tool.inputSchema.$schema, "https://json-schema.org/draft/2020-12/schema", tool.name);
+    assert.equal(tool.outputSchema.$schema, "https://json-schema.org/draft/2020-12/schema", tool.name);
+    assert.equal(tool.outputSchema.oneOf.length, 2, tool.name);
+    const [success, failure] = tool.outputSchema.oneOf;
+    assert.deepEqual(success.required, ["ok", "status", "result", "job", "provenance", "warnings"], tool.name);
+    assert.equal(success.additionalProperties, false, tool.name);
+    assert.deepEqual(success.properties.ok, { const: true }, tool.name);
+    assert.equal(success.allOf.length, 2, tool.name);
+    assert.deepEqual(failure.required, ["ok", "error", "provenance"], tool.name);
+    assert.equal(failure.additionalProperties, false, tool.name);
+    assert.deepEqual(failure.properties.ok, { const: false }, tool.name);
   }
+
+  const compareTool = tools.find((tool) => tool.name === "compare_snapshots");
+  assert.ok(compareTool);
+  for (const side of ["left", "right"]) {
+    assert.deepEqual(compareTool.inputSchema.properties[side].oneOf, [
+      { required: ["snapshot_id"] },
+      { required: ["url"] },
+    ]);
+  }
+  assert.equal(compareTool.inputSchema.properties.mode.default, "auto");
+  const compareResult = compareTool.outputSchema.oneOf[0].properties.result.anyOf[0];
+  assert.deepEqual(compareResult.properties.metadata_diff.properties.changed.items.required, [
+    "field",
+    "left",
+    "right",
+  ]);
+
+  const exportTool = tools.find((tool) => tool.name === "export_dataset");
+  assert.ok(exportTool);
+  assert.equal(exportTool.inputSchema.properties.fields.uniqueItems, true);
+  assert.deepEqual(exportTool.inputSchema.properties.split_bytes.type, ["integer", "null"]);
+  assert.equal(exportTool.inputSchema.properties.format.default, "jsonl.gz");
+
+  const snapshotTool = tools.find((tool) => tool.name === "get_snapshot");
+  assert.ok(snapshotTool);
+  assert.equal(snapshotTool.inputSchema.properties.max_body_bytes.default, 131072);
+  const snapshotResult = snapshotTool.outputSchema.oneOf[0].properties.result.anyOf[0];
+  assert.equal(snapshotResult.properties.offset.minimum, 0);
+  assert.equal(snapshotResult.properties.length.minimum, 0);
+  assert.equal(snapshotResult.properties.headers.maxProperties, 64);
 
   const register = tools.find((tool) => tool.name === "register_archive");
   assert.ok(register);
   assert.equal(register.inputSchema.type, "object");
   assert.equal(register.inputSchema.additionalProperties, false);
   assert.deepEqual(register.inputSchema.required, ["source"]);
+  assert.ok(Array.isArray(register.inputSchema.properties.source.oneOf));
+  assert.equal(register.inputSchema.properties.visibility.default, "private");
   assert.equal(register.annotations.readOnlyHint, false);
   assert.equal(register.annotations.openWorldHint, true);
   assert.ok(register.outputSchema);

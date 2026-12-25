@@ -117,7 +117,11 @@ export function makeErrorEnvelope(params: ErrorEnvelopeParams): ToolEnvelope {
     retryable: params.error.retryable,
     request_id: params.ctx.request_id,
   };
-  const details = boundDetails(params.error.details);
+  let mergedDetails = params.error.details;
+  if (params.error.code === "E_INTERNAL") {
+    mergedDetails = { ...(mergedDetails ?? {}), request_id: params.ctx.request_id };
+  }
+  const details = boundDetails(mergedDetails);
   if (details !== undefined) {
     body.details = details;
   }
@@ -210,16 +214,19 @@ function trimQualityExamples(result: Record<string, unknown>): boolean {
   const examples = result.examples;
   if (Array.isArray(examples) && examples.length > 0) {
     result.examples = examples.slice(0, Math.max(0, Math.floor(examples.length / 2)));
+    result.examples_truncated = true;
     return true;
   }
   const domains = result.domains;
   if (Array.isArray(domains) && domains.length > 0) {
     result.domains = domains.slice(0, Math.max(0, Math.floor(domains.length / 2)));
+    result.domains_truncated = true;
     return true;
   }
   const warnings = result.warnings;
   if (Array.isArray(warnings) && warnings.length > 0) {
     result.warnings = warnings.slice(0, Math.max(0, Math.floor(warnings.length / 2)));
+    result.warnings_truncated = true;
     return true;
   }
   return false;
@@ -385,7 +392,7 @@ export function toCallToolResult(tool: ToolName, envelope: ToolEnvelope, logger:
         message: "Result failed self-validation.",
         retryable: false,
         request_id: requestId,
-        details: { tool, issues: issues.slice(0, 8) },
+        details: { tool, issues: issues.slice(0, 8), request_id: requestId },
       },
       provenance: provenance as Provenance,
     };

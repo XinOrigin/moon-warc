@@ -319,7 +319,7 @@ export interface ExecutionAdapter {
   inspect(path: string, options?: { signal?: AbortSignal }): Promise<InspectOutput>;
   validate(path: string, mode: "strict" | "compat", options?: { signal?: AbortSignal }): Promise<ValidateOutput>;
   index(path: string, outPath: string, archiveId: string, options?: { signal?: AbortSignal }): Promise<IndexOutput>;
-  snapshot(request: SnapshotRequest, options?: { signal?: AbortSignal }): Promise<SnapshotOutput>;
+  snapshot(request: SnapshotRequest, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<SnapshotOutput>;
   extract(request: ExtractRequest, options?: { signal?: AbortSignal }): Promise<ExtractOutput>;
   dedup(request: DedupRequest, options?: { signal?: AbortSignal }): Promise<DedupOutput>;
   quality(request: QualityRequest, options?: { signal?: AbortSignal }): Promise<QualityOutput>;

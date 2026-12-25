@@ -14,11 +14,11 @@
     "P2": "Non-blocking defect, documentation mismatch, harness/fixture/environment issue, or documented limitation/known issue"
   },
   "summary": {
-    "total": 72,
+    "total": 100,
     "p0_total": 3,
     "p1_total": 33,
-    "p2_total": 36,
-    "fixed_total": 63,
+    "p2_total": 64,
+    "fixed_total": 91,
     "open_p0": 0,
     "open_p1": 0,
     "open_p2": 9,
@@ -277,7 +277,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
+      "title": "application-api.md §8.1 extract row omitted --mime/--status-min/--status-max supported by CLI",
       "source": "MOON-104 report",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -286,7 +286,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 export row omitted required --corpus-artifact-id and other CLI flags",
+      "title": "application-api.md §8.1 export row omitted required --corpus-artifact-id and other CLI flags",
       "source": "MOON-99 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -295,7 +295,7 @@
       "severity": "P2",
       "status": "fixed",
       "component": "docs/mcp",
-      "title": "application-api.md \u00a78.1 snapshot row said body_sha256 while CLI emits body.sha256",
+      "title": "application-api.md §8.1 snapshot row said body_sha256 while CLI emits body.sha256",
       "source": "MOON-98 P2-2",
       "resolution": "Fixed in this release-prep PR (docs sync)"
     },
@@ -358,7 +358,7 @@
       "severity": "P2",
       "status": "open",
       "component": "docs/mcp",
-      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md \u00a72",
+      "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2",
       "source": "MOON-99 P2-1",
       "resolution": "Implementation concatenates in datapackage resource order; contract clarification pending"
     },
@@ -369,7 +369,7 @@
       "component": "mcp/schema",
       "title": "Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope",
       "source": "PR #75 contract note",
-      "resolution": "Accepted: matches application-api \u00a73 transport mapping; acceptance-metrics \u00a76.2 wording could be clarified"
+      "resolution": "Accepted: matches application-api §3 transport mapping; acceptance-metrics §6.2 wording could be clarified"
     },
     {
       "id": "D-039",
@@ -676,6 +676,258 @@
       "title": "F3: get_snapshot auto body encoding base64 for image/svg+xml while CLI snapshot used utf8",
       "source": "mcp/acceptance/real-world-smoke.md F3 (PR #90 classification)",
       "resolution": "Added image/svg+xml to TEXTUAL_MIME_EXACT. Verified by real-world smoke (svg-auto and URL selector variants) and search-replay tests."
+    },
+    {
+      "id": "CA-05",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "outputSchema was not the documented envelope schema",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-05",
+      "resolution": "tools/list outputSchema now emits the documented envelope oneOf (success/error branches, ok consts, required key lists, additionalProperties:false, status result/job exclusivity) with the tool result schema inlined."
+    },
+    {
+      "id": "CA-06",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Input/output schemas used draft-07, omitted defaults, and used anyOf instead of oneOf/type arrays",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-06",
+      "resolution": "tools/list input schemas now emit JSON Schema 2020-12, documented default keywords, oneOf for register_archive.source, and type arrays for nullable fields (split_bytes and result schemas)."
+    },
+    {
+      "id": "CA-07",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "compare_snapshots left/right lacked the SnapshotSelector oneOf",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-07",
+      "resolution": "compare_snapshots left/right input schemas now include oneOf [{required:[snapshot_id]},{required:[url]}]."
+    },
+    {
+      "id": "CA-08",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "export_dataset.fields lacked uniqueItems: true",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-08",
+      "resolution": "export_dataset.fields input schema now emits uniqueItems: true alongside the runtime uniqueness check."
+    },
+    {
+      "id": "CA-09",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "get_snapshot result schema lacked headers maxProperties 64 and offset/length minimum 0",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-09",
+      "resolution": "get_snapshot result schema now emits offset/length minimum 0 and headers maxProperties 64."
+    },
+    {
+      "id": "CA-10",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "compare_snapshots metadata_diff.changed items required list was incomplete",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-10",
+      "resolution": "compare_snapshots metadata_diff.changed items now require field, left, and right."
+    },
+    {
+      "id": "CA-11",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Quality extraction.dropped and cancel_job result error were under-specified in docs",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-11",
+      "resolution": "tools.md now specifies the eight-field extraction.dropped shape and the cancel_job result error object shape."
+    },
+    {
+      "id": "CA-12",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "compare_snapshots could return E_NOT_IMPLEMENTED missing from error lists",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-12",
+      "resolution": "E_NOT_IMPLEMENTED added to compare_snapshots error lists in tools.md and application-api.md."
+    },
+    {
+      "id": "CA-13",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "extract_content could return E_ARTIFACT_CORRUPT missing from error lists",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-13",
+      "resolution": "E_ARTIFACT_CORRUPT added to extract_content error lists in tools.md and application-api.md."
+    },
+    {
+      "id": "CA-14",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "E_INTERNAL details omitted documented request_id",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-14",
+      "resolution": "makeErrorEnvelope merges request_id into E_INTERNAL details and the self-validation error envelope sets details.request_id."
+    },
+    {
+      "id": "CA-15",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "E_ARTIFACT_CORRUPT on missing artifact file lacked expected_sha256/actual_sha256",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-15",
+      "resolution": "E_ARTIFACT_CORRUPT missing-file errors in ArtifactService.open/resolveFile now include expected_sha256 and actual_sha256 (sha256:missing)."
+    },
+    {
+      "id": "CA-16",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "CLI exit code 2 mapped to E_INVALID_ARGUMENT instead of documented E_ADAPTER_ERROR",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-16",
+      "resolution": "CLI exit code 2 now maps missing-file -> E_PATH_NOT_FOUND, permission -> E_FORBIDDEN, unknown subcommand -> E_NOT_IMPLEMENTED, otherwise E_ADAPTER_ERROR; docs updated with the exceptions."
+    },
+    {
+      "id": "CA-17",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "HTTP 406/-32000 and other transport statuses were undocumented",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-17",
+      "resolution": "application-api.md transport mapping now documents 400/-32700 parse errors, 406 with -32000 for Accept, 405/-32000, 429/-32000 with Retry-After, 202 for notifications, 200 for DELETE, and -32000 transport rejections."
+    },
+    {
+      "id": "CA-18",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Short get_snapshot timestamps were prefix ranges but documented as exact",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-18",
+      "resolution": "application-api.md and tools.md now document 17-digit exact timestamps and 4-16 digit prefix ranges returning the earliest capture in the period."
+    },
+    {
+      "id": "CA-19",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Failed/cancelled idempotency retries threw instead of documented behavior",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-19",
+      "resolution": "application-api.md section 5.3 now documents the actual behavior for failed (stored failure error envelope with job details) and cancelled (E_JOB_NOT_RESUMABLE with details) idempotency retries."
+    },
+    {
+      "id": "CA-20",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "JOB_SUBMIT_RPM was not enforced on stdio",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-20",
+      "resolution": "JobService owns a shared per-agent JOB_SUBMIT_RPM limiter; HTTP pre-checks it and marks the context, stdio consumes it in submit, so both transports enforce the same budget."
+    },
+    {
+      "id": "CA-21",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "CLI adapter mapping tables omitted flags the adapter passes",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-21",
+      "resolution": "tools.md and application-api.md §8.1 now list all flags the adapter passes for extract, quality, dedup, and export."
+    },
+    {
+      "id": "CA-22",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "replay() was listed in section 8.1 but absent from the adapter interface",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-22",
+      "resolution": "application-api.md §8.1 marks replay() as planned v1.0 rather than part of the v0.9 ExecutionAdapter interface."
+    },
+    {
+      "id": "CA-23",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Internal list methods ignored cursor and always returned next_cursor: null",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-23",
+      "resolution": "ArchiveService.list, JobService.list, and ArtifactService.list now implement base64url keyset cursors bound to their query parameters with E_INVALID_ARGUMENT on malformed or mismatched cursors."
+    },
+    {
+      "id": "CA-24",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "ArtifactService.open read the whole file into memory instead of streaming verification",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-24",
+      "resolution": "ArtifactService.open now streams the file, hashes the full content with SHA-256, and retains only the requested prefix in memory."
+    },
+    {
+      "id": "CA-25",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "get_snapshot/compare_snapshots used a 120 s adapter timeout instead of the 60 s sync budget",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-25",
+      "resolution": "ReplayService passes a 60 s sync timeout to adapter.snapshot for get_snapshot and compare_snapshots (compare shares the 60 s budget across both sides)."
+    },
+    {
+      "id": "CA-26",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Sync validate held a 90 s lease without heartbeat and was reaped as interrupted while running",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-26",
+      "resolution": "JobService.startSync now heartbeats the 90 s lease every 15 s until completeSync/failSync clears the timer, preventing reaper interruption."
+    },
+    {
+      "id": "CA-27",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "64 MiB report-artifact caps for validate/quality were not enforced",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-27",
+      "resolution": "validate_archive and analyze_corpus_quality report writes now enforce MAX_REPORT_BYTES (64 MiB) and return E_LIMIT_EXCEEDED with details {limit,max,actual}."
+    },
+    {
+      "id": "CA-28",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Sync temp dirs used tmp/request_id instead of tmp/job_id",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-28",
+      "resolution": "validate_archive report temp dir uses tmp/<job_id>; docs clarify non-job sync operations use tmp/<request_id>."
+    },
+    {
+      "id": "CA-29",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Section 8.2 claimed CLI JSON fixtures and a native+js CLI contract test in CI",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-29",
+      "resolution": "application-api.md §8.2 now describes the actual CI native CLI tests and removes the nonexistent JSON fixture / JS-target contract test claim."
+    },
+    {
+      "id": "CA-30",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "source_commit only came from MOON_WARC_SOURCE_COMMIT, not the build-time git commit",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-30",
+      "resolution": "mcp build generates src/build-info.generated.ts from git rev-parse HEAD; loadConfig uses MOON_WARC_SOURCE_COMMIT when set and otherwise the build-time commit."
+    },
+    {
+      "id": "CA-31",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Partial artifacts were never created and partial was always false",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-31",
+      "resolution": "Job-worker artifacts are inserted with partial=1, hidden from get_job_status, committed (partial=0) on job success, deleted on cancel/failure, and partial artifacts are cleaned up on resume."
+    },
+    {
+      "id": "CA-32",
+      "severity": "P2",
+      "status": "fixed",
+      "component": "mcp/contract",
+      "title": "Quality inline trimming dropped fields without setting a truncation flag",
+      "source": "mcp/acceptance/contract-audit-v0.9.md CA-32",
+      "resolution": "analyze_corpus_quality result now includes examples_truncated/domains_truncated/warnings_truncated, set by inline trimming and documented in tools.md."
     }
   ],
   "sources": [
@@ -686,6 +938,7 @@
     "MOON-109 acceptance evidence D4-D11 (fixed in this PR)",
     "MOON-109 acceptance evidence D1/D2/D3/D12 (fixed in this PR)",
     "mcp/acceptance/real-world-smoke.md F1/F2/F3 fixed (D-062..D-064)",
-    "v0.9 adversarial audit AUD-01/AUD-03/AUD-05/AUD-06/AUD-07/AUD-08/AUD-09/AUD-11 (fixed in this PR)"
+    "v0.9 adversarial audit AUD-01/AUD-03/AUD-05/AUD-06/AUD-07/AUD-08/AUD-09/AUD-11 (fixed in this PR)",
+    "mcp/acceptance/contract-audit-v0.9.md CA-05..CA-32 (fixed in MCP P2 alignment PR)"
   ]
 }
