@@ -112,7 +112,7 @@ function mapCliSnapshot(output: SnapshotOutput, row: SnapshotRow): SnapshotConte
   return {
     url: output.url ?? row.url,
     surt: output.surt ?? row.surt,
-    timestamp: output.timestamp ?? row.timestamp,
+    timestamp: (output.timestamp ?? row.timestamp).padEnd(17, "0"),
     record_type: output.record_type ?? row.record_type,
     http_status: output.http_status ?? row.http_status,
     mime: output.mime ?? row.mime,
