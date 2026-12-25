@@ -1,0 +1,244 @@
+{
+  "id": "A01",
+  "workflow": "archive-audit",
+  "title": "Register and audit a clean .warc.gz",
+  "tool": "validate_archive",
+  "tools": [
+    "register_archive",
+    "inspect_archive",
+    "validate_archive"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "mode": "strict"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-cli.warc.gz"
+        }
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "save": "inspect",
+      "input": {
+        "archive_id": "$archive.result.archive_id"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "mode": "strict"
+      }
+    }
+  ],
+  "expected": {
+    "format": "warc.gz",
+    "size_bytes": 1615,
+    "sha256": "sha256:7f76bb81e918341a0b627d9ece2ea75f78991716648164ba937c2a269873587b",
+    "records": 4,
+    "types": {
+      "warcinfo": 1,
+      "request": 1,
+      "response": 2
+    },
+    "valid": true,
+    "error_count": 0,
+    "warning_count": 0
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 1615
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:7f76bb81e918341a0b627d9ece2ea75f78991716648164ba937c2a269873587b"
+    },
+    {
+      "step": "archive",
+      "path": "result.deduplicated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "archive",
+      "path": "provenance.content_trust",
+      "op": "eq",
+      "value": "mixed"
+    },
+    {
+      "step": "archive",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "archive",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "inspect",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "inspect",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 1615
+    },
+    {
+      "step": "inspect",
+      "path": "result.records",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "inspect",
+      "path": "result.types",
+      "op": "eq",
+      "value": {
+        "warcinfo": 1,
+        "request": 1,
+        "response": 2
+      }
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.first",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.last",
+      "op": "eq",
+      "value": 1199
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.total_record_bytes",
+      "op": "eq",
+      "value": 1615
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.total_payload_bytes",
+      "op": "eq",
+      "value": 1051
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.min_record_length",
+      "op": "eq",
+      "value": 254
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.max_record_length",
+      "op": "eq",
+      "value": 645
+    },
+    {
+      "step": "inspect",
+      "path": "result.wacz",
+      "op": "not_exists"
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.wacz_verified",
+      "op": "not_exists"
+    },
+    {
+      "step": "validate",
+      "path": "result.wacz_version",
+      "op": "not_exists"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact",
+      "op": "not_exists"
+    },
+    {
+      "step": "validate",
+      "path": "result.mode",
+      "op": "eq",
+      "value": "strict"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.job_id",
+      "op": "matches",
+      "value": "^job_[0-9A-HJKMNP-TV-Z]{26}$"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "C03",
+  "workflow": "archive-to-corpus",
+  "title": "Explicit dedup control",
+  "tool": "extract_content",
+  "tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "dedup": "hybrid",
+    "min_chars": 80,
+    "preview_documents": 10
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "none",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "none",
+        "min_chars": 80,
+        "preview_documents": 10
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "hybrid",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "hybrid",
+        "min_chars": 80,
+        "preview_documents": 10
+      }
+    }
+  ],
+  "expected": {
+    "none_keeps_all": true,
+    "hybrid_drops_exact_and_near": true,
+    "distinct_artifacts": true
+  },
+  "assertions": [
+    {
+      "step": "none",
+      "path": "result.summary.documents_extracted",
+      "op": "gte",
+      "value": "$hybrid.result.summary.documents_extracted"
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.dropped.near_dup",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.artifact_id",
+      "op": "ne",
+      "value": "$hybrid.result.artifact.artifact_id"
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "hybrid",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    }
+  ]
+}

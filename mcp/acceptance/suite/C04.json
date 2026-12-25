@@ -1,0 +1,118 @@
+{
+  "id": "C04",
+  "workflow": "archive-to-corpus",
+  "title": "Quality analysis on corpus artifact",
+  "tool": "analyze_corpus_quality",
+  "tools": [
+    "register_archive",
+    "extract_content",
+    "analyze_corpus_quality"
+  ],
+  "input": {
+    "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+    "preview_examples": 5,
+    "store_report": true
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "dedup": "none",
+        "min_chars": 80
+      }
+    },
+    {
+      "tool": "analyze_corpus_quality",
+      "save": "quality",
+      "input": {
+        "corpus_artifact_id": "$extract.result.artifact.artifact_id",
+        "preview_examples": 5,
+        "store_report": true
+      }
+    }
+  ],
+  "expected": {
+    "source_kind": "artifact",
+    "documents_match_corpus": true,
+    "histogram_buckets": 5,
+    "report_artifact": "corpus_quality_report"
+  },
+  "assertions": [
+    {
+      "step": "quality",
+      "path": "result.source.kind",
+      "op": "eq",
+      "value": "artifact"
+    },
+    {
+      "step": "quality",
+      "path": "result.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "quality",
+      "path": "result.total_chars",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "quality",
+      "path": "result.quality_histogram",
+      "op": "length_eq",
+      "value": 5
+    },
+    {
+      "step": "quality",
+      "path": "result.quality_histogram",
+      "op": "every",
+      "where": {
+        "path": "count",
+        "op": "gte",
+        "value": 0
+      }
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.exact_sha256",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_quality_report"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    }
+  ]
+}

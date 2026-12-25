@@ -1,0 +1,168 @@
+{
+  "id": "A10",
+  "workflow": "archive-audit",
+  "title": "Audit a large real-world WARC within budget",
+  "tool": "validate_archive",
+  "tools": [
+    "register_archive",
+    "inspect_archive",
+    "validate_archive"
+  ],
+  "adapted": true,
+  "fixture_note": "Synthetic 34 MB WARC.GZ generated at runtime; the 31.5 MB Common Crawl excerpt is not in the repository.",
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "mode": "strict"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/large.warc.gz"
+        }
+      }
+    },
+    {
+      "tool": "inspect_archive",
+      "save": "inspect",
+      "input": {
+        "archive_id": "$archive.result.archive_id"
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "mode": "strict"
+      }
+    }
+  ],
+  "expected": {
+    "size_bytes_gte": 31500000,
+    "records": 35,
+    "types": {
+      "warcinfo": 1,
+      "response": 34
+    },
+    "valid": true,
+    "max_step_ms": 60000,
+    "moon_warc_version_matches_cli": true
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "gte",
+      "value": 31500000
+    },
+    {
+      "step": "archive",
+      "path": "duration_ms",
+      "op": "lt",
+      "value": 60000
+    },
+    {
+      "step": "inspect",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc.gz"
+    },
+    {
+      "step": "inspect",
+      "path": "result.records",
+      "op": "eq",
+      "value": 35
+    },
+    {
+      "step": "inspect",
+      "path": "result.types",
+      "op": "eq",
+      "value": {
+        "warcinfo": 1,
+        "response": 34
+      }
+    },
+    {
+      "step": "inspect",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": "$archive.result.size_bytes"
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.first",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "inspect",
+      "path": "result.offsets.last",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "inspect",
+      "path": "duration_ms",
+      "op": "lt",
+      "value": 60000
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 35
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "duration_ms",
+      "op": "lt",
+      "value": 60000
+    },
+    {
+      "step": "validate",
+      "path": "provenance.moon_warc_version",
+      "op": "matches",
+      "value": "^[0-9]+\\.[0-9]+\\.[0-9]+"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    }
+  ]
+}

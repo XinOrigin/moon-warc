@@ -1,0 +1,232 @@
+{
+  "id": "A07",
+  "workflow": "archive-audit",
+  "title": "Truncated archive handling",
+  "tool": "validate_archive",
+  "status": "passed",
+  "duration_ms": 49,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/truncated.warc"
+        }
+      },
+      "duration_ms": 5,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HAK79FJTEKME5GZFBG8TDKAC",
+          "tenant_id": "local",
+          "owner_agent_id": "local",
+          "visibility": "private",
+          "sha256": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
+          "size_bytes": 2090,
+          "format": "warc",
+          "source": {
+            "kind": "path",
+            "path": "$FIXTURE/truncated.warc"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-24T19:53:00.562Z",
+          "deduplicated": true
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HAK79H0F6T1RCQH5B307E24R",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:bee1bc25455b32609ff8b763feda967ee89dd8c15d8d40b938643488bdd49136",
+          "generated_at": "2026-12-24T19:53:00.931Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HAK79FJTEKME5GZFBG8TDKAC",
+          "archive_sha256": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
+          "source_commit": "48c366c"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "validate",
+      "input": {
+        "archive_id": "arc_06HAK79FJTEKME5GZFBG8TDKAC",
+        "mode": "strict"
+      },
+      "duration_ms": 44,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HAK79FJTEKME5GZFBG8TDKAC",
+          "format": "warc",
+          "mode": "strict",
+          "valid": false,
+          "record_count": 0,
+          "error_count": 1,
+          "warning_count": 0,
+          "diagnostics": [
+            {
+              "severity": "error",
+              "code": "TRUNCATED_ARCHIVE",
+              "record_index": -1,
+              "offset": 0,
+              "message": "WARC finish error: UnexpectedEof(\"truncated WARC payload at EOF: expected 2085 bytes, got 1589\")"
+            }
+          ],
+          "diagnostics_truncated": false,
+          "wacz_verified": null,
+          "wacz_version": null,
+          "artifact": null
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "validate_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HAK79H14P6Y8WW9TAM75EV98",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:37558371e55bd8169d3681527da0d5ac06a6b3752bfde72fcadd245effe7fc95",
+          "generated_at": "2026-12-24T19:53:00.937Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HAK79FJTEKME5GZFBG8TDKAC",
+          "archive_sha256": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
+          "job_id": "job_06HAK79H14H67CBJJE67R064CG",
+          "source_commit": "48c366c"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "expected": "warc",
+      "actual": "warc",
+      "ok": true
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "expected": 2090,
+      "actual": 2090,
+      "ok": true
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "expected": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
+      "actual": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "ok",
+      "op": "eq",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "gt",
+      "expected": 0,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "expected": 1,
+      "actual": [
+        {
+          "severity": "error",
+          "code": "TRUNCATED_ARCHIVE",
+          "record_index": -1,
+          "offset": 0,
+          "message": "WARC finish error: UnexpectedEof(\"truncated WARC payload at EOF: expected 2085 bytes, got 1589\")"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.code",
+      "op": "in",
+      "expected": [
+        "TRUNCATED_ARCHIVE",
+        "PARSE_ERROR"
+      ],
+      "actual": "TRUNCATED_ARCHIVE",
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.severity",
+      "op": "eq",
+      "expected": "error",
+      "actual": "error",
+      "ok": true
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.message",
+      "op": "matches",
+      "expected": "truncat|EOF|parse|UnexpectedEof",
+      "actual": "WARC finish error: UnexpectedEof(\"truncated WARC payload at EOF: expected 2085 bytes, got 1589\")",
+      "ok": true
+    }
+  ],
+  "failures": []
+}

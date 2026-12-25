@@ -1,0 +1,170 @@
+{
+  "id": "C10",
+  "workflow": "archive-to-corpus",
+  "title": "Async job lifecycle: poll, cancel, resume",
+  "tool": "extract_content",
+  "tools": [
+    "register_archive",
+    "extract_content",
+    "get_job_status",
+    "cancel_job"
+  ],
+  "input": {
+    "archive_id": "$archive.result.archive_id",
+    "async": true,
+    "idempotency_key": "acceptance-c10-extract-0001"
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/corpus.warc"
+        }
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "async",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "async": true,
+        "idempotency_key": "acceptance-c10-extract-0001"
+      }
+    },
+    {
+      "tool": "get_job_status",
+      "save": "poll",
+      "input": {
+        "job_id": "$async.job.job_id",
+        "wait_seconds": 0
+      }
+    },
+    {
+      "tool": "cancel_job",
+      "save": "cancel",
+      "input": {
+        "job_id": "$async.job.job_id",
+        "reason": "acceptance cancel",
+        "grace_seconds": 5
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "resume",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "resume": true,
+        "idempotency_key": "acceptance-c10-extract-0001"
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "retry",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "idempotency_key": "acceptance-c10-extract-0001"
+      }
+    }
+  ],
+  "expected": {
+    "accepted_job_id": true,
+    "poll_progress": true,
+    "cancel_state": "cancelled",
+    "resumable": true,
+    "resume_same_job_id": true,
+    "attempt_increments": true,
+    "one_final_artifact": true,
+    "duplicate_retry_same_job": true
+  },
+  "assertions": [
+    {
+      "step": "async",
+      "path": "status",
+      "op": "eq",
+      "value": "accepted"
+    },
+    {
+      "step": "async",
+      "path": "job.job_id",
+      "op": "matches",
+      "value": "^job_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "async",
+      "path": "job.poll_tool",
+      "op": "eq",
+      "value": "get_job_status"
+    },
+    {
+      "step": "poll",
+      "path": "result.state",
+      "op": "in",
+      "value": [
+        "queued",
+        "running",
+        "cancelling",
+        "interrupted",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    {
+      "step": "cancel",
+      "path": "result.state",
+      "op": "eq",
+      "value": "cancelled"
+    },
+    {
+      "step": "cancel",
+      "path": "result.resumable",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "cancel",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "resume",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume",
+      "path": "result.attempt",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "resume",
+      "path": "result.state",
+      "op": "eq",
+      "value": "succeeded"
+    },
+    {
+      "step": "resume",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "retry",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "retry",
+      "path": "provenance.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    }
+  ]
+}

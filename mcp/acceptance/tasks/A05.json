@@ -1,0 +1,387 @@
+{
+  "id": "A05",
+  "workflow": "archive-audit",
+  "title": "Strict vs compat comparison",
+  "tool": "validate_archive",
+  "status": "passed",
+  "duration_ms": 195,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/quirks.warc"
+        }
+      },
+      "duration_ms": 10,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "tenant_id": "local",
+          "owner_agent_id": "local",
+          "visibility": "private",
+          "sha256": "sha256:4f1a116b4458c124648697d5b3141739c0a5b3bf9bf9219a8b4bcdf8f6ba1a41",
+          "size_bytes": 1165,
+          "format": "warc",
+          "source": {
+            "kind": "path",
+            "path": "$FIXTURE/quirks.warc"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-24T19:53:00.456Z",
+          "deduplicated": true
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HAK79G0633PJA6R997VW73M4",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:cbe22d5704182d385e91c977598e59dfd59c29ae63378de5516eddc83f7335d9",
+          "generated_at": "2026-12-24T19:53:00.674Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "archive_sha256": "sha256:4f1a116b4458c124648697d5b3141739c0a5b3bf9bf9219a8b4bcdf8f6ba1a41",
+          "source_commit": "48c366c"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "strict",
+      "input": {
+        "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+        "mode": "strict"
+      },
+      "duration_ms": 95,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "format": "warc",
+          "mode": "strict",
+          "valid": false,
+          "record_count": 3,
+          "error_count": 2,
+          "warning_count": 0,
+          "diagnostics": [
+            {
+              "severity": "error",
+              "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+              "record_index": 1,
+              "offset": 256,
+              "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)"
+            },
+            {
+              "severity": "error",
+              "code": "PAYLOAD_DIGEST_MISMATCH",
+              "record_index": 2,
+              "offset": 724,
+              "message": "WARC-Payload-Digest verification failed"
+            }
+          ],
+          "diagnostics_truncated": false,
+          "wacz_verified": null,
+          "wacz_version": null,
+          "artifact": null
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "validate_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HAK79G1F33BPYFAYR4MR2GXW",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:2135a61294ef128f798304619a296455abbc262711b7c4ee2fc93a7c24634818",
+          "generated_at": "2026-12-24T19:53:00.683Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "archive_sha256": "sha256:4f1a116b4458c124648697d5b3141739c0a5b3bf9bf9219a8b4bcdf8f6ba1a41",
+          "job_id": "job_06HAK79G1D7J1A8J83MKZVEC1C",
+          "source_commit": "48c366c"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "validate_archive",
+      "save": "compat",
+      "input": {
+        "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+        "mode": "compat"
+      },
+      "duration_ms": 90,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "format": "warc",
+          "mode": "compat",
+          "valid": false,
+          "record_count": 3,
+          "error_count": 1,
+          "warning_count": 1,
+          "diagnostics": [
+            {
+              "severity": "warning",
+              "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+              "record_index": 1,
+              "offset": 256,
+              "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; compat mode downgrades this producer quirk to a warning"
+            },
+            {
+              "severity": "error",
+              "code": "PAYLOAD_DIGEST_MISMATCH",
+              "record_index": 2,
+              "offset": 724,
+              "message": "WARC-Payload-Digest verification failed"
+            }
+          ],
+          "diagnostics_truncated": false,
+          "wacz_verified": null,
+          "wacz_version": null,
+          "artifact": null
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "validate_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HAK79GD9KTNXM65D1RJZ917C",
+          "tenant_id": "local",
+          "agent_id": "local",
+          "inputs_hash": "sha256:54294a122ba67e3bf780a04c0c0c91466c9090d8bc89fedbae1c0879144817ab",
+          "generated_at": "2026-12-24T19:53:00.778Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HAK79F5FR16WCEXD7AQEG7Z0",
+          "archive_sha256": "sha256:4f1a116b4458c124648697d5b3141739c0a5b3bf9bf9219a8b4bcdf8f6ba1a41",
+          "job_id": "job_06HAK79GDAFWF96X0CFNRNXVYW",
+          "source_commit": "48c366c"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "step": "strict",
+      "path": "result.record_count",
+      "op": "eq",
+      "expected": 3,
+      "actual": 3,
+      "ok": true
+    },
+    {
+      "step": "compat",
+      "path": "result.record_count",
+      "op": "eq",
+      "expected": "$strict.result.record_count",
+      "actual": 3,
+      "ok": true
+    },
+    {
+      "step": "strict",
+      "path": "result.error_count",
+      "op": "gt",
+      "expected": "$compat.result.error_count",
+      "actual": 2,
+      "ok": true
+    },
+    {
+      "step": "compat",
+      "path": "result.warning_count",
+      "op": "gt",
+      "expected": 0,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "step": "strict",
+      "path": "result.warning_count",
+      "op": "eq",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "strict",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "expected": 2,
+      "actual": [
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "compat",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "expected": 2,
+      "actual": [
+        {
+          "severity": "warning",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; compat mode downgrades this producer quirk to a warning"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "strict",
+      "path": "result.diagnostics",
+      "op": "has_code",
+      "expected": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+      "actual": [
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "strict",
+      "path": "result.diagnostics",
+      "op": "has_code",
+      "expected": "PAYLOAD_DIGEST_MISMATCH",
+      "actual": [
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; strict mode rejects this producer quirk (use compat mode to downgrade to a warning)"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "compat",
+      "path": "result.diagnostics",
+      "op": "has_code",
+      "expected": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+      "actual": [
+        {
+          "severity": "warning",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; compat mode downgrades this producer quirk to a warning"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "compat",
+      "path": "result.diagnostics",
+      "op": "has_code",
+      "expected": "PAYLOAD_DIGEST_MISMATCH",
+      "actual": [
+        {
+          "severity": "warning",
+          "code": "PAYLOAD_DIGEST_MATCHES_RAW_CHUNKED",
+          "record_index": 1,
+          "offset": 256,
+          "message": "WARC-Payload-Digest sha1:HDRSLH4MX4KWUK53DODYC5IYUJKTCLZO matches the raw chunked HTTP body instead of the dechunked entity (known producer bug: warcio#74 / Heritrix3#769); ISO 28500 requires the digest of the decoded entity; compat mode downgrades this producer quirk to a warning"
+        },
+        {
+          "severity": "error",
+          "code": "PAYLOAD_DIGEST_MISMATCH",
+          "record_index": 2,
+          "offset": 724,
+          "message": "WARC-Payload-Digest verification failed"
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "failures": []
+}

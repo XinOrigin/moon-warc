@@ -1,0 +1,98 @@
+{
+  "id": "A08",
+  "workflow": "archive-audit",
+  "title": "Duplicate registration",
+  "tool": "register_archive",
+  "tools": [
+    "register_archive"
+  ],
+  "input": {
+    "source": {
+      "kind": "path",
+      "path": "$REPO/docs/sample-cli.warc"
+    }
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "first",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-cli.warc"
+        }
+      }
+    },
+    {
+      "tool": "register_archive",
+      "save": "second",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$REPO/docs/sample-cli.warc"
+        }
+      }
+    }
+  ],
+  "expected": {
+    "same_archive_id": true,
+    "second_deduplicated": true,
+    "sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928"
+  },
+  "assertions": [
+    {
+      "step": "first",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc"
+    },
+    {
+      "step": "first",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 2419
+    },
+    {
+      "step": "first",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928"
+    },
+    {
+      "step": "first",
+      "path": "result.deduplicated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "second",
+      "path": "result.archive_id",
+      "op": "eq",
+      "value": "$first.result.archive_id"
+    },
+    {
+      "step": "second",
+      "path": "result.deduplicated",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "second",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "$first.result.sha256"
+    },
+    {
+      "step": "second",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$first.result.archive_id"
+    },
+    {
+      "step": "second",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$first.result.sha256"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000013>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 62
+
+software: moon-warc-acceptance
+format: WARC File Format 1.1
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000014>
+WARC-Date: 2026-04-01T00:00:00Z
+WARC-Target-URI: https://history.test/page
+Content-Type: application/http; msgtype=response
+Content-Length: 252
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html>
+<html><head><title>History Page v3</title></head>
+<body>
+<h1>History</h1>
+<p>alpha beta epsilon</p>
+<p>line four</p>
+<p>line five added</p>
+<p>line six added</p>
+</body></html>
+
+

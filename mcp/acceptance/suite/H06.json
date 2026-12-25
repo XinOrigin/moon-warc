@@ -1,0 +1,217 @@
+{
+  "id": "H06",
+  "workflow": "historical-change-analysis",
+  "title": "Compare two captures (text mode)",
+  "tool": "compare_snapshots",
+  "tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "input": {
+    "left": {
+      "archive_id": "$archive.result.archive_id",
+      "snapshot_id": "$search.result.items.0.snapshot_id"
+    },
+    "right": {
+      "archive_id": "$archive.result.archive_id",
+      "snapshot_id": "$search.result.items.1.snapshot_id"
+    },
+    "mode": "text",
+    "max_diff_bytes": 4096
+  },
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "path",
+          "path": "$FIXTURE/history.warc"
+        }
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "$archive.result.archive_id",
+        "url": "https://history.test/page"
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "compare",
+      "input": {
+        "left": {
+          "archive_id": "$archive.result.archive_id",
+          "snapshot_id": "$search.result.items.0.snapshot_id"
+        },
+        "right": {
+          "archive_id": "$archive.result.archive_id",
+          "snapshot_id": "$search.result.items.1.snapshot_id"
+        },
+        "mode": "text",
+        "max_diff_bytes": 4096
+      }
+    }
+  ],
+  "expected": {
+    "body_equal": false,
+    "mode": "text",
+    "lines_added": 3,
+    "lines_removed": 2,
+    "similarity_range": [
+      0,
+      1
+    ],
+    "diff_bounded": 4096
+  },
+  "assertions": [
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.timestamp",
+      "op": "eq",
+      "value": "20260101000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.timestamp",
+      "op": "eq",
+      "value": "20260201000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "lte",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff",
+      "op": "exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff.length",
+      "op": "lte",
+      "value": 4096
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.left_sha256",
+      "op": "ne",
+      "value": "$compare.result.body.right_sha256"
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "where": {
+        "path": "field",
+        "op": "eq",
+        "value": "body_sha256"
+      }
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "where": {
+        "path": "field",
+        "op": "eq",
+        "value": "timestamp"
+      }
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.unchanged",
+      "op": "contains",
+      "value": "url"
+    },
+    {
+      "step": "compare",
+      "path": "result.summary.length",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$search.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.1",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ]
+}
