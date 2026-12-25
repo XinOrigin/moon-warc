@@ -346,6 +346,7 @@ fn vbatch(
 ///|
 async fn cmd_validate(
   a : (Array[String], ValidateMode, Bool),
+  emit_batch~ : (String) -> Unit = println,
 ) -> Int32 raise CliError {
   let (paths, mode, json) = a
   if !is_batch_inputs(paths) {
@@ -407,11 +408,11 @@ async fn cmd_validate(
       let counts = [
         valid_files, invalid_files, failed_files, error_count, warning_count,
       ]
-      println(vbatch((entries, mode, counts)))
+      emit_batch(vbatch((entries, mode, counts)))
     } else {
       let s = entries.map(e => ventry(e, mode)).join("\n\n")
       let s = "\{s}\n\nSummary: \{entries.length()} file(s), \{valid_files} valid, \{invalid_files} invalid, \{failed_files} failed, \{error_count} error(s), \{warning_count} warning(s)"
-      println(s)
+      emit_batch(s)
     }
     exit_code
   }

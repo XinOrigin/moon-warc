@@ -4,9 +4,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { resolveArchivePath, validatePathShape } from "../dist/archive.js";
 import {
+  DEFAULT_HTTP_PORT,
   DEFAULT_MAX_ARCHIVE_BYTES,
   DEFAULT_MAX_OUTPUT_BYTES,
   DEFAULT_TIMEOUT_MS,
+  MAX_WORKERS,
   loadConfig,
 } from "../dist/config.js";
 import {
@@ -20,7 +22,7 @@ import {
 import { Logger } from "../dist/log.js";
 import { dataSchemas, makeResultSchema } from "../dist/result.js";
 import { toCallToolResult } from "../dist/tools/envelope.js";
-import { REPO_ROOT } from "./helpers.mjs";
+import { MCP_DIR, REPO_ROOT } from "./helpers.mjs";
 
 test("resolveArchivePath resolves relative paths and expands ~", () => {
   assert.equal(resolveArchivePath("docs/sample-cli.warc", "/tmp/base"), "/tmp/base/docs/sample-cli.warc");
@@ -104,6 +106,7 @@ test("loadConfig derives defaults and validates env overrides", () => {
   assert.equal(invalid.warnings.length, 7);
 });
 
+
 test("sanitizeHostPaths keeps basenames and surrounding punctuation for multiple absolute paths", () => {
   assert.equal(
     sanitizeHostPaths("/var/records/one.warc,/mnt/logs/two.warc (input='D:\\exports\\three.warc')"),
@@ -176,6 +179,101 @@ test("AppError defaults retryable by code and honors explicit overrides", () => 
   }
   assert.equal(new AppError("E_INTERNAL", "failure", { retryable: false }).retryable, false);
   assert.equal(new AppError("E_FORBIDDEN", "failure", { retryable: true }).retryable, true);
+});
+
+test("loadConfig warns and falls back for invalid positive integers", () => {
+  for (const value of ["invalid", "-1", "0", "1.5", String(Number.MAX_SAFE_INTEGER + 1)]) {
+    const config = loadConfig({ MOON_WARC_MCP_TIMEOUT_MS: value });
+    assert.equal(config.timeoutMs, DEFAULT_TIMEOUT_MS, value);
+    assert.equal(config.warnings.length, 1, value);
+    assert.match(config.warnings[0], /^MOON_WARC_MCP_TIMEOUT_MS=.*not a positive integer/);
+  }
+});
+
+test("loadConfig accepts hard caps and warns when clamping larger values", () => {
+  for (const [name, field, cap] of [
+    ["MOON_WARC_MCP_WORKERS", "workers", MAX_WORKERS],
+    ["MOON_WARC_MCP_MAX_ARCHIVE_BYTES", "maxArchiveBytes", DEFAULT_MAX_ARCHIVE_BYTES],
+  ]) {
+    const atCap = loadConfig({ [name]: String(cap) });
+    assert.equal(atCap[field], cap, name);
+    assert.deepEqual(atCap.warnings, []);
+
+    const aboveCap = loadConfig({ [name]: String(cap + 1) });
+    assert.equal(aboveCap[field], cap, name);
+    assert.equal(aboveCap.warnings.length, 1, name);
+    assert.match(aboveCap.warnings[0], new RegExp(`^${name}=.*exceeds hard cap ${cap}\\b`));
+  }
+});
+
+test("loadConfig accepts HTTP ports 0 and 65535 and rejects invalid ports", () => {
+  for (const port of [0, 65535]) {
+    const config = loadConfig({ MOON_WARC_HTTP_PORT: String(port) });
+    assert.equal(config.httpPort, port);
+    assert.deepEqual(config.warnings, []);
+  }
+
+  for (const value of ["65536", "-1", "1.5", "invalid"]) {
+    const config = loadConfig({ MOON_WARC_HTTP_PORT: value });
+    assert.equal(config.httpPort, DEFAULT_HTTP_PORT, value);
+    assert.equal(config.warnings.length, 1, value);
+    assert.match(config.warnings[0], /^MOON_WARC_HTTP_PORT=.*not a port number/);
+  }
+});
+
+test("loadConfig deduplicates canonical roots in first-seen order", () => {
+  const src = path.join(MCP_DIR, "src");
+  const config = loadConfig({
+    MOON_WARC_ROOTS: [` ${src} `, "", MCP_DIR, `${src}${path.sep}.`, MCP_DIR].join(path.delimiter),
+  });
+  assert.deepEqual(config.roots, [src, MCP_DIR]);
+  assert.deepEqual(config.warnings, []);
+});
+
+test("loadConfig defaults blank roots but warns when a list has no directories", () => {
+  const defaultRoots = [...new Set([process.cwd(), REPO_ROOT])];
+  for (const value of ["", "   "]) {
+    const config = loadConfig({ MOON_WARC_ROOTS: value });
+    assert.deepEqual(config.roots, defaultRoots);
+    assert.deepEqual(config.warnings, []);
+  }
+
+  const empty = loadConfig({ MOON_WARC_ROOTS: ["", " ", ""].join(path.delimiter) });
+  assert.deepEqual(empty.roots, [process.cwd()]);
+  assert.equal(empty.warnings.length, 1);
+  assert.match(empty.warnings[0], /^MOON_WARC_ROOTS is empty/);
+});
+
+test("loadConfig trims HTTP lists, drops empty entries and keeps the first occurrence", () => {
+  const config = loadConfig({
+    MOON_WARC_HTTP_PUBLIC_HOSTS: " b.example, ,a.example, b.example,",
+    MOON_WARC_HTTP_ALLOWED_ORIGINS: "https://a.example, https://b.example,https://a.example ",
+  });
+  assert.deepEqual(config.httpPublicHosts, ["b.example", "a.example"]);
+  assert.deepEqual(config.httpAllowedOrigins, ["https://a.example", "https://b.example"]);
+  assert.deepEqual(config.warnings, []);
+});
+
+test("loadConfig parses HTTP boolean flags independently", () => {
+  for (const [value, expected] of [
+    ["1", true],
+    ["true", true],
+    ["yes", true],
+    [" YeS ", true],
+    ["0", false],
+    ["false", false],
+  ]) {
+    const proxy = loadConfig({ MOON_WARC_HTTP_TRUSTED_PROXY: value });
+    assert.equal(proxy.httpTrustedProxy, expected, value);
+    assert.equal(proxy.httpAllowInsecureBind, false);
+    assert.deepEqual(proxy.warnings, []);
+
+    const bind = loadConfig({ MOON_WARC_HTTP_ALLOW_INSECURE_BIND: value });
+    assert.equal(bind.httpAllowInsecureBind, expected, value);
+    assert.equal(bind.httpTrustedProxy, false);
+    assert.deepEqual(bind.warnings, []);
+  }
+
 });
 
 test("makeResultSchema enforces success and error envelope branches", () => {
