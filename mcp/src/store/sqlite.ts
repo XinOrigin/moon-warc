@@ -593,6 +593,13 @@ export class SqliteMetadataStore {
     );
   }
 
+  hasArchiveReference(tenantId: string, sha256: string): boolean {
+    const row = this.stmt(
+      "SELECT 1 AS present FROM archives WHERE tenant_id = ? AND sha256 = ? LIMIT 1",
+    ).get(tenantId, sha256) as { present: number } | undefined;
+    return row !== undefined;
+  }
+
   ensureBlobRow(tenantId: string, sha256: string, sizeBytes: number, now: string): void {
     this.stmt(
       `INSERT INTO blobs (tenant_id, sha256, size_bytes, refcount, created_at)
@@ -1127,6 +1134,50 @@ export class SqliteMetadataStore {
         `UPDATE job_attempts SET state = 'succeeded', finished_at = ?, error_json = NULL
          WHERE job_id = ? AND attempt = (SELECT attempt FROM jobs WHERE job_id = ?)`,
       ).run(now, jobId, jobId);
+      return true;
+    });
+  }
+
+  completeSyncJob(
+    jobId: string,
+    attempt: number,
+    resultJson: string,
+    progressJson: string,
+    now: string,
+  ): boolean {
+    return this.transaction(() => {
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'succeeded', result_json = ?, progress_json = ?,
+             lease_owner = NULL, lease_expires_at = NULL, finished_at = ?, updated_at = ?
+         WHERE job_id = ? AND attempt = ? AND state = 'running' AND lease_owner = 'sync-worker'`,
+      ).run(resultJson, progressJson, now, now, jobId, attempt);
+      if (Number(result.changes) === 0) {
+        return false;
+      }
+      this.stmt(
+        `UPDATE job_attempts SET state = 'succeeded', finished_at = ?, error_json = NULL
+         WHERE job_id = ? AND attempt = ?`,
+      ).run(now, jobId, attempt);
+      return true;
+    });
+  }
+
+  failSyncJob(jobId: string, attempt: number, errorJson: string, now: string): boolean {
+    return this.transaction(() => {
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'failed', error_json = ?, lease_owner = NULL, lease_expires_at = NULL,
+             finished_at = ?, updated_at = ?
+         WHERE job_id = ? AND attempt = ? AND state = 'running' AND lease_owner = 'sync-worker'`,
+      ).run(errorJson, now, now, jobId, attempt);
+      if (Number(result.changes) === 0) {
+        return false;
+      }
+      this.stmt(
+        `UPDATE job_attempts SET state = 'failed', finished_at = ?, error_json = ?
+         WHERE job_id = ? AND attempt = ?`,
+      ).run(now, errorJson, jobId, attempt);
       return true;
     });
   }
