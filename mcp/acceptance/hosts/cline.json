@@ -1,0 +1,67 @@
+{
+  "schema": "moon-warc.host-run/1",
+  "host": "Cline",
+  "host_id": "cline",
+  "version": "3.0.77",
+  "version_raw": "3.0.77",
+  "host_kind": "independent_host",
+  "counts_toward_g2": false,
+  "transport": "stdio",
+  "server": {
+    "name": "moon-warc-mcp",
+    "version": "0.9.0",
+    "moon_warc_version": "0.9.0"
+  },
+  "source_commit": "1a3662e",
+  "generated_at": "2026-12-25T11:02:38.695Z",
+  "workflow": "Archive Audit (register_archive -> inspect_archive -> validate_archive)",
+  "workflow_completed": false,
+  "pass": false,
+  "model_backend": {
+    "kind": "local_stub",
+    "api": "openai-responses",
+    "endpoint": "http://127.0.0.1:<ephemeral>",
+    "script": "mcp/acceptance/hosts/mock-llm.mjs",
+    "note": "Deterministic scripted stub; no external LLM account or API key was used. The host's own MCP client stack spawned the server and executed the tool calls."
+  },
+  "credentials_required": false,
+  "tools_count": 0,
+  "tools": [],
+  "calls": [],
+  "final_message": null,
+  "host_events": [
+    {
+      "type": "agent_event.iteration_start",
+      "iteration": 1
+    },
+    {
+      "type": "agent_event.error",
+      "message": "'JSON Schema propertyNames that does not use a string schema' functionality not supported."
+    },
+    {
+      "type": "run_result",
+      "finishReason": "error",
+      "text": "'JSON Schema propertyNames that does not use a string schema' functionality not supported."
+    }
+  ],
+  "host_warnings": [],
+  "command": "cline --json --yolo -P openai-native -m stub-model -k local-stub-key --data-dir $WORK/cline-data --cwd $REPO <prompt>",
+  "environment": {
+    "platform": "linux",
+    "release": "5.4.241-1-tlinux4-0025.20",
+    "arch": "x64",
+    "hostname": "4cd71187fc67",
+    "node": "v24.24.0"
+  },
+  "duration_ms": 5015,
+  "exit_code": 1,
+  "timed_out": false,
+  "mock_requests": 0,
+  "notes": [
+    "Cline CLI used provider openai-native with baseUrl pointing at the local stub and cline_mcp_settings.json in an isolated --data-dir.",
+    "Host failed before completing the workflow: 'JSON Schema propertyNames that does not use a string schema' functionality not supported.",
+    "Root cause isolated with a minimal MCP server: Cline's JSON Schema validator rejects register_archive's metadata.propertyNames schema ({maxLength: 64}); adding type: \"string\" to propertyNames (or removing the keyword) makes Cline load the tool. The fix belongs in mcp/src (out of scope for this evidence change)."
+  ],
+  "error": "'JSON Schema propertyNames that does not use a string schema' functionality not supported.",
+  "finish_reason": "error"
+}
