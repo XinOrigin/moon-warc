@@ -96,9 +96,7 @@ fn ByteBuf::feed(self : Self, chunk : BytesView, msg : String) -> CodecError? {
     self.scan = 0
   } else if n > self.data.length() - self.len && self.cursor > 0 {
     let rem = bavail(self)
-    for i in 0..<rem {
-      self.data[i] = self.data[self.cursor + i]
-    }
+    FixedArray::unsafe_blit(self.data, 0, self.data, self.cursor, rem)
     let s = if self.scan > self.cursor { self.scan - self.cursor } else { 0 }
     self.scan = s
     self.len = rem
@@ -111,10 +109,12 @@ fn ByteBuf::feed(self : Self, chunk : BytesView, msg : String) -> CodecError? {
   if needed > self.data.length() {
     let len = self.data.length()
     let doubled = if len > 1073741823 { 2147483647 } else { len * 2 }
-    let next = FixedArray::make(doubled.max(256).max(needed), b'\x00')
-    for i in 0..<self.len {
-      next[i] = self.data[i]
-    }
+    let next = FixedArray::make_and_blit(
+      self.data,
+      allocate_len=doubled.max(256).max(needed),
+      init=b'\x00',
+      len=self.len,
+    )
     self.data = next
   }
   self.data.blit_from_bytesview(self.len, chunk)
@@ -220,9 +220,9 @@ fn WarcReader::parse_header_at(
 ) -> Result[(@header.WarcHeader, Int64, Int64), CodecError] {
   let hdr = match
     @header.WarcHeader::parse(
-      Bytes::makei(end_idx - self.buf.cursor, i => {
-        self.buf.data[self.buf.cursor + i]
-      }),
+      Bytes::from_array(
+        self.buf.data.exact_view(start=self.buf.cursor, end=end_idx),
+      ),
     ) {
     Ok(h) => h
     Err(e) => return self.latch(HeaderError(e))
@@ -289,7 +289,9 @@ pub fn WarcReader::next_record(self : Self) -> Result[WarcRecord?, CodecError] {
           return self.latch(offset_overflow_err())
         }
         let c = self.buf.cursor
-        let payload = Bytes::makei(content_len, i => self.buf.data[c + i])
+        let payload = Bytes::from_array(
+          self.buf.data.exact_view(start=c, end=c + content_len),
+        )
         self.buf.cursor = c + content_len
         self.total_consumed = next_consumed
         self.state = ReadTrailingCrlf(hdr, payload, rec_offset, total_rec_len)

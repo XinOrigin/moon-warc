@@ -10,7 +10,8 @@
   ],
   "input": {
     "archive_id": "$archive.result.archive_id",
-    "mode": "strict"
+    "mode": "strict",
+    "store_report": true
   },
   "steps": [
     {
@@ -35,7 +36,8 @@
       "save": "validate",
       "input": {
         "archive_id": "$archive.result.archive_id",
-        "mode": "strict"
+        "mode": "strict",
+        "store_report": true
       }
     }
   ],
@@ -213,14 +215,50 @@
     },
     {
       "step": "validate",
-      "path": "result.artifact",
-      "op": "not_exists"
-    },
-    {
-      "step": "validate",
       "path": "result.mode",
       "op": "eq",
       "value": "strict"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact",
+      "op": "exists"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "validation_report"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.size_bytes",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "provenance.artifact_ids",
+      "op": "contains",
+      "value": "$validate.result.artifact.artifact_id"
     },
     {
       "step": "validate",

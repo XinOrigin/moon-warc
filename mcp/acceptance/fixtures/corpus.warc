@@ -15,12 +15,12 @@ WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000023>
 WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: https://corpus.test/a
 Content-Type: application/http; msgtype=response
-Content-Length: 587
+Content-Length: 725
 
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 
-<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors.</p></article></body></html>
 
 WARC/1.1
 WARC-Type: response
@@ -28,12 +28,12 @@ WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000024>
 WARC-Date: 2026-01-02T00:00:00Z
 WARC-Target-URI: https://corpus.test/b
 Content-Type: application/http; msgtype=response
-Content-Length: 587
+Content-Length: 725
 
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 
-<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors.</p></article></body></html>
 
 WARC/1.1
 WARC-Type: response
@@ -41,12 +41,12 @@ WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000025>
 WARC-Date: 2026-01-03T00:00:00Z
 WARC-Target-URI: https://corpus.test/c
 Content-Type: application/http; msgtype=response
-Content-Length: 585
+Content-Length: 756
 
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 
-<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and repeatable corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. </p></article></body></html>
+<!doctype html><html><head><title>Corpus A</title></head><body><article><h1>Corpus A</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. Archival pipelines parse WARC records, verify cryptographic digests, and extract clean text from HTML captures. Deterministic processing keeps every stage auditable across native binaries, WebAssembly modules, and JavaScript runtimes. Researchers can replay captures, compare revisions, and build datasets with explicit provenance. Reliable tooling makes long-term preservation practical for libraries, laboratories, and independent collectors. Extra signals help evaluation.</p></article></body></html>
 
 WARC/1.1
 WARC-Type: response
@@ -54,12 +54,12 @@ WARC-Record-ID: <urn:uuid:00000000-0000-4000-8000-000000000026>
 WARC-Date: 2026-01-04T00:00:00Z
 WARC-Target-URI: https://corpus.test/d
 Content-Type: application/http; msgtype=response
-Content-Length: 791
+Content-Length: 700
 
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 
-<!doctype html><html><head><title>Corpus D</title></head><body><article><h1>Corpus D</h1><p>MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction. MoonBit web archives preserve historical snapshots for research and reproducible corpus construction.  Additional unique analysis and quality signals for dataset export.  Additional unique analysis and quality signals for dataset export.  Additional unique analysis and quality signals for dataset export. </p></article></body></html>
+<!doctype html><html><head><title>Corpus D</title></head><body><article><h1>Corpus D</h1><p>Archival engineering preserves historical web pages for research and auditing. WARC files contain request and response records with headers and payloads. WACZ packages archives with indexes and manifests for replay. Quality metrics include length, language, duplicate lines, and token diversity. Datasets should record provenance so downstream users can verify sources. Independent crawlers capture public pages across many domains and languages. Curators review extraction quality before publishing corpora for analysis.</p></article></body></html>
 
 WARC/1.1
 WARC-Type: response

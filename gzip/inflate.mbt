@@ -89,9 +89,7 @@ fn Bt::rb(self : Bt, n : Int32, out : Sk, mo : Int32) -> Unit raise Gz {
   guard mo < 0 || mo - out.n >= n else { raise GzLim(lm_msg) }
   out.g(n)
   let dst = out.n
-  for i in 0..<n {
-    out.a[dst + i] = self.d[self.p + i]
-  }
+  out.a.blit_from_bytesview(dst, self.d[self.p:self.p + n])
   out.n = dst + n
   self.p = self.p + n
 }
@@ -359,8 +357,12 @@ fn ibk(br : Bt, lt : Hf, dt : Hf, out : Sk, mo : Int32) -> Unit raise Gz {
       out.g(ml)
       let dst = out.n
       let src = dst - dist
-      for i in 0..<ml {
-        out.a[dst + i] = out.a[src + i]
+      if dist >= ml {
+        FixedArray::unsafe_blit(out.a, dst, out.a, src, ml)
+      } else {
+        for i in 0..<ml {
+          out.a[dst + i] = out.a[src + i]
+        }
       }
       out.n = dst + ml
     }
@@ -410,7 +412,7 @@ fn ii(
   br.b = br.b >> drop
   br.c = br.c - drop
   let ep = br.p - br.c / 8
-  (Bytes::makei(out.n, i => out.a[i]), ep)
+  (Bytes::from_array(out.a.exact_view(start=0, end=out.n)), ep)
 }
 
 ///|

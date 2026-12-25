@@ -110,6 +110,66 @@
       "path": "result.artifacts.dedup_report.kind",
       "op": "eq",
       "value": "dedup_report"
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "eq",
+      "value": "$extract.result.documents_preview.0.record_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "eq",
+      "value": "$extract.result.documents_preview.2.record_id"
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "first",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": "$quality.result.documents_kept"
+    },
+    {
+      "step": "first",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": "$quality.result.documents_dropped"
+    },
+    {
+      "step": "first",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "first",
+      "path": "result.artifacts.deduplicated_corpus.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "result.artifacts.dedup_report.partial",
+      "op": "eq",
+      "value": false
     }
   ]
 }

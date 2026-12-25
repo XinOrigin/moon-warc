@@ -54,7 +54,7 @@
     {
       "step": "none",
       "path": "result.summary.documents_extracted",
-      "op": "gte",
+      "op": "gt",
       "value": "$hybrid.result.summary.documents_extracted"
     },
     {
@@ -86,6 +86,54 @@
       "path": "result.artifact.kind",
       "op": "eq",
       "value": "corpus_jsonl"
+    },
+    {
+      "step": "none",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": "$none.result.summary.html_candidates"
+    },
+    {
+      "step": "none",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.summary.dropped.near_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_extracted",
+      "op": "lt",
+      "value": "$none.result.summary.documents_extracted"
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_dropped",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "hybrid",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
     }
   ]
 }

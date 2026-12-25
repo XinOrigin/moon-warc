@@ -4,14 +4,6 @@ fn rotl32(x : UInt32, n : Int32) -> UInt32 {
 }
 
 ///|
-fn read_u32_be_fixed(buf : FixedArray[Byte], offset : Int32) -> UInt32 {
-  (buf[offset].to_uint() << 24) |
-  (buf[offset + 1].to_uint() << 16) |
-  (buf[offset + 2].to_uint() << 8) |
-  buf[offset + 3].to_uint()
-}
-
-///|
 struct Sha1Hasher {
   mut h0 : UInt32
   mut h1 : UInt32
@@ -40,12 +32,15 @@ pub fn Sha1Hasher::new() -> Sha1Hasher {
 }
 
 ///|
-fn Sha1Hasher::compress_block(
-  self : Sha1Hasher,
-  block : FixedArray[Byte],
-) -> Unit {
+fn Sha1Hasher::compress_block(self : Sha1Hasher, block : BytesView) -> Unit {
   let w = self.w
-  ignore(Array::makei(16, fn(i) { w[i] = read_u32_be_fixed(block, i * 4) }))
+  for i in 0..<16 {
+    let o = i * 4
+    w[i] = (block[o].to_uint() << 24) |
+      (block[o + 1].to_uint() << 16) |
+      (block[o + 2].to_uint() << 8) |
+      block[o + 3].to_uint()
+  }
   for i in 16..<80 {
     w[i] = rotl32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1)
   }
@@ -54,17 +49,40 @@ fn Sha1Hasher::compress_block(
   let mut c = self.h2
   let mut d = self.h3
   let mut e = self.h4
-  for i in 0..<80 {
-    let (f, k) = if i < 20 {
-      ((b & c) | (b.lnot() & d), 0x5a827999U)
-    } else if i < 40 {
-      (b ^ c ^ d, 0x6ed9eba1U)
-    } else if i < 60 {
-      ((b & c) | (b & d) | (c & d), 0x8f1bbcdcU)
-    } else {
-      (b ^ c ^ d, 0xca62c1d6U)
-    }
-    let temp = rotl32(a, 5) + f + e + k + w[i]
+  for i in 0..<20 {
+    let temp = rotl32(a, 5) +
+      ((b & c) | (b.lnot() & d)) +
+      e +
+      0x5a827999U +
+      w[i]
+    e = d
+    d = c
+    c = rotl32(b, 30)
+    b = a
+    a = temp
+  }
+  for i in 20..<40 {
+    let temp = rotl32(a, 5) + (b ^ c ^ d) + e + 0x6ed9eba1U + w[i]
+    e = d
+    d = c
+    c = rotl32(b, 30)
+    b = a
+    a = temp
+  }
+  for i in 40..<60 {
+    let temp = rotl32(a, 5) +
+      ((b & c) | (b & d) | (c & d)) +
+      e +
+      0x8f1bbcdcU +
+      w[i]
+    e = d
+    d = c
+    c = rotl32(b, 30)
+    b = a
+    a = temp
+  }
+  for i in 60..<80 {
+    let temp = rotl32(a, 5) + (b ^ c ^ d) + e + 0xca62c1d6U + w[i]
     e = d
     d = c
     c = rotl32(b, 30)
@@ -80,10 +98,29 @@ fn Sha1Hasher::compress_block(
 
 ///|
 pub fn Sha1Hasher::update(self : Sha1Hasher, data : BytesView) -> Unit {
-  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
-    self.compress_block(b)
-  })
-  self.total_bytes = self.total_bytes + data.length().to_uint64()
+  let len = data.length()
+  let mut i = 0
+  if self.block_len > 0 {
+    while i < len && self.block_len < 64 {
+      self.block[self.block_len] = data[i]
+      self.block_len = self.block_len + 1
+      i = i + 1
+    }
+    if self.block_len == 64 {
+      self.compress_block(self.block.unsafe_reinterpret_as_bytes()[:])
+      self.block_len = 0
+    }
+  }
+  while i + 64 <= len {
+    self.compress_block(data[i:i + 64])
+    i = i + 64
+  }
+  while i < len {
+    self.block[self.block_len] = data[i]
+    self.block_len = self.block_len + 1
+    i = i + 1
+  }
+  self.total_bytes = self.total_bytes + len.to_uint64()
 }
 
 ///|
@@ -101,7 +138,7 @@ pub fn Sha1Hasher::finalize(self : Sha1Hasher) -> Bytes {
     56,
     true,
     8,
-    fn(b) { clone.compress_block(b) },
+    fn(b) { clone.compress_block(b.unsafe_reinterpret_as_bytes()[:]) },
   )
   let out = FixedArray::make(20, b'\x00')
   put_u32_be(out, 0, clone.h0)

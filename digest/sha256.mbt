@@ -41,16 +41,14 @@ pub fn Sha256Hasher::new() -> Sha256Hasher {
 }
 
 ///|
-fn Sha256Hasher::compress_block(
-  self : Sha256Hasher,
-  block : FixedArray[Byte],
-) -> Unit {
+fn Sha256Hasher::compress_block(self : Sha256Hasher, block : BytesView) -> Unit {
   let w = self.w
-  ignore(Array::makei(16, fn(i) { w[i] = read_u32_be_fixed(block, i * 4) }))
-  for i in 16..<64 {
-    let s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3)
-    let s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10)
-    w[i] = w[i - 16] + s0 + w[i - 7] + s1
+  for i in 0..<16 {
+    let o = i * 4
+    w[i] = (block[o].to_uint() << 24) |
+      (block[o + 1].to_uint() << 16) |
+      (block[o + 2].to_uint() << 8) |
+      block[o + 3].to_uint()
   }
   let mut a = self.h[0]
   let mut b = self.h[1]
@@ -61,9 +59,16 @@ fn Sha256Hasher::compress_block(
   let mut g = self.h[6]
   let mut h = self.h[7]
   for i in 0..<64 {
+    if i >= 16 {
+      let w15 = w[(i - 15) & 15]
+      let w2 = w[(i - 2) & 15]
+      let s0 = rotr32(w15, 7) ^ rotr32(w15, 18) ^ (w15 >> 3)
+      let s1 = rotr32(w2, 17) ^ rotr32(w2, 19) ^ (w2 >> 10)
+      w[i & 15] = w[(i - 16) & 15] + s0 + w[(i - 7) & 15] + s1
+    }
     let s1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)
     let ch = (e & f) ^ (e.lnot() & g)
-    let temp1 = h + s1 + ch + sha256_k[i] + w[i]
+    let temp1 = h + s1 + ch + sha256_k[i] + w[i & 15]
     let s0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)
     let maj = (a & b) ^ (a & c) ^ (b & c)
     let temp2 = s0 + maj
@@ -76,16 +81,41 @@ fn Sha256Hasher::compress_block(
     b = a
     a = temp1 + temp2
   }
-  let vals = [a, b, c, d, e, f, g, h]
-  ignore(Array::makei(8, fn(i) { self.h[i] = self.h[i] + vals[i] }))
+  self.h[0] = self.h[0] + a
+  self.h[1] = self.h[1] + b
+  self.h[2] = self.h[2] + c
+  self.h[3] = self.h[3] + d
+  self.h[4] = self.h[4] + e
+  self.h[5] = self.h[5] + f
+  self.h[6] = self.h[6] + g
+  self.h[7] = self.h[7] + h
 }
 
 ///|
 pub fn Sha256Hasher::update(self : Sha256Hasher, data : BytesView) -> Unit {
-  self.block_len = feed_block(data, self.block, self.block_len, fn(b) {
-    self.compress_block(b)
-  })
-  self.total_bytes = self.total_bytes + data.length().to_uint64()
+  let len = data.length()
+  let mut i = 0
+  if self.block_len > 0 {
+    while i < len && self.block_len < 64 {
+      self.block[self.block_len] = data[i]
+      self.block_len = self.block_len + 1
+      i = i + 1
+    }
+    if self.block_len == 64 {
+      self.compress_block(self.block.unsafe_reinterpret_as_bytes()[:])
+      self.block_len = 0
+    }
+  }
+  while i + 64 <= len {
+    self.compress_block(data[i:i + 64])
+    i = i + 64
+  }
+  while i < len {
+    self.block[self.block_len] = data[i]
+    self.block_len = self.block_len + 1
+    i = i + 1
+  }
+  self.total_bytes = self.total_bytes + len.to_uint64()
 }
 
 ///|
@@ -104,7 +134,7 @@ pub fn Sha256Hasher::finalize(self : Sha256Hasher) -> Bytes {
     56,
     true,
     8,
-    fn(b) { clone.compress_block(b) },
+    fn(b) { clone.compress_block(b.unsafe_reinterpret_as_bytes()[:]) },
   )
   let out = FixedArray::make(32, b'\x00')
   ignore(Array::makei(8, fn(i) { put_u32_be(out, i * 4, clone.h[i]) }))
