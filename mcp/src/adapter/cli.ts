@@ -64,6 +64,8 @@ function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
   return null;
 }
 
+const CHILD_ENV_PASSTHROUGH = ["MOON_HOME"];
+
 function minimalEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH ?? "",
@@ -71,16 +73,14 @@ function minimalEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
     TMPDIR: process.env.TMPDIR ?? process.env.TMP ?? "/tmp",
     LANG: "C.UTF-8",
   };
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("MOON_WARC_") && value !== undefined) {
+  for (const key of CHILD_ENV_PASSTHROUGH) {
+    const value = process.env[key];
+    if (value !== undefined) {
       env[key] = value;
     }
   }
   for (const [key, value] of Object.entries(overrides)) {
     env[key] = value;
-  }
-  if (process.env.MOON_HOME) {
-    env.MOON_HOME = process.env.MOON_HOME;
   }
   if (process.platform === "win32") {
     for (const key of ["SystemRoot", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "ComSpec"]) {

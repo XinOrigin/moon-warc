@@ -503,6 +503,7 @@ export class JobServiceImpl implements JobService {
       idempotency_key?: string;
       max_attempts?: number;
       priority?: number;
+      wake?: boolean;
     },
     ctx: ServiceContext,
   ): Promise<SubmitJobResult> {
@@ -609,7 +610,7 @@ export class JobServiceImpl implements JobService {
       });
       return { job: row, created: true, idempotency_replayed: false };
     });
-    if (result.job.state === "queued") {
+    if (result.job.state === "queued" && input.wake !== false) {
       this.wake();
     }
     return result;
@@ -775,7 +776,10 @@ export class JobServiceImpl implements JobService {
     });
   }
 
-  async wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus> {
+  async wait(
+    input: { job_id: string; wait_seconds: number; include_result?: boolean; include_artifacts?: boolean },
+    ctx: ServiceContext,
+  ): Promise<JobStatus> {
     requireScope(ctx, "read");
     const waitSeconds = Math.min(Math.max(input.wait_seconds, 0), 60);
     if (waitSeconds > 0) {
@@ -786,7 +790,14 @@ export class JobServiceImpl implements JobService {
     }
     const deadline = Date.now() + waitSeconds * 1000;
     for (;;) {
-      const status = await this.get({ job_id: input.job_id }, ctx);
+      const status = await this.get(
+        {
+          job_id: input.job_id,
+          include_result: input.include_result,
+          include_artifacts: input.include_artifacts,
+        },
+        ctx,
+      );
       if (TERMINAL_STATES.includes(status.state) || Date.now() >= deadline) {
         return status;
       }
@@ -875,7 +886,7 @@ export class JobServiceImpl implements JobService {
     }
   }
 
-  async resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult> {
+  async resume(input: { job_id: string; wake?: boolean }, ctx: ServiceContext): Promise<ResumeJobResult> {
     requireScope(ctx, "run");
     const now = nowIso(this.clock);
     const result = this.store.transaction(() => {
@@ -926,7 +937,7 @@ export class JobServiceImpl implements JobService {
       const updated = this.loadVisibleJob(row.job_id, ctx);
       return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), resumed: true };
     });
-    if (result.resumed) {
+    if (result.resumed && input.wake !== false) {
       this.wake();
     }
     return result;
