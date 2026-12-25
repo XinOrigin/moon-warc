@@ -1228,7 +1228,7 @@ Transport identity fields are not tool arguments. A recognized tool call that su
         "duplicate_line_ratio": 0.0,
         "unique_token_ratio": 0.71,
         "quality_score": 0.74,
-        "content_sha256": "sha256:4a1b...",
+        "content_sha256": "4a1b...",
         "simhash": "0x9f2c...",
         "warc_offset": 512,
         "warc_length": 640
@@ -1589,8 +1589,8 @@ Transport identity fields are not tool arguments. A recognized tool call that su
     "clusters": [
       {
         "cluster_id": "clu_01JFB2Q9X7K3M4N5P6Q7R8S9T0",
-        "kept_document": { "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "sha256:4a1b..." },
-        "duplicates": [{ "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "sha256:4a1c...", "reason": "simhash", "distance": 2 }],
+        "kept_document": { "record_id": "<urn:uuid:...0001>", "url": "https://example.org/", "content_sha256": "4a1b..." },
+        "duplicates": [{ "record_id": "<urn:uuid:...0002>", "url": "https://mirror.example.org/", "content_sha256": "4a1c...", "reason": "simhash", "distance": 2 }],
         "size": 2
       }
     ],
