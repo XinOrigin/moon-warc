@@ -81,7 +81,7 @@
 5. **复现前提（诚实说明）**：
    - `scripts/verify_all.sh` 需要 `moonc v1.0.0-rc3+`、Python 3、Node 22+（WasmGC 0-import 检查；Node 18 会失败）与 `git`；`scripts/verify_interop.py` 需要 `pip install warcio==1.8.2 wacz==0.6.0 cdxj-indexer==1.5.0`。不是“零前提一键复现”。
    - 自动 review 因组织额度耗尽未运行；没有第三方正式安全审计；`docs/` 浏览器产物由 `moonc v1.0.0-rc3+59b6157b9` 在 v0.8.8 构建，源码自 #23 起要求 rc3。
-   - v0.8.8 版本串统一到 `v0.8.8`（`moon.mod`、`library_version()`、样例归档、`docs/index.html`、`scripts/verify_oracle.py`、浏览器产物与 `sample-timemachine.wacz` 均随 rc3 重建）；v0.9.0 发布准备将 `moon.mod` 与 `mcp/package.json` 升至 `0.9.0`，核心 `library_version()`/样例归档仍为 `0.8.8`（核心版本串升级为后续任务，见 `mcp/acceptance/defects.json` D-040）。
+   - v0.8.8 版本串统一到 `v0.8.8`（`moon.mod`、`library_version()`、样例归档、`docs/index.html`、`scripts/verify_oracle.py`、浏览器产物与 `sample-timemachine.wacz` 均随 rc3 重建）；v0.9.0 发布准备将 `moon.mod`、`mcp/package.json`、核心 `library_version()` 与样例归档头统一升至 `0.9.0`（样例 `WARC-Block-Digest` 重算，CLI `--version` 报告 `moon-warc 0.9.0`，见 `mcp/acceptance/defects.json` D-040）。
 
 ---
 

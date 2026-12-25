@@ -3,7 +3,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/XinOrigin/moon-warc/blob/main/LICENSE)
 [![CI](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/moon-warc/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-XinOrigin%2Fmoon__warc-blue)](https://mooncakes.io/docs/XinOrigin/moon_warc)
-[![Version: v0.8.8](https://img.shields.io/badge/Version-v0.9.0-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
+[![Version: v0.9.0](https://img.shields.io/badge/Version-v0.9.0-green.svg)](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)
 
 **纯 MoonBit、零依赖的网页归档与语料库**：ISO 28500 WARC 1.0/1.1 与 WARC/0.17、多成员 `.warc.gz`、5 算法摘要、HTTP/1.x Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1（SHA-256/MD5）、Sans-IO HTTP `206` 远程 `.wacz`、FineWeb-inspired 清洗去重与真实文件 CLI。一套源码编译到 `wasm`/`wasm-gc`/`js`/`native`。
 

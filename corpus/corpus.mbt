@@ -974,7 +974,7 @@ pub fn sample_corpus_warc_bytes() -> Bytes {
     record_id="<urn:uuid:corpus-sample-0001>",
     date="2026-12-01T08:00:00Z",
     filename="sample-corpus.warc",
-    b"software: moon-warc/0.8.8\r\nformat: WARC File Format 1.1\r\n",
+    b"software: moon-warc/0.9.0\r\nformat: WARC File Format 1.1\r\n",
   )
   let meta = "0002|2026-12-01T08:05:00Z|https://docs.example.org/articles/moonbit-warc-guide.html\n0003|2026-12-01T08:10:00Z|https://cn.example.org/blog/moonbit-web-archive.html\n0004|2026-12-01T08:15:00Z|https://mirror.example.org/repost/moonbit-warc-guide.html\n0005|2026-12-01T08:20:00Z|https://cn-mirror.example.org/articles/moonbit-web-archive.html\n0006|2026-12-01T08:25:00Z|https://spam.example.org/promo-999.html\n0007|2026-12-01T08:30:00Z|https://docs.example.org/missing-page.html"
   let recs = [r1]

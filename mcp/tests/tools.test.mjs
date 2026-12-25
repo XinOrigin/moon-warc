@@ -136,7 +136,7 @@ test("inspect_archive on the real WACZ sample returns summary and provenance", a
   assert.equal(prov.tool_version, "0.9.0");
   assert.equal(prov.contract_version, "moon-warc.mcp/1");
   assert.equal(prov.engine_version, "0.9.0");
-  assert.equal(prov.moon_warc_version, "0.8.8");
+  assert.equal(prov.moon_warc_version, "0.9.0");
   assert.equal(prov.adapter, "cli");
   assert.match(prov.request_id, /^req_[0-9A-HJKMNP-TV-Z]{26}$/);
   assert.equal(prov.tenant_id, "local");
@@ -350,7 +350,7 @@ test("moon-run engine mode works and records the wrapper command", async (t) => 
     assert.equal(res.structuredContent.result.records, 4);
     const prov = res.structuredContent.provenance;
     assert.equal(prov.adapter, "cli");
-    assert.equal(prov.moon_warc_version, "0.8.8");
+    assert.equal(prov.moon_warc_version, "0.9.0");
     assert.equal(prov.archive_id, record.archive_id);
   } finally {
     await moonHost.close();

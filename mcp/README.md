@@ -97,7 +97,7 @@ Security boundary enforced by the HTTP transport:
 ## Requirements
 
 - Node.js **>= 22.13** (`node:sqlite` is built in; Node 22.5–22.12 works with `--experimental-sqlite`, which `npm test` adds automatically when needed).
-- Moon-Warc CLI at v0.9.0 or compatible for `inspect`, `validate`, `index`, `snapshot`, `extract`, `dedup`, `quality`, and `export` (the release-prep CLI binary reports `0.8.8` until the core version-string bump lands):
+- Moon-Warc CLI at v0.9.0 or compatible for `inspect`, `validate`, `index`, `snapshot`, `extract`, `dedup`, `quality`, and `export` (`moon-warc --version` reports `moon-warc 0.9.0`):
   - recommended: `moon build cmd/moon-warc --target native --release` from the repository root, or
   - `moon` on `PATH` for `moon-run` mode.
 - `get_snapshot` and `compare_snapshots` call `moon-warc snapshot` through `CliExecutionAdapter` (`--snapshot-id` + `--archive-id`, `--no-body`, `--max-body-bytes`, `--body-encoding`, `--` before the archive path). The CLI decodes HTTP chunked transfer encoding and `gzip`/`deflate` content encoding; `br`/`zstd` are returned raw with `decoded=false`. CLI snapshot timestamps are 14-digit CDXJ timestamps and are normalized to 17 digits (`padEnd(17, "0")`) so they match `search_snapshots`; `snapshot_id` derivation matches the CLI (`snap_` + Crockford Base32 of `SHA-256(archive_id + "\0" + offset + "\0" + length)[0..16]`).
@@ -238,7 +238,7 @@ Envelope rules:
   "tool_version": "0.9.0",
   "contract_version": "moon-warc.mcp/1",
   "engine_version": "0.9.0",
-  "moon_warc_version": "0.8.8",
+  "moon_warc_version": "0.9.0",
   "adapter": "cli",
   "request_id": "req_01…",
   "tenant_id": "local",
@@ -351,4 +351,4 @@ Current evidence: stdio acceptance **30/30** (`mcp/acceptance/summary.json`); HT
 - **SSRF hardening**: HTTPS-only, credentials/port checks, DNS resolution + IP classification, IP pinning via custom `lookup`, redirect re-validation, and byte/time caps are in place; `MOON_WARC_TEST_ALLOW_ORIGIN` is test-only and off by default.
 - **Hosts (G2)**: no independent MCP host (Claude Desktop/Code, Cursor, VS Code Copilot, Codex CLI, Cline, Continue) is installed on the release-prep device; `host-raw.mjs` and `host-sdk.mjs` complete the Archive Audit workflow as protocol validators only. G2 remains external/blocked and is not claimed as passed.
 - **Legacy scripts**: `host-raw.mjs` and `host-sdk.mjs` are updated to the v0.9 Archive Audit workflow; `error-matrix.mjs` and `exit-probe.mjs` still target the old two-tool contract and are not part of CI; `demo.mjs` covers all 12 tools.
-- **Version note**: `moon.mod` and `mcp/package.json` are `0.9.0`; core `library_version()`/sample archive headers remain `0.8.8` in the release-prep PR (follow-up).
+- **Version note**: `moon.mod`, `mcp/package.json`, core `library_version()`, and sample archive headers are `0.9.0` (CLI `--version` reports `moon-warc 0.9.0`).

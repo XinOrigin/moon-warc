@@ -12,7 +12,7 @@ This directory is the normative architecture freeze for the MCP product line. It
 - **Delivered**: 12/12 tools over stdio and Streamable HTTP; SQLite metadata (WAL, migrations); durable job worker (leases, heartbeat, cancel/resume, idempotency, reaper); immutable artifacts with SHA-256 verification and provenance sidecars; bearer auth, Host/Origin allowlists, rate limits, quotas, audit rows, and 3-agent isolation; CLI v0.9 subcommands (`snapshot`, `dedup`, `quality`, `export`, `extract`, `index --format jsonl` with logical WARC offsets).
 - **Evidence**: `mcp/acceptance/summary.json` — 30/30 stdio acceptance (0 failed, 0 pending); HTTP 30/30 evidence committed in `mcp/acceptance/http/` (PR #78); `mcp/acceptance/{latency,throughput,core-regression,defects,hosts}.json` — G16/G17/G13/G7/G2 evidence; MCP tests 111/111.
 - **Gate status**: G1/G3/G4/G5 (stdio)/G6/G7/G13/G14/G16/G17 evidence present; **G2 (>=2 independent hosts) is blocked/external on this device** (no independent host installed; raw JSON-RPC + official SDK client runs are validators only); G8-G12/G15 evidence is tracked by separate threads; G18 final report follows after all evidence lands.
-- **Version note**: `moon.mod` and `mcp/package.json` are `0.9.0`; core `library_version()`/sample archive headers remain `0.8.8` in the release-prep PR (follow-up).
+- **Version note**: `moon.mod`, `mcp/package.json`, core `library_version()`, and sample archive headers are `0.9.0` (CLI `--version` reports `moon-warc 0.9.0`).
 
 ## 1. What is frozen
 

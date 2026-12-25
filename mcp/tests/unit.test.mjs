@@ -104,7 +104,7 @@ test("makeResultSchema enforces success and error envelope branches", () => {
     tool_version: "0.9.0",
     contract_version: "moon-warc.mcp/1",
     engine_version: "0.9.0",
-    moon_warc_version: "0.8.8",
+    moon_warc_version: "0.9.0",
     adapter: "cli",
     request_id: "req_00000000000000000000000000",
     tenant_id: "local",

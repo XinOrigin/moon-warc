@@ -14,7 +14,7 @@ python3 -c 'import json,sys; rows=[json.loads(l) for l in open("corpus.jsonl")];
 Expected stderr summary:
 
 ```text
-moon-warc v0.8.8 corpus_to_jsonl: records=7 kept=2 exact_dup=1 near_dup=1 low_quality=1 http_status=1
+moon-warc v0.9.0 corpus_to_jsonl: records=7 kept=2 exact_dup=1 near_dup=1 low_quality=1 http_status=1
 ```
 
 Each JSONL line contains `record_id`, `url`, `surt`, `date`, `title`,

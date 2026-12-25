@@ -4,7 +4,7 @@
   "title": "Truncated archive handling",
   "tool": "validate_archive",
   "status": "passed",
-  "duration_ms": 34,
+  "duration_ms": 8,
   "steps": [
     {
       "tool": "register_archive",
@@ -15,12 +15,12 @@
           "path": "$FIXTURE/truncated.warc"
         }
       },
-      "duration_ms": 6,
+      "duration_ms": 3,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARV9AXA84XJX5J2SGP3M2X8",
+          "archive_id": "arc_06HASBA9ZYYKXP3V7BVV3MPVR8",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -33,7 +33,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:59:25.287Z",
+          "created_at": "2026-12-25T10:09:27.548Z",
           "deduplicated": true
         },
         "job": null,
@@ -43,17 +43,17 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9B50AF1BZ4PESFEQTFMM",
+          "request_id": "req_06HASBAA45E3PH0A4ZHA3ZNJXM",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:01c13ebf4c89562a2bb0b7192f4b9d70173b2348782d9149420f8663ba094764",
-          "generated_at": "2026-12-25T08:59:25.352Z",
+          "inputs_hash": "sha256:652830077ae88043ad2bb0d88fe0f52227279245712dc7b4bbacf34d2b8937e3",
+          "generated_at": "2026-12-25T10:09:27.585Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARV9AXA84XJX5J2SGP3M2X8",
+          "archive_id": "arc_06HASBA9ZYYKXP3V7BVV3MPVR8",
           "archive_sha256": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
-          "source_commit": "c89a029"
+          "source_commit": "39539c0"
         },
         "warnings": []
       },
@@ -68,15 +68,15 @@
       "tool": "validate_archive",
       "save": "validate",
       "input": {
-        "archive_id": "arc_06HARV9AXA84XJX5J2SGP3M2X8",
+        "archive_id": "arc_06HASBA9ZYYKXP3V7BVV3MPVR8",
         "mode": "strict"
       },
-      "duration_ms": 28,
+      "duration_ms": 5,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARV9AXA84XJX5J2SGP3M2X8",
+          "archive_id": "arc_06HASBA9ZYYKXP3V7BVV3MPVR8",
           "format": "warc",
           "mode": "strict",
           "valid": false,
@@ -104,18 +104,18 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9B5P10FJF5E3X49ZHWPC",
+          "request_id": "req_06HASBAA4K826HNF25ZS39Z6AG",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:bc4dea1ee42d7964fd6307f828deab060a32bb75370122172403ebd7e90a3e37",
-          "generated_at": "2026-12-25T08:59:25.357Z",
+          "inputs_hash": "sha256:dbc56efb9ea83e87e8f3bd5ad5eb5812e1be5bd5faa20c4681ae892d076373c8",
+          "generated_at": "2026-12-25T10:09:27.588Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HARV9AXA84XJX5J2SGP3M2X8",
+          "archive_id": "arc_06HASBA9ZYYKXP3V7BVV3MPVR8",
           "archive_sha256": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40",
-          "job_id": "job_06HARV9B5Q1GT3ZJER82DBA6WW",
-          "source_commit": "c89a029"
+          "job_id": "job_06HASBAA4HNYT86WFV2R8YW260",
+          "source_commit": "39539c0"
         },
         "warnings": []
       },

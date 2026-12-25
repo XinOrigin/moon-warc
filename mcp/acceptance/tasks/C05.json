@@ -20,7 +20,7 @@
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R",
+          "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -33,7 +33,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:59:27.166Z",
+          "created_at": "2026-12-25T10:09:28.658Z",
           "deduplicated": true
         },
         "job": null,
@@ -43,17 +43,17 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9PBT35EWBHSSWR8J0AQ8",
+          "request_id": "req_06HASBAJ0ECRDPY3HH8GPZK8AR",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:781c6069c7c67147242440e8cd73451946bad7f4f6e019d8c0bfc833ad6d34c4",
-          "generated_at": "2026-12-25T08:59:28.222Z",
+          "inputs_hash": "sha256:8b8f14ec1d75c28988161e3883c01eca7aaf301407e62f2f5605273890da4dca",
+          "generated_at": "2026-12-25T10:09:29.603Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R",
+          "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
           "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
-          "source_commit": "c89a029"
+          "source_commit": "39539c0"
         },
         "warnings": []
       },
@@ -68,7 +68,7 @@
       "tool": "analyze_corpus_quality",
       "save": "quality",
       "input": {
-        "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R",
+        "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
         "filter": {
           "mime": "text/html",
           "status_min": 200,
@@ -84,7 +84,7 @@
         "result": {
           "source": {
             "kind": "archive",
-            "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R"
+            "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4"
           },
           "documents": 4,
           "total_chars": 2226,
@@ -179,14 +179,14 @@
             }
           ],
           "artifact": {
-            "artifact_id": "art_06HARV9PXQJBZGVCSJ79QM864C",
+            "artifact_id": "art_06HASBAJHCCWK0JM950KV69CV0",
             "kind": "corpus_quality_report",
             "media_type": "application/json",
             "encoding": "identity",
             "size_bytes": 1806,
-            "sha256": "sha256:303d677c9e16e729b1d5b919bad59cd44e38a71077f3a0c8ef68b680aa7b496e",
+            "sha256": "sha256:09cd7e59b4d1e0d7eebba91a4dd6968904cd53124682cbc6e58eeb9df784ba34",
             "retention_class": "standard",
-            "expires_at": "2027-01-24T08:59:28.365Z",
+            "expires_at": "2027-01-24T10:09:29.739Z",
             "partial": false
           }
         },
@@ -197,21 +197,21 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9PCDB70H6KYGP8C744D4",
+          "request_id": "req_06HASBAJ13A5QGGJ3JQHF7MRNR",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:14fd65785bea3eeb3133b643017c0f8a756ad347739a8d78bf386e6974f2401b",
-          "generated_at": "2026-12-25T08:59:28.227Z",
+          "inputs_hash": "sha256:9c2198c62cfed2e0d0420da97d80bac421bf503ed2bdfa3bc1005222502c2a61",
+          "generated_at": "2026-12-25T10:09:29.608Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R",
+          "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
           "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
-          "job_id": "job_06HARV9PCDRW3YK0Q1CG72J0F4",
+          "job_id": "job_06HASBAJ12002WAM3P8AR8JG1W",
           "artifact_ids": [
-            "art_06HARV9PXQJBZGVCSJ79QM864C"
+            "art_06HASBAJHCCWK0JM950KV69CV0"
           ],
-          "source_commit": "c89a029"
+          "source_commit": "39539c0"
         },
         "warnings": []
       },
@@ -224,12 +224,12 @@
       "artifact_checks": [
         {
           "label": "result.artifact",
-          "artifact_id": "art_06HARV9PXQJBZGVCSJ79QM864C",
+          "artifact_id": "art_06HASBAJHCCWK0JM950KV69CV0",
           "kind": "corpus_quality_report",
           "filename": "report.json",
           "size_bytes": 1806,
-          "sha256": "sha256:303d677c9e16e729b1d5b919bad59cd44e38a71077f3a0c8ef68b680aa7b496e",
-          "file_sha256": "sha256:303d677c9e16e729b1d5b919bad59cd44e38a71077f3a0c8ef68b680aa7b496e",
+          "sha256": "sha256:09cd7e59b4d1e0d7eebba91a4dd6968904cd53124682cbc6e58eeb9df784ba34",
+          "file_sha256": "sha256:09cd7e59b4d1e0d7eebba91a4dd6968904cd53124682cbc6e58eeb9df784ba34",
           "sidecar": true,
           "ok": true,
           "errors": [],
@@ -239,23 +239,23 @@
             "tool_version": "0.9.0",
             "contract_version": "moon-warc.mcp/1",
             "engine_version": "0.9.0",
-            "moon_warc_version": "0.8.8",
+            "moon_warc_version": "0.9.0",
             "adapter": "cli",
-            "request_id": "req_06HARV9PCDB70H6KYGP8C744D4",
+            "request_id": "req_06HASBAJ13A5QGGJ3JQHF7MRNR",
             "tenant_id": "local",
             "agent_id": "local",
-            "inputs_hash": "sha256:14fd65785bea3eeb3133b643017c0f8a756ad347739a8d78bf386e6974f2401b",
-            "generated_at": "2026-12-25T08:59:28.227Z",
+            "inputs_hash": "sha256:9c2198c62cfed2e0d0420da97d80bac421bf503ed2bdfa3bc1005222502c2a61",
+            "generated_at": "2026-12-25T10:09:29.608Z",
             "content_trust": "untrusted",
-            "archive_id": "arc_06HARV9J864P699M5B10MCFQ4R",
+            "archive_id": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
             "archive_sha256": "sha256:f9fa70c62ac56c73a1ea1c414663fec7174a0fec128c207fe56da8840f2f0093",
-            "job_id": "job_06HARV9PCDRW3YK0Q1CG72J0F4",
-            "source_commit": "c89a029"
+            "job_id": "job_06HASBAJ12002WAM3P8AR8JG1W",
+            "source_commit": "39539c0"
           },
           "payload": {
-            "dir": "$HOME/tenants/local/artifacts/art_06HARV9PXQJBZGVCSJ79QM864C",
+            "dir": "$HOME/tenants/local/artifacts/art_06HASBAJHCCWK0JM950KV69CV0",
             "filename": "report.json",
-            "filePath": "$HOME/tenants/local/artifacts/art_06HARV9PXQJBZGVCSJ79QM864C/report.json"
+            "filePath": "$HOME/tenants/local/artifacts/art_06HASBAJHCCWK0JM950KV69CV0/report.json"
           }
         }
       ]
@@ -275,7 +275,7 @@
       "path": "result.source.archive_id",
       "op": "eq",
       "expected": "$archive.result.archive_id",
-      "actual": "arc_06HARV9J864P699M5B10MCFQ4R",
+      "actual": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
       "ok": true
     },
     {
@@ -336,7 +336,7 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "expected": "$archive.result.archive_id",
-      "actual": "arc_06HARV9J864P699M5B10MCFQ4R",
+      "actual": "arc_06HASBAEAP4J89PCMZVHKVT6T4",
       "ok": true
     },
     {
@@ -361,7 +361,7 @@
       "op": "length_eq",
       "expected": 1,
       "actual": [
-        "art_06HARV9PXQJBZGVCSJ79QM864C"
+        "art_06HASBAJHCCWK0JM950KV69CV0"
       ],
       "ok": true
     },
@@ -370,7 +370,7 @@
       "path": "provenance.artifact_ids.0",
       "op": "eq",
       "expected": "$quality.result.artifact.artifact_id",
-      "actual": "art_06HARV9PXQJBZGVCSJ79QM864C",
+      "actual": "art_06HASBAJHCCWK0JM950KV69CV0",
       "ok": true
     }
   ],
