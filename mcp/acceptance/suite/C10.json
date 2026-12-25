@@ -61,11 +61,27 @@
       }
     },
     {
+      "tool": "get_job_status",
+      "save": "resume_status",
+      "input": {
+        "job_id": "$async.job.job_id",
+        "wait_seconds": 0
+      }
+    },
+    {
       "tool": "extract_content",
       "save": "retry",
       "input": {
         "archive_id": "$archive.result.archive_id",
         "idempotency_key": "acceptance-c10-extract-0001"
+      }
+    },
+    {
+      "tool": "get_job_status",
+      "save": "retry_status",
+      "input": {
+        "job_id": "$async.job.job_id",
+        "wait_seconds": 0
       }
     }
   ],
@@ -131,40 +147,64 @@
       "value": 0
     },
     {
-      "step": "resume",
-      "path": "result.job_id",
+      "step": "retry",
+      "path": "provenance.job_id",
       "op": "eq",
       "value": "$async.job.job_id"
     },
     {
       "step": "resume",
+      "path": "provenance.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
       "path": "result.attempt",
       "op": "gte",
       "value": 2
     },
     {
-      "step": "resume",
+      "step": "resume_status",
       "path": "result.state",
       "op": "eq",
       "value": "succeeded"
     },
     {
-      "step": "resume",
+      "step": "resume_status",
       "path": "result.artifacts",
       "op": "length_eq",
       "value": 1
     },
     {
-      "step": "retry",
+      "step": "retry_status",
       "path": "result.job_id",
       "op": "eq",
       "value": "$async.job.job_id"
     },
     {
-      "step": "retry",
-      "path": "provenance.job_id",
+      "step": "retry_status",
+      "path": "result.attempt",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "retry_status",
+      "path": "result.state",
       "op": "eq",
-      "value": "$async.job.job_id"
+      "value": "succeeded"
+    },
+    {
+      "step": "retry_status",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
     },
     {
       "step": "resume",
