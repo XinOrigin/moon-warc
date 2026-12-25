@@ -19,6 +19,22 @@ test "parse_options rejects unknown option" {
 }
 
 ///|
+async test "run_cli help prints subcommand help" {
+  let code = run_cli(["help", "inspect"]) catch {
+    err => abort("help inspect failed: " + error_message(err))
+  }
+  assert_eq(code, 0)
+}
+
+///|
+async test "run_cli help unknown keeps generic help behavior" {
+  let code = run_cli(["help", "unknown"]) catch {
+    err => abort("help unknown failed: " + error_message(err))
+  }
+  assert_eq(code, 0)
+}
+
+///|
 test "basename handles unix and windows separators" {
   assert_eq(basename("a/b/c.warc.gz"), "c.warc.gz")
   assert_eq(basename("a\\b\\c.warc"), "c.warc")
