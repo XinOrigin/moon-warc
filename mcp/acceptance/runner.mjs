@@ -139,7 +139,7 @@ function parseArgs(argv) {
   } else {
     if (!opts.out) opts.out = path.join(ACCEPTANCE_DIR, "tasks");
     if (!opts.summary) opts.summary = path.join(ACCEPTANCE_DIR, "summary.json");
-    if (!opts.summaryMd) opts.summaryMd = path.join(ACCEPTANCE_DIR, "summary.md");
+    if (!opts.summaryMd) opts.summaryMd = path.join(ACCEPTANCE_DIR, "stdio-summary.md");
     if (!opts.workflowsOut) opts.workflowsOut = path.join(ACCEPTANCE_DIR, "workflows.json");
   }
   return opts;
