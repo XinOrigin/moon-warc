@@ -1,0 +1,344 @@
+{
+  "gate": "G10",
+  "name": "Idempotency / duplicate execution",
+  "target": "100% pass",
+  "generated_at": "2026-12-25T10:13:12.624Z",
+  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
+  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "environment": {
+    "node": "v24.24.0",
+    "npm": "11.21.3",
+    "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moon_warc_cli": "moon-warc 0.8.8",
+    "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "commands": [
+    {
+      "command": "cd mcp && npm run build",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2942
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 33497
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 36516
+    }
+  ],
+  "suite": {
+    "tests_total": 158,
+    "tests_passed": 141,
+    "tests_failed": 0,
+    "tests_todo_failed": 17,
+    "tests_todo_passed": 0,
+    "tests_skipped": 0,
+    "exit_code": 0
+  },
+  "missing_mapped_tests": [],
+  "status": "pass",
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "todo_failed": 0,
+    "todo_passed": 0,
+    "skipped": 0,
+    "checks_total": 4,
+    "checks_passed": 4,
+    "checks_failed": 0,
+    "scenarios_total": 10,
+    "scenarios_passed": 10,
+    "scenarios_failed": 0
+  },
+  "checks": [
+    {
+      "gate": "G10",
+      "id": "G10.1",
+      "name": "Same-key concurrent retry creates one job and one artifact",
+      "status": "pass",
+      "detail": "concurrent same-key retry produced one job and one artifact"
+    },
+    {
+      "gate": "G10",
+      "id": "G10.2",
+      "name": "Same-key sequential retry across all idempotent tools replays stored results",
+      "status": "pass",
+      "detail": "sequential replay verified for register, validate, extract, analyze, dedup, export"
+    },
+    {
+      "gate": "G10",
+      "id": "G10.3",
+      "name": "Crash recovery: lease expiry, partial artifact cleanup, and resume on a new worker",
+      "status": "pass",
+      "detail": "crash recovery resumed on attempt 2 with partial artifact cleanup"
+    },
+    {
+      "gate": "G10",
+      "id": "G10.4",
+      "name": "Idempotency key scope includes tool and agent; hash conflicts are rejected",
+      "status": "pass",
+      "detail": "key scope and hash conflict verified"
+    }
+  ],
+  "tests": [
+    {
+      "name": "[G10] G10.1 Same-key concurrent retry creates one job and one artifact",
+      "status": "pass"
+    },
+    {
+      "name": "[G10] G10.2 Same-key sequential retry across all idempotent tools replays stored results",
+      "status": "pass"
+    },
+    {
+      "name": "[G10] G10.3 Crash recovery: lease expiry, partial artifact cleanup, and resume on a new worker",
+      "status": "pass"
+    },
+    {
+      "name": "[G10] G10.4 Idempotency key scope includes tool and agent; hash conflicts are rejected",
+      "status": "pass"
+    },
+    {
+      "name": "async extract_content supports poll, cancel, resume, retry, and job guards",
+      "status": "pass"
+    },
+    {
+      "name": "worker claims a queued job, runs the executor, and records completion and idempotency",
+      "status": "pass"
+    },
+    {
+      "name": "reaper marks expired leases interrupted and resume runs a second attempt",
+      "status": "pass"
+    },
+    {
+      "name": "cancelling a running job aborts the executor, deletes committed artifacts, and cleans temp files",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive deduplicates identical content for the same agent",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive restores a soft-deleted archive with the same content",
+      "status": "pass"
+    },
+    {
+      "name": "expired idempotency keys are ignored and replaced",
+      "status": "pass"
+    },
+    {
+      "name": "JobService supports queued cancel idempotency, resume, and terminal guards",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive idempotency replays results and rejects conflicting requests",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive marks the job failed and binds the idempotency key to the failed job",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive async and wait_seconds=0 return accepted JobHandles without running",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive resume reuses a cancelled job with the same job_id",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive resume retries a retryable failed job with the same job_id",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive returns an accepted envelope with a JobHandle when an idempotent job is still running",
+      "status": "pass"
+    }
+  ],
+  "contract": {
+    "scenarios": [
+      {
+        "id": "same_key_sequential",
+        "name": "Same-key sequential retry",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "[G10] G10.2 Same-key sequential retry across all idempotent tools replays stored results",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive idempotency replays results and rejects conflicting requests",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "same_key_concurrent",
+        "name": "Same-key concurrent retry",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "[G10] G10.1 Same-key concurrent retry creates one job and one artifact",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive returns an accepted envelope with a JobHandle when an idempotent job is still running",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "hash_conflict",
+        "name": "Same key with different request hash",
+        "status": "pass",
+        "detail": "E_IDEMPOTENCY_CONFLICT with existing_request_hash",
+        "tests": [
+          {
+            "name": "[G10] G10.4 Idempotency key scope includes tool and agent; hash conflicts are rejected",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive idempotency replays results and rejects conflicting requests",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "double_register",
+        "name": "Double register / content dedup",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "register_archive deduplicates identical content for the same agent",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive restores a soft-deleted archive with the same content",
+            "status": "pass"
+          },
+          {
+            "name": "[G8] G8.2 Idempotency replay sets idempotency_replayed and preserves inputs_hash",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "cancel_retry",
+        "name": "Cancel retry and terminal guards",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "async extract_content supports poll, cancel, resume, retry, and job guards",
+            "status": "pass"
+          },
+          {
+            "name": "JobService supports queued cancel idempotency, resume, and terminal guards",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "lease_expiry",
+        "name": "Lease expiry and resume",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "reaper marks expired leases interrupted and resume runs a second attempt",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "crash_recovery",
+        "name": "Crash recovery with partial artifact cleanup",
+        "status": "pass",
+        "detail": "attempt 1 interrupted, partial artifact deleted, attempt 2 succeeded with one final artifact",
+        "tests": [
+          {
+            "name": "[G10] G10.3 Crash recovery: lease expiry, partial artifact cleanup, and resume on a new worker",
+            "status": "pass"
+          },
+          {
+            "name": "cancelling a running job aborts the executor, deletes committed artifacts, and cleans temp files",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "failed_job_idempotency",
+        "name": "Failed/cancelled job idempotency and resume",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "validate_archive marks the job failed and binds the idempotency key to the failed job",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive resume retries a retryable failed job with the same job_id",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive resume reuses a cancelled job with the same job_id",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "key_scope",
+        "name": "Key scope includes tenant, agent, and tool",
+        "status": "pass",
+        "detail": "same key across tools and agents creates distinct jobs",
+        "tests": [
+          {
+            "name": "[G10] G10.4 Idempotency key scope includes tool and agent; hash conflicts are rejected",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "id": "expired_key",
+        "name": "Expired idempotency key is replaced",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "tests": [
+          {
+            "name": "expired idempotency keys are ignored and replaced",
+            "status": "pass"
+          },
+          {
+            "name": "[G15] G15.4 Idempotency key TTL boundary: 23 h replays, 24 h + 1 ms creates a new job",
+            "status": "pass"
+          }
+        ]
+      }
+    ]
+  },
+  "defects": [],
+  "notes": [
+    "D7 (orphan artifact directories not GC'd) is an artifact GC gap tracked under G9 T11 and G15; it does not affect idempotency or duplicate execution."
+  ]
+}

@@ -1,0 +1,251 @@
+{
+  "gate": "G15",
+  "name": "Retention / GC",
+  "target": "100% pass",
+  "generated_at": "2026-12-25T10:13:12.624Z",
+  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
+  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "environment": {
+    "node": "v24.24.0",
+    "npm": "11.21.3",
+    "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moon_warc_cli": "moon-warc 0.8.8",
+    "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "commands": [
+    {
+      "command": "cd mcp && npm run build",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2942
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 33497
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 36516
+    }
+  ],
+  "suite": {
+    "tests_total": 158,
+    "tests_passed": 141,
+    "tests_failed": 0,
+    "tests_todo_failed": 17,
+    "tests_todo_passed": 0,
+    "tests_skipped": 0,
+    "exit_code": 0
+  },
+  "missing_mapped_tests": [],
+  "status": "pass",
+  "summary": {
+    "total": 15,
+    "passed": 15,
+    "failed": 0,
+    "todo_failed": 0,
+    "todo_passed": 0,
+    "skipped": 0,
+    "checks_total": 4,
+    "checks_passed": 4,
+    "checks_failed": 0,
+    "retention_classes_total": 3,
+    "retention_classes_passed": 3,
+    "reaper_steps_total": 9,
+    "reaper_steps_passed": 9
+  },
+  "checks": [
+    {
+      "gate": "G15",
+      "id": "G15.1",
+      "name": "Retention classes: ephemeral expires at 24 h, standard at 30 d, pinned survives; GC removes files and rows",
+      "status": "pass",
+      "detail": "ephemeral 24 h, standard 30 d, pinned survives; GC and explicit delete verified"
+    },
+    {
+      "gate": "G15",
+      "id": "G15.2",
+      "name": "Reaper steps 1-9 with injected clock: leases, cancelling, artifacts, temp dirs, blobs, idempotency, jobs, audit",
+      "status": "pass",
+      "detail": "reaper steps 1-9 verified with injected clock and idempotent second run"
+    },
+    {
+      "gate": "G15",
+      "id": "G15.4",
+      "name": "Idempotency key TTL boundary: 23 h replays, 24 h + 1 ms creates a new job",
+      "status": "pass",
+      "detail": "idempotency key replays at 23 h and is replaced after 24 h"
+    },
+    {
+      "gate": "G15",
+      "id": "G15.5",
+      "name": "Retention policy and reaper steps match contract documents",
+      "status": "pass",
+      "detail": "retention classes (3), reaper steps (9), threat rows (12), provenance audit rules (5) mapped"
+    }
+  ],
+  "tests": [
+    {
+      "name": "[G15] G15.1 Retention classes: ephemeral expires at 24 h, standard at 30 d, pinned survives; GC removes files and rows",
+      "status": "pass"
+    },
+    {
+      "name": "[G15] G15.2 Reaper steps 1-9 with injected clock: leases, cancelling, artifacts, temp dirs, blobs, idempotency, jobs, audit",
+      "status": "pass"
+    },
+    {
+      "name": "[G15] G15.4 Idempotency key TTL boundary: 23 h replays, 24 h + 1 ms creates a new job",
+      "status": "pass"
+    },
+    {
+      "name": "[G15] G15.5 Retention policy and reaper steps match contract documents",
+      "status": "pass"
+    },
+    {
+      "name": "extract_content writes a corpus artifact, preview, summary, and matching provenance sidecar",
+      "status": "pass"
+    },
+    {
+      "name": "analyze_corpus_quality supports artifact and archive sources with report artifacts",
+      "status": "pass"
+    },
+    {
+      "name": "deduplicate_corpus returns filtered clusters and full dedup report artifacts",
+      "status": "pass"
+    },
+    {
+      "name": "export_dataset writes parts, manifest artifact, and per-record provenance",
+      "status": "pass"
+    },
+    {
+      "name": "worker claims a queued job, runs the executor, and records completion and idempotency",
+      "status": "pass"
+    },
+    {
+      "name": "reaper marks expired leases interrupted and resume runs a second attempt",
+      "status": "pass"
+    },
+    {
+      "name": "cancelling a running job aborts the executor, deletes committed artifacts, and cleans temp files",
+      "status": "pass"
+    },
+    {
+      "name": "expired idempotency keys are ignored and replaced",
+      "status": "pass"
+    },
+    {
+      "name": "ArtifactService enforces atomic writes, integrity verification, retention, and GC",
+      "status": "pass"
+    },
+    {
+      "name": "JobService supports queued cancel idempotency, resume, and terminal guards",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive store_report writes a verified validation_report artifact with provenance sidecar",
+      "status": "pass"
+    }
+  ],
+  "contract": {
+    "retention_classes": [
+      {
+        "class": "ephemeral",
+        "expiry": "created_at + 24 h",
+        "use": "Validation reports, previews, transient outputs",
+        "status": "pass",
+        "detail": "expires at created_at + 24 h; GC removes row, file, sidecar"
+      },
+      {
+        "class": "standard",
+        "expiry": "created_at + 30 d",
+        "use": "Corpus JSONL, quality/dedup reports, dataset exports/manifests",
+        "status": "pass",
+        "detail": "expires at created_at + 30 d; GC removes row, file, sidecar"
+      },
+      {
+        "class": "pinned",
+        "expiry": "null (no automatic expiry)",
+        "use": "User-pinned datasets/reports; deleted only by explicit API/CLI or tenant deletion",
+        "status": "pass",
+        "detail": "expires_at null; survives GC; explicit delete removes row, file, sidecar"
+      }
+    ],
+    "reaper_steps": [
+      {
+        "step": 1,
+        "text": "Expired leases: UPDATE jobs SET state='interrupted', lease_owner=NULL, lease_expires_at=NULL, updated_at=:now WHERE state='running' AND lease_expires_at < :now. The job remains resumable.",
+        "status": "pass",
+        "detail": "expired lease marked interrupted and lease cleared"
+      },
+      {
+        "step": 2,
+        "text": "Stuck cancelling: UPDATE jobs SET state='cancelled', finished_at=:now WHERE state='cancelling' AND cancel_requested_at < :now_minus_60s (worker died during cancellation); partial artifacts are deleted.",
+        "status": "pass",
+        "detail": "stuck cancelling job marked cancelled"
+      },
+      {
+        "step": 3,
+        "text": "Expired artifacts: select artifacts where deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= :now; delete files and sidecars, mark deleted_at, decrement usage counters.",
+        "status": "pass",
+        "detail": "expired artifact row/file/sidecar removed"
+      },
+      {
+        "step": 4,
+        "text": "Partial artifacts: delete artifacts with partial = 1 whose job is terminal or older than 24 h.",
+        "status": "pass",
+        "detail": "partial artifact for terminal job removed"
+      },
+      {
+        "step": 5,
+        "text": "Orphan temp dirs: remove tenants/*/tmp/* directories older than 24 h that are not referenced by a resumable job checkpoint.",
+        "status": "pass",
+        "detail": "orphan temp dir older than 24 h removed; fresh and active kept"
+      },
+      {
+        "step": 6,
+        "text": "Orphan blobs: remove blobs with refcount = 0 and created_at < now - 24h that are not referenced by any archive row.",
+        "status": "pass",
+        "detail": "orphan blob refcount 0 older than 24 h removed; fresh and referenced kept"
+      },
+      {
+        "step": 7,
+        "text": "Expired idempotency keys: delete idempotency_keys where expires_at <= :now.",
+        "status": "pass",
+        "detail": "expired idempotency key removed; fresh kept"
+      },
+      {
+        "step": 8,
+        "text": "Expired jobs: purge terminal jobs with finished_at < now - 30d and their job_attempts; artifacts keep job_id = NULL via ON DELETE SET NULL.",
+        "status": "pass",
+        "detail": "terminal job older than 30 d purged with attempts; artifact job_id set null"
+      },
+      {
+        "step": 9,
+        "text": "Expired audit events: delete audit_events older than 90 days.",
+        "status": "pass",
+        "detail": "audit event older than 90 d removed; recent kept"
+      }
+    ]
+  },
+  "defects": [
+    {
+      "id": "D7",
+      "severity": "P2",
+      "title": "Orphan artifact directories (no DB row) are not garbage-collected",
+      "description": "threat-model.md §5 Artifact integrity expects orphan cleanup. ArtifactService.gc and JobService.reap remove expired rows, partial artifacts, orphan temp dirs, and orphan blobs, but never scan tenants/*/artifacts/* for directories without an artifacts row; leftover artifact files and provenance sidecars remain on disk indefinitely.",
+      "evidence": "An orphan tenants/local/artifacts/art_<ULID>/ directory containing corpus.jsonl and provenance.json with no DB row survives jobs.reap and artifacts.gc.",
+      "affected_gates": [
+        "G9",
+        "G15"
+      ],
+      "status": "open"
+    }
+  ],
+  "notes": [
+    "D7 (orphan artifact directories without DB rows are not GC'd) is listed as a cross-reference defect; all G15 target checks (ephemeral 24 h, standard 30 d, pinned survives, GC removes rows/files, orphan temp/blob cleanup, job/audit retention) pass."
+  ]
+}

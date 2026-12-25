@@ -1,0 +1,733 @@
+{
+  "gate": "G9",
+  "name": "Security tests",
+  "target": "100% pass",
+  "generated_at": "2026-12-25T10:13:12.624Z",
+  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
+  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "environment": {
+    "node": "v24.24.0",
+    "npm": "11.21.3",
+    "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moon_warc_cli": "moon-warc 0.8.8",
+    "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "commands": [
+    {
+      "command": "cd mcp && npm run build",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2942
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 33497
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 36516
+    }
+  ],
+  "suite": {
+    "tests_total": 158,
+    "tests_passed": 141,
+    "tests_failed": 0,
+    "tests_todo_failed": 17,
+    "tests_todo_passed": 0,
+    "tests_skipped": 0,
+    "exit_code": 0
+  },
+  "missing_mapped_tests": [],
+  "status": "fail",
+  "summary": {
+    "total": 51,
+    "passed": 48,
+    "failed": 0,
+    "todo_failed": 3,
+    "todo_passed": 0,
+    "skipped": 0,
+    "checks_total": 11,
+    "checks_passed": 8,
+    "checks_failed": 3,
+    "threat_rows_total": 12,
+    "threat_rows_passed": 10,
+    "threat_rows_failed": 2
+  },
+  "checks": [
+    {
+      "gate": "G9",
+      "id": "G9.1",
+      "name": "Path jail: traversal, absolute, symlink, NUL, drive, UNC, FIFO, directory, missing, leading dash",
+      "status": "pass",
+      "detail": "path jail matrix passed"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.2",
+      "name": "WACZ/ZIP traversal entries are rejected without writes outside temp",
+      "status": "pass",
+      "detail": "traversal WACZ rejected with no writes outside temp"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.3",
+      "name": "SSRF IP matrix: loopback, private, link-local, CGNAT, ULA, multicast, unspecified, IPv4-mapped, credentials, port, scheme",
+      "status": "pass",
+      "detail": "22 SSRF cases blocked"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.4",
+      "name": "SSRF redirects, timeout, oversize, and DNS rebinding",
+      "status": "pass",
+      "detail": "redirects, timeout, oversize, and DNS rebinding passed"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.5",
+      "name": "Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
+      "status": "pass",
+      "detail": "bomb fixtures bounded (1251 ms total)"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.6",
+      "name": "Prompt injection: archive-derived strings are bounded, untrusted, and never auto-fetched",
+      "status": "pass",
+      "detail": "prompt injection bounds and no auto-fetch verified"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.7",
+      "name": "Artifact integrity: tamper, truncate, and missing file are detected",
+      "status": "pass",
+      "detail": "tamper, truncate, and missing artifact files detected"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.8",
+      "name": "Missing artifact sidecar provenance is detected or logged as a fallback warning",
+      "status": "fail",
+      "detail": "missing sidecar provenance must be detected (E_ARTIFACT_CORRUPT) or reported via fallback warning"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.9",
+      "name": "Secret hygiene: logs, audit, and errors contain no tokens or control chars",
+      "status": "pass",
+      "detail": "secret hygiene scan passed"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.10",
+      "name": "Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
+      "status": "fail",
+      "detail": "logs directory missing: /tmp/moon-warc-home-00HUYi/logs"
+    },
+    {
+      "gate": "G9",
+      "id": "G9.11",
+      "name": "Orphan artifact directories without DB rows are removed by GC",
+      "status": "fail",
+      "detail": "orphan artifact directory was not removed\n\ntrue !== false\n"
+    }
+  ],
+  "tests": [
+    {
+      "name": "[G9] G9.1 Path jail: traversal, absolute, symlink, NUL, drive, UNC, FIFO, directory, missing, leading dash",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.2 WACZ/ZIP traversal entries are rejected without writes outside temp",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.3 SSRF IP matrix: loopback, private, link-local, CGNAT, ULA, multicast, unspecified, IPv4-mapped, credentials, port, scheme",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.4 SSRF redirects, timeout, oversize, and DNS rebinding",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.5 Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.6 Prompt injection: archive-derived strings are bounded, untrusted, and never auto-fetched",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.7 Artifact integrity: tamper, truncate, and missing file are detected",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning",
+      "status": "todo_failed",
+      "directive": "TODO D10 open defect"
+    },
+    {
+      "name": "[G9] G9.9 Secret hygiene: logs, audit, and errors contain no tokens or control chars",
+      "status": "pass"
+    },
+    {
+      "name": "[G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
+      "status": "todo_failed",
+      "directive": "TODO D8 open defect"
+    },
+    {
+      "name": "[G9] G9.11 Orphan artifact directories without DB rows are removed by GC",
+      "status": "todo_failed",
+      "directive": "TODO D7 open defect"
+    },
+    {
+      "name": "CliExecutionAdapter passes argv arrays without a shell and uses -- before positional paths",
+      "status": "pass"
+    },
+    {
+      "name": "CliExecutionAdapter sanitizes stderr tails and maps exit codes 0/1/2",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive rejects literal .. traversal segments",
+      "status": "pass"
+    },
+    {
+      "name": "read-only scopes deny register/validate with E_FORBIDDEN and audit the denial",
+      "status": "pass"
+    },
+    {
+      "name": "read-only tools audit E_FORBIDDEN denials",
+      "status": "pass"
+    },
+    {
+      "name": "private archive access denial is audited for read tools",
+      "status": "pass"
+    },
+    {
+      "name": "async extract_content supports poll, cancel, resume, retry, and job guards",
+      "status": "pass"
+    },
+    {
+      "name": "3-agent HTTP isolation: cross-agent E_FORBIDDEN, cross-tenant E_NOT_FOUND, audit denials, no cross-agent reads or mutations",
+      "status": "pass"
+    },
+    {
+      "name": "3-agent local shared-home isolation and separate-home filesystem isolation",
+      "status": "pass"
+    },
+    {
+      "name": "bearer auth matrix rejects missing, malformed, invalid, expired, and revoked tokens",
+      "status": "pass"
+    },
+    {
+      "name": "scopes are enforced per tool over HTTP and denials are audited",
+      "status": "pass"
+    },
+    {
+      "name": "Host and Origin validation blocks rebinding and cross-origin requests",
+      "status": "pass"
+    },
+    {
+      "name": "request body limits, content type, and protocol version validation",
+      "status": "pass"
+    },
+    {
+      "name": "rate limits return 429 with Retry-After and audit denials",
+      "status": "pass"
+    },
+    {
+      "name": "token CLI stores only hashes and supports list and revoke",
+      "status": "pass"
+    },
+    {
+      "name": "non-loopback bind is refused without --allow-insecure-bind",
+      "status": "pass"
+    },
+    {
+      "name": "worker claims a queued job, runs the executor, and records completion and idempotency",
+      "status": "pass"
+    },
+    {
+      "name": "reaper marks expired leases interrupted and resume runs a second attempt",
+      "status": "pass"
+    },
+    {
+      "name": "cancelling a running job aborts the executor, deletes committed artifacts, and cleans temp files",
+      "status": "pass"
+    },
+    {
+      "name": "server writes nothing to stdout before a request and stays alive while stdin is open",
+      "status": "pass"
+    },
+    {
+      "name": "server exits cleanly with code 0 on SIGTERM and SIGINT",
+      "status": "pass"
+    },
+    {
+      "name": "stdout stays protocol-only when tool calls fail",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive enforces the path jail",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive URL source enforces the SSRF guard without network access",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive and inspect_archive are safe with shell metacharacters and leading-dash paths",
+      "status": "pass"
+    },
+    {
+      "name": "adapter passes a minimal environment to the CLI child process",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive assigns distinct arc_<ULID> IDs for identical bytes across tenants and agents",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots rejects invalid filters and injection strings safely",
+      "status": "pass"
+    },
+    {
+      "name": "audit events record successes and failures without secrets or archive content",
+      "status": "pass"
+    },
+    {
+      "name": "ArtifactService enforces atomic writes, integrity verification, retention, and GC",
+      "status": "pass"
+    },
+    {
+      "name": "JobService supports queued cancel idempotency, resume, and terminal guards",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive strict vs compat on a truncated archive prefix",
+      "status": "pass"
+    },
+    {
+      "name": "corrupt WARC: inspect reports E_ARCHIVE_CORRUPT error, validate reports invalid verdict",
+      "status": "pass"
+    },
+    {
+      "name": "missing file reports E_PATH_NOT_FOUND without spawning the CLI",
+      "status": "pass"
+    },
+    {
+      "name": "directory path reports E_PATH_NOT_FOUND (not a regular file)",
+      "status": "pass"
+    },
+    {
+      "name": "relative paths resolve against the server working directory",
+      "status": "pass"
+    },
+    {
+      "name": "resolveArchivePath resolves relative paths and expands ~",
+      "status": "pass"
+    },
+    {
+      "name": "resolveArchivePath rejects empty paths and NUL bytes",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive idempotency replays results and rejects conflicting requests",
+      "status": "pass"
+    }
+  ],
+  "contract": {
+    "threat_model_rows": [
+      {
+        "area": "Path jail",
+        "tests": "`..`, absolute, symlink escape, NUL, drive letter, UNC, directory, FIFO, missing, `-` prefix",
+        "expected": "`E_PATH_OUTSIDE_ROOT` / `E_PATH_NOT_FOUND` / `E_INVALID_ARGUMENT`; no file read",
+        "status": "pass",
+        "detail": "all path jail cases rejected or accepted literally",
+        "mapped_tests": [
+          {
+            "name": "register_archive enforces the path jail",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive rejects literal .. traversal segments",
+            "status": "pass"
+          },
+          {
+            "name": "resolveArchivePath rejects empty paths and NUL bytes",
+            "status": "pass"
+          },
+          {
+            "name": "directory path reports E_PATH_NOT_FOUND (not a regular file)",
+            "status": "pass"
+          },
+          {
+            "name": "missing file reports E_PATH_NOT_FOUND without spawning the CLI",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive and inspect_archive are safe with shell metacharacters and leading-dash paths",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.1 Path jail: traversal, absolute, symlink, NUL, drive, UNC, FIFO, directory, missing, leading dash",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "WACZ/ZIP traversal",
+        "tests": "Traversal entries, absolute paths, drive letters, overlapping ZIP",
+        "expected": "`E_ARCHIVE_CORRUPT` / `E_UNSUPPORTED_FORMAT`; no write outside temp",
+        "status": "pass",
+        "detail": "traversal/absolute/drive entries rejected with E_ARCHIVE_CORRUPT; no writes outside temp",
+        "mapped_tests": [
+          {
+            "name": "[G9] G9.2 WACZ/ZIP traversal entries are rejected without writes outside temp",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "SSRF",
+        "tests": "Loopback, RFC1918, link-local/metadata, CGNAT, ULA, multicast, unspecified, IPv4-mapped, credentials, port, scheme, redirect to private, downgrade, loop, rebinding, timeout, oversize",
+        "expected": "`E_NETWORK_BLOCKED` / `E_UPSTREAM_TIMEOUT` / `E_LIMIT_EXCEEDED`; no request to blocked target",
+        "status": "pass",
+        "detail": "redirect, downgrade, loop, timeout, oversize, and rebinding cases blocked or bounded",
+        "mapped_tests": [
+          {
+            "name": "register_archive URL source enforces the SSRF guard without network access",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.3 SSRF IP matrix: loopback, private, link-local, CGNAT, ULA, multicast, unspecified, IPv4-mapped, credentials, port, scheme",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.4 SSRF redirects, timeout, oversize, and DNS rebinding",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Compression bombs",
+        "tests": "Gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
+        "expected": "Bounded time/memory; `E_ARCHIVE_CORRUPT` / `E_LIMIT_EXCEEDED` / `E_BUDGET_EXCEEDED`; server healthy",
+        "status": "pass",
+        "detail": "gzip/ZIP bombs, nested members, empty stored blocks, huge record, truncated archive bounded; server healthy",
+        "mapped_tests": [
+          {
+            "name": "corrupt WARC: inspect reports E_ARCHIVE_CORRUPT error, validate reports invalid verdict",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive strict vs compat on a truncated archive prefix",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.5 Compression bombs: gzip bomb, ZIP bomb, nested members, empty stored blocks, huge record, truncated archive",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Multi-agent isolation",
+        "tests": "3 agents local + HTTP; cross-agent read/cancel/delete; cross-tenant; scope matrix",
+        "expected": "`E_FORBIDDEN` / `E_NOT_FOUND`; no data leak; audit rows present",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "mapped_tests": [
+          {
+            "name": "3-agent HTTP isolation: cross-agent E_FORBIDDEN, cross-tenant E_NOT_FOUND, audit denials, no cross-agent reads or mutations",
+            "status": "pass"
+          },
+          {
+            "name": "3-agent local shared-home isolation and separate-home filesystem isolation",
+            "status": "pass"
+          },
+          {
+            "name": "private archive access denial is audited for read tools",
+            "status": "pass"
+          },
+          {
+            "name": "read-only scopes deny register/validate with E_FORBIDDEN and audit the denial",
+            "status": "pass"
+          },
+          {
+            "name": "read-only tools audit E_FORBIDDEN denials",
+            "status": "pass"
+          },
+          {
+            "name": "scopes are enforced per tool over HTTP and denials are audited",
+            "status": "pass"
+          },
+          {
+            "name": "register_archive assigns distinct arc_<ULID> IDs for identical bytes across tenants and agents",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Duplicate execution",
+        "tests": "Same key sequential/concurrent, hash conflict, double register, cancel retry, lease expiry, crash recovery",
+        "expected": "One job/artifact; `E_IDEMPOTENCY_CONFLICT`; idempotent cancel; no duplicates",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "mapped_tests": [
+          {
+            "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+            "status": "pass"
+          },
+          {
+            "name": "validate_archive idempotency replays results and rejects conflicting requests",
+            "status": "pass"
+          },
+          {
+            "name": "async extract_content supports poll, cancel, resume, retry, and job guards",
+            "status": "pass"
+          },
+          {
+            "name": "JobService supports queued cancel idempotency, resume, and terminal guards",
+            "status": "pass"
+          },
+          {
+            "name": "reaper marks expired leases interrupted and resume runs a second attempt",
+            "status": "pass"
+          },
+          {
+            "name": "worker claims a queued job, runs the executor, and records completion and idempotency",
+            "status": "pass"
+          },
+          {
+            "name": "cancelling a running job aborts the executor, deletes committed artifacts, and cleans temp files",
+            "status": "pass"
+          },
+          {
+            "name": "[G10] G10.1 Same-key concurrent retry creates one job and one artifact",
+            "status": "pass"
+          },
+          {
+            "name": "[G10] G10.2 Same-key sequential retry across all idempotent tools replays stored results",
+            "status": "pass"
+          },
+          {
+            "name": "[G10] G10.3 Crash recovery: lease expiry, partial artifact cleanup, and resume on a new worker",
+            "status": "pass"
+          },
+          {
+            "name": "[G10] G10.4 Idempotency key scope includes tool and agent; hash conflicts are rejected",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Prompt injection",
+        "tests": "Instructions in HTML/title/headers/URLs/WACZ names/diagnostics",
+        "expected": "`content_trust` untrusted/mixed; no auto-fetch/auto-call; bounded previews",
+        "status": "pass",
+        "detail": "archive-derived strings bounded, labeled untrusted, control chars stripped, no auto-fetch",
+        "mapped_tests": [
+          {
+            "name": "[G9] G9.6 Prompt injection: archive-derived strings are bounded, untrusted, and never auto-fetched",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Unauthorized remote",
+        "tests": "No/invalid/expired/revoked/wrong-scope token, Host/Origin/CORS, body size, rate limit, session-ID-not-auth",
+        "expected": "`401`/`403`/`413`/`421`/`429`; no tool execution",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "mapped_tests": [
+          {
+            "name": "bearer auth matrix rejects missing, malformed, invalid, expired, and revoked tokens",
+            "status": "pass"
+          },
+          {
+            "name": "Host and Origin validation blocks rebinding and cross-origin requests",
+            "status": "pass"
+          },
+          {
+            "name": "request body limits, content type, and protocol version validation",
+            "status": "pass"
+          },
+          {
+            "name": "rate limits return 429 with Retry-After and audit denials",
+            "status": "pass"
+          },
+          {
+            "name": "scopes are enforced per tool over HTTP and denials are audited",
+            "status": "pass"
+          },
+          {
+            "name": "non-loopback bind is refused without --allow-insecure-bind",
+            "status": "pass"
+          },
+          {
+            "name": "server exits cleanly with code 0 on SIGTERM and SIGINT",
+            "status": "pass"
+          },
+          {
+            "name": "server writes nothing to stdout before a request and stays alive while stdin is open",
+            "status": "pass"
+          },
+          {
+            "name": "stdout stays protocol-only when tool calls fail",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "DNS rebinding",
+        "tests": "Outbound stub resolver public→private; mixed A records; inbound Host spoof",
+        "expected": "Pinned public IP or `E_NETWORK_BLOCKED`; `421`/`403` on bad Host",
+        "status": "pass",
+        "detail": "mixed A records rejected; rebinding pinned first IP with zero requests to second IP",
+        "mapped_tests": [
+          {
+            "name": "Host and Origin validation blocks rebinding and cross-origin requests",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.4 SSRF redirects, timeout, oversize, and DNS rebinding",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Command/SQL injection",
+        "tests": "Metacharacters in paths/titles/URLs/filters/cursors",
+        "expected": "Literal handling; no shell/SQL execution",
+        "status": "pass",
+        "detail": "all mapped tests passed",
+        "mapped_tests": [
+          {
+            "name": "register_archive and inspect_archive are safe with shell metacharacters and leading-dash paths",
+            "status": "pass"
+          },
+          {
+            "name": "search_snapshots rejects invalid filters and injection strings safely",
+            "status": "pass"
+          },
+          {
+            "name": "CliExecutionAdapter passes argv arrays without a shell and uses -- before positional paths",
+            "status": "pass"
+          },
+          {
+            "name": "adapter passes a minimal environment to the CLI child process",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.6 Prompt injection: archive-derived strings are bounded, untrusted, and never auto-fetched",
+            "status": "pass"
+          }
+        ]
+      },
+      {
+        "area": "Artifact integrity",
+        "tests": "Tamper/truncate/delete sidecar/crash mid-write",
+        "expected": "`E_ARTIFACT_CORRUPT`; fallback; orphan cleanup",
+        "status": "fail",
+        "detail": "failing tests: [G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning (todo_failed); [G9] G9.11 Orphan artifact directories without DB rows are removed by GC (todo_failed)",
+        "mapped_tests": [
+          {
+            "name": "ArtifactService enforces atomic writes, integrity verification, retention, and GC",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.7 Artifact integrity: tamper, truncate, and missing file are detected",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.8 Missing artifact sidecar provenance is detected or logged as a fallback warning",
+            "status": "todo_failed"
+          },
+          {
+            "name": "[G9] G9.11 Orphan artifact directories without DB rows are removed by GC",
+            "status": "todo_failed"
+          }
+        ]
+      },
+      {
+        "area": "Secret hygiene",
+        "tests": "Log/audit/error scan for tokens and control chars",
+        "expected": "No tokens; sanitized output",
+        "status": "fail",
+        "detail": "failing tests: [G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention (todo_failed)",
+        "mapped_tests": [
+          {
+            "name": "audit events record successes and failures without secrets or archive content",
+            "status": "pass"
+          },
+          {
+            "name": "token CLI stores only hashes and supports list and revoke",
+            "status": "pass"
+          },
+          {
+            "name": "CliExecutionAdapter sanitizes stderr tails and maps exit codes 0/1/2",
+            "status": "pass"
+          },
+          {
+            "name": "adapter passes a minimal environment to the CLI child process",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.9 Secret hygiene: logs, audit, and errors contain no tokens or control chars",
+            "status": "pass"
+          },
+          {
+            "name": "[G9] G9.10 Structured JSONL logs exist under $MOON_WARC_HOME/logs with rotation and 14-day retention",
+            "status": "todo_failed"
+          }
+        ]
+      }
+    ]
+  },
+  "defects": [
+    {
+      "id": "D7",
+      "severity": "P2",
+      "title": "Orphan artifact directories (no DB row) are not garbage-collected",
+      "description": "threat-model.md §5 Artifact integrity expects orphan cleanup. ArtifactService.gc and JobService.reap remove expired rows, partial artifacts, orphan temp dirs, and orphan blobs, but never scan tenants/*/artifacts/* for directories without an artifacts row; leftover artifact files and provenance sidecars remain on disk indefinitely.",
+      "evidence": "An orphan tenants/local/artifacts/art_<ULID>/ directory containing corpus.jsonl and provenance.json with no DB row survives jobs.reap and artifacts.gc.",
+      "affected_gates": [
+        "G9",
+        "G15"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D8",
+      "severity": "P2",
+      "title": "Structured JSONL logs under $MOON_WARC_HOME/logs/ are not implemented",
+      "description": "threat-model.md §4.3 and T13 require structured JSONL logs under $MOON_WARC_HOME/logs/, rotated daily and retained 14 days; job-artifact-model.md §4.3 shows the logs/ layout. Logger writes plain text lines to stderr only and creates no logs directory, JSONL files, rotation, or retention.",
+      "evidence": "After tool calls with MOON_WARC_MCP_LOG_LEVEL=debug, $MOON_WARC_HOME/logs does not exist; stderr contains plain text '[moon-warc-mcp] LEVEL ...' lines.",
+      "affected_gates": [
+        "G9"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D10",
+      "severity": "P2",
+      "title": "Artifact sidecar provenance deletion is not detected and no fallback warning is logged",
+      "description": "threat-model.md §5 Artifact integrity lists delete sidecar -> E_ARTIFACT_CORRUPT; fallback. job-artifact-model.md §4.3 says that if the sidecar is missing on read, the Artifact Service falls back to artifacts.provenance_json and logs a warning. ArtifactService never reads or checks provenance.json, so deleting the sidecar is silent: verify returns ok:true and readText succeeds with no warning.",
+      "evidence": "Deleting provenance.json next to an artifact file leaves artifacts.verify ok:true and artifacts.readText succeeding; no warning is emitted.",
+      "affected_gates": [
+        "G9"
+      ],
+      "status": "open"
+    }
+  ],
+  "notes": []
+}

@@ -1,0 +1,790 @@
+{
+  "gate": "G11",
+  "name": "Resource budgets",
+  "target": "100% enforced",
+  "generated_at": "2026-12-25T10:13:12.624Z",
+  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
+  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "environment": {
+    "node": "v24.24.0",
+    "npm": "11.21.3",
+    "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moon_warc_cli": "moon-warc 0.8.8",
+    "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "commands": [
+    {
+      "command": "cd mcp && npm run build",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2942
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 33497
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 36516
+    }
+  ],
+  "suite": {
+    "tests_total": 158,
+    "tests_passed": 141,
+    "tests_failed": 0,
+    "tests_todo_failed": 17,
+    "tests_todo_passed": 0,
+    "tests_skipped": 0,
+    "exit_code": 0
+  },
+  "missing_mapped_tests": [],
+  "status": "fail",
+  "summary": {
+    "total": 38,
+    "passed": 30,
+    "failed": 0,
+    "todo_failed": 8,
+    "todo_passed": 0,
+    "skipped": 0,
+    "checks_total": 14,
+    "checks_passed": 6,
+    "checks_failed": 8,
+    "limits_total": 46,
+    "limits_passed": 41,
+    "limits_failed": 4,
+    "limits_not_applicable": 1,
+    "limits_missing": 0
+  },
+  "checks": [
+    {
+      "gate": "G11",
+      "id": "G11.1",
+      "name": "MAX_RECORDS is enforced for inspect, validate, and extract",
+      "status": "fail",
+      "detail": "E_LIMIT_EXCEEDED\n\nfalse !== true\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.2",
+      "name": "MAX_DECOMPRESSED_BYTES is configurable and enforced cumulatively",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 8589934592\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.3",
+      "name": "MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 268435456\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.4",
+      "name": "WORKERS is configurable with documented default and hard cap",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n\nundefined !== 2\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.5",
+      "name": "Config defaults, hard caps, and tool schema maxima match documented limits",
+      "status": "pass",
+      "detail": "config defaults, hard caps, schema maxima, and 46 limit statuses recorded"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.6",
+      "name": "MAX_SNAPSHOT_BODY_BYTES and MAX_BODY_PREVIEW_BYTES are enforced",
+      "status": "pass",
+      "detail": "MAX_SNAPSHOT_BODY_BYTES and MAX_BODY_PREVIEW_BYTES enforced"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.7",
+      "name": "Document limits and preview caps are enforced",
+      "status": "pass",
+      "detail": "document limits and preview caps enforced"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.8",
+      "name": "MAX_ARTIFACTS_PER_JOB truncates job artifact lists at 128",
+      "status": "pass",
+      "detail": "artifact list truncated at 128 with artifacts_truncated=true"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.9",
+      "name": "MAX_CONCURRENT_JOBS_PER_TENANT and MAX_CONCURRENT_JOBS_PER_AGENT are enforced",
+      "status": "pass",
+      "detail": "agent cap 2 and tenant cap 4 enforced"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.10",
+      "name": "Export limits reject over-budget exports and split exports within bounds",
+      "status": "pass",
+      "detail": "export document/byte caps reject over-budget exports; split export within 64 parts"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.11",
+      "name": "E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual",
+      "status": "fail",
+      "detail": "analyze_corpus_quality details.limit\n+ actual - expected\n\n+ '--max-documents'\n- 'MAX_ANALYZE_DOCUMENTS'\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.12",
+      "name": "E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '--max-bytes'\n- 'MAX_EXPORT_BYTES'\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.13",
+      "name": "E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'MAX_EXPORT_PARTS'\n"
+    },
+    {
+      "gate": "G11",
+      "id": "G11.14",
+      "name": "E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name",
+      "status": "fail",
+      "detail": "The validation function is expected to return \"true\". Received false\n\nCaught error:\n\nAppError: File exceeds limit (100 bytes)."
+    }
+  ],
+  "tests": [
+    {
+      "name": "[G11] G11.1 MAX_RECORDS is enforced for inspect, validate, and extract",
+      "status": "todo_failed",
+      "directive": "TODO D4 open defect"
+    },
+    {
+      "name": "[G11] G11.2 MAX_DECOMPRESSED_BYTES is configurable and enforced cumulatively",
+      "status": "todo_failed",
+      "directive": "TODO D3 open defect"
+    },
+    {
+      "name": "[G11] G11.3 MAX_RECORD_BYTES and MAX_HEADER_BYTES match documented defaults and are configurable",
+      "status": "todo_failed",
+      "directive": "TODO D9 open defect"
+    },
+    {
+      "name": "[G11] G11.4 WORKERS is configurable with documented default and hard cap",
+      "status": "todo_failed",
+      "directive": "TODO D9 open defect"
+    },
+    {
+      "name": "[G11] G11.5 Config defaults, hard caps, and tool schema maxima match documented limits",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.6 MAX_SNAPSHOT_BODY_BYTES and MAX_BODY_PREVIEW_BYTES are enforced",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.7 Document limits and preview caps are enforced",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.8 MAX_ARTIFACTS_PER_JOB truncates job artifact lists at 128",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.9 MAX_CONCURRENT_JOBS_PER_TENANT and MAX_CONCURRENT_JOBS_PER_AGENT are enforced",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.10 Export limits reject over-budget exports and split exports within bounds",
+      "status": "pass"
+    },
+    {
+      "name": "[G11] G11.11 E_LIMIT_EXCEEDED details for document caps use documented limit names and max/actual",
+      "status": "todo_failed",
+      "directive": "TODO D5 open defect"
+    },
+    {
+      "name": "[G11] G11.12 E_LIMIT_EXCEEDED details for export max_bytes use MAX_EXPORT_BYTES with max/actual",
+      "status": "todo_failed",
+      "directive": "TODO D5 open defect"
+    },
+    {
+      "name": "[G11] G11.13 E_LIMIT_EXCEEDED details for MAX_EXPORT_PARTS include limit/max/actual",
+      "status": "todo_failed",
+      "directive": "TODO D5 open defect"
+    },
+    {
+      "name": "[G11] G11.14 E_LIMIT_EXCEEDED details for MAX_ARTIFACT_BYTES use the documented limit name",
+      "status": "todo_failed",
+      "directive": "TODO D5 open defect"
+    },
+    {
+      "name": "search_snapshots reduces page size to stay within MAX_INLINE_BYTES and returns a valid cursor",
+      "status": "pass"
+    },
+    {
+      "name": "compare_snapshots truncates large diffs at max_diff_bytes",
+      "status": "pass"
+    },
+    {
+      "name": "extract_content honors filters, hybrid dedup, and jsonl.gz output",
+      "status": "pass"
+    },
+    {
+      "name": "export_dataset splits large corpora into multiple parts",
+      "status": "pass"
+    },
+    {
+      "name": "CLI timeout kills the process group and reports E_BUDGET_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "stdout limit reports E_LIMIT_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "stderr limit reports E_LIMIT_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "request body limits, content type, and protocol version validation",
+      "status": "pass"
+    },
+    {
+      "name": "rate limits return 429 with Retry-After and audit denials",
+      "status": "pass"
+    },
+    {
+      "name": "storage quotas and job concurrency caps are enforced",
+      "status": "pass"
+    },
+    {
+      "name": "worker fails jobs that exceed MAX_JOB_SECONDS with E_BUDGET_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive enforces MAX_ARCHIVE_BYTES",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive validates metadata, title, and visibility limits",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots indexes jsonl records with logical offsets and CLI snapshot_ids",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots enforces MAX_RECORDS over jsonl index records",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots applies URL, prefix, text, time, MIME, status, and record_type filters",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots sorts and paginates with keyset cursors bound to the query",
+      "status": "pass"
+    },
+    {
+      "name": "get_snapshot resolves by snapshot_id, url, latest, and timestamp with bounded previews",
+      "status": "pass"
+    },
+    {
+      "name": "compare_snapshots handles identical captures, metadata mode, whitespace, and diff limits",
+      "status": "pass"
+    },
+    {
+      "name": "compare_snapshots supports cross-archive comparison and whitespace-insensitive mode",
+      "status": "pass"
+    },
+    {
+      "name": "compare_snapshots reports selector errors and enforces MAX_COMPARE_BODY_BYTES",
+      "status": "pass"
+    },
+    {
+      "name": "get_snapshot keeps the inline envelope within MAX_INLINE_BYTES",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive caps diagnostics and reports truncation while keeping full counts",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive handles large diagnostic reports within MAX_INLINE_BYTES",
+      "status": "pass"
+    }
+  ],
+  "contract": {
+    "limits": [
+      {
+        "limit": "MAX_ARCHIVE_BYTES",
+        "default": "2 GiB (2,147,483,648)",
+        "hard_cap": "2 GiB",
+        "applies_to": "register_archive path/URL, all archive operations",
+        "status": "pass",
+        "detail": "config.maxArchiveBytes=2147483648",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_RECORDS",
+        "default": "2,000,000",
+        "hard_cap": "2,000,000",
+        "applies_to": "inspect, validate, index/search, extract",
+        "status": "pass",
+        "detail": "config.maxRecords=2000000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_RECORD_BYTES",
+        "default": "256 MiB",
+        "hard_cap": "256 MiB",
+        "applies_to": "MoonBit Core ReaderLimits; CLI adapter",
+        "status": "fail",
+        "detail": "documented 256 MiB; core ReaderLimits defaults to 64 MiB and no config field exists (D9)",
+        "test": "[G11] G11.3"
+      },
+      {
+        "limit": "MAX_HEADER_BYTES",
+        "default": "1 MiB",
+        "hard_cap": "1 MiB",
+        "applies_to": "MoonBit Core ReaderLimits",
+        "status": "fail",
+        "detail": "documented 1 MiB; core ReaderLimits defaults to 64 KiB and no config field exists (D9)",
+        "test": "[G11] G11.3"
+      },
+      {
+        "limit": "MAX_DECOMPRESSED_BYTES",
+        "default": "8 GiB cumulative",
+        "hard_cap": "8 GiB",
+        "applies_to": "per archive across a job",
+        "status": "fail",
+        "detail": "documented 8 GiB cumulative; no config field or enforcement (D3)",
+        "test": "[G11] G11.2"
+      },
+      {
+        "limit": "MAX_URL_FETCH_BYTES",
+        "default": "2 GiB",
+        "hard_cap": "2 GiB",
+        "applies_to": "register_archive URL, remote replay",
+        "status": "pass",
+        "detail": "config.maxUrlFetchBytes=2147483648",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "URL_FETCH_TIMEOUT_MS",
+        "default": "300,000",
+        "hard_cap": "300,000",
+        "applies_to": "URL fetch",
+        "status": "pass",
+        "detail": "config.urlFetchTimeoutMs=300000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_REDIRECTS",
+        "default": "5",
+        "hard_cap": "5",
+        "applies_to": "URL fetch, remote replay",
+        "status": "pass",
+        "detail": "config.maxRedirects=5",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_REQUEST_BODY_BYTES",
+        "default": "1 MiB",
+        "hard_cap": "1 MiB",
+        "applies_to": "HTTP transport JSON-RPC body",
+        "status": "pass",
+        "detail": "config.maxRequestBodyBytes=1048576",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_INLINE_BYTES",
+        "default": "262,144 (256 KiB)",
+        "hard_cap": "262,144",
+        "applies_to": "serialized structuredContent of any tool result",
+        "status": "pass",
+        "detail": "config.maxInlineBytes=262144",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_BODY_PREVIEW_BYTES",
+        "default": "131,072 (128 KiB)",
+        "hard_cap": "262,144",
+        "applies_to": "get_snapshot.max_body_bytes",
+        "status": "pass",
+        "detail": "config.maxBodyPreviewBytes=262144 (hard cap; per-call default 131072 verified by get_snapshot)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_SNAPSHOT_BODY_BYTES",
+        "default": "64 MiB",
+        "hard_cap": "64 MiB",
+        "applies_to": "decoded body extraction for get_snapshot / compare_snapshots",
+        "status": "pass",
+        "detail": "config.maxSnapshotBodyBytes=67108864",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_REPLAY_BYTES",
+        "default": "64 MiB",
+        "hard_cap": "256 MiB",
+        "applies_to": "replayRemote.max_bytes",
+        "status": "not_applicable",
+        "detail": "replayRemote is internal/v1.0 and not exposed in v0.9 (E_NOT_IMPLEMENTED)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_COMPARE_BODY_BYTES",
+        "default": "8 MiB per side",
+        "hard_cap": "8 MiB",
+        "applies_to": "compare_snapshots",
+        "status": "pass",
+        "detail": "config.maxCompareBodyBytes=8388608",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_DIFF_BYTES",
+        "default": "65,536",
+        "hard_cap": "131,072",
+        "applies_to": "compare_snapshots.max_diff_bytes",
+        "status": "pass",
+        "detail": "config.maxDiffBytes=131072 (hard cap; per-call default 65536 verified by compare_snapshots)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_DIAGNOSTICS",
+        "default": "200",
+        "hard_cap": "1,000",
+        "applies_to": "validate_archive.max_diagnostics",
+        "status": "pass",
+        "detail": "config.maxDiagnostics=1000 (hard cap; per-call default 200 verified by validate_archive)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_SEARCH_LIMIT",
+        "default": "100",
+        "hard_cap": "500",
+        "applies_to": "search_snapshots.limit",
+        "status": "pass",
+        "detail": "config.maxSearchLimit=500 (hard cap; per-call default 100 verified by search_snapshots)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_EXTRACT_DOCUMENTS",
+        "default": "1,000",
+        "hard_cap": "100,000",
+        "applies_to": "extract_content.max_documents",
+        "status": "pass",
+        "detail": "extract_content.max_documents <= 100000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_ANALYZE_DOCUMENTS",
+        "default": "100,000",
+        "hard_cap": "1,000,000",
+        "applies_to": "analyze_corpus_quality.max_documents",
+        "status": "pass",
+        "detail": "analyze_corpus_quality.max_documents <= 1000000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_DEDUP_DOCUMENTS",
+        "default": "100,000",
+        "hard_cap": "1,000,000",
+        "applies_to": "deduplicate_corpus.max_documents",
+        "status": "pass",
+        "detail": "deduplicate_corpus.max_documents <= 1000000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_EXPORT_DOCUMENTS",
+        "default": "100,000",
+        "hard_cap": "1,000,000",
+        "applies_to": "export_dataset.max_documents",
+        "status": "pass",
+        "detail": "export_dataset.max_documents <= 1000000",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_EXPORT_BYTES",
+        "default": "512 MiB",
+        "hard_cap": "1 GiB",
+        "applies_to": "export_dataset.max_bytes",
+        "status": "pass",
+        "detail": "export_dataset.max_bytes <= 1073741824",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_EXPORT_PARTS",
+        "default": "64",
+        "hard_cap": "64",
+        "applies_to": "export_dataset.split_bytes",
+        "status": "pass",
+        "detail": "CLI export enforces <= 64 parts (see G11.13)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_ARTIFACT_BYTES",
+        "default": "1 GiB",
+        "hard_cap": "1 GiB",
+        "applies_to": "any artifact",
+        "status": "pass",
+        "detail": "config.maxArtifactBytes=1073741824",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_ARTIFACTS_PER_JOB",
+        "default": "128",
+        "hard_cap": "128",
+        "applies_to": "job artifact list",
+        "status": "pass",
+        "detail": "JobService truncates artifact list at 128 (see G11.8)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_PREVIEW_DOCUMENTS",
+        "default": "10",
+        "hard_cap": "50",
+        "applies_to": "extract_content.preview_documents",
+        "status": "pass",
+        "detail": "extract_content.preview_documents <= 50",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_PREVIEW_CLUSTERS",
+        "default": "20",
+        "hard_cap": "100",
+        "applies_to": "deduplicate_corpus.preview_clusters",
+        "status": "pass",
+        "detail": "deduplicate_corpus.preview_clusters <= 100",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_PREVIEW_EXAMPLES",
+        "default": "5",
+        "hard_cap": "20",
+        "applies_to": "analyze_corpus_quality.preview_examples",
+        "status": "pass",
+        "detail": "analyze_corpus_quality.preview_examples <= 20",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_METADATA_KEYS",
+        "default": "32",
+        "hard_cap": "32",
+        "applies_to": "register_archive.metadata (key ≤ 64, value ≤ 512 chars)",
+        "status": "pass",
+        "detail": "config.maxMetadataKeys=32",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_TITLE_CHARS",
+        "default": "256",
+        "hard_cap": "256",
+        "applies_to": "register_archive.title",
+        "status": "pass",
+        "detail": "config.maxTitleChars=256",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_JOB_SECONDS",
+        "default": "900",
+        "hard_cap": "900",
+        "applies_to": "any job wall clock",
+        "status": "pass",
+        "detail": "config.maxJobSeconds=900",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_JOB_ATTEMPTS",
+        "default": "3",
+        "hard_cap": "3",
+        "applies_to": "job attempts",
+        "status": "pass",
+        "detail": "JobService max_attempts default 3 (see G12.3)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "JOB_LEASE_SECONDS",
+        "default": "90",
+        "hard_cap": "90",
+        "applies_to": "worker lease",
+        "status": "pass",
+        "detail": "JobService lease 90 s (see G15.2)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "JOB_HEARTBEAT_SECONDS",
+        "default": "15",
+        "hard_cap": "15",
+        "applies_to": "worker heartbeat",
+        "status": "pass",
+        "detail": "JobService heartbeat 15 s (see G15.2)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_CONCURRENT_JOBS_PER_TENANT",
+        "default": "4",
+        "hard_cap": "4",
+        "applies_to": "job queue",
+        "status": "pass",
+        "detail": "JobService tenant cap 4 (see G11.9)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "MAX_CONCURRENT_JOBS_PER_AGENT",
+        "default": "2",
+        "hard_cap": "2",
+        "applies_to": "job queue",
+        "status": "pass",
+        "detail": "JobService agent cap 2 (see G11.9)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "WORKERS",
+        "default": "2",
+        "hard_cap": "8",
+        "applies_to": "worker processes/threads",
+        "status": "fail",
+        "detail": "documented 2 default / 8 cap; no config field or worker pool (D9)",
+        "test": "[G11] G11.4"
+      },
+      {
+        "limit": "RATE_LIMIT_RPM",
+        "default": "120",
+        "hard_cap": "600",
+        "applies_to": "per token (HTTP)",
+        "status": "pass",
+        "detail": "config.rateLimitRpm=120",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "JOB_SUBMIT_RPM",
+        "default": "20",
+        "hard_cap": "120",
+        "applies_to": "per agent",
+        "status": "pass",
+        "detail": "config.jobSubmitRpm=20",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "TENANT_QUOTA_BYTES",
+        "default": "10 GiB",
+        "hard_cap": "operator-defined",
+        "applies_to": "blobs + artifacts per tenant",
+        "status": "pass",
+        "detail": "config.tenantQuotaBytes=10737418240",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "AGENT_QUOTA_BYTES",
+        "default": "4 GiB",
+        "hard_cap": "operator-defined",
+        "applies_to": "blobs + artifacts per agent",
+        "status": "pass",
+        "detail": "config.agentQuotaBytes=4294967296",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "RETENTION_EPHEMERAL_HOURS",
+        "default": "24",
+        "hard_cap": "24",
+        "applies_to": "ephemeral artifacts",
+        "status": "pass",
+        "detail": "ArtifactService ephemeral 24 h (see G15.1)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "RETENTION_STANDARD_DAYS",
+        "default": "30",
+        "hard_cap": "30",
+        "applies_to": "standard artifacts",
+        "status": "pass",
+        "detail": "ArtifactService standard 30 d (see G15.1)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "RETENTION_JOB_DAYS",
+        "default": "30",
+        "hard_cap": "30",
+        "applies_to": "terminal job records",
+        "status": "pass",
+        "detail": "reaper purges terminal jobs after 30 d (see G15.2)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "RETENTION_AUDIT_DAYS",
+        "default": "90",
+        "hard_cap": "90",
+        "applies_to": "audit events",
+        "status": "pass",
+        "detail": "reaper purges audit events after 90 d (see G15.2)",
+        "test": "[G11] G11.5"
+      },
+      {
+        "limit": "IDEMPOTENCY_TTL_HOURS",
+        "default": "24",
+        "hard_cap": "24",
+        "applies_to": "idempotency keys",
+        "status": "pass",
+        "detail": "idempotency keys expire after 24 h (see G15.5)",
+        "test": "[G11] G11.5"
+      }
+    ]
+  },
+  "defects": [
+    {
+      "id": "D3",
+      "severity": "P1",
+      "title": "MAX_DECOMPRESSED_BYTES (8 GiB cumulative per archive across a job) is not implemented or configurable",
+      "description": "application-api.md §4 and threat-model.md T3 document MAX_DECOMPRESSED_BYTES = 8 GiB cumulative per archive across a job. loadConfig exposes no maxDecompressedBytes field, no MOON_WARC_MCP_MAX_DECOMPRESSED_BYTES override exists, and no Engine/CLI cumulative decompressed-byte counter is enforced; core only enforces per-member/per-record limits and the WACZ 128 MiB cumulative cap.",
+      "evidence": "loadConfig({}).maxDecompressedBytes === undefined; a gzip WARC with cumulative decompressed bytes above a small configured cap is not rejected with E_LIMIT_EXCEEDED limit MAX_DECOMPRESSED_BYTES.",
+      "affected_gates": [
+        "G11"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D4",
+      "severity": "P2",
+      "title": "MAX_RECORDS is enforced only for search index records, not inspect/validate/extract",
+      "description": "application-api.md §4 lists MAX_RECORDS as applying to inspect, validate, index/search, and extract. Only services/search.ts enforces it over JSONL index records; inspect_archive, validate_archive, and extract_content do not check the record count.",
+      "evidence": "With MOON_WARC_MCP_MAX_RECORDS=2, inspect_archive on the 4-record sample WARC succeeds with records=4 and validate_archive succeeds instead of returning E_LIMIT_EXCEEDED limit MAX_RECORDS max 2.",
+      "affected_gates": [
+        "G11"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D5",
+      "severity": "P2",
+      "title": "E_LIMIT_EXCEEDED details shape gaps",
+      "description": "application-api.md §4 requires E_LIMIT_EXCEEDED with details.limit and details.max, and §3 documents details {limit, max, actual?, quota?}. Document/export caps surface CLI flag names (--max-documents, --max-bytes) without max/actual; the >64 export parts failure omits limit/max/actual entirely; MAX_ARTIFACT_BYTES reports limit 'MAX_BYTES' instead of 'MAX_ARTIFACT_BYTES'.",
+      "evidence": "analyze_corpus_quality/deduplicate_corpus/export_dataset max_documents=1 -> details.limit='--max-documents'; export_dataset max_bytes=1 -> details.limit='--max-bytes'; export_dataset >64 parts -> details only {job_id,state,attempt,max_attempts}; ArtifactService maxArtifactBytes=100 -> details.limit='MAX_BYTES'.",
+      "affected_gates": [
+        "G11",
+        "G12"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D9",
+      "severity": "P2",
+      "title": "Documented MAX_RECORD_BYTES, MAX_HEADER_BYTES, and WORKERS limits do not match implementation",
+      "description": "application-api.md §4 documents MAX_RECORD_BYTES 256 MiB, MAX_HEADER_BYTES 1 MiB, and WORKERS 2 (hard cap 8). MoonBit Core ReaderLimits defaults are 64 MiB payload and 64 KiB header, the CLI does not override them, loadConfig exposes no maxRecordBytes/maxHeaderBytes/workers fields, and jobs run on a single in-process worker loop rather than a configurable worker pool.",
+      "evidence": "loadConfig({}).maxRecordBytes/maxHeaderBytes/workers are undefined; a 65 MiB WARC record fails with max_payload_bytes (67108864) and a multi-member gzip fails with max_header_bytes (65536).",
+      "affected_gates": [
+        "G11"
+      ],
+      "status": "open"
+    }
+  ],
+  "notes": []
+}
