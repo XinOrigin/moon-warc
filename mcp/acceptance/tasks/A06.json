@@ -4,7 +4,7 @@
   "title": "Inspect a real-world multi-record WARC",
   "tool": "inspect_archive",
   "status": "passed",
-  "duration_ms": 61,
+  "duration_ms": 8,
   "steps": [
     {
       "tool": "register_archive",
@@ -12,15 +12,15 @@
       "input": {
         "source": {
           "kind": "path",
-          "path": "$REPO/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
+          "path": "$SERVER/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
         }
       },
-      "duration_ms": 11,
+      "duration_ms": 3,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HAK79GSYWWNMWSZKE557Y70C",
+          "archive_id": "arc_06HARETEZJYRP7MRFC3DHMAC7R",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -29,11 +29,11 @@
           "format": "warc.gz",
           "source": {
             "kind": "path",
-            "path": "$REPO/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
+            "path": "$SERVER/fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz"
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-24T19:53:00.874Z",
+          "created_at": "2026-12-25T08:04:57.721Z",
           "deduplicated": false
         },
         "job": null,
@@ -45,15 +45,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HAK79GS802WM3C9239Z840C8",
+          "request_id": "req_06HARETEZ77W4K8ZED9PK30DD0",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:eba56ec5fbe7eebe175122d27dbfe5b30c859b6b31d3db5e73ac6e87b941b4af",
-          "generated_at": "2026-12-24T19:53:00.874Z",
+          "inputs_hash": "sha256:1588f7ce0c7e1a3c4dc9c3e0864efee291158079068aeef329673eb9367ab5af",
+          "generated_at": "2026-12-25T08:04:57.721Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HAK79GSYWWNMWSZKE557Y70C",
+          "archive_id": "arc_06HARETEZJYRP7MRFC3DHMAC7R",
           "archive_sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
-          "source_commit": "48c366c"
+          "source_commit": "cc7560d"
         },
         "warnings": []
       },
@@ -68,14 +68,14 @@
       "tool": "inspect_archive",
       "save": "inspect",
       "input": {
-        "archive_id": "arc_06HAK79GSYWWNMWSZKE557Y70C"
+        "archive_id": "arc_06HARETEZJYRP7MRFC3DHMAC7R"
       },
-      "duration_ms": 50,
+      "duration_ms": 5,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HAK79GSYWWNMWSZKE557Y70C",
+          "archive_id": "arc_06HARETEZJYRP7MRFC3DHMAC7R",
           "format": "warc.gz",
           "size_bytes": 11823,
           "sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
@@ -105,15 +105,15 @@
           "engine_version": "0.9.0",
           "moon_warc_version": "0.8.8",
           "adapter": "cli",
-          "request_id": "req_06HAK79GT4DMCW5XRZQD8MSNH8",
+          "request_id": "req_06HARETEZMF3MM4MVN4W9QXSM4",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:a2eee00480f2a45da4a6e0bad0d94a1b7057e7675682ae76ff659c2e9fad883d",
-          "generated_at": "2026-12-24T19:53:00.881Z",
+          "inputs_hash": "sha256:834e2a6643c13ba48bce0395e51f9668bcd7ae9c3e4ecbc79bd7f961eb1d3e0f",
+          "generated_at": "2026-12-25T08:04:57.725Z",
           "content_trust": "untrusted",
-          "archive_id": "arc_06HAK79GSYWWNMWSZKE557Y70C",
+          "archive_id": "arc_06HARETEZJYRP7MRFC3DHMAC7R",
           "archive_sha256": "sha256:cf81f4b3b479021aeede67383df9e0caf5b394a4c9826de365cd1438fc2cb16d",
-          "source_commit": "48c366c"
+          "source_commit": "cc7560d"
         },
         "warnings": []
       },
@@ -253,7 +253,7 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "expected": "$archive.result.archive_id",
-      "actual": "arc_06HAK79GSYWWNMWSZKE557Y70C",
+      "actual": "arc_06HARETEZJYRP7MRFC3DHMAC7R",
       "ok": true
     },
     {
