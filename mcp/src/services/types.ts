@@ -623,11 +623,12 @@ export interface JobService {
     idempotency_key?: string;
     max_attempts?: number;
     priority?: number;
+    wake?: boolean;
   }, ctx: ServiceContext): Promise<SubmitJobResult>;
   get(input: { job_id: string; include_result?: boolean; include_artifacts?: boolean }, ctx: ServiceContext): Promise<JobStatus>;
-  wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus>;
+  wait(input: { job_id: string; wait_seconds: number; include_result?: boolean; include_artifacts?: boolean }, ctx: ServiceContext): Promise<JobStatus>;
   cancel(input: { job_id: string; reason?: string; grace_seconds?: number }, ctx: ServiceContext): Promise<CancelJobResult>;
-  resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult>;
+  resume(input: { job_id: string; wake?: boolean }, ctx: ServiceContext): Promise<ResumeJobResult>;
   list(input: { state?: JobState; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<JobStatus>>;
   reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }>;
   registerExecutor(toolName: string, executor: JobExecutor): void;
