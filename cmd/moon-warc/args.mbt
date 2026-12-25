@@ -58,6 +58,17 @@ struct Options {
   mut archive_sha256 : String?
   mut corpus_artifact_id : String?
   mut dedup_method : String?
+  mut extract_dedup : String?
+  mut min_chars : Int32?
+  mut max_chars : Int32?
+  mut url_prefix : String?
+  mut from_ts : String?
+  mut to_ts : String?
+  mut allowed_languages : String?
+  mut artifact_format : String?
+  mut mime : String?
+  mut status_min : Int32?
+  mut status_max : Int32?
   mut simhash_max_hamming : Int32?
   mut minhash_threshold : Double?
   mut keep : String?
@@ -101,6 +112,17 @@ fn new_options() -> Options {
     archive_sha256: None,
     corpus_artifact_id: None,
     dedup_method: None,
+    extract_dedup: None,
+    min_chars: None,
+    max_chars: None,
+    url_prefix: None,
+    from_ts: None,
+    to_ts: None,
+    allowed_languages: None,
+    artifact_format: None,
+    mime: None,
+    status_min: None,
+    status_max: None,
     simhash_max_hamming: None,
     minhash_threshold: None,
     keep: None,
@@ -140,6 +162,23 @@ fn set_option(o : Options, k : String, v : String) -> Bool raise CliError {
     "archive-sha256" => o.archive_sha256 = Some(v)
     "corpus-artifact-id" => o.corpus_artifact_id = Some(v)
     "method" => o.dedup_method = Some(v)
+    "dedup" => o.extract_dedup = Some(v)
+    "min-chars" =>
+      o.min_chars = Some(parse_int32_range("--min-chars", v, 0, 100000))
+    "max-chars" =>
+      o.max_chars = Some(parse_int32_range("--max-chars", v, 1000, 2000000))
+    "max-docs" =>
+      o.max_documents = Some(parse_int32_range("--max-docs", v, 1, 100000))
+    "url-prefix" => o.url_prefix = Some(v)
+    "from" => o.from_ts = Some(v)
+    "to" => o.to_ts = Some(v)
+    "allowed-languages" => o.allowed_languages = Some(v)
+    "artifact-format" => o.artifact_format = Some(v)
+    "mime" => o.mime = Some(v)
+    "status-min" =>
+      o.status_min = Some(parse_int32_range("--status-min", v, 100, 599))
+    "status-max" =>
+      o.status_max = Some(parse_int32_range("--status-max", v, 100, 599))
     "simhash-max-hamming" =>
       o.simhash_max_hamming = Some(
         parse_int32_range("--simhash-max-hamming", v, 0, 16),
@@ -213,9 +252,11 @@ fn parse_options(args : Array[String]) -> Options raise CliError {
       let known = [
         "format", "output", "title", "url", "date", "timestamp", "tail-bytes", "snapshot-id",
         "offset", "length", "max-body-bytes", "body-encoding", "archive-id", "archive-sha256",
-        "corpus-artifact-id", "method", "simhash-max-hamming", "minhash-threshold",
-        "keep", "preview-clusters", "max-documents", "report", "preview-examples",
-        "manifest", "fields", "split-bytes", "name", "max-bytes",
+        "corpus-artifact-id", "method", "dedup", "min-chars", "max-chars", "max-docs",
+        "url-prefix", "from", "to", "mime", "status-min", "status-max", "allowed-languages",
+        "artifact-format", "simhash-max-hamming", "minhash-threshold", "keep", "preview-clusters",
+        "max-documents", "report", "preview-examples", "manifest", "fields", "split-bytes",
+        "name", "max-bytes",
       ]
       if !known.contains(key) {
         raise Usage("unknown option '\{arg}'")

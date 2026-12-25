@@ -658,6 +658,13 @@ export class SqliteMetadataStore {
     ).run(row.job_id, row.attempt, row.state, row.worker_id, row.started_at, row.finished_at, row.error_json);
   }
 
+  listJobAttempts(jobId: string): JobAttemptRow[] {
+    const rows = this.stmt("SELECT * FROM job_attempts WHERE job_id = ? ORDER BY attempt ASC").all(
+      jobId,
+    ) as unknown as JobAttemptRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
   updateJobAttempt(jobId: string, attempt: number, state: string, finishedAt: string, errorJson: string | null): void {
     this.stmt(
       "UPDATE job_attempts SET state = ?, finished_at = ?, error_json = ? WHERE job_id = ? AND attempt = ?",
@@ -842,21 +849,277 @@ export class SqliteMetadataStore {
   }
 
   reapExpiredLeases(now: string): number {
-    const result = this.stmt(
-      "UPDATE jobs SET state = 'interrupted', lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
-    ).run(now, now);
-    return Number(result.changes);
+    return this.transaction(() => {
+      const expired = this.db
+        .prepare(
+          "SELECT job_id, attempt FROM jobs WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
+        )
+        .all(now) as Array<{ job_id: string; attempt: number }>;
+      for (const row of expired) {
+        this.stmt(
+          "UPDATE job_attempts SET state = 'interrupted', finished_at = ? WHERE job_id = ? AND attempt = ?",
+        ).run(now, row.job_id, row.attempt);
+      }
+      const result = this.stmt(
+        "UPDATE jobs SET state = 'interrupted', lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?",
+      ).run(now, now);
+      return Number(result.changes);
+    });
   }
 
   markStuckCancelling(now: string, cutoff: string): number {
-    const result = this.stmt(
-      "UPDATE jobs SET state = 'cancelled', finished_at = ?, updated_at = ? WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
-    ).run(now, now, cutoff);
-    return Number(result.changes);
+    return this.transaction(() => {
+      const stuck = this.db
+        .prepare(
+          "SELECT job_id, attempt FROM jobs WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
+        )
+        .all(cutoff) as Array<{ job_id: string; attempt: number }>;
+      for (const row of stuck) {
+        this.stmt(
+          "UPDATE job_attempts SET state = 'cancelled', finished_at = ? WHERE job_id = ? AND attempt = ?",
+        ).run(now, row.job_id, row.attempt);
+      }
+      const result = this.stmt(
+        "UPDATE jobs SET state = 'cancelled', finished_at = ?, updated_at = ? WHERE state = 'cancelling' AND cancel_requested_at IS NOT NULL AND cancel_requested_at < ?",
+      ).run(now, now, cutoff);
+      return Number(result.changes);
+    });
   }
 
   deleteExpiredAudit(cutoff: string): number {
     const result = this.stmt("DELETE FROM audit_events WHERE created_at < ?").run(cutoff);
     return Number(result.changes);
+  }
+
+  claimJob(
+    workerId: string,
+    now: string,
+    leaseExpiresAt: string,
+    maxPerAgent: number,
+    maxPerTenant: number,
+    toolNames: string[],
+  ): JobRow | null {
+    if (toolNames.length === 0) {
+      return null;
+    }
+    const placeholders = toolNames.map(() => "?").join(", ");
+    return this.transaction(() => {
+      const candidate = this.db
+        .prepare(
+          `SELECT j.* FROM jobs j
+           WHERE j.state = 'queued'
+             AND j.tool_name IN (${placeholders})
+             AND (SELECT COUNT(*) FROM jobs r
+                  WHERE r.state = 'running' AND r.tenant_id = j.tenant_id AND r.agent_id = j.agent_id) < ?
+             AND (SELECT COUNT(*) FROM jobs r
+                  WHERE r.state = 'running' AND r.tenant_id = j.tenant_id) < ?
+           ORDER BY j.priority DESC, j.created_at ASC, j.job_id ASC
+           LIMIT 1`,
+        )
+        .get(...([...toolNames, maxPerAgent, maxPerTenant] as never[])) as JobRow | undefined;
+      if (!candidate) {
+        return null;
+      }
+      const attempt = candidate.attempt + 1;
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'running', attempt = attempt + 1, lease_owner = ?, lease_expires_at = ?,
+             heartbeat_at = ?, started_at = COALESCE(started_at, ?), updated_at = ?
+         WHERE job_id = ? AND state = 'queued'`,
+      ).run(workerId, leaseExpiresAt, now, now, now, candidate.job_id);
+      if (Number(result.changes) === 0) {
+        return null;
+      }
+      this.insertJobAttempt({
+        job_id: candidate.job_id,
+        attempt,
+        state: "running",
+        worker_id: workerId,
+        started_at: now,
+        finished_at: null,
+        error_json: null,
+      });
+      return this.getJob(candidate.job_id);
+    });
+  }
+
+  hasQueuedJobs(toolNames: string[]): boolean {
+    if (toolNames.length === 0) {
+      return false;
+    }
+    const placeholders = toolNames.map(() => "?").join(", ");
+    const row = this.db
+      .prepare(`SELECT 1 AS present FROM jobs WHERE state = 'queued' AND tool_name IN (${placeholders}) LIMIT 1`)
+      .get(...(toolNames as never[])) as { present: number } | undefined;
+    return row !== undefined;
+  }
+
+  heartbeatJob(jobId: string, workerId: string, now: string, leaseExpiresAt: string): boolean {
+    const result = this.stmt(
+      `UPDATE jobs SET heartbeat_at = ?, lease_expires_at = ?, updated_at = ?
+       WHERE job_id = ? AND lease_owner = ? AND state IN ('running', 'cancelling')`,
+    ).run(now, leaseExpiresAt, now, jobId, workerId);
+    return Number(result.changes) > 0;
+  }
+
+  updateJobProgressLease(jobId: string, workerId: string, progressJson: string, now: string): boolean {
+    const result = this.stmt(
+      `UPDATE jobs SET progress_json = ?, updated_at = ?
+       WHERE job_id = ? AND lease_owner = ? AND state IN ('running', 'cancelling')`,
+    ).run(progressJson, now, jobId, workerId);
+    return Number(result.changes) > 0;
+  }
+
+  updateJobCheckpointLease(jobId: string, workerId: string, checkpointJson: string, now: string): boolean {
+    const result = this.stmt(
+      `UPDATE jobs SET checkpoint_json = ?, updated_at = ?
+       WHERE job_id = ? AND lease_owner = ? AND state IN ('running', 'cancelling')`,
+    ).run(checkpointJson, now, jobId, workerId);
+    return Number(result.changes) > 0;
+  }
+
+  completeJobLease(
+    jobId: string,
+    workerId: string,
+    resultJson: string,
+    progressJson: string,
+    now: string,
+  ): boolean {
+    return this.transaction(() => {
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'succeeded', result_json = ?, progress_json = ?,
+             lease_owner = NULL, lease_expires_at = NULL, finished_at = ?, updated_at = ?
+         WHERE job_id = ? AND lease_owner = ? AND state = 'running'`,
+      ).run(resultJson, progressJson, now, now, jobId, workerId);
+      if (Number(result.changes) === 0) {
+        return false;
+      }
+      this.stmt(
+        `UPDATE job_attempts SET state = 'succeeded', finished_at = ?, error_json = NULL
+         WHERE job_id = ? AND attempt = (SELECT attempt FROM jobs WHERE job_id = ?)`,
+      ).run(now, jobId, jobId);
+      return true;
+    });
+  }
+
+  failJobLease(jobId: string, workerId: string, errorJson: string, now: string): boolean {
+    return this.transaction(() => {
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'failed', error_json = ?, lease_owner = NULL, lease_expires_at = NULL,
+             finished_at = ?, updated_at = ?
+         WHERE job_id = ? AND lease_owner = ? AND state = 'running'`,
+      ).run(errorJson, now, now, jobId, workerId);
+      if (Number(result.changes) === 0) {
+        return false;
+      }
+      this.stmt(
+        `UPDATE job_attempts SET state = 'failed', finished_at = ?, error_json = ?
+         WHERE job_id = ? AND attempt = (SELECT attempt FROM jobs WHERE job_id = ?)`,
+      ).run(now, errorJson, jobId, jobId);
+      return true;
+    });
+  }
+
+  cancelJobLease(jobId: string, workerId: string, now: string): boolean {
+    return this.transaction(() => {
+      const result = this.stmt(
+        `UPDATE jobs
+         SET state = 'cancelled', lease_owner = NULL, lease_expires_at = NULL,
+             finished_at = ?, updated_at = ?
+         WHERE job_id = ?
+           AND (state = 'cancelling' OR (state = 'running' AND cancel_requested_at IS NOT NULL))
+           AND (lease_owner = ? OR lease_owner IS NULL)`,
+      ).run(now, now, jobId, workerId);
+      if (Number(result.changes) === 0) {
+        return false;
+      }
+      this.stmt(
+        `UPDATE job_attempts SET state = 'cancelled', finished_at = ?
+         WHERE job_id = ? AND attempt = (SELECT attempt FROM jobs WHERE job_id = ?)`,
+      ).run(now, jobId, jobId);
+      return true;
+    });
+  }
+
+  listJobsByStates(states: JobState[]): JobRow[] {
+    if (states.length === 0) {
+      return [];
+    }
+    const placeholders = states.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(`SELECT * FROM jobs WHERE state IN (${placeholders}) ORDER BY created_at ASC, job_id ASC`)
+      .all(...(states as never[])) as unknown as JobRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  listTerminalJobsBefore(cutoff: string, limit = 100): JobRow[] {
+    const rows = this.stmt(
+      `SELECT * FROM jobs
+       WHERE state IN ('succeeded', 'failed', 'cancelled')
+         AND finished_at IS NOT NULL AND finished_at < ?
+       ORDER BY finished_at ASC LIMIT ?`,
+    ).all(cutoff, limit) as unknown as JobRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  deleteJob(jobId: string): void {
+    this.stmt("DELETE FROM jobs WHERE job_id = ?").run(jobId);
+  }
+
+  listPartialArtifacts(cutoff: string, limit = 100): ArtifactRow[] {
+    const rows = this.stmt(
+      `SELECT * FROM artifacts
+       WHERE partial = 1 AND deleted_at IS NULL
+         AND (job_id IS NULL
+              OR job_id IN (SELECT job_id FROM jobs WHERE state IN ('succeeded', 'failed', 'cancelled'))
+              OR created_at < ?)
+       ORDER BY created_at ASC LIMIT ?`,
+    ).all(cutoff, limit) as unknown as ArtifactRow[];
+    return rows.map((row) => ({ ...row }));
+  }
+
+  sumArtifactBytes(tenantId: string, agentId?: string): number {
+    const row = agentId === undefined
+      ? (this.stmt(
+          "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM artifacts WHERE tenant_id = ? AND deleted_at IS NULL",
+        ).get(tenantId) as { total: number } | undefined)
+      : (this.stmt(
+          "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM artifacts WHERE tenant_id = ? AND agent_id = ? AND deleted_at IS NULL",
+        ).get(tenantId, agentId) as { total: number } | undefined);
+    return Number(row?.total ?? 0);
+  }
+
+  getTenantQuota(tenantId: string): number {
+    const row = this.stmt("SELECT quota_bytes FROM tenants WHERE tenant_id = ?").get(tenantId) as
+      | { quota_bytes: number }
+      | undefined;
+    return Number(row?.quota_bytes ?? 10737418240);
+  }
+
+  getAgentQuota(tenantId: string, agentId: string): number {
+    const row = this.stmt("SELECT quota_bytes FROM agents WHERE tenant_id = ? AND agent_id = ?").get(
+      tenantId,
+      agentId,
+    ) as { quota_bytes: number } | undefined;
+    return Number(row?.quota_bytes ?? 4294967296);
+  }
+
+  listOrphanBlobs(cutoff: string, limit = 100): Array<{ tenant_id: string; sha256: string; size_bytes: number }> {
+    const rows = this.stmt(
+      `SELECT b.tenant_id, b.sha256, b.size_bytes FROM blobs b
+       WHERE b.refcount <= 0 AND b.created_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM archives a
+           WHERE a.tenant_id = b.tenant_id AND a.sha256 = b.sha256 AND a.deleted_at IS NULL
+         )
+       ORDER BY b.created_at ASC LIMIT ?`,
+    ).all(cutoff, limit) as unknown as Array<{ tenant_id: string; sha256: string; size_bytes: number }>;
+    return rows.map((row) => ({ ...row }));
+  }
+
+  deleteBlob(tenantId: string, sha256: string): void {
+    this.stmt("DELETE FROM blobs WHERE tenant_id = ? AND sha256 = ?").run(tenantId, sha256);
   }
 }

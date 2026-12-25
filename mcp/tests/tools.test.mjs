@@ -40,7 +40,13 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     [
+      "analyze_corpus_quality",
+      "cancel_job",
       "compare_snapshots",
+      "deduplicate_corpus",
+      "export_dataset",
+      "extract_content",
+      "get_job_status",
       "get_snapshot",
       "inspect_archive",
       "register_archive",

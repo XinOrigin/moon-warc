@@ -29,6 +29,8 @@ type ExportParams
 
 type ExportPart
 
+type ExtractParams
+
 type HttpRangeResult
 
 type InspectBatchEntry

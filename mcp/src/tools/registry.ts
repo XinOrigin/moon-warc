@@ -15,7 +15,7 @@ import {
   type Warning,
 } from "../result.js";
 import { writeAudit } from "../services/helpers.js";
-import type { ServiceContext } from "../services/types.js";
+import type { JobSubmission, ServiceContext } from "../services/types.js";
 import {
   fitEnvelopeToInlineLimit,
   makeErrorEnvelope,
@@ -24,15 +24,27 @@ import {
   type ProvenanceExtras,
 } from "./envelope.js";
 import {
+  cancelJobInputSchema,
   compareInputSchema,
+  dedupInputSchema,
+  exportInputSchema,
+  extractInputSchema,
+  getJobStatusInputSchema,
   getSnapshotInputSchema,
   inspectInputSchema,
+  qualityInputSchema,
   registerInputSchema,
   searchInputSchema,
   validateInputSchema,
+  type CancelJobInput,
   type CompareInput,
+  type DedupInput,
+  type ExportInput,
+  type ExtractInput,
+  type GetJobStatusInput,
   type GetSnapshotInput,
   type InspectInput,
+  type QualityInput,
   type RegisterInput,
   type SearchInput,
   type ValidateInput,
@@ -363,6 +375,300 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     }
   };
 
+  const submissionEnvelope = <T>(
+    tool: ToolName,
+    ctx: ServiceContext,
+    inputsHash: string,
+    generatedAt: string,
+    submission: JobSubmission<T>,
+    contentTrust: "untrusted" | "mixed",
+  ): ToolEnvelope => {
+    const meta = submission.provenance_meta;
+    const envCtx = meta ? { ...ctx, request_id: meta.request_id } : ctx;
+    const envGeneratedAt = meta ? meta.generated_at : generatedAt;
+    const extras: ProvenanceExtras = {};
+    if (submission.provenance_extras?.archiveId !== undefined) {
+      extras.archiveId = submission.provenance_extras.archiveId;
+    }
+    if (submission.provenance_extras?.archiveSha256 !== undefined) {
+      extras.archiveSha256 = submission.provenance_extras.archiveSha256;
+    }
+    if (submission.provenance_extras?.artifactIds !== undefined) {
+      extras.artifactIds = submission.provenance_extras.artifactIds;
+    }
+    if (submission.provenance_extras?.jobId !== undefined) {
+      extras.jobId = submission.provenance_extras.jobId;
+    }
+    if (submission.status === "completed" && submission.idempotency_replayed === true) {
+      extras.idempotencyReplayed = true;
+    }
+    if (submission.status === "accepted") {
+      return makeSuccessEnvelope({
+        engine,
+        tool,
+        ctx: envCtx,
+        inputsHash,
+        status: "accepted",
+        result: null,
+        job: submission.job,
+        warnings: [],
+        contentTrust,
+        extras,
+        generatedAt: envGeneratedAt,
+      });
+    }
+    return makeSuccessEnvelope({
+      engine,
+      tool,
+      ctx: envCtx,
+      inputsHash,
+      status: "completed",
+      result: submission.result,
+      warnings: [],
+      contentTrust,
+      extras,
+      generatedAt: envGeneratedAt,
+    });
+  };
+
+  const errorExtrasFor = (args: Record<string, unknown>, err: AppError): ProvenanceExtras => {
+    const extras: ProvenanceExtras = {};
+    if (typeof args.archive_id === "string") {
+      extras.archiveId = args.archive_id;
+    }
+    if (err.details && typeof err.details.job_id === "string") {
+      extras.jobId = err.details.job_id;
+    }
+    return extras;
+  };
+
+  const jobExtras = (
+    jobId: string,
+    includeArtifacts: boolean,
+    artifactIds?: string[],
+  ): ProvenanceExtras => {
+    const extras: ProvenanceExtras = { jobId };
+    const row = engine.store.getJob(jobId);
+    if (row?.archive_id) {
+      const archive = engine.store.getArchive(row.archive_id);
+      if (archive) {
+        extras.archiveId = archive.archive_id;
+        extras.archiveSha256 = archive.sha256;
+      }
+    }
+    if (includeArtifacts && artifactIds && artifactIds.length > 0) {
+      extras.artifactIds = artifactIds;
+    }
+    return extras;
+  };
+
+  const extractHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as ExtractInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const submission = await engine.corpus.extractContent(args, ctx);
+      return fitEnvelopeToInlineLimit(
+        engine,
+        "extract_content",
+        submissionEnvelope("extract_content", ctx, inputsHash, generatedAt, submission, "untrusted"),
+      );
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "extract_content",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: errorExtrasFor(args as unknown as Record<string, unknown>, appErr),
+        generatedAt,
+      });
+    }
+  };
+
+  const qualityHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as QualityInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const submission = await engine.corpus.analyzeQuality(args, ctx);
+      return fitEnvelopeToInlineLimit(
+        engine,
+        "analyze_corpus_quality",
+        submissionEnvelope("analyze_corpus_quality", ctx, inputsHash, generatedAt, submission, "untrusted"),
+      );
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "analyze_corpus_quality",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: errorExtrasFor(args as unknown as Record<string, unknown>, appErr),
+        generatedAt,
+      });
+    }
+  };
+
+  const dedupHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as DedupInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const submission = await engine.corpus.deduplicate(args, ctx);
+      return fitEnvelopeToInlineLimit(
+        engine,
+        "deduplicate_corpus",
+        submissionEnvelope("deduplicate_corpus", ctx, inputsHash, generatedAt, submission, "untrusted"),
+      );
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "deduplicate_corpus",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: errorExtrasFor(args as unknown as Record<string, unknown>, appErr),
+        generatedAt,
+      });
+    }
+  };
+
+  const exportHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as ExportInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const submission = await engine.corpus.exportDataset(args, ctx);
+      return fitEnvelopeToInlineLimit(
+        engine,
+        "export_dataset",
+        submissionEnvelope("export_dataset", ctx, inputsHash, generatedAt, submission, "untrusted"),
+      );
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "export_dataset",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: errorExtrasFor(args as unknown as Record<string, unknown>, appErr),
+        generatedAt,
+      });
+    }
+  };
+
+  const getJobStatusHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as GetJobStatusInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const status =
+        args.wait_seconds !== undefined && args.wait_seconds > 0
+          ? await engine.jobs.wait({ job_id: args.job_id, wait_seconds: args.wait_seconds }, ctx)
+          : await engine.jobs.get(
+              {
+                job_id: args.job_id,
+                include_result: args.include_result,
+                include_artifacts: args.include_artifacts,
+              },
+              ctx,
+            );
+      const extras = jobExtras(
+        status.job_id,
+        true,
+        status.artifacts.map((artifact) => artifact.artifact_id),
+      );
+      const baseResult: Record<string, unknown> = { ...status };
+      delete baseResult.provenance;
+      const envelope = makeSuccessEnvelope({
+        engine,
+        tool: "get_job_status",
+        ctx,
+        inputsHash,
+        status: "completed",
+        result: baseResult,
+        warnings: [],
+        contentTrust: "mixed",
+        extras,
+        generatedAt,
+      });
+      if (envelope.ok && envelope.status === "completed" && envelope.result !== null && typeof envelope.result === "object") {
+        (envelope.result as Record<string, unknown>).provenance = envelope.provenance;
+      }
+      return fitEnvelopeToInlineLimit(engine, "get_job_status", envelope);
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "get_job_status",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: { jobId: args.job_id },
+        generatedAt,
+      });
+    }
+  };
+
+  const cancelJobHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as CancelJobInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const result = await engine.jobs.cancel(
+        { job_id: args.job_id, reason: args.reason, grace_seconds: args.grace_seconds },
+        ctx,
+      );
+      const extras = jobExtras(result.job_id, false);
+      const baseResult: Record<string, unknown> = { ...result };
+      delete baseResult.provenance;
+      const envelope = makeSuccessEnvelope({
+        engine,
+        tool: "cancel_job",
+        ctx,
+        inputsHash,
+        status: "completed",
+        result: baseResult,
+        warnings: [],
+        contentTrust: "mixed",
+        extras,
+        generatedAt,
+      });
+      if (envelope.ok && envelope.status === "completed" && envelope.result !== null && typeof envelope.result === "object") {
+        (envelope.result as Record<string, unknown>).provenance = envelope.provenance;
+      }
+      return fitEnvelopeToInlineLimit(engine, "cancel_job", envelope);
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "cancel_job",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: { jobId: args.job_id },
+        generatedAt,
+      });
+    }
+  };
+
   const compareHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
     const args = rawArgs as CompareInput;
     const ctx = buildContext(engine, extra);
@@ -479,6 +785,72 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       outputSchema: makeResultSchema("compare_snapshots", dataSchemas.compare_snapshots),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       handler: compareHandler,
+    },
+    {
+      name: "extract_content",
+      title: "Extract content",
+      description:
+        "Extract clean text documents from HTML captures in a registered archive into a corpus JSONL/JSONL.GZ artifact with FineWeb-inspired filtering, optional dedup, summary stats, and a bounded document preview. Job-capable: supports idempotency_key, async, wait_seconds, and resume. " +
+        UNTRUSTED_NOTE,
+      inputSchema: extractInputSchema,
+      outputSchema: makeResultSchema("extract_content", dataSchemas.extract_content),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: extractHandler,
+    },
+    {
+      name: "analyze_corpus_quality",
+      title: "Analyze corpus quality",
+      description:
+        "Compute corpus quality metrics for an archive (extract + analyze) or an existing corpus_jsonl artifact: document/char/word counts, quality-score distribution, language and domain distributions, duplicate diagnostics, extraction drop reasons, and optional stored corpus_quality_report artifact. Job-capable. " +
+        UNTRUSTED_NOTE,
+      inputSchema: qualityInputSchema,
+      outputSchema: makeResultSchema("analyze_corpus_quality", dataSchemas.analyze_corpus_quality),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: qualityHandler,
+    },
+    {
+      name: "deduplicate_corpus",
+      title: "Deduplicate corpus",
+      description:
+        "Deduplicate a corpus_jsonl artifact using exact SHA-256, SimHash LSH, MinHash LSH, or hybrid matching. Returns counts, a bounded cluster preview, and two artifacts: the deduplicated corpus and the full dedup report. Job-capable. " +
+        UNTRUSTED_NOTE,
+      inputSchema: dedupInputSchema,
+      outputSchema: makeResultSchema("deduplicate_corpus", dataSchemas.deduplicate_corpus),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: dedupHandler,
+    },
+    {
+      name: "export_dataset",
+      title: "Export dataset",
+      description:
+        "Export a corpus_jsonl artifact as a jsonl or jsonl.gz dataset with optional field selection, per-record provenance, and splitting into parts. Writes dataset part artifacts and a dataset_manifest artifact with counts, SHA-256 values, source IDs, and provenance. Job-capable. " +
+        UNTRUSTED_NOTE,
+      inputSchema: exportInputSchema,
+      outputSchema: makeResultSchema("export_dataset", dataSchemas.export_dataset),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: exportHandler,
+    },
+    {
+      name: "get_job_status",
+      title: "Get job status",
+      description:
+        "Read the current state, progress, result, artifacts, and error of a job. Supports long-polling up to 60 seconds. Use after any job-capable tool returns status accepted. " +
+        UNTRUSTED_NOTE,
+      inputSchema: getJobStatusInputSchema,
+      outputSchema: makeResultSchema("get_job_status", dataSchemas.get_job_status),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: getJobStatusHandler,
+    },
+    {
+      name: "cancel_job",
+      title: "Cancel job",
+      description:
+        "Request cancellation of a queued or running job. Queued jobs become cancelled immediately; running jobs enter cancelling, receive a cooperative cancel signal, and the CLI child process is terminated after a grace period. Cancelling an already-cancelled job is idempotent; cancelling a succeeded or failed job returns E_JOB_NOT_CANCELLABLE. " +
+        UNTRUSTED_NOTE,
+      inputSchema: cancelJobInputSchema,
+      outputSchema: makeResultSchema("cancel_job", dataSchemas.cancel_job),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      handler: cancelJobHandler,
     },
   ];
 }

@@ -133,9 +133,33 @@ export interface ValidateReport {
   artifact: ArtifactRef | null;
 }
 
+export interface JobProvenanceMeta {
+  request_id: string;
+  generated_at: string;
+}
+
+export interface JobProvenanceExtras {
+  archiveId?: string;
+  archiveSha256?: string;
+  jobId?: string;
+  artifactIds?: string[];
+}
+
 export type JobSubmission<T> =
-  | { status: "completed"; result: T; job_id: string; idempotency_replayed?: boolean }
-  | { status: "accepted"; job: JobHandle };
+  | {
+      status: "completed";
+      result: T;
+      job_id: string;
+      idempotency_replayed?: boolean;
+      provenance_meta?: JobProvenanceMeta;
+      provenance_extras?: JobProvenanceExtras;
+    }
+  | {
+      status: "accepted";
+      job: JobHandle;
+      provenance_meta?: JobProvenanceMeta;
+      provenance_extras?: JobProvenanceExtras;
+    };
 
 export interface SnapshotSummary {
   snapshot_id: string;
@@ -359,11 +383,206 @@ export interface ReplayService {
   replayRemote(input: unknown, ctx: ServiceContext): Promise<never>;
 }
 
+export interface CorpusFilter {
+  url_prefix?: string;
+  from?: string;
+  to?: string;
+  mime?: string;
+  status_min?: number;
+  status_max?: number;
+}
+
+export interface ExtractContentInput extends JobOptions {
+  archive_id: string;
+  filter?: CorpusFilter;
+  min_chars?: number;
+  max_chars?: number;
+  allowed_languages?: string[];
+  dedup?: "none" | "exact" | "simhash" | "minhash" | "hybrid";
+  max_documents?: number;
+  max_body_bytes?: number;
+  preview_documents?: number;
+  artifact_format?: "jsonl" | "jsonl.gz";
+  retention?: RetentionClass;
+  require_valid?: boolean;
+}
+
+export interface ExtractDropped {
+  non_html: number;
+  http_status: number;
+  too_short: number;
+  low_quality: number;
+  language: number;
+  exact_dup: number;
+  near_dup: number;
+  unsupported_encoding: number;
+}
+
+export interface ExtractPreviewDocument {
+  record_id: string;
+  url: string;
+  surt: string;
+  date: string;
+  title: string | null;
+  language: string;
+  text: string;
+  char_count: number;
+  word_count: number;
+  alpha_ratio: number;
+  duplicate_line_ratio: number;
+  unique_token_ratio: number;
+  quality_score: number;
+  content_sha256: string;
+  simhash: string;
+  warc_offset: number;
+  warc_length: number;
+}
+
+export interface ExtractContentResult {
+  archive_id: string;
+  summary: {
+    records_scanned: number;
+    html_candidates: number;
+    documents_extracted: number;
+    documents_dropped: number;
+    dropped: ExtractDropped;
+    total_input_bytes: number;
+    total_output_chars: number;
+    languages: Record<string, number>;
+  };
+  documents_preview: ExtractPreviewDocument[];
+  preview_truncated: boolean;
+  artifact: ArtifactRef;
+}
+
+export interface AnalyzeQualityInput extends JobOptions {
+  archive_id?: string;
+  corpus_artifact_id?: string;
+  filter?: CorpusFilter;
+  min_chars?: number;
+  max_chars?: number;
+  max_documents?: number;
+  preview_examples?: number;
+  store_report?: boolean;
+  retention?: RetentionClass;
+}
+
+export interface QualityReport {
+  source: { kind: "archive" | "artifact"; archive_id?: string; corpus_artifact_id?: string };
+  documents: number;
+  total_chars: number;
+  total_words: number;
+  avg_chars: number;
+  median_chars: number;
+  quality_score: { mean: number; p50: number; p90: number };
+  languages: Record<string, number>;
+  domains: Array<{ domain: string; documents: number }>;
+  quality_histogram: Array<{ bucket: string; count: number }>;
+  duplicates: { exact_sha256: number; simhash_near: number; minhash_near: number };
+  extraction: {
+    records_scanned: number;
+    html_candidates: number;
+    kept: number;
+    dropped: ExtractDropped;
+  } | null;
+  warnings: string[];
+  examples: Array<{ url: string; title: string | null; language: string; quality_score: number; char_count: number }>;
+  artifact: ArtifactRef | null;
+}
+
+export interface DeduplicateInput extends JobOptions {
+  corpus_artifact_id: string;
+  method?: "exact" | "simhash" | "minhash" | "hybrid";
+  simhash_max_hamming?: number;
+  minhash_threshold?: number;
+  keep?: "first" | "longest" | "highest_quality";
+  preview_clusters?: number;
+  max_documents?: number;
+  retention?: RetentionClass;
+}
+
+export interface DedupCluster {
+  cluster_id: string;
+  kept_document: { record_id: string; url: string; content_sha256: string };
+  duplicates: Array<{
+    record_id: string;
+    url: string;
+    content_sha256: string;
+    reason: "exact" | "simhash" | "minhash";
+    distance?: number;
+    similarity?: number;
+  }>;
+  size: number;
+}
+
+export interface DedupResult {
+  input_artifact_id: string;
+  method: "exact" | "simhash" | "minhash" | "hybrid";
+  documents_in: number;
+  documents_kept: number;
+  documents_dropped: number;
+  dropped: { exact: number; simhash: number; minhash: number };
+  clusters: DedupCluster[];
+  clusters_truncated: boolean;
+  artifacts: {
+    deduplicated_corpus: ArtifactRef;
+    dedup_report: ArtifactRef;
+  };
+}
+
+export interface ExportDatasetInput extends JobOptions {
+  corpus_artifact_id: string;
+  format?: "jsonl" | "jsonl.gz";
+  fields?: string[];
+  include_provenance?: boolean;
+  max_documents?: number;
+  max_bytes?: number;
+  split_bytes?: number | null;
+  name?: string;
+  retention?: RetentionClass;
+}
+
+export interface DatasetPart {
+  part: number;
+  artifact_id: string;
+  filename: string;
+  documents: number;
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface DatasetManifest {
+  schema: "moon-warc.dataset/1";
+  created_at: string;
+  name: string;
+  format: "jsonl" | "jsonl.gz";
+  documents: number;
+  bytes: number;
+  parts: Array<{ part: number; filename: string; documents: number; size_bytes: number; sha256: string }>;
+  source: { corpus_artifact_id: string; archive_id: string | null; archive_sha256: string | null };
+  fields: string[];
+  include_provenance: boolean;
+  provenance: import("../result.js").Provenance;
+  license_note: string;
+}
+
+export interface DatasetExportResult {
+  dataset: {
+    name: string;
+    format: "jsonl" | "jsonl.gz";
+    documents: number;
+    bytes: number;
+    parts: DatasetPart[];
+    manifest_artifact_id: string;
+    manifest: DatasetManifest;
+  };
+}
+
 export interface CorpusService {
-  extractContent(input: unknown, ctx: ServiceContext): Promise<never>;
-  analyzeQuality(input: unknown, ctx: ServiceContext): Promise<never>;
-  deduplicate(input: unknown, ctx: ServiceContext): Promise<never>;
-  exportDataset(input: unknown, ctx: ServiceContext): Promise<never>;
+  extractContent(input: ExtractContentInput, ctx: ServiceContext): Promise<JobSubmission<ExtractContentResult>>;
+  analyzeQuality(input: AnalyzeQualityInput, ctx: ServiceContext): Promise<JobSubmission<QualityReport>>;
+  deduplicate(input: DeduplicateInput, ctx: ServiceContext): Promise<JobSubmission<DedupResult>>;
+  exportDataset(input: ExportDatasetInput, ctx: ServiceContext): Promise<JobSubmission<DatasetExportResult>>;
 }
 
 export interface SubmitJobResult {
@@ -375,6 +594,21 @@ export interface SubmitJobResult {
 export interface ResumeJobResult extends JobStatus {
   resumed: boolean;
 }
+
+export interface JobRunHelpers {
+  meta: JobProvenanceMeta;
+  updateProgress(progress: Progress): void;
+  writeCheckpoint(patch: Record<string, unknown>): void;
+  putArtifact(input: ArtifactPutInput): Promise<ArtifactRecord>;
+  deleteArtifact(artifactId: string): Promise<void>;
+}
+
+export type JobExecutor = (
+  job: JobRow,
+  ctx: ServiceContext,
+  signal: AbortSignal,
+  helpers: JobRunHelpers,
+) => Promise<unknown>;
 
 export interface JobService {
   submit(input: {
@@ -392,6 +626,9 @@ export interface JobService {
   resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult>;
   list(input: { state?: JobState; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<JobStatus>>;
   reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }>;
+  registerExecutor(toolName: string, executor: JobExecutor): void;
+  wake(): void;
+  stop(): void;
 }
 
 export interface ArtifactService {
@@ -402,6 +639,7 @@ export interface ArtifactService {
   list(input: { job_id?: string; archive_id?: string; kind?: ArtifactKind; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<ArtifactRecord>>;
   delete(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; deleted_at: string }>;
   verify(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; ok: boolean; expected_sha256: string; actual_sha256: string }>;
+  resolveFile(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ path: string; artifact: ArtifactRecord }>;
   gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<{ expired: number; deleted: number }>;
 }
 

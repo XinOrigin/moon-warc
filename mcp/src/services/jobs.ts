@@ -1,21 +1,31 @@
+import { randomBytes } from "node:crypto";
+import { rm, unlink } from "node:fs/promises";
 import { canonicalJson } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError, isAppError, sanitizeMessage } from "../errors.js";
-import { newJobId } from "../ids.js";
+import { newJobId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
-import type { Progress } from "../result.js";
+import type { JobHandle, Progress } from "../result.js";
 import type { JobRow, JobState, SqliteMetadataStore } from "../store/sqlite.js";
+import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
   addDays,
   artifactRowToRef,
+  blobPathFor,
   nowIso,
   parseJsonObject,
   requireScope,
+  tmpDirFor,
   writeAudit,
   writeIdempotency,
 } from "./helpers.js";
 import type {
+  ArtifactPutInput,
+  ArtifactRecord,
   CancelJobResult,
+  JobExecutor,
+  JobProvenanceMeta,
+  JobRunHelpers,
   JobService,
   JobStatus,
   Page,
@@ -25,6 +35,18 @@ import type {
 } from "./types.js";
 
 const TERMINAL_STATES: JobState[] = ["succeeded", "failed", "cancelled"];
+const MAX_CONCURRENT_PER_AGENT = 2;
+const MAX_CONCURRENT_PER_TENANT = 4;
+const LEASE_MS = 90_000;
+const HEARTBEAT_MS = 15_000;
+const WORKER_POLL_MS = 250;
+
+class JobCancelledError extends Error {
+  constructor() {
+    super("Job was cancelled.");
+    this.name = "JobCancelledError";
+  }
+}
 
 function defaultProgress(state: JobState): Progress {
   return { phase: state, done: 0, total: null, unit: "records", pct: null };
@@ -34,13 +56,432 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function jobMetaFromRow(row: JobRow): JobProvenanceMeta {
+  const checkpoint = parseJsonObject<Record<string, unknown>>(row.checkpoint_json, {});
+  const requestId =
+    typeof checkpoint.request_id === "string" && /^req_[0-9A-HJKMNP-TV-Z]{26}$/.test(checkpoint.request_id)
+      ? checkpoint.request_id
+      : `req_${row.job_id.slice(4)}`;
+  const generatedAt =
+    typeof checkpoint.generated_at === "string" && checkpoint.generated_at.length > 0
+      ? checkpoint.generated_at
+      : row.created_at;
+  return { request_id: requestId, generated_at: generatedAt };
+}
+
+function initialCheckpoint(input: {
+  request_hash: string;
+  request_id: string;
+  generated_at: string;
+  phase: string;
+}): string {
+  return JSON.stringify({
+    schema: "moon-warc.checkpoint/1",
+    request_hash: input.request_hash,
+    request_id: input.request_id,
+    generated_at: input.generated_at,
+    phase: input.phase,
+    records_processed: 0,
+    byte_offset: 0,
+    documents_written: 0,
+    temp_files: [],
+    adapter_state: { cli_resume_supported: false },
+    updated_at: input.generated_at,
+  });
+}
+
+function publicErrorFromJson(raw: string | null): JobStatus["error"] {
+  if (raw === null) {
+    return null;
+  }
+  const parsed = parseJsonObject<Record<string, unknown>>(raw, {});
+  const code = typeof parsed.code === "string" ? parsed.code : "E_INTERNAL";
+  const message = typeof parsed.message === "string" ? sanitizeMessage(parsed.message, 1024) : "Job failed.";
+  const retryable = parsed.retryable === true;
+  const details =
+    parsed.details !== null && typeof parsed.details === "object" && !Array.isArray(parsed.details)
+      ? (parsed.details as Record<string, unknown>)
+      : undefined;
+  return { code, message, retryable, ...(details !== undefined ? { details } : {}) };
+}
+
+export function jobErrorFromRow(row: JobRow): AppError | null {
+  if (row.error_json === null) {
+    return null;
+  }
+  const parsed = parseJsonObject<Record<string, unknown>>(row.error_json, {});
+  const code = typeof parsed.code === "string" ? parsed.code : "E_INTERNAL";
+  const message = typeof parsed.message === "string" ? parsed.message : "Job failed.";
+  const retryable = parsed.retryable === true;
+  const details =
+    parsed.details !== null && typeof parsed.details === "object" && !Array.isArray(parsed.details)
+      ? (parsed.details as Record<string, unknown>)
+      : undefined;
+  const source = parsed.source === "cli" ? "cli" : "mcp";
+  return new AppError(code as AppError["code"], message, {
+    retryable,
+    details,
+    source,
+  });
+}
+
+function errorToJson(err: AppError): string {
+  return JSON.stringify({
+    code: err.code,
+    message: sanitizeMessage(err.message, 1024),
+    retryable: err.retryable,
+    details: err.details,
+    source: err.source,
+  });
+}
+
 export class JobServiceImpl implements JobService {
+  private readonly executors = new Map<string, JobExecutor>();
+  private readonly workerId: string;
+  private readonly activeRuns = new Map<string, { abort: AbortController; workerId: string; cancelRequested: boolean }>();
+  private workerRunning = false;
+  private stopped = false;
+  private stopping = false;
+  private wakeResolvers: Array<() => void> = [];
+
   constructor(
     private readonly store: SqliteMetadataStore,
     private readonly config: ServerConfig,
     private readonly clock: () => Date,
     private readonly logger: Logger,
-  ) {}
+    private readonly artifacts?: ArtifactServiceImpl,
+  ) {
+    this.workerId = `worker-${process.pid}-${randomBytes(4).toString("hex")}`;
+  }
+
+  registerExecutor(toolName: string, executor: JobExecutor): void {
+    this.executors.set(toolName, executor);
+    if (this.store.hasQueuedJobs([toolName])) {
+      this.wake();
+    }
+  }
+
+  wake(): void {
+    if (this.stopped) {
+      return;
+    }
+    if (this.workerRunning) {
+      const resolvers = this.wakeResolvers;
+      this.wakeResolvers = [];
+      for (const resolve of resolvers) {
+        resolve();
+      }
+      return;
+    }
+    this.workerRunning = true;
+    void this.workerLoop().finally(() => {
+      this.workerRunning = false;
+    });
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.stopping = true;
+    for (const run of this.activeRuns.values()) {
+      run.abort.abort();
+    }
+    const resolvers = this.wakeResolvers;
+    this.wakeResolvers = [];
+    for (const resolve of resolvers) {
+      resolve();
+    }
+  }
+
+  private waitForWake(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        const index = this.wakeResolvers.indexOf(finish);
+        if (index >= 0) {
+          this.wakeResolvers.splice(index, 1);
+        }
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      timer.unref?.();
+      this.wakeResolvers.push(finish);
+    });
+  }
+
+  private async workerLoop(): Promise<void> {
+    while (!this.stopped) {
+      const toolNames = [...this.executors.keys()];
+      const now = nowIso(this.clock);
+      const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
+      const job = this.store.claimJob(
+        this.workerId,
+        now,
+        leaseExpires,
+        MAX_CONCURRENT_PER_AGENT,
+        MAX_CONCURRENT_PER_TENANT,
+        toolNames,
+      );
+      if (!job) {
+        if (!this.store.hasQueuedJobs(toolNames)) {
+          return;
+        }
+        await this.waitForWake(WORKER_POLL_MS);
+        continue;
+      }
+      await this.runJob(job);
+    }
+  }
+
+  private async runJob(job: JobRow): Promise<void> {
+    const workerId = this.workerId;
+    const abort = new AbortController();
+    const activeRun = { abort, workerId, cancelRequested: false };
+    this.activeRuns.set(job.job_id, activeRun);
+    const meta = jobMetaFromRow(job);
+    const ctx: ServiceContext = {
+      tenant_id: job.tenant_id,
+      agent_id: job.agent_id,
+      scopes: [...this.config.scopes],
+      request_id: meta.request_id,
+      transport: "stdio",
+      signal: abort.signal,
+    };
+    const createdArtifacts: string[] = [];
+    let checkpoint = parseJsonObject<Record<string, unknown>>(job.checkpoint_json, {});
+    let leaseLost = false;
+    let budgetExceeded = false;
+    const helpers: JobRunHelpers = {
+      meta,
+      updateProgress: (progress: Progress): void => {
+        this.store.updateJobProgressLease(job.job_id, workerId, JSON.stringify(progress), nowIso(this.clock));
+      },
+      writeCheckpoint: (patch: Record<string, unknown>): void => {
+        const now = nowIso(this.clock);
+        checkpoint = {
+          ...checkpoint,
+          ...patch,
+          schema: "moon-warc.checkpoint/1",
+          request_hash: job.request_hash,
+          request_id: meta.request_id,
+          generated_at: meta.generated_at,
+          updated_at: now,
+        };
+        this.store.updateJobCheckpointLease(job.job_id, workerId, JSON.stringify(checkpoint), now);
+      },
+      putArtifact: async (input: ArtifactPutInput): Promise<ArtifactRecord> => {
+        if (abort.signal.aborted) {
+          throw new JobCancelledError();
+        }
+        if (!this.artifacts) {
+          throw new AppError("E_INTERNAL", "Artifact service is not available to the job worker.");
+        }
+        const record = await this.artifacts.put(input, ctx);
+        createdArtifacts.push(record.artifact_id);
+        if (abort.signal.aborted) {
+          await this.deleteArtifactRecord(record.artifact_id, ctx);
+          throw new JobCancelledError();
+        }
+        return record;
+      },
+      deleteArtifact: async (artifactId: string): Promise<void> => {
+        await this.deleteArtifactRecord(artifactId, ctx);
+        const index = createdArtifacts.indexOf(artifactId);
+        if (index >= 0) {
+          createdArtifacts.splice(index, 1);
+        }
+      },
+    };
+    const heartbeat = setInterval(() => {
+      const now = nowIso(this.clock);
+      const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
+      if (!this.store.heartbeatJob(job.job_id, workerId, now, leaseExpires)) {
+        leaseLost = true;
+        abort.abort();
+      }
+    }, HEARTBEAT_MS);
+    heartbeat.unref?.();
+    const wallClock = setTimeout(() => {
+      budgetExceeded = true;
+      abort.abort();
+    }, this.config.maxJobSeconds * 1000);
+    wallClock.unref?.();
+    try {
+      const current = this.store.getJob(job.job_id);
+      if (!current || current.state === "cancelling" || current.cancel_requested_at !== null) {
+        await this.deleteArtifacts(createdArtifacts, ctx);
+        await this.markCancelled(job, workerId, ctx);
+        return;
+      }
+      const executor = this.executors.get(job.tool_name);
+      if (!executor) {
+        throw new AppError("E_INTERNAL", `No executor registered for ${job.tool_name}.`);
+      }
+      await sleep(120);
+      if (abort.signal.aborted) {
+        if (budgetExceeded && !activeRun.cancelRequested) {
+          throw new AppError("E_BUDGET_EXCEEDED", `Job exceeded MAX_JOB_SECONDS (${this.config.maxJobSeconds}).`, {
+            details: { budget: "MAX_JOB_SECONDS", limit: this.config.maxJobSeconds },
+          });
+        }
+        throw new JobCancelledError();
+      }
+      const result = await executor(job, ctx, abort.signal, helpers);
+      if (abort.signal.aborted || leaseLost) {
+        await this.deleteArtifacts(createdArtifacts, ctx);
+        if (this.stopping || leaseLost) {
+          return;
+        }
+        if (budgetExceeded && !activeRun.cancelRequested) {
+          const appErr = new AppError("E_BUDGET_EXCEEDED", `Job exceeded MAX_JOB_SECONDS (${this.config.maxJobSeconds}).`, {
+            details: { budget: "MAX_JOB_SECONDS", limit: this.config.maxJobSeconds },
+          });
+          const now = nowIso(this.clock);
+          const failed = this.store.failJobLease(job.job_id, workerId, errorToJson(appErr), now);
+          if (failed) {
+            writeAudit(this.store, ctx, {
+              tool: job.tool_name,
+              action: "fail_job",
+              targetType: "job",
+              targetId: job.job_id,
+              outcome: "error",
+              errorCode: appErr.code,
+              now,
+            });
+          }
+          return;
+        }
+        await this.markCancelled(job, workerId, ctx);
+        return;
+      }
+      const now = nowIso(this.clock);
+      const progress: Progress = { phase: "done", done: 1, total: 1, unit: "records", pct: 100 };
+      const completed = this.store.transaction(() => {
+        const ok = this.store.completeJobLease(
+          job.job_id,
+          workerId,
+          JSON.stringify(result),
+          JSON.stringify(progress),
+          now,
+        );
+        if (ok && job.idempotency_key) {
+          this.store.setIdempotencyResponse(
+            job.tenant_id,
+            job.agent_id,
+            job.tool_name,
+            job.idempotency_key,
+            JSON.stringify(result),
+          );
+        }
+        return ok;
+      });
+      if (!completed) {
+        await this.deleteArtifacts(createdArtifacts, ctx);
+        const latest = this.store.getJob(job.job_id);
+        if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
+          await this.markCancelled(job, workerId, ctx);
+        }
+        return;
+      }
+      writeAudit(this.store, ctx, {
+        tool: job.tool_name,
+        action: "complete_job",
+        targetType: "job",
+        targetId: job.job_id,
+        outcome: "success",
+        now,
+      });
+      await this.cleanupJobTmp(job);
+    } catch (err) {
+      await this.deleteArtifacts(createdArtifacts, ctx);
+      if (this.stopping) {
+        return;
+      }
+      const latest = this.store.getJob(job.job_id);
+      const cancelRequested =
+        activeRun.cancelRequested ||
+        latest?.state === "cancelling" ||
+        latest?.cancel_requested_at !== null;
+      const cancelled = cancelRequested || leaseLost || err instanceof JobCancelledError;
+      if (cancelled && !leaseLost) {
+        await this.markCancelled(job, workerId, ctx);
+      } else if (!leaseLost) {
+        const appErr = budgetExceeded
+          ? new AppError("E_BUDGET_EXCEEDED", `Job exceeded MAX_JOB_SECONDS (${this.config.maxJobSeconds}).`, {
+              details: { budget: "MAX_JOB_SECONDS", limit: this.config.maxJobSeconds },
+            })
+          : isAppError(err)
+            ? err
+            : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
+        const now = nowIso(this.clock);
+        const failed = this.store.failJobLease(job.job_id, workerId, errorToJson(appErr), now);
+        if (failed) {
+          writeAudit(this.store, ctx, {
+            tool: job.tool_name,
+            action: "fail_job",
+            targetType: "job",
+            targetId: job.job_id,
+            outcome: "error",
+            errorCode: appErr.code,
+            now,
+          });
+          await this.cleanupJobTmp(job);
+        }
+      }
+    } finally {
+      clearInterval(heartbeat);
+      clearTimeout(wallClock);
+      this.activeRuns.delete(job.job_id);
+    }
+  }
+
+  private async markCancelled(job: JobRow, workerId: string, ctx: ServiceContext): Promise<void> {
+    const now = nowIso(this.clock);
+    const cancelled = this.store.cancelJobLease(job.job_id, workerId, now);
+    if (cancelled) {
+      writeAudit(this.store, ctx, {
+        tool: job.tool_name,
+        action: "cancel_job",
+        targetType: "job",
+        targetId: job.job_id,
+        outcome: "success",
+        now,
+      });
+    }
+    await this.cleanupJobTmp(job);
+  }
+
+  private async cleanupJobTmp(job: JobRow): Promise<void> {
+    await rm(tmpDirFor(this.config.homeDir, job.tenant_id, job.job_id), {
+      recursive: true,
+      force: true,
+    }).catch(() => undefined);
+  }
+
+  private async deleteArtifacts(artifactIds: string[], ctx: ServiceContext): Promise<void> {
+    for (const artifactId of artifactIds) {
+      await this.deleteArtifactRecord(artifactId, ctx);
+    }
+    artifactIds.length = 0;
+  }
+
+  private async deleteArtifactRecord(artifactId: string, ctx: ServiceContext): Promise<void> {
+    if (!this.artifacts) {
+      return;
+    }
+    try {
+      await this.artifacts.delete({ artifact_id: artifactId }, ctx);
+    } catch (err) {
+      this.logger.debug("failed to delete artifact during job cleanup", {
+        artifact_id: artifactId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 
   async submit(
     input: {
@@ -56,7 +497,7 @@ export class JobServiceImpl implements JobService {
   ): Promise<SubmitJobResult> {
     requireScope(ctx, "run");
     const now = nowIso(this.clock);
-    return this.store.transaction(() => {
+    const result = this.store.transaction(() => {
       this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
       const key = input.idempotency_key;
       if (key) {
@@ -102,7 +543,12 @@ export class JobServiceImpl implements JobService {
         request_json: canonicalJson(input.request),
         request_hash: input.request_hash,
         idempotency_key: input.idempotency_key ?? null,
-        checkpoint_json: null,
+        checkpoint_json: initialCheckpoint({
+          request_hash: input.request_hash,
+          request_id: ctx.request_id,
+          generated_at: now,
+          phase: "queued",
+        }),
         result_json: null,
         error_json: null,
         cancel_requested_at: null,
@@ -130,6 +576,10 @@ export class JobServiceImpl implements JobService {
       });
       return { job: row, created: true, idempotency_replayed: false };
     });
+    if (result.job.state === "queued") {
+      this.wake();
+    }
+    return result;
   }
 
   startSync(jobId: string, ctx: ServiceContext): { attempt: number; startedAt: string } {
@@ -145,7 +595,7 @@ export class JobServiceImpl implements JobService {
         });
       }
       const attempt = row.attempt + 1;
-      const leaseExpires = new Date(this.clock().getTime() + 90_000).toISOString();
+      const leaseExpires = new Date(this.clock().getTime() + LEASE_MS).toISOString();
       this.store.updateJob(jobId, {
         state: "running",
         attempt,
@@ -196,12 +646,7 @@ export class JobServiceImpl implements JobService {
 
   failSync(jobId: string, attempt: number, err: AppError, ctx: ServiceContext): void {
     const now = nowIso(this.clock);
-    const errorJson = JSON.stringify({
-      code: err.code,
-      message: sanitizeMessage(err.message, 1024),
-      retryable: err.retryable,
-      details: err.details,
-    });
+    const errorJson = errorToJson(err);
     this.store.transaction(() => {
       this.store.updateJob(jobId, {
         state: "failed",
@@ -244,9 +689,7 @@ export class JobServiceImpl implements JobService {
     options: { includeResult: boolean; includeArtifacts: boolean },
   ): JobStatus {
     const progress = parseJsonObject<Progress>(row.progress_json, defaultProgress(row.state));
-    const error = row.error_json
-      ? parseJsonObject<JobStatus["error"]>(row.error_json, null)
-      : null;
+    const error = publicErrorFromJson(row.error_json);
     let result: unknown = null;
     if (options.includeResult && row.state === "succeeded" && row.result_json !== null) {
       try {
@@ -301,13 +744,20 @@ export class JobServiceImpl implements JobService {
 
   async wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus> {
     requireScope(ctx, "read");
-    const deadline = Date.now() + Math.min(Math.max(input.wait_seconds, 0), 60) * 1000;
+    const waitSeconds = Math.min(Math.max(input.wait_seconds, 0), 60);
+    if (waitSeconds > 0) {
+      const row = this.loadVisibleJob(input.job_id, ctx);
+      if (row.state === "queued") {
+        this.wake();
+      }
+    }
+    const deadline = Date.now() + waitSeconds * 1000;
     for (;;) {
       const status = await this.get({ job_id: input.job_id }, ctx);
       if (TERMINAL_STATES.includes(status.state) || Date.now() >= deadline) {
         return status;
       }
-      await sleep(100);
+      await sleep(50);
     }
   }
 
@@ -366,6 +816,11 @@ export class JobServiceImpl implements JobService {
         });
       });
     }
+    const active = this.activeRuns.get(row.job_id);
+    if (active) {
+      active.cancelRequested = true;
+      active.abort.abort();
+    }
     const graceSeconds = Math.min(Math.max(input.grace_seconds ?? 5, 0), 30);
     const deadline = Date.now() + graceSeconds * 1000;
     for (;;) {
@@ -383,14 +838,14 @@ export class JobServiceImpl implements JobService {
           poll_after_ms: 500,
         };
       }
-      await sleep(100);
+      await sleep(50);
     }
   }
 
   async resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult> {
     requireScope(ctx, "run");
     const now = nowIso(this.clock);
-    return this.store.transaction(() => {
+    const result = this.store.transaction(() => {
       const row = this.loadVisibleJob(input.job_id, ctx);
       if (row.state === "succeeded" || row.state === "queued" || row.state === "running" || row.state === "cancelling") {
         return { ...this.toStatus(row, { includeResult: true, includeArtifacts: true }), resumed: false };
@@ -401,19 +856,30 @@ export class JobServiceImpl implements JobService {
         });
       }
       if (row.state === "failed") {
-        const error = row.error_json ? parseJsonObject<JobStatus["error"]>(row.error_json, null) : null;
+        const error = publicErrorFromJson(row.error_json);
         if (error?.retryable !== true) {
           throw new AppError("E_JOB_NOT_RESUMABLE", "Job failed with a non-retryable error.", {
             details: { state: row.state, attempt: row.attempt, max_attempts: row.max_attempts },
           });
         }
       }
+      const checkpoint = parseJsonObject<Record<string, unknown>>(row.checkpoint_json, {});
+      const nextCheckpoint = {
+        ...checkpoint,
+        schema: "moon-warc.checkpoint/1",
+        request_hash: row.request_hash,
+        request_id: ctx.request_id,
+        generated_at: now,
+        phase: "queued",
+        updated_at: now,
+      };
       this.store.updateJob(row.job_id, {
         state: "queued",
         error_json: null,
         finished_at: null,
         cancel_requested_at: null,
         cancel_reason: null,
+        checkpoint_json: JSON.stringify(nextCheckpoint),
         updated_at: now,
       });
       writeAudit(this.store, ctx, {
@@ -427,6 +893,10 @@ export class JobServiceImpl implements JobService {
       const updated = this.loadVisibleJob(row.job_id, ctx);
       return { ...this.toStatus(updated, { includeResult: true, includeArtifacts: true }), resumed: true };
     });
+    if (result.resumed) {
+      this.wake();
+    }
+    return result;
   }
 
   async list(
@@ -447,7 +917,26 @@ export class JobServiceImpl implements JobService {
     this.store.markStuckCancelling(input.now, cutoff);
     this.store.deleteExpiredIdempotency(input.now);
     this.store.deleteExpiredAudit(addDays(input.now, -90));
-    const expired = this.store.listExpiredArtifacts(input.now).length;
+    let expired = this.store.listExpiredArtifacts(input.now).length;
+    if (this.artifacts) {
+      try {
+        const report = await this.artifacts.gc({ now: input.now }, ctx);
+        expired = report.expired;
+      } catch (err) {
+        this.logger.debug("artifact gc during reap failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    const terminalCutoff = addDays(input.now, -30);
+    for (const job of this.store.listTerminalJobsBefore(terminalCutoff)) {
+      this.store.deleteJob(job.job_id);
+    }
+    const blobCutoff = addDays(input.now, -1);
+    for (const blob of this.store.listOrphanBlobs(blobCutoff)) {
+      this.store.deleteBlob(blob.tenant_id, blob.sha256);
+      await unlink(blobPathFor(this.config.homeDir, blob.tenant_id, blob.sha256)).catch(() => undefined);
+    }
     this.logger.debug("reaper completed", { interrupted, expired_artifacts: expired });
     return { interrupted, expired_artifacts: expired };
   }
@@ -458,4 +947,27 @@ export function errorToAppError(err: unknown): AppError {
     return err;
   }
   return new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
+}
+
+export function jobHandleFromRow(row: JobRow): JobHandle {
+  const progress = parseJsonObject<Progress>(row.progress_json, defaultProgress(row.state));
+  const state =
+    row.state === "running" || row.state === "cancelling" || row.state === "interrupted"
+      ? row.state
+      : "queued";
+  return {
+    job_id: row.job_id,
+    state,
+    progress,
+    poll_after_ms: 1000,
+    poll_tool: "get_job_status",
+  };
+}
+
+export function jobMeta(row: JobRow): JobProvenanceMeta {
+  return jobMetaFromRow(row);
+}
+
+export function newJobRequestId(): string {
+  return newRequestId();
 }
