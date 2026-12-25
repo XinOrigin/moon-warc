@@ -55,35 +55,87 @@ fn sanitize_file(raw : String) -> String {
 }
 
 ///|
+/// Only reuse records with one length and one standard type. Extension
+/// types and ambiguous headers go through the archive reader.
+fn indexed_record_header(rec : @codec.WarcRecord) -> Bool {
+  // The version line, blank line and payload terminator add four CRLFs.
+  // String lengths give a lower bound on UTF-8 bytes even for folded fields.
+  let mut min_len = rec.payload.length().to_int64() +
+    rec.header.version.to_wire_string().length().to_int64() +
+    8L
+  let mut has_type = false
+  let mut has_length = false
+  for (name, value) in rec.header.fields {
+    // Each field also needs a colon and CRLF. Spaces are optional.
+    min_len = min_len +
+      name.length().to_int64() +
+      value.length().to_int64() +
+      3L
+    if min_len > rec.logical_length {
+      return false
+    }
+    if name[:].equal_ignore_ascii_case("WARC-Type") {
+      if has_type || @header.WarcType::parse(value) is @header.Extension(_) {
+        return false
+      }
+      has_type = true
+    } else if name[:].equal_ignore_ascii_case("Content-Length") {
+      if has_length || parse_dec(value) != Some(rec.payload.length().to_int64()) {
+        return false
+      }
+      has_length = true
+    }
+  }
+  has_type && has_length
+}
+
+///|
+/// Check the layout without inflating or copying any member. The codec
+/// stores each member in a single byte array, so ISIZE cannot wrap at 4 GiB.
 fn recs_gz_indexed(recs : Recs, gz : BytesView) -> Bool {
   if recs.is_empty() {
     return false
   }
   let total = gz.length().to_int64()
   let mut pos = 0L
-  let mut prev_off = -1L
-  let mut prev_len = 0L
-  for rec in recs {
-    let (off, len) = (rec.offset, rec.record_length)
-    if len <= 0L || off < 0L || off > total - len {
+  let mut logical = 0L
+  let mut i = 0
+  while i < recs.length() {
+    let len = recs[i].record_length
+    // A member needs a 10-byte header, at least 2 deflate bytes and a trailer.
+    if recs[i].offset != pos || len < 20L || len > total - pos {
       return false
     }
-    if off == prev_off && len == prev_len {
-      continue
-    }
-    if off != pos {
+    let span = gz[pos.to_int():(pos + len).to_int()]
+    if !gz_magic(span) || span[2] != b'\x08' || (span[3].to_int() & 0xe0) != 0 {
       return false
     }
-    let o = off.to_int()
-    if o + 2 >= gz.length() ||
-      gz[o] != b'\x1f' ||
-      gz[o + 1] != b'\x8b' ||
-      gz[o + 2] != b'\x08' {
+    let mut remaining = 0L
+    for j in 0..<4 {
+      let b = span[span.length() - 4 + j].to_int().to_int64()
+      remaining = remaining | (b << (8 * j))
+    }
+    if remaining > 2147483647L {
       return false
     }
-    pos = off + len
-    prev_off = off
-    prev_len = len
+    // Records sharing a compressed range must partition the logical bytes.
+    while i < recs.length() && recs[i].offset == pos {
+      let rec = recs[i]
+      if rec.record_length != len ||
+        rec.logical_offset != logical ||
+        rec.logical_length <= 0L ||
+        rec.logical_length > remaining ||
+        !indexed_record_header(rec) {
+        return false
+      }
+      remaining = remaining - rec.logical_length
+      logical = logical + rec.logical_length
+      i = i + 1
+    }
+    if remaining != 0L {
+      return false
+    }
+    pos = pos + len
   }
   pos == total
 }
@@ -94,8 +146,10 @@ fn norm_recs(recs : Recs, gz : BytesView) -> Recs {
     return recs
   }
   match @codec.parse_all_gz(gz) {
-    Ok(parsed) if parsed.length() == recs.length() => parsed
-    _ => recs
+    // Missing or repeated records can change the count. Prefer the archive
+    // whenever it parses, preserving the best-effort fallback on errors.
+    Ok(parsed) => parsed
+    Err(_) => recs
   }
 }
 
@@ -141,6 +195,8 @@ fn dd_json(dp_json : String) -> String {
 }
 
 ///|
+/// Supply all records in archive order. Indexed records must come unchanged
+/// from this archive. Layout checks cannot detect same-size content changes.
 pub fn build_wacz_manifests(
   records : Array[@codec.WarcRecord],
   warc_gz_bytes : BytesView,
@@ -506,6 +562,8 @@ fn pick_dos(
 }
 
 ///|
+/// Supply all records in archive order. Indexed records must come unchanged
+/// from this archive. Layout checks cannot detect same-size content changes.
 pub fn package_wacz(
   records : Array[@codec.WarcRecord],
   warc_gz_bytes : BytesView,
@@ -624,7 +682,7 @@ fn json_get_int64(obj : Map[String, Json], key : String) -> Int64? {
 
 ///|
 fn parse_dec(s : String) -> Int64? {
-  let t = s.trim().to_owned()
+  let t = s.trim()
   guard !t.is_empty() else { return None }
   let mut acc = 0L
   for ch in t {
