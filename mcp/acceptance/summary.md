@@ -1,8 +1,8 @@
 # MCP v0.9 Acceptance Report (G18)
 
-- Generated: 2026-12-25T12:56:24.823Z
+- Generated: 2026-12-25T13:02:04.790Z
 - Generator: [mcp/scripts/acceptance-report.mjs](../scripts/acceptance-report.mjs)
-- Repository commit at generation: `bdb445a2cf32de506c90fb05928400d542f7b8c4` (`bdb445a`)
+- Repository commit at generation: `213f5073ea926eb30c636741af04fc9ded2ce051` (`213f507`)
 - Contract: [docs/mcp/acceptance-metrics.md](../../docs/mcp/acceptance-metrics.md) §1 (G1–G18)
 - Layout: `summary.md` (this G18 report); runner stdio task summary [stdio-summary.md](stdio-summary.md); stdio raw summary [summary.json](summary.json); HTTP runner summary [http/summary.md](http/summary.md) / [http/summary.json](http/summary.json)
 - **Release verdict: READY** — 16/16 blocking gates passed; failed: none; blocked_external: none; target gates 2/2 met
@@ -17,7 +17,7 @@
 | G4 | Workflows | 3/3 workflows end-to-end | Blocking | passed | [workflows.json](workflows.json), [summary.json](summary.json), [http/summary.json](http/summary.json) | 3/3 workflows passed (Archive Audit 10/10, Archive-to-Corpus 10/10, Historical Change Analysis 10/10) |
 | G5 | Task success | ≥ 27/30 (≥ 90%) per transport | Blocking | passed | [summary.json](summary.json), [stdio-summary.md](stdio-summary.md), [http/summary.json](http/summary.json), [http/summary.md](http/summary.md), [tasks/](tasks), [http/tasks/](http/tasks) | stdio 30/30 (100%), HTTP 30/30 (100%); threshold ≥ 27/30 per transport |
 | G6 | Multi-agent isolation | 3 agents isolated (local + HTTP) | Blocking | passed | [security.json](security.json) | 2/2 3-agent isolation tests pass (HTTP + local shared/separate home); scope/tenant tests pass |
-| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 97 triaged; fixed 88; open P0 0, open P1 0, open P2 7 (2 accepted, 7 unresolved) |
+| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 72 triaged; fixed 63; open P0 0, open P1 0, open P2 9 (2 accepted, 7 unresolved) |
 | G8 | Provenance | 100% of tool results and artifacts | Blocking | passed | [provenance.json](provenance.json) | status pass; checks 5/5 (0 failed); tests 25/25 (0 todo_failed); artifact_archive_link_mismatches 0 |
 | G9 | Security tests | 100% pass | Blocking | passed | [security.json](security.json) | status pass; checks 11/11 (0 failed); threat rows 12/12; tests 51/51 (0 todo_failed) |
 | G10 | Idempotency / duplicate execution | 100% pass | Blocking | passed | [idempotency.json](idempotency.json) | status pass; tests 19/19; checks 4/4; scenarios 10/10 |
@@ -56,17 +56,17 @@ Status legend: `passed` / `failed` / `blocked_external` / `missing` for blocking
 | [hosts.json](hosts.json) | G2 | 2026-12-25T11:03:21.611Z | 1a3662e | parsed |
 | [tools.json](tools.json) | G3 | 2026-12-25T09:14:13.744Z | a1ed1d3 | parsed |
 | [workflows.json](workflows.json) | G4 | n/a (rollup) | n/a | parsed |
-| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T12:55:54.952Z | bdb445a | parsed |
+| [summary.json](summary.json) | G5 (stdio) | 2026-12-25T13:01:25.130Z | 924b645 | parsed |
 | [http/summary.json](http/summary.json) | G5 (HTTP) | 2026-12-25T10:09:50.418Z | 39539c0 | parsed |
-| [security.json](security.json) | G6, G9 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
-| [defects.json](defects.json) | G7 | 2026-12-25T12:55:00.000Z | a35afd5 | parsed |
-| [provenance.json](provenance.json) | G8 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
-| [idempotency.json](idempotency.json) | G10 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
-| [budgets.json](budgets.json) | G11 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
-| [errors.json](errors.json) | G12 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
+| [security.json](security.json) | G6, G9 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
+| [defects.json](defects.json) | G7 | 2026-12-25T10:12:00.000Z | 39539c0 | parsed |
+| [provenance.json](provenance.json) | G8 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
+| [idempotency.json](idempotency.json) | G10 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
+| [budgets.json](budgets.json) | G11 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
+| [errors.json](errors.json) | G12 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
 | [core-regression.json](core-regression.json) | G13 | 2026-12-25T10:11:00.116Z | 39539c0 | parsed |
 | [ci.json](ci.json) | G14 | 2026-12-25T09:48:04.043Z | d448da3 (PR #79) | parsed |
-| [retention.json](retention.json) | G15 | 2026-12-25T12:56:24.781Z | bdb445a2cf32 | parsed |
+| [retention.json](retention.json) | G15 | 2026-12-25T13:02:04.738Z | 213f5073ea92 | parsed |
 | [latency.json](latency.json) | G16 | 2026-12-25T09:25:24.967Z | cf6be0f | parsed |
 | [throughput.json](throughput.json) | G17 | 2026-12-25T09:25:28.556Z | cf6be0f | parsed |
 
@@ -166,7 +166,7 @@ Tools: `analyze_corpus_quality`, `cancel_job`, `compare_snapshots`, `deduplicate
 
 | Transport | Passed | Failed | Pending | Total | Success rate | Server commit | CLI | Generated at |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | bdb445a | 0.9.0 | 2026-12-25T12:55:54.952Z |
+| stdio | 30 | 0 | 0 | 30 | 30/30 (100%) | 924b645 | 0.9.0 | 2026-12-25T13:01:25.130Z |
 | http | 30 | 0 | 0 | 30 | 30/30 (100%) | 39539c0 | 0.9.0 | 2026-12-25T10:09:50.418Z |
 
 | Workflow | stdio | HTTP |
@@ -204,7 +204,7 @@ Related scope/tenant enforcement tests:
 ### G7 — P0/P1 defects
 
 - Requirement: 0 open P0/P1
-- Triaged: 97 total (P0 2, P1 25, P2 70); fixed 88; open P0 0, open P1 0, open P2 7 (2 accepted, 7 unresolved)
+- Triaged: 72 total (P0 3, P1 33, P2 36); fixed 63; open P0 0, open P1 0, open P2 9 (2 accepted, 7 unresolved)
 - Gate status: `passed`; gate pass: `true`
 
 Open / accepted defects in `defects.json`:
@@ -246,7 +246,7 @@ Open / accepted defects in `defects.json`:
 | G9.2 | pass | traversal WACZ rejected with no writes outside temp |
 | G9.3 | pass | 22 SSRF cases blocked |
 | G9.4 | pass | redirects, timeout, oversize, and DNS rebinding passed |
-| G9.5 | pass | bomb fixtures bounded (870 ms total) |
+| G9.5 | pass | bomb fixtures bounded (885 ms total) |
 | G9.6 | pass | prompt injection bounds and no auto-fetch verified |
 | G9.7 | pass | tamper, truncate, and missing artifact files detected |
 | G9.8 | pass |  |
@@ -418,12 +418,12 @@ Recorded notes in `ci.json`:
 
 | Metric | Value |
 | --- | --- |
-| Total triaged | 97 |
-| P0 / P1 / P2 totals | 2 / 25 / 70 |
-| Fixed | 88 |
+| Total triaged | 72 |
+| P0 / P1 / P2 totals | 3 / 33 / 36 |
+| Fixed | 63 |
 | Open P0 | 0 |
 | Open P1 | 0 |
-| Open P2 | 7 (2 accepted, 7 unresolved) |
+| Open P2 | 9 (2 accepted, 7 unresolved) |
 | G7 gate status | passed (gate_pass true) |
 
 Open / accepted defects in `defects.json`:
@@ -443,7 +443,7 @@ Open / accepted defects in `defects.json`:
 ## Known gaps and discrepancies
 
 - **G2 blocked_external:** 3/2 independent hosts verified; no host from the G2 list was detected on the evidence machine. Raw JSON-RPC and official SDK client runs complete the Archive Audit workflow as protocol validators, but they do not count toward G2. Two independent hosts (e.g. Claude Code + Codex CLI, or Cursor + VS Code Copilot) must run a workflow on a machine where they are installed.
-- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, a1ed1d3, a35afd5, bdb445a, cf6be0f, d448da3) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
+- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 213f507, 39539c0, a1ed1d3, cf6be0f, d448da3) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
 - **G14 CI evidence scope:** `ci.json` records run 51764532846 for PR #79 head `d448da3` (5/5 jobs success). The current report PR's CI run is separate and not captured in `ci.json`.
 - **G6 evidence source:** there is no standalone `isolation.json`; G6 is derived from the two 3-agent isolation tests recorded in `security.json` (both pass).
 - **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:34889) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.

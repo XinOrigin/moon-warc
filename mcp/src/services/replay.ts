@@ -49,6 +49,7 @@ const TEXTUAL_MIME_EXACT = new Set([
   "application/x-javascript",
   "application/rss+xml",
   "application/atom+xml",
+  "image/svg+xml",
 ]);
 
 function isTextualMime(mime: string | null): boolean {

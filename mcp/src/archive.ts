@@ -278,7 +278,7 @@ export function computeSurt(rawUrl: string): string | null {
   return `${surtHost}${pathPart}${sortedQuery ? `?${sortedQuery}` : ""}`;
 }
 
-function classifyIpv4(ip: string): string | null {
+export function classifyIpv4(ip: string): string | null {
   const parts = ip.split(".").map((part) => Number(part));
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
     return "private_ip";
@@ -293,32 +293,106 @@ function classifyIpv4(ip: string): string | null {
   if (a === 100 && b >= 64 && b <= 127) return "private_ip";
   if (a >= 224) return "private_ip";
   if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return "private_ip";
+  if (a === 192 && b === 88 && parts[2] === 99) return "private_ip";
   if (a === 198 && (b === 18 || b === 19 || b === 51)) return "private_ip";
   if (a === 203 && b === 0 && parts[2] === 113) return "private_ip";
   return null;
 }
 
-function classifyIp(ip: string): string | null {
+function ipv4FromGroups(hi: number, lo: number): string {
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+function parseIpv6Groups(ip: string): number[] | null {
+  let input = ip.toLowerCase();
+  const zoneIndex = input.indexOf("%");
+  if (zoneIndex >= 0) {
+    input = input.slice(0, zoneIndex);
+  }
+  if (input.includes(".")) {
+    const idx = input.lastIndexOf(":");
+    if (idx < 0) {
+      return null;
+    }
+    const v4part = input.slice(idx + 1);
+    if (net.isIP(v4part) !== 4) {
+      return null;
+    }
+    const octets = v4part.split(".").map(Number) as [number, number, number, number];
+    input = `${input.slice(0, idx)}:${(((octets[0] << 8) | octets[1]) >>> 0).toString(16)}:${(((octets[2] << 8) | octets[3]) >>> 0).toString(16)}`;
+  }
+  const halves = input.split("::");
+  if (halves.length > 2) {
+    return null;
+  }
+  const parseSide = (side: string): number[] =>
+    side.length === 0 ? [] : side.split(":").map((group) => parseInt(group, 16));
+  const left = parseSide(halves[0] ?? "");
+  const right = halves.length === 2 ? parseSide(halves[1] ?? "") : [];
+  const total = left.length + right.length;
+  if (halves.length === 1 && total !== 8) {
+    return null;
+  }
+  if (halves.length === 2 && total > 7) {
+    return null;
+  }
+  const groups = [...left, ...new Array<number>(8 - total).fill(0), ...right];
+  if (groups.length !== 8 || groups.some((g) => !Number.isInteger(g) || g < 0 || g > 0xffff)) {
+    return null;
+  }
+  return groups;
+}
+
+function classifyIpv6(groups: number[]): string | null {
+  const g = groups;
+  const zeroPrefix = (count: number): boolean => g.slice(0, count).every((value) => value === 0);
+  if (zeroPrefix(8)) return "private_ip";
+  if (zeroPrefix(7) && g[7] === 1) return "loopback";
+  const embeddedClassification = (): string | null =>
+    classifyIpv4(ipv4FromGroups(g[6] as number, g[7] as number)) === null ? null : "private_ip";
+  if (zeroPrefix(6)) {
+    return embeddedClassification() ?? "private_ip";
+  }
+  if (zeroPrefix(5) && g[5] === 0xffff) {
+    return embeddedClassification() ?? "private_ip";
+  }
+  if (g[0] === 0x0064 && g[1] === 0xff9b) {
+    if (g.slice(2, 6).every((value) => value === 0)) {
+      return embeddedClassification() ?? "private_ip";
+    }
+    if (g[2] === 0x0001) {
+      return "private_ip";
+    }
+  }
+  if (g[0] === 0x0100 && g.slice(1, 4).every((value) => value === 0)) return "private_ip";
+  if (g[0] === 0x2001) {
+    if (g[1] === 0x0000) return "private_ip";
+    if (g[1] === 0x0002 && g[2] === 0x0000) return "private_ip";
+    if (((g[1] as number) & 0xfff0) === 0x0010) return "private_ip";
+    if (((g[1] as number) & 0xfff0) === 0x0020) return "private_ip";
+    if (g[1] === 0x0db8) return "private_ip";
+  }
+  if (g[0] === 0x2002) return "private_ip";
+  if (g[0] === 0x3fff && (((g[1] as number) & 0xf000) === 0x0000)) return "private_ip";
+  if (g[0] === 0x5f00) return "private_ip";
+  if (((g[0] as number) & 0xfe00) === 0xfc00) return "private_ip";
+  if (((g[0] as number) & 0xffc0) === 0xfe80) return "link_local";
+  if (((g[0] as number) & 0xffc0) === 0xfec0) return "private_ip";
+  if (((g[0] as number) & 0xff00) === 0xff00) return "private_ip";
+  return null;
+}
+
+export function classifyIp(ip: string): string | null {
   const family = net.isIP(ip);
   if (family === 4) {
     return classifyIpv4(ip);
   }
   if (family === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === "::1") return "loopback";
-    if (lower === "::") return "private_ip";
-    if (lower.startsWith("::ffff:")) {
-      const mapped = lower.slice("::ffff:".length);
-      if (net.isIP(mapped) === 4) {
-        return classifyIpv4(mapped);
-      }
+    const groups = parseIpv6Groups(ip);
+    if (!groups) {
       return "private_ip";
     }
-    if (lower.startsWith("fe80:") || /^fe[89ab][0-9a-f]:/.test(lower)) return "link_local";
-    if (lower.startsWith("fc") || lower.startsWith("fd")) return "private_ip";
-    if (lower.startsWith("ff")) return "private_ip";
-    if (lower.startsWith("2001:db8:")) return "private_ip";
-    return null;
+    return classifyIpv6(groups);
   }
   return "private_ip";
 }

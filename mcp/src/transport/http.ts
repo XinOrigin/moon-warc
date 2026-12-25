@@ -227,8 +227,9 @@ function readBody(
   });
 }
 
-function extractJobSubmitRequest(parsed: unknown): { id: unknown; tool: string } | null {
+function extractJobSubmitRequests(parsed: unknown): Array<{ id: unknown; tool: string }> {
   const messages: JsonRpcMessage[] = Array.isArray(parsed) ? (parsed as JsonRpcMessage[]) : [parsed as JsonRpcMessage];
+  const requests: Array<{ id: unknown; tool: string }> = [];
   for (const message of messages) {
     if (message === null || typeof message !== "object") {
       continue;
@@ -238,10 +239,10 @@ function extractJobSubmitRequest(parsed: unknown): { id: unknown; tool: string }
     }
     const params = message.params as { name?: unknown } | undefined;
     if (params && typeof params.name === "string" && JOB_SUBMIT_TOOLS.has(params.name)) {
-      return { id: message.id ?? null, tool: params.name };
+      requests.push({ id: message.id ?? null, tool: params.name });
     }
   }
-  return null;
+  return requests;
 }
 
 function auditContext(claims: TokenClaims | null, clock: () => Date): ServiceContext {
@@ -276,6 +277,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
 
   const tokenLimiter = new SlidingWindowLimiter(config.rateLimitRpm, 60_000, () => clock().getTime());
   const jobLimiter = new SlidingWindowLimiter(config.jobSubmitRpm, 60_000, () => clock().getTime());
+  const authFailureLimiter = new SlidingWindowLimiter(config.rateLimitRpm, 60_000, () => clock().getTime());
 
   let actualPort = config.httpPort;
   let allowedHosts = buildAllowedHosts(config, actualPort);
@@ -327,10 +329,37 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
     }
 
     const now = clock().toISOString();
+    const clientIp = req.socket.remoteAddress ?? "unknown";
+    const preAuthDecision = authFailureLimiter.peek(clientIp);
+    if (!preAuthDecision.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil(preAuthDecision.retryAfterMs / 1000));
+      sendJson(
+        res,
+        429,
+        { error: "rate_limited", code: "E_RATE_LIMITED", retry_after_ms: preAuthDecision.retryAfterMs },
+        { "Retry-After": String(retryAfterSeconds), ...corsHeaders },
+      );
+      return;
+    }
     let claims: TokenClaims;
     try {
       claims = verifyBearerToken(engine.store, headerValue(req.headers.authorization), now);
     } catch (err) {
+      const authDecision = authFailureLimiter.check(clientIp);
+      if (!authDecision.allowed) {
+        const retryAfterSeconds = Math.max(1, Math.ceil(authDecision.retryAfterMs / 1000));
+        sendJson(
+          res,
+          429,
+          {
+            error: "rate_limited",
+            code: "E_RATE_LIMITED",
+            retry_after_ms: authDecision.retryAfterMs,
+          },
+          { "Retry-After": String(retryAfterSeconds), ...corsHeaders },
+        );
+        return;
+      }
       const appErr = isAppError(err) ? err : new AppError("E_UNAUTHENTICATED", "Unauthorized.");
       const reason = typeof appErr.details?.reason === "string" ? appErr.details.reason : "invalid_token";
       try {
@@ -355,8 +384,11 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
       return;
     }
 
-    const tokenDecision = tokenLimiter.check(claims.token_id);
-    if (!tokenDecision.allowed) {
+    const enforceTokenLimit = (count: number): boolean => {
+      const tokenDecision = tokenLimiter.checkMany(claims.token_id, count);
+      if (tokenDecision.allowed) {
+        return true;
+      }
       const retryAfterSeconds = Math.max(1, Math.ceil(tokenDecision.retryAfterMs / 1000));
       try {
         writeAudit(engine.store, auditContext(claims, clock), {
@@ -364,7 +396,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
           action: "rate_limit",
           outcome: "denied",
           errorCode: "E_RATE_LIMITED",
-          detail: { scope: "token", retry_after_ms: tokenDecision.retryAfterMs },
+          detail: { scope: "token", retry_after_ms: tokenDecision.retryAfterMs, count },
           now,
         });
       } catch {
@@ -383,10 +415,13 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
         { "Retry-After": String(retryAfterSeconds), ...corsHeaders },
       );
       sendJson(res, error.status, error.body, error.headers);
-      return;
-    }
+      return false;
+    };
 
     if (method === "GET") {
+      if (!enforceTokenLimit(1)) {
+        return;
+      }
       sendJson(
         res,
         405,
@@ -400,6 +435,9 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
       return;
     }
     if (method !== "POST" && method !== "DELETE") {
+      if (!enforceTokenLimit(1)) {
+        return;
+      }
       sendJson(
         res,
         405,
@@ -413,11 +451,17 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
     if (method === "POST") {
       const contentType = headerValue(req.headers["content-type"]) ?? "";
       if (!/^application\/json(?:\s*;|$)/i.test(contentType.trim())) {
+        if (!enforceTokenLimit(1)) {
+          return;
+        }
         sendJson(res, 415, { error: "unsupported_media_type", code: "E_INVALID_ARGUMENT" }, corsHeaders);
         return;
       }
       const body = await readBody(req, config.maxRequestBodyBytes);
       if (!body.ok) {
+        if (!enforceTokenLimit(1)) {
+          return;
+        }
         sendJson(
           res,
           413,
@@ -433,6 +477,9 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
       try {
         parsedBody = JSON.parse(body.buffer.toString("utf8"));
       } catch {
+        if (!enforceTokenLimit(1)) {
+          return;
+        }
         sendJson(
           res,
           400,
@@ -441,18 +488,22 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
         );
         return;
       }
-      const jobRequest = extractJobSubmitRequest(parsedBody);
-      if (jobRequest !== null) {
-        const jobDecision = jobLimiter.check(`${claims.tenant_id}:${claims.agent_id}`);
+      const messageCount = Array.isArray(parsedBody) ? Math.max(1, parsedBody.length) : 1;
+      if (!enforceTokenLimit(messageCount)) {
+        return;
+      }
+      const jobRequests = extractJobSubmitRequests(parsedBody);
+      if (jobRequests.length > 0) {
+        const jobDecision = jobLimiter.checkMany(`${claims.tenant_id}:${claims.agent_id}`, jobRequests.length);
         if (!jobDecision.allowed) {
           const retryAfterSeconds = Math.max(1, Math.ceil(jobDecision.retryAfterMs / 1000));
           try {
             writeAudit(engine.store, auditContext(claims, clock), {
-              tool: jobRequest.tool,
+              tool: jobRequests[0]?.tool ?? "http",
               action: "rate_limit",
               outcome: "denied",
               errorCode: "E_RATE_LIMITED",
-              detail: { scope: "agent", retry_after_ms: jobDecision.retryAfterMs },
+              detail: { scope: "agent", retry_after_ms: jobDecision.retryAfterMs, count: jobRequests.length },
               now,
             });
           } catch {
@@ -467,13 +518,15 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
               retryable: true,
               details: { retry_after_ms: jobDecision.retryAfterMs, scope: "agent" },
             },
-            jobRequest.id,
+            jobRequests[0]?.id ?? null,
             { "Retry-After": String(retryAfterSeconds), ...corsHeaders },
           );
           sendJson(res, error.status, error.body, error.headers);
           return;
         }
       }
+    } else if (!enforceTokenLimit(1)) {
+      return;
     }
 
     const authInfo: AuthInfo = {

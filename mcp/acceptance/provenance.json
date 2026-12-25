@@ -2,9 +2,9 @@
   "gate": "G8",
   "name": "Provenance",
   "target": "100% of tool results and artifacts",
-  "generated_at": "2026-12-25T12:56:24.781Z",
-  "commit": "bdb445a2cf32de506c90fb05928400d542f7b8c4",
-  "branch": "fix/aud-12-47-p2",
+  "generated_at": "2026-12-25T13:02:04.738Z",
+  "commit": "213f5073ea926eb30c636741af04fc9ded2ce051",
+  "branch": "capy/resolve-v09-audit-p0p1",
   "environment": {
     "node": "v24.24.0",
     "npm": "11.21.3",
@@ -15,26 +15,26 @@
   "commands": [
     {
       "command": "cd mcp && npm run build",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ814QFBFNJVGTPV9GH955/moon-warc/mcp",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 1877
+      "duration_ms": 1836
     },
     {
-      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/aud-p2.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ814QFBFNJVGTPV9GH955/moon-warc/mcp",
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/audit-fixes.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc/mcp",
       "exit_code": 0,
-      "duration_ms": 27797
+      "duration_ms": 25804
     },
     {
       "command": "node mcp/scripts/acceptance-evidence.mjs",
-      "cwd": "/root/.capy/worktrees/jam_01MAPJ814QFBFNJVGTPV9GH955/moon-warc",
+      "cwd": "/root/.capy/worktrees/jam_01MAPJ80WGMDJ0SSVCGEYS11A8/moon-warc",
       "exit_code": 0,
-      "duration_ms": 29755
+      "duration_ms": 27713
     }
   ],
   "suite": {
-    "tests_total": 188,
-    "tests_passed": 188,
+    "tests_total": 170,
+    "tests_passed": 170,
     "tests_failed": 0,
     "tests_todo_failed": 0,
     "tests_todo_passed": 0,

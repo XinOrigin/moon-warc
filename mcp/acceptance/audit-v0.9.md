@@ -30,6 +30,8 @@
 
 ### AUD-01 — P0 — Concurrent `register_archive` can delete the shared blob
 
+**Status:** fixed — blob placement is serialized per `(tenant_id, sha256)` with atomic link-if-absent, cleanup only unlinks an unreferenced blob it created, and concurrent unique-constraint conflicts resolve to the committed archive. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-01).
+
 **Location:** `mcp/src/services/archive.ts:306-376` (new-archive path); same pattern at `mcp/src/services/archive.ts:230-300` (restore-deleted path).
 
 **What happens:** `register()` checks `stat(blobPath)` (`blobExists`), then renames the temp file to `blobPath`, then inserts the archive row in a transaction. Two concurrent registrations of the same content (same agent, with or without the same idempotency key) can both observe `blobExists === false` and both rename to the same `blobPath`. One transaction then fails on `UNIQUE (tenant_id, owner_agent_id, sha256, size_bytes)`; its catch block runs `unlink(blobPath)` because `blobCreated` is true (`archive.ts:371-375`), deleting the blob that the successful call just committed. The successful archive row now points at a missing blob.
@@ -81,6 +83,8 @@ EXTRACT_AFTER_ASYNC_VALIDATE_ERR E_RATE_LIMITED Agent job concurrency limit exce
 
 ### AUD-03 — P1 — `cancel_job` cannot cancel synchronous `validate_archive`
 
+**Status:** fixed — sync `validate_archive` registers an abortable active run, passes the combined job signal to the adapter, and `cancel_job` transitions it to `cancelled`; completion is lease/state conditional. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-03).
+
 **Location:** `mcp/src/services/archive.ts:635-638` (`startSync` sets `lease_owner = "sync-worker"`; adapter receives `ctx.signal`, not a job abort signal); `mcp/src/services/archive.ts:731-742` (`completeSync` unconditionally sets `succeeded`); `mcp/src/services/jobs.ts:611-646` (`startSync`); `mcp/src/services/jobs.ts:648-671` (`completeSync`); `mcp/src/services/jobs.ts:790-869` (`cancel` only aborts `activeRuns` entries, which sync validate never registers).
 
 **What happens:** a synchronous `validate_archive` job is visible as `running` with `lease_owner = "sync-worker"`, but it is not in `JobServiceImpl.activeRuns`. `cancel_job` transitions it to `cancelling`, returns `state: "cancelling"` with `poll_after_ms: 500`, but does not abort the adapter or signal the running validation. The validation completes and `completeSync()` overwrites the job to `succeeded`; the adapter's `options.signal` is never aborted.
@@ -127,6 +131,8 @@ CHILD_ENV_MOON_WARC_LINES [
 
 ### AUD-05 — P1 — Unbounded gzip decompression of corpus artifacts (`materializeCorpus`)
 
+**Status:** fixed — `materializeCorpus` enforces the `MAX_DECOMPRESSED_BYTES` budget before and during gzip decompression and returns `E_LIMIT_EXCEEDED`. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-05).
+
 **Location:** `mcp/src/services/corpus.ts:337-363` (`createReadStream(filePath) -> createGunzip() -> createWriteStream(dest)` with no output byte cap); related known defect D3 (`MAX_DECOMPRESSED_BYTES` 8 GiB cumulative not implemented), but this is a distinct corpus-artifact decompression path with no cap at all.
 
 **What happens:** `materializeCorpus()` decompresses a `corpus_jsonl` artifact whenever `artifact.encoding === "gzip"` or the filename ends in `.gz`. The pipeline has no output limit, no cumulative budget, and no abort signal. A small gzip artifact can expand to an arbitrarily large temp file under `$MOON_WARC_HOME/tenants/<tenant>/tmp/<job_id>/input.jsonl`, filling disk and consuming CPU/memory in the CLI quality/dedup/export step that follows.
@@ -144,6 +150,8 @@ B_ARTIFACT_COMPRESSED_BYTES 172899 DECOMPRESSED_BYTES 64500000 RATIO 373.1
 ---
 
 ### AUD-06 — P1 — Post-commit audit failure deletes committed job artifacts
+
+**Status:** fixed — after the job completion transaction commits, completion audit failures are logged warnings and never trigger artifact deletion. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-06).
 
 **Location:** `mcp/src/services/jobs.ts:365-403`: `completeJobLease()` commits `state = 'succeeded'` and the result JSON (`367-385`), then `writeAudit()` runs outside the transaction (`394-401`); the surrounding `catch` calls `deleteArtifacts(createdArtifacts, ctx)` (`403-404`).
 
@@ -169,6 +177,8 @@ ARTIFACTS_AFTER []
 
 ### AUD-07 — P1 — HTTP rate limits count requests, not JSON-RPC batch messages
 
+**Status:** fixed — the HTTP token and job-submit limiters charge every JSON-RPC message in a batch (`checkMany`), so `tools/call` batches cannot multiply effective limits. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-07).
+
 **Location:** `mcp/src/transport/http.ts:341-370` (`tokenLimiter.check(claims.token_id)` once per HTTP request); `mcp/src/transport/http.ts:427-459` (`jobLimiter.check(...)` once per HTTP request); `mcp/src/transport/http.ts:213-228` (`extractJobSubmitRequest()` returns only the first job-submit message in a batch).
 
 **What happens:** the Streamable HTTP transport accepts JSON-RPC batches (up to 100 messages; SDK enforces the 100-message cap). The token rate limiter and job-submit limiter are charged once per HTTP request, not per `tools/call` message. A token with a 120/min limit can execute up to 100 tool calls per request and multiple requests per minute; job-submit calls in a batch are also charged once.
@@ -189,6 +199,8 @@ TOTAL_TOOL_CALLS 200 RATE_LIMIT_RPM 120
 
 ### AUD-08 — P1 — Unauthenticated HTTP requests are not rate-limited; auth failures write unbounded audit rows
 
+**Status:** fixed — a per-client-address pre-auth limiter bounds authentication failures, returns `429` with `Retry-After`, and only audits failures within the limit. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-08).
+
 **Location:** `mcp/src/transport/http.ts:312-339` (`verifyBearerToken()` runs before `tokenLimiter` at `341`; every failure calls `writeAudit()` at `320-327`); `mcp/src/transport/http.ts:341-370` (limiter only after successful auth).
 
 **What happens:** there is no pre-authentication rate limiter. Every request with a missing/invalid/expired/revoked token performs a SQLite token lookup and, on failure, inserts an `audit_events` row (tenant `"unknown"`). An unauthenticated attacker can flood the endpoint, growing the audit table/WAL without bound (90-day retention only) and consuming SQLite write/CPU resources.
@@ -207,6 +219,8 @@ UNKNOWN_TENANT_AUDIT_ROWS 150 sample authenticate denied E_UNAUTHENTICATED
 ---
 
 ### AUD-09 — P1 — SSRF IP classification misses IPv6 transition/site-local ranges and 192.88.99.0/24
+
+**Status:** fixed — the SSRF classifier now blocks IPv4-mapped/compatible, NAT64, 6to4, Teredo, site-local, documentation, benchmarking, ORCHID, discard, multicast, and `192.88.99.0/24` ranges. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-09).
 
 **Location:** `mcp/src/archive.ts:274-317` (`classifyIpv4` / `classifyIp`).
 
@@ -253,6 +267,8 @@ No runtime SSRF probe was possible without a NAT64/6to4/Teredo network; the clas
 ---
 
 ### AUD-11 — P1 — Sync validate lease expires after 90 s with no heartbeat; reaper marks interrupted, then completion overwrites to succeeded
+
+**Status:** fixed — sync validate heartbeats its lease and completion/failure are conditional on state, attempt, and lease owner, so an expired/reaped lease is never overwritten. Regression test: `mcp/tests/audit-fixes.test.mjs` (AUD-11).
 
 **Location:** `mcp/src/services/jobs.ts:611-671` (`startSync` sets a 90 s lease and `lease_owner = "sync-worker"`; `completeSync` updates unconditionally); `mcp/src/services/archive.ts:635-743` (`executeValidate` never heartbeats).
 

@@ -1,8 +1,8 @@
 import { createReadStream, createWriteStream } from "node:fs";
-import { Transform } from "node:stream";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import type { ExecutionAdapter } from "../adapter/types.js";
@@ -14,7 +14,7 @@ import type {
 } from "../adapter/types.js";
 import { requestHash, stripControlFields } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
-import { AppError, sanitizeMessage } from "../errors.js";
+import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import type { Logger } from "../log.js";
 import type { Provenance } from "../result.js";
 import type { ArchiveRow, JobRow, SqliteMetadataStore, Visibility } from "../store/sqlite.js";
@@ -362,9 +362,37 @@ export class CorpusServiceImpl implements CorpusService {
         { signal },
       );
       const dest = path.join(tmpDir, "input.jsonl");
+      const maxBytes = this.config.maxDecompressedBytes;
+      let total = 0;
+      const limiter = new Transform({
+        transform(chunk: Buffer, _encoding, callback): void {
+          if (signal?.aborted) {
+            callback(
+              new AppError("E_BUDGET_EXCEEDED", "Operation cancelled.", {
+                details: { budget: "cancellation" },
+              }),
+            );
+            return;
+          }
+          total += chunk.length;
+          if (total > maxBytes) {
+            callback(
+              new AppError("E_LIMIT_EXCEEDED", `Corpus artifact exceeds MAX_DECOMPRESSED_BYTES (${maxBytes}).`, {
+                details: { limit: "MAX_DECOMPRESSED_BYTES", max: maxBytes, actual: total },
+              }),
+            );
+            return;
+          }
+          callback(null, chunk);
+        },
+      });
       try {
-        await pipeline(createReadStream(filePath), createGunzip(), createWriteStream(dest, { mode: 0o600 }));
+        await pipeline(createReadStream(filePath), createGunzip(), limiter, createWriteStream(dest, { mode: 0o600 }));
       } catch (err) {
+        await rm(dest, { force: true }).catch(() => undefined);
+        if (isAppError(err)) {
+          throw err;
+        }
         throw new AppError("E_ARTIFACT_CORRUPT", "Corpus artifact could not be decompressed.", {
           details: { artifact_id: artifact.artifact_id, reason: err instanceof Error ? err.message : String(err) },
         });
