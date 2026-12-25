@@ -3,7 +3,12 @@ fn jd(v : Double) -> String {
   if v.is_nan() || v.is_inf() {
     "0"
   } else {
-    v.to_string()
+    let r = (v * 1000000.0).round() / 1000000.0
+    if r == 0.0 {
+      "0"
+    } else {
+      r.to_string()
+    }
   }
 }
 
@@ -344,10 +349,42 @@ fn percentile_sorted(sorted : Array[Double], p : Double) -> Double {
 fn report_data_error(json : Bool, msg : String) -> Int32 {
   if json {
     println("{\"ok\":false,\"error\":" + q(msg) + "}")
-  } else {
-    eprintln("error: " + msg)
   }
+  eprintln("error: " + msg)
   1
+}
+
+///|
+fn logical_offsets(records : Array[@codec.WarcRecord]) -> Array[Int64] {
+  let out : Array[Int64] = []
+  let mut off = 0L
+  for rec in records {
+    out.push(off)
+    off += rec.record_length
+  }
+  out
+}
+
+///|
+fn utf8_len(s : String) -> Int32 {
+  @utf8.encode(s).length()
+}
+
+///|
+fn truncate_chars(s : String, max_chars : Int32) -> String {
+  if s.char_length() <= max_chars {
+    return s
+  }
+  let sb = StringBuilder()
+  let mut n = 0
+  for ch in s {
+    if n >= max_chars {
+      break
+    }
+    sb.write_char(ch)
+    n += 1
+  }
+  sb.to_string()
 }
 
 ///|

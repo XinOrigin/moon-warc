@@ -164,6 +164,10 @@ test "v09 helpers: base64, crockford32, utf8 prefix, iso8601, ids" {
   assert_eq(parse_hex_u64("0000000000000000"), Some(0UL))
   assert_eq(parse_hex_u64("ffffffffffffffff"), Some(0xffffffffffffffffUL))
   assert_eq(parse_hex_u64("zz"), None)
+  assert_eq(jd(0.7500000000000001), "0.75")
+  assert_eq(jd(0.7750000000000001), "0.775")
+  assert_eq(jd(0.6666666666666666), "0.666667")
+  assert_eq(jd(0.0), "0")
 }
 
 ///|
@@ -188,27 +192,29 @@ test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
     "r3", "https://example.org/b", "2026-12-24T00:00:03Z", p, 220L, 80L,
   )
   let records = [rec1, rec2, rec3]
-  let latest = select_snapshot_record(
+  let offsets = logical_offsets(records)
+  let (_, latest) = select_snapshot_record(
     records,
+    offsets,
     v09_query(Some("https://example.org/a")),
   )
   assert_eq(latest.header.record_id(), Some("<urn:uuid:r2>"))
   let mut q = v09_query(Some("https://example.org/a"))
   q = { ..q, timestamp: Some("20261224000001"), }
-  let first = select_snapshot_record(records, q)
+  let (_, first) = select_snapshot_record(records, offsets, q)
   assert_eq(first.header.record_id(), Some("<urn:uuid:r1>"))
   let mut qp = v09_query(Some("https://example.org/a"))
   qp = { ..qp, timestamp: Some("2026"), }
-  let prefix = select_snapshot_record(records, qp)
+  let (_, prefix) = select_snapshot_record(records, offsets, qp)
   assert_eq(prefix.header.record_id(), Some("<urn:uuid:r2>"))
   let mut qo = v09_query(None)
   qo = { ..qo, offset: Some(220L), }
-  let by_off = select_snapshot_record(records, qo)
+  let (_, by_off) = select_snapshot_record(records, offsets, qo)
   assert_eq(by_off.header.record_id(), Some("<urn:uuid:r3>"))
   let mut ql = v09_query(None)
   ql = { ..ql, offset: Some(220L), length: Some(81L), }
   let err = try {
-    ignore(select_snapshot_record(records, ql))
+    ignore(select_snapshot_record(records, offsets, ql))
     "ok"
   } catch {
     Data(m) => m
@@ -218,10 +224,12 @@ test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
   let sid = snapshot_id_for("arc_TEST", 100L, 120L)
   let mut qs = v09_query(None)
   qs = { ..qs, snapshot_id: Some(sid), archive_id: Some("arc_TEST"), }
-  let by_id = select_snapshot_record(records, qs)
+  let (_, by_id) = select_snapshot_record(records, offsets, qs)
   assert_eq(by_id.header.record_id(), Some("<urn:uuid:r2>"))
   let missing = try {
-    ignore(select_snapshot_record(records, v09_query(Some("https://nope/"))))
+    ignore(
+      select_snapshot_record(records, offsets, v09_query(Some("https://nope/"))),
+    )
     "ok"
   } catch {
     Data(m) => m
@@ -274,6 +282,12 @@ test "v09 snapshot: body decoding, truncation, base64, headers, json" {
     many.push(("X-H" + i.to_string(), "v" + i.to_string()))
   }
   assert_eq(build_headers(many).length(), 64)
+  let long_val = "v".repeat(2000)
+  let long_hdrs = build_headers([("X-Long", long_val)])
+  assert_eq(long_hdrs.length(), 1)
+  assert_eq(long_hdrs[0].1.char_length(), 1024)
+  let zh_long = "中".repeat(1025)
+  assert_eq(build_headers([("X-Zh", zh_long)])[0].1.char_length(), 1024)
   let b = info.body.unwrap()
   assert_true(b.decoded)
   assert_eq(b.content_encoding, Some("gzip"))
@@ -436,23 +450,16 @@ test "v09 dedup: exact, simhash, minhash, hybrid, keep policies, json" {
   assert_false(hq.mapping[0].kept)
   let mut p = v09_params("hybrid", "first")
   p = { ..p, preview_clusters: 1, }
-  let preview = dedup_report_json(
+  let preview = dedup_preview_json(
     hyb,
     docs,
     "in.jsonl",
     "out.jsonl",
     "report.json",
     p.preview_clusters,
-    false,
   )
   let full = dedup_report_json(
-    hyb,
-    docs,
-    "in.jsonl",
-    "out.jsonl",
-    "report.json",
-    p.preview_clusters,
-    true,
+    hyb, docs, "in.jsonl", "out.jsonl", "report.json",
   )
   let pj = @json.parse(preview) catch { _ => fail("preview json invalid") }
   let fj = @json.parse(full) catch { _ => fail("full json invalid") }
@@ -463,6 +470,7 @@ test "v09 dedup: exact, simhash, minhash, hybrid, keep policies, json" {
       assert_eq(po.get("documents_in"), Some(Json::number(4.0)))
       assert_eq(po.get("documents_kept"), Some(Json::number(2.0)))
       assert_eq(po.get("documents_dropped"), Some(Json::number(2.0)))
+      assert_false(po.contains("mapping"))
       match (po.get("clusters"), fo.get("clusters")) {
         (Some(Json::Array(pa)), Some(Json::Array(fa))) => {
           assert_eq(pa.length(), 1)
@@ -470,12 +478,46 @@ test "v09 dedup: exact, simhash, minhash, hybrid, keep policies, json" {
         }
         _ => fail("clusters not arrays")
       }
-      match po.get("mapping") {
+      match fo.get("mapping") {
         Some(Json::Array(ma)) => assert_eq(ma.length(), 4)
         _ => fail("mapping not array")
       }
     }
     _ => fail("dedup json not objects")
+  }
+  let noid_docs : Array[CorpusDoc] = [
+    v09_doc("", "https://example.org/1", v09_base_text(), "aaa", 373, 0.8),
+    v09_doc("", "https://example.org/2", v09_base_text(), "aaa", 373, 0.8),
+    v09_doc("", "https://example.org/3", v09_other_text(), "ccc", 370, 0.6),
+  ]
+  let noid = dedup_corpus_docs(noid_docs, v09_params("exact", "first"))
+  assert_eq(noid.clusters.length(), 2)
+  assert_true(noid.clusters[0].cluster_id != noid.clusters[1].cluster_id)
+  let many : Array[CorpusDoc] = []
+  for i in 0..<3000 {
+    many.push(
+      v09_doc(
+        "d" + i.to_string(),
+        "https://example.org/" + i.to_string(),
+        v09_base_text(),
+        "same",
+        373,
+        0.8,
+      ),
+    )
+  }
+  let big = dedup_corpus_docs(many, v09_params("exact", "first"))
+  let big_preview = dedup_preview_json(
+    big, many, "in.jsonl", "out.jsonl", "report.json", 20,
+  )
+  assert_true(big_preview.length() <= 262144)
+  let bp = @json.parse(big_preview) catch { _ => fail("big preview invalid") }
+  match bp {
+    Json::Object(o) => {
+      assert_eq(o.get("clusters_truncated"), Some(Json::boolean(true)))
+      assert_false(o.contains("mapping"))
+    }
+    _ => fail("big preview not object")
   }
 }
 
@@ -568,6 +610,11 @@ test "v09 quality: metrics, histogram, languages, domains, duplicates, examples,
       assert_eq(o.get("encoding"), Some(Json::string("utf-8")))
       assert_eq(o.get("extraction"), Some(Json::null()))
       assert_eq(o.get("artifact"), Some(Json::null()))
+      match o.get("source") {
+        Some(Json::Object(so)) =>
+          assert_eq(so.get("kind"), Some(Json::string("artifact")))
+        _ => fail("source not object")
+      }
       match o.get("languages") {
         Some(Json::Object(lo)) => {
           assert_eq(lo.get("en"), Some(Json::number(2.0)))
@@ -615,7 +662,7 @@ fn v09_export_params() -> ExportParams {
     max_bytes: 1073741824L,
     archive_id: Some("arc_TEST"),
     archive_sha256: Some("sha256:abc"),
-    corpus_artifact_id: Some("art_TEST"),
+    corpus_artifact_id: "art_TEST",
   }
 }
 
@@ -708,8 +755,12 @@ test "v09 export: fields, provenance, jsonl.gz, split, manifest, limits" {
             _ => fail("request_id missing")
           }
           match po.get("inputs_hash") {
-            Some(Json::String(ih)) =>
-              assert_true(ih.has_prefix("sha256:") && ih.length() == 71)
+            Some(Json::String(ih)) => {
+              let canonical = "{\"archive_id\":\"arc_TEST\",\"archive_sha256\":\"sha256:abc\",\"corpus_artifact_id\":\"art_TEST\",\"fields\":[" +
+                export_fields.map(q).join(",") +
+                "],\"format\":\"jsonl\",\"include_provenance\":true,\"input_sha256\":\"inputhash\",\"max_bytes\":1073741824,\"max_documents\":100,\"name\":\"test-dataset\",\"split_bytes\":null}"
+              assert_eq(ih, "sha256:" + sha256_hex(@utf8.encode(canonical)))
+            }
             _ => fail("inputs_hash missing")
           }
         }
@@ -718,6 +769,11 @@ test "v09 export: fields, provenance, jsonl.gz, split, manifest, limits" {
     }
     _ => fail("manifest not object")
   }
+  let out2 = build_export_dataset(
+    records, params, "in.jsonl", "out.jsonl", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(out2.manifest_json, out.manifest_json)
+  assert_eq(out2.parts[0].sha256, out.parts[0].sha256)
   let sj = @json.parse(out.summary_json) catch { _ => fail("summary invalid") }
   match sj {
     Json::Object(s) => {
@@ -918,4 +974,142 @@ test "v09 options: parse_options accepts new flags and reject enforces scope" {
     _ => "other"
   }
   assert_eq(scoped, "unsupported option for quality")
+  let missing_art = try {
+    ignore(
+      export_params_from_options(
+        parse_options([
+          "c.jsonl", "--format", "jsonl", "-o", "x", "--manifest", "m",
+        ]),
+      ),
+    )
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(missing_art.contains("corpus-artifact-id"))
+}
+
+///|
+test "v09 logical offsets: plain, single-member gz, revisit resolution" {
+  let p1 = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/html")],
+    b"<html>one</html>",
+  )
+  let p2 = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/html")],
+    b"<html>two</html>",
+  )
+  let p3 = v09_http_payload(
+    "200 OK",
+    [("Content-Type", "text/html")],
+    b"<html>three</html>",
+  )
+  let r1 = @codec.build_response(
+    record_id="<urn:uuid:r1>",
+    date="2026-12-24T00:00:01Z",
+    target_uri="https://example.org/1",
+    p1,
+  )
+  let r2 = @codec.build_response(
+    record_id="<urn:uuid:r2>",
+    date="2026-12-24T00:00:02Z",
+    target_uri="https://example.org/2",
+    p2,
+  )
+  let r3 = @codec.build_response(
+    record_id="<urn:uuid:r3>",
+    date="2026-12-24T00:00:03Z",
+    target_uri="https://example.org/3",
+    p3,
+  )
+  let plain = @warc.parse_archive(@warc.encode_archive([r1, r2, r3])).unwrap()
+  let poff = logical_offsets(plain)
+  assert_eq(poff, plain.map(rec => rec.offset))
+  assert_eq(poff[0], 0L)
+  assert_true(poff[1] > 0L && poff[2] > poff[1])
+  let gz_bytes = @gzip.compress(@warc.encode_archive([r1, r2, r3]))
+  let gz = @warc.parse_archive_gz(gz_bytes).unwrap()
+  assert_eq(gz.length(), 3)
+  assert_eq(gz[0].offset, gz[1].offset)
+  assert_eq(gz[0].record_length, gz[1].record_length)
+  let goff = logical_offsets(gz)
+  assert_true(goff[0] != goff[1] && goff[1] != goff[2])
+  let ids = goff.map(o => snapshot_id_for("arc_TEST", o, gz[0].record_length))
+  assert_true(ids[0] != ids[1] && ids[1] != ids[2])
+  let mut q = v09_query(None)
+  q = { ..q, snapshot_id: Some(ids[1]), archive_id: Some("arc_TEST"), }
+  let (idx, picked) = select_snapshot_record(gz, goff, q) catch {
+    _ => fail("select gz")
+  }
+  assert_eq(idx, 1)
+  assert_eq(picked.header.record_id(), Some("<urn:uuid:r2>"))
+  let info = snapshot_info_from_record(
+    picked,
+    "single.warc.gz",
+    q,
+    logical_offset=goff[1],
+  ) catch {
+    _ => fail("info gz")
+  }
+  assert_eq(info.offset, goff[1])
+  assert_eq(info.length, gz[1].record_length)
+  assert_eq(info.snapshot_id, Some(ids[1]))
+  assert_eq(info.body.unwrap().data, "<html>two</html>")
+  let pd = @digest.format_warc_digest_sha256(b"<html>one</html>")
+  let rev = @codec.build_revisit(
+    record_id="<urn:uuid:rev>",
+    date="2026-12-24T00:00:04Z",
+    target_uri="https://example.org/1",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=pd,
+    refers_to="<urn:uuid:r1>",
+  )
+  let records = [r1, r2, rev]
+  let offsets = logical_offsets(records)
+  let (ridx, rrec) = select_snapshot_record(
+    records,
+    offsets,
+    v09_query(Some("https://example.org/1")),
+  ) catch {
+    _ => fail("select revisit")
+  }
+  assert_eq(ridx, 2)
+  assert_eq(rrec.header.record_id(), Some("<urn:uuid:rev>"))
+  let payload = resolve_revisit_payload(records, ridx) catch {
+    _ => fail("resolve revisit")
+  }
+  assert_eq(payload.header.record_id(), Some("<urn:uuid:r1>"))
+  let rinfo = snapshot_info_from_record(
+    rrec,
+    "revisit.warc",
+    v09_query(Some("https://example.org/1")),
+    logical_offset=offsets[ridx],
+    payload_rec=payload,
+  ) catch {
+    _ => fail("revisit info")
+  }
+  assert_eq(rinfo.record_type, "revisit")
+  assert_eq(rinfo.http_status, Some(200))
+  assert_eq(rinfo.body.unwrap().data, "<html>one</html>")
+  assert_eq(rinfo.offset, offsets[ridx])
+  let bad_rev = @codec.build_revisit(
+    record_id="<urn:uuid:rev-bad>",
+    date="2026-12-24T00:00:05Z",
+    target_uri="https://example.org/missing",
+    profile="http://netpreserve.org/warc/1.1/revisit/identical-payload-digest",
+    payload_digest=pd,
+    refers_to="<urn:uuid:missing>",
+  )
+  let bad_records = [r1, bad_rev]
+  let bad_err = try {
+    ignore(resolve_revisit_payload(bad_records, 1))
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(bad_err.contains("could not be resolved"))
 }

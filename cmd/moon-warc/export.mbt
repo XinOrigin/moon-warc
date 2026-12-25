@@ -16,7 +16,7 @@ struct ExportParams {
   max_bytes : Int64
   archive_id : String?
   archive_sha256 : String?
-  corpus_artifact_id : String?
+  corpus_artifact_id : String
 }
 
 ///|
@@ -138,12 +138,14 @@ fn export_params_from_options(opts : Options) -> ExportParams raise CliError {
       }
     None => ()
   }
-  match opts.corpus_artifact_id {
+  let corpus_artifact_id = match opts.corpus_artifact_id {
     Some(v) =>
       if v.trim().is_empty() {
         raise Usage("--corpus-artifact-id requires a non-empty value")
+      } else {
+        v
       }
-    None => ()
+    None => raise Usage("export requires --corpus-artifact-id <id>")
   }
   {
     format,
@@ -155,7 +157,7 @@ fn export_params_from_options(opts : Options) -> ExportParams raise CliError {
     max_bytes,
     archive_id: opts.archive_id,
     archive_sha256: opts.archive_sha256,
-    corpus_artifact_id: opts.corpus_artifact_id,
+    corpus_artifact_id,
   }
 }
 
@@ -181,9 +183,7 @@ fn export_record_line(
     prov["archive_sha256"] = params.archive_sha256
       .map(Json::string)
       .unwrap_or(Json::null())
-    prov["corpus_artifact_id"] = params.corpus_artifact_id
-      .map(Json::string)
-      .unwrap_or(Json::null())
+    prov["corpus_artifact_id"] = Json::string(params.corpus_artifact_id)
     prov["record_id"] = rec.fields.get("record_id").unwrap_or(Json::null())
     prov["url"] = rec.fields.get("url").unwrap_or(Json::null())
     prov["date"] = rec.fields.get("date").unwrap_or(Json::null())
@@ -346,27 +346,33 @@ fn build_export_dataset(
       "dataset is \{total_bytes} bytes, exceeding --max-bytes \{params.max_bytes}",
     )
   }
-  let split_desc = match params.split_bytes {
+  let split_json = match params.split_bytes {
     Some(v) => v.to_string()
-    None => "none"
+    None => "null"
   }
-  let canonical = input_hash +
-    "|" +
-    params.format +
-    "|" +
-    params.fields.join(",") +
-    "|" +
+  let canonical = "{\"archive_id\":" +
+    oq(params.archive_id) +
+    ",\"archive_sha256\":" +
+    oq(params.archive_sha256) +
+    ",\"corpus_artifact_id\":" +
+    q(params.corpus_artifact_id) +
+    ",\"fields\":[" +
+    params.fields.map(q).join(",") +
+    "],\"format\":" +
+    q(params.format) +
+    ",\"include_provenance\":" +
     jbool(params.include_provenance) +
-    "|" +
-    split_desc +
-    "|" +
-    params.name +
-    "|" +
-    params.archive_id.unwrap_or("") +
-    "|" +
-    params.archive_sha256.unwrap_or("") +
-    "|" +
-    params.corpus_artifact_id.unwrap_or("")
+    ",\"input_sha256\":" +
+    q(input_hash) +
+    ",\"max_bytes\":" +
+    params.max_bytes.to_string() +
+    ",\"max_documents\":" +
+    params.max_documents.to_string() +
+    ",\"name\":" +
+    q(params.name) +
+    ",\"split_bytes\":" +
+    split_json +
+    "}"
   let inputs_hash = "sha256:" + sha256_hex(@utf8.encode(canonical))
   let request_id = request_id_for(inputs_hash, created_at)
   let mut prov = "{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"export_dataset\",\"tool_version\":" +
@@ -404,7 +410,7 @@ fn build_export_dataset(
     ",\"parts\":[" +
     manifest_parts +
     "],\"source\":{\"corpus_artifact_id\":" +
-    oq(params.corpus_artifact_id) +
+    q(params.corpus_artifact_id) +
     ",\"archive_id\":" +
     oq(params.archive_id) +
     ",\"archive_sha256\":" +
@@ -472,14 +478,9 @@ async fn cmd_export(path : String, opts : Options) -> Int32 raise CliError {
     Data(msg) => return report_data_error(opts.json, msg)
     e => raise e
   }
+  let mtime = file_mtime_ms(path)
   let outcome = build_export_dataset(
-    records,
-    params,
-    path,
-    out_path,
-    manifest_path,
-    input_hash,
-    @env.now(),
+    records, params, path, out_path, manifest_path, input_hash, mtime,
   ) catch {
     Data(msg) => return report_data_error(opts.json, msg)
     e => raise e

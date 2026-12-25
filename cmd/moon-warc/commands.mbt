@@ -418,32 +418,134 @@ async fn cmd_validate(
 }
 
 ///|
-async fn load_records(
+async fn load_records_with_filenames(
   path : String,
-) -> (Array[@codec.WarcRecord], ArchiveFormat, String) raise CliError {
+) -> (Array[@codec.WarcRecord], ArchiveFormat, String, Array[String]) raise CliError {
   let format = detect_format(path, read_prefix(path, 8))
   let records : Array[@codec.WarcRecord] = []
+  let filenames : Array[String] = []
   let mut source = basename(path)
   if format is Wacz {
     let loaded = load_wacz(path)
     records.append(loaded.records)
+    filenames.append(loaded.record_filenames)
     source = loaded.source_filename
   } else {
     let outcome = scan_warc_stream(path, format, fn(rec) { records.push(rec) })
     if outcome.parse_error is Some(msg) {
       raise Data(msg)
     }
+    for _ in records {
+      filenames.push(source)
+    }
   }
+  (records, format, source, filenames)
+}
+
+///|
+async fn load_records(
+  path : String,
+) -> (Array[@codec.WarcRecord], ArchiveFormat, String) raise CliError {
+  let (records, format, source, _) = load_records_with_filenames(path)
   (records, format, source)
+}
+
+///|
+fn index_jsonl_line(
+  rec : @codec.WarcRecord,
+  logical_offset : Int64,
+  archive_id : String,
+  filename : String,
+) -> String {
+  let hdr = rec.header
+  let wt = hdr.warc_type()
+  let record_type = wt.map(t => t.to_wire_string()).unwrap_or("unknown")
+  let url = hdr.target_uri().unwrap_or("")
+  let surt = if url.is_empty() { "" } else { @surt.to_surt(url).unwrap_or("") }
+  let timestamp = hdr
+    .warc_date()
+    .bind(fn(d) {
+      @header.WarcDate::parse(d)
+      .to_option()
+      .map(fn(p) { p.to_cdxj_timestamp() })
+    })
+    .unwrap_or("")
+  let resp = @http_payload.parse_http_response(rec.payload).to_option()
+  let (mime, status) = match wt {
+    Some(@header.Response) =>
+      resp
+      .map(fn(r) { (r.content_type_mime(), Some(r.status_code)) })
+      .unwrap_or((hdr.content_type().bind(strip_mime_params), None))
+    Some(@header.Revisit) =>
+      (Some("warc/revisit"), resp.map(fn(r) { r.status_code }))
+    _ => (hdr.content_type().bind(strip_mime_params), None)
+  }
+  let pd = hdr.payload_digest()
+  let digest = if pd is None &&
+    (wt is Some(@header.Resource) || wt is Some(@header.Conversion)) {
+    hdr.block_digest()
+  } else {
+    pd
+  }
+  "{\"snapshot_id\":" +
+  q(snapshot_id_for(archive_id, logical_offset, rec.record_length)) +
+  ",\"record_id\":" +
+  oq(hdr.record_id()) +
+  ",\"offset\":" +
+  logical_offset.to_string() +
+  ",\"length\":" +
+  rec.record_length.to_string() +
+  ",\"url\":" +
+  q(url) +
+  ",\"surt\":" +
+  q(surt) +
+  ",\"timestamp\":" +
+  q(timestamp) +
+  ",\"mime\":" +
+  oq(mime) +
+  ",\"status\":" +
+  status.map(s => s.to_string()).unwrap_or("null") +
+  ",\"digest\":" +
+  oq(digest) +
+  ",\"record_type\":" +
+  q(record_type) +
+  ",\"filename\":" +
+  q(filename) +
+  "}"
 }
 
 ///|
 async fn cmd_index(path : String, opts : Options) -> Int32 raise CliError {
   let format_name = opts.format.unwrap_or("cdxj")
-  if !["cdxj", "cdx11"].contains(format_name) {
+  if !["cdxj", "cdx11", "jsonl"].contains(format_name) {
     raise Usage(
-      "unsupported index format '\{format_name}' (expected cdxj or cdx11)",
+      "unsupported index format '\{format_name}' (expected cdxj, cdx11, or jsonl)",
     )
+  }
+  if format_name == "jsonl" {
+    let (records, _format, _source, filenames) = load_records_with_filenames(
+      path,
+    )
+    let offsets = logical_offsets(records)
+    let archive_id = opts.archive_id.unwrap_or("")
+    let lines : Array[String] = []
+    for idx, rec in records {
+      lines.push(
+        index_jsonl_line(rec, offsets[idx], archive_id, filenames[idx]),
+      )
+    }
+    let text = lines.join("\n")
+    match opts.output {
+      Some(out_path) => {
+        let content = if text.is_empty() { "" } else { text + "\n" }
+        write_file_bytes(out_path, @utf8.encode(content))
+        println(
+          "Wrote jsonl index (\{records.length()} records) to \{out_path}",
+        )
+      }
+      None => if !text.is_empty() { println(text) }
+    }
+    return 0
   }
   let (records, _format, source_filename) = load_records(path)
   let text = if format_name == "cdxj" {
