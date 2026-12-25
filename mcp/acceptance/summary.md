@@ -17,7 +17,7 @@
 | G4 | Workflows | 3/3 workflows end-to-end | Blocking | passed | [workflows.json](workflows.json), [summary.json](summary.json), [http/summary.json](http/summary.json) | 3/3 workflows passed (Archive Audit 10/10, Archive-to-Corpus 10/10, Historical Change Analysis 10/10) |
 | G5 | Task success | ≥ 27/30 (≥ 90%) per transport | Blocking | passed | [summary.json](summary.json), [stdio-summary.md](stdio-summary.md), [http/summary.json](http/summary.json), [http/summary.md](http/summary.md), [tasks/](tasks), [http/tasks/](http/tasks) | stdio 30/30 (100%), HTTP 30/30 (100%); threshold ≥ 27/30 per transport |
 | G6 | Multi-agent isolation | 3 agents isolated (local + HTTP) | Blocking | passed | [security.json](security.json) | 2/2 3-agent isolation tests pass (HTTP + local shared/separate home); scope/tenant tests pass |
-| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 136 triaged; fixed 129; open P0 0, open P1 0, open P2 7 (2 accepted, 5 unresolved) |
+| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 136 triaged; fixed 131; open P0 0, open P1 0, open P2 5 (0 accepted, 5 unresolved) |
 | G8 | Provenance | 100% of tool results and artifacts | Blocking | passed | [provenance.json](provenance.json) | status pass; checks 5/5 (0 failed); tests 25/25 (0 todo_failed); artifact_archive_link_mismatches 0 |
 | G9 | Security tests | 100% pass | Blocking | passed | [security.json](security.json) | status pass; checks 11/11 (0 failed); threat rows 12/12; tests 51/51 (0 todo_failed) |
 | G10 | Idempotency / duplicate execution | 100% pass | Blocking | passed | [idempotency.json](idempotency.json) | status pass; tests 19/19; checks 4/4; scenarios 10/10 |
@@ -204,7 +204,7 @@ Related scope/tenant enforcement tests:
 ### G7 — P0/P1 defects
 
 - Requirement: 0 open P0/P1
-- Triaged: 136 total (P0 3, P1 33, P2 100); fixed 129; open P0 0, open P1 0, open P2 7 (2 accepted, 5 unresolved)
+- Triaged: 136 total (P0 3, P1 33, P2 100); fixed 131; open P0 0, open P1 0, open P2 5 (0 accepted, 5 unresolved)
 - Gate status: `passed`; gate pass: `true`
 
 Open / accepted defects in `defects.json`:
@@ -214,8 +214,6 @@ Open / accepted defects in `defects.json`:
 | D-035 | P2 | open | mcp/scripts | error-matrix.mjs and exit-probe.mjs still target the old two-tool contract and are not in CI |
 | D-036 | P2 | open | docs/mcp | tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex |
 | D-037 | P2 | open | docs/mcp | Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2 |
-| D-038 | P2 | accepted | mcp/schema | Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope |
-| D-039 | P2 | accepted | mcp/schema | tools/list JSON Schema does not emit top-level oneOf for get_snapshot/analyze_corpus_quality or maxProperties for register_archive.metadata |
 | D-043 | P2 | open | mcp/schema | Timestamp result schema is z.string() rather than 4-17 digit regex; malformed WARC raw_date fallback |
 | D-044 | P2 | open | mcp | MOON-91 P2-C nits: compare_snapshots denial audit records only left.archive_id; registerToolsOnServer monkey-patches SDK private _requestHandlers; myersDiff fallback lacks diff_mode label |
 
@@ -418,10 +416,10 @@ Recorded notes in `ci.json`:
 | --- | --- |
 | Total triaged | 136 |
 | P0 / P1 / P2 totals | 3 / 33 / 100 |
-| Fixed | 129 |
+| Fixed | 131 |
 | Open P0 | 0 |
 | Open P1 | 0 |
-| Open P2 | 7 (2 accepted, 5 unresolved) |
+| Open P2 | 5 (0 accepted, 5 unresolved) |
 | G7 gate status | passed (gate_pass true) |
 
 Open / accepted defects in `defects.json`:
@@ -431,8 +429,6 @@ Open / accepted defects in `defects.json`:
 | D-035 | P2 | open | mcp/scripts | error-matrix.mjs and exit-probe.mjs still target the old two-tool contract and are not in CI |
 | D-036 | P2 | open | docs/mcp | tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex |
 | D-037 | P2 | open | docs/mcp | Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2 |
-| D-038 | P2 | accepted | mcp/schema | Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope |
-| D-039 | P2 | accepted | mcp/schema | tools/list JSON Schema does not emit top-level oneOf for get_snapshot/analyze_corpus_quality or maxProperties for register_archive.metadata |
 | D-043 | P2 | open | mcp/schema | Timestamp result schema is z.string() rather than 4-17 digit regex; malformed WARC raw_date fallback |
 | D-044 | P2 | open | mcp | MOON-91 P2-C nits: compare_snapshots denial audit records only left.archive_id; registerToolsOnServer monkey-patches SDK private _requestHandlers; myersDiff fallback lacks diff_mode label |
 
@@ -445,7 +441,7 @@ Open / accepted defects in `defects.json`:
 - **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:34889) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.
 - **A10 / G17 fixture:** generated large.warc.gz (34 MB synthetic WARC.GZ; 31.5 MB Common Crawl excerpt absent).
 - **G16/G17 reference machine:** AMD EPYC 9K65 192-Core Processor, 8 cores, 16.0 GiB, linux 5.4.241-1-tlinux4-0025.20; latency/throughput numbers are machine-specific.
-- **Accepted P2s:** D-038 (Unknown identity fields (tenant_id/agent_id) are rejected by SDK schema validation as JSON-RPC -32602 rather than an E_INVALID_ARGUMENT envelope); D-039 (tools/list JSON Schema does not emit top-level oneOf for get_snapshot/analyze_corpus_quality or maxProperties for register_archive.metadata).
+- **Accepted P2s:** none.
 - **Report layout:** [summary.md](summary.md) is the G18 report; the runner's stdio task summary is [stdio-summary.md](stdio-summary.md) and its raw JSON is [summary.json](summary.json); the HTTP runner summary is [http/summary.md](http/summary.md) and [http/summary.json](http/summary.json).
 
 ## Commands

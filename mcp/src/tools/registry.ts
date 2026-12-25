@@ -192,6 +192,19 @@ function schemaValidationDetails(error: z.ZodError): Record<string, unknown> | u
   return details;
 }
 
+function unknownIdentityField(value: unknown): "tenant_id" | "agent_id" | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "tenant_id")) {
+    return "tenant_id";
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "agent_id")) {
+    return "agent_id";
+  }
+  return undefined;
+}
+
 function makeRegistry(engine: Engine): ToolDefinition[] {
   const registerHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
     const args = rawArgs as RegisterInput;
@@ -1012,11 +1025,34 @@ export function registerToolsOnServer(
   const callHandler = lowLevel._requestHandlers?.get("tools/call");
   if (callHandler) {
     lowLevel._requestHandlers?.set("tools/call", async (request, extra) => {
-      const params = (request as { params?: { name?: unknown; arguments?: unknown } }).params;
+      const params = (request as {
+        params?: { name?: unknown; arguments?: unknown; tenant_id?: unknown; agent_id?: unknown };
+      }).params;
       const name = typeof params?.name === "string" ? params.name : undefined;
       const definition = name !== undefined ? registry.find((entry) => entry.name === name) : undefined;
       if (definition) {
         const rawArgs = params?.arguments;
+        const identityField = unknownIdentityField(params) ?? unknownIdentityField(rawArgs);
+        if (identityField !== undefined) {
+          const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
+          const inputsHash = inputsHashFor(rawArgs);
+          const generatedAt = runtime.engine.clock().toISOString();
+          const error = new AppError(
+            "E_INVALID_ARGUMENT",
+            `Input validation error: Invalid arguments for tool ${definition.name}: Unrecognized key(s) in object: '${identityField}'`,
+            { details: { field: identityField, reason: "unrecognized_key" } },
+          );
+          const envelope = makeErrorEnvelope({
+            engine: runtime.engine,
+            tool: definition.name,
+            ctx,
+            inputsHash,
+            error,
+            contentTrust: "trusted",
+            generatedAt,
+          });
+          return toCallToolResult(definition.name, envelope, runtime.logger);
+        }
         const parsed = definition.inputSchema.safeParse(rawArgs ?? {});
         if (!parsed.success) {
           const ctx = buildContext(runtime.engine, extra as ToolCallExtra);

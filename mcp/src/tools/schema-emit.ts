@@ -208,6 +208,16 @@ export function transformInputSchema(tool: ToolName, raw: unknown): SchemaNode {
     if (Array.isArray(source.oneOf)) {
       source.oneOf = source.oneOf;
     }
+    const metadata = properties.metadata;
+    if (isRecord(metadata)) {
+      metadata.maxProperties = 32;
+    }
+  }
+  if (tool === "get_snapshot") {
+    normalized.oneOf = [{ required: ["snapshot_id"] }, { required: ["url"] }];
+  }
+  if (tool === "analyze_corpus_quality") {
+    normalized.oneOf = [{ required: ["archive_id"] }, { required: ["corpus_artifact_id"] }];
   }
   if (tool === "compare_snapshots" && isRecord(properties)) {
     for (const side of ["left", "right"]) {

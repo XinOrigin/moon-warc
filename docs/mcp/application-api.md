@@ -29,6 +29,7 @@ interface ServiceContext {
 Identity rules:
 
 - `tenant_id` and `agent_id` MUST come from the transport identity (local config/env or token claims). Tool arguments MUST NOT be able to set or override them.
+- A recognized tool call that includes `tenant_id` or `agent_id` in its arguments or call parameters is returned as an `E_INVALID_ARGUMENT` tool error envelope with provenance. The transport identity remains authoritative.
 - Local stdio defaults: `tenant_id = "local"`, `agent_id = "local"`, scopes `["read","write","run","cancel"]`. `MOON_WARC_TENANT_ID` and `MOON_WARC_AGENT_ID` may override them.
 - Remote HTTP: token claims provide `tenant_id`, `agent_id`, `scopes`, `token_id`, `expires_at`. A token MUST belong to exactly one tenant and one agent.
 - `admin` scope is reserved for administrative APIs/CLI and is not required by any of the 12 tools.
@@ -246,7 +247,7 @@ Transport mapping:
 - Tool execution errors (all codes above except `E_UNAUTHENTICATED` at the HTTP layer) are returned as a successful JSON-RPC response whose `result` has `isError: true` and `structuredContent` equal to the error envelope. This lets the model see and correct the error.
 - HTTP transport errors: `400` for malformed JSON bodies with JSON-RPC `-32700`, `401` for missing/invalid/expired/revoked bearer token (with `WWW-Authenticate: Bearer`), `403` for Host/Origin rejection, `404` for unknown paths, `405` for unsupported methods (`GET`/`PUT`, with `Allow: POST, DELETE` and JSON-RPC `-32000`), `406` when `Accept` does not include both `application/json` and `text/event-stream` (JSON-RPC `-32000`), `413` for request bodies over 1 MiB, `415` for unsupported content types, `421` for Host not in the allowlist, `429` for rate limits with `Retry-After` and JSON-RPC `-32000` (`data.code = E_RATE_LIMITED`; token, job-submit agent, and concurrency limits), `500`/`503` for server failures.
 - JSON-RPC notifications return HTTP `202` with an empty body; `DELETE /mcp` returns HTTP `200` with an empty body.
-- JSON-RPC protocol errors: `-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params (schema validation before tool dispatch), `-32603` internal error; transport-level rejections (unsupported method, unacceptable `Accept`, rate limits) use `-32000`.
+- JSON-RPC protocol errors: `-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params for malformed requests or validation outside a recognized tool call, `-32603` internal error. A recognized tool call with invalid arguments, including transport identity fields supplied as arguments or call parameters, returns a successful JSON-RPC result with the standard `E_INVALID_ARGUMENT` error envelope. Transport-level rejections (unsupported method, unacceptable `Accept`, rate limits) use `-32000`.
 
 ## 4. Resource budgets and limits
 

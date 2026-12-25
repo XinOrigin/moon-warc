@@ -95,6 +95,10 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   const snapshotTool = tools.find((tool) => tool.name === "get_snapshot");
   assert.ok(snapshotTool);
   assert.equal(snapshotTool.inputSchema.properties.max_body_bytes.default, 131072);
+  assert.deepEqual(snapshotTool.inputSchema.oneOf, [
+    { required: ["snapshot_id"] },
+    { required: ["url"] },
+  ]);
   const snapshotResult = snapshotTool.outputSchema.oneOf[0].properties.result.anyOf[0];
   assert.equal(snapshotResult.properties.offset.minimum, 0);
   assert.equal(snapshotResult.properties.length.minimum, 0);
@@ -107,9 +111,17 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.deepEqual(register.inputSchema.required, ["source"]);
   assert.ok(Array.isArray(register.inputSchema.properties.source.oneOf));
   assert.equal(register.inputSchema.properties.visibility.default, "private");
+  assert.equal(register.inputSchema.properties.metadata.maxProperties, 32);
   assert.equal(register.annotations.readOnlyHint, false);
   assert.equal(register.annotations.openWorldHint, true);
   assert.ok(register.outputSchema);
+
+  const quality = tools.find((tool) => tool.name === "analyze_corpus_quality");
+  assert.ok(quality);
+  assert.deepEqual(quality.inputSchema.oneOf, [
+    { required: ["archive_id"] },
+    { required: ["corpus_artifact_id"] },
+  ]);
 
   const inspect = tools.find((tool) => tool.name === "inspect_archive");
   assert.ok(inspect);
@@ -333,6 +345,18 @@ test("schema validation rejects unknown keys, wrong types, and invalid mode", as
   assert.equal(unknownKey.isError, true);
   assert.match(unknownKey.content[0].text, /Input validation error/);
   assert.match(unknownKey.content[0].text, /Unrecognized key/);
+
+  const identityFields = await host.call("inspect_archive", {
+    archive_id: record.archive_id,
+    tenant_id: "ignored-tenant",
+    agent_id: "ignored-agent",
+  });
+  assert.equal(identityFields.isError, true);
+  assert.ok(identityFields.structuredContent);
+  assert.equal(identityFields.structuredContent.ok, false);
+  assert.equal(identityFields.structuredContent.error.code, "E_INVALID_ARGUMENT");
+  assert.equal(identityFields.structuredContent.error.details.field, "tenant_id");
+  assert.equal(identityFields.structuredContent.provenance.tool, "inspect_archive");
 
   const badMode = await host.call("validate_archive", { archive_id: record.archive_id, mode: "lenient" });
   assert.equal(badMode.isError, true);
