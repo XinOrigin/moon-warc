@@ -117,6 +117,48 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": "$extract.result.summary.html_candidates"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.dropped.near_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.preview_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.encoding",
+      "op": "eq",
+      "value": "identity"
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
     }
   ]
 }

@@ -111,6 +111,73 @@
       "path": "provenance.artifact_ids",
       "op": "length_eq",
       "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.minhash",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "where": {
+        "path": "duplicates",
+        "op": "some",
+        "where": {
+          "path": "reason",
+          "op": "in",
+          "value": [
+            "simhash",
+            "minhash"
+          ]
+        }
+      }
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "where": {
+        "path": "size",
+        "op": "gte",
+        "value": 3
+      }
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "some",
+      "where": {
+        "path": "duplicates",
+        "op": "length_gte",
+        "value": 2
+      }
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.partial",
+      "op": "eq",
+      "value": false
     }
   ]
 }

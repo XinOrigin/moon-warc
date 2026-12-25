@@ -121,6 +121,48 @@
       "path": "result.artifacts.0.sha256",
       "op": "eq",
       "value": "$validate.result.artifact.sha256"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.media_type",
+      "op": "eq",
+      "value": "application/json"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.encoding",
+      "op": "eq",
+      "value": "identity"
+    },
+    {
+      "step": "validate",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.size_bytes",
+      "op": "eq",
+      "value": "$validate.result.artifact.size_bytes"
+    },
+    {
+      "step": "job",
+      "path": "result.artifacts.0.retention_class",
+      "op": "eq",
+      "value": "standard"
     }
   ]
 }

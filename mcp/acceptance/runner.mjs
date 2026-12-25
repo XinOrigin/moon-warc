@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { gzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 
 const ACCEPTANCE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(ACCEPTANCE_DIR, "../..");
@@ -52,6 +52,25 @@ const ARTIFACT_KINDS = [
   "dataset_manifest",
   "snapshot_body",
   "comparison_report",
+];
+const EXPORT_FIELDS = [
+  "record_id",
+  "url",
+  "surt",
+  "date",
+  "title",
+  "language",
+  "text",
+  "char_count",
+  "word_count",
+  "alpha_ratio",
+  "duplicate_line_ratio",
+  "unique_token_ratio",
+  "quality_score",
+  "content_sha256",
+  "simhash",
+  "warc_offset",
+  "warc_length",
 ];
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const RE = {
@@ -115,12 +134,11 @@ function isObj(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function snapshotIdFor(archiveId, offset, length) {
-  const digest = createHash("sha256").update(`${archiveId}\0${offset}\0${length}`, "utf8").digest().subarray(0, 16);
+function crockfordBase32(bytes) {
   let bits = 0;
   let value = 0;
   let out = "";
-  for (const byte of digest) {
+  for (const byte of bytes) {
     value = (value << 8) | byte;
     bits += 8;
     while (bits >= 5) {
@@ -129,7 +147,17 @@ function snapshotIdFor(archiveId, offset, length) {
     }
   }
   if (bits > 0) out += B32[(value << (5 - bits)) & 31];
-  return `snap_${out}`;
+  return out;
+}
+
+function snapshotIdFor(archiveId, offset, length) {
+  const digest = createHash("sha256").update(`${archiveId}\0${offset}\0${length}`, "utf8").digest().subarray(0, 16);
+  return `snap_${crockfordBase32(digest)}`;
+}
+
+function clusterIdFor(recordId) {
+  const digest = createHash("sha256").update(recordId, "utf8").digest().subarray(0, 16);
+  return `clu_${crockfordBase32(digest)}`;
 }
 
 function loadTasks() {
@@ -741,6 +769,502 @@ function validateEnvelope(tool, raw, cliVersion) {
   };
 }
 
+function finishChecks(checks, errors, label) {
+  if (errors.length === 0) return checks;
+  const record = checks[0] ?? { label, ok: false, errors: [] };
+  record.errors = [...record.errors, ...errors];
+  record.ok = false;
+  if (checks.length === 0) checks.push(record);
+  return checks;
+}
+
+function sumDropped(dropped) {
+  if (!isObj(dropped)) return 0;
+  return ["too_short", "low_quality", "language", "exact_dup", "near_dup", "unsupported_encoding"].reduce(
+    (sum, key) => sum + (Number.isInteger(dropped[key]) ? dropped[key] : 0),
+    0,
+  );
+}
+
+function parseJsonl(text) {
+  const items = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      items.push(JSON.parse(line));
+    } catch {
+      return { items, error: "invalid JSONL line" };
+    }
+  }
+  return { items };
+}
+
+function artifactDirFor(ctx, tenantId, artifactId) {
+  return path.join(ctx.homeDir, "tenants", String(tenantId), "artifacts", String(artifactId));
+}
+
+function readArtifactPayload(ctx, tenantId, artifactId) {
+  const dir = artifactDirFor(ctx, tenantId, artifactId);
+  if (!existsSync(dir)) return { error: "artifact directory missing" };
+  const files = readdirSync(dir).filter((name) => name !== "provenance.json" && !name.endsWith(".tmp"));
+  if (files.length !== 1) return { error: `expected 1 artifact file, found ${files.length}` };
+  const filename = files[0];
+  const filePath = path.join(dir, filename);
+  const bytes = readFileSync(filePath);
+  return { dir, filename, filePath, bytes };
+}
+
+function validateProvenanceObject(p, label, errors, expectedTool) {
+  checkObj(p, label, errors);
+  if (!isObj(p)) return;
+  check(p.schema === "moon-warc.provenance/1", `${label}.schema invalid`, errors);
+  if (expectedTool) check(p.tool === expectedTool, `${label}.tool mismatch`, errors);
+  else checkStr(p.tool, `${label}.tool`, errors, { min: 1 });
+  checkStr(p.tool_version, `${label}.tool_version`, errors, { min: 1 });
+  check(p.contract_version === "moon-warc.mcp/1", `${label}.contract_version invalid`, errors);
+  checkStr(p.engine_version, `${label}.engine_version`, errors, { min: 1 });
+  checkStr(p.moon_warc_version, `${label}.moon_warc_version`, errors, { min: 1 });
+  checkEnum(p.adapter, ["cli", "native"], `${label}.adapter`, errors);
+  checkRegex(p.request_id, RE.req, `${label}.request_id`, errors);
+  checkStr(p.tenant_id, `${label}.tenant_id`, errors, { min: 1 });
+  checkStr(p.agent_id, `${label}.agent_id`, errors, { min: 1 });
+  checkRegex(p.inputs_hash, RE.sha, `${label}.inputs_hash`, errors);
+  check(typeof p.generated_at === "string" && !Number.isNaN(Date.parse(p.generated_at)), `${label}.generated_at invalid`, errors);
+  checkEnum(p.content_trust, ["trusted", "mixed", "untrusted"], `${label}.content_trust`, errors);
+  if (p.archive_id !== undefined) checkRegex(p.archive_id, RE.arc, `${label}.archive_id`, errors);
+  if (p.archive_sha256 !== undefined) checkRegex(p.archive_sha256, RE.sha, `${label}.archive_sha256`, errors);
+  if (p.job_id !== undefined) checkRegex(p.job_id, RE.job, `${label}.job_id`, errors);
+  if (p.artifact_ids !== undefined) check(Array.isArray(p.artifact_ids) && p.artifact_ids.every((id) => RE.art.test(id)), `${label}.artifact_ids invalid`, errors);
+}
+
+function validateSidecarProvenance(sidecar, tool, envelope, label, errors) {
+  validateProvenanceObject(sidecar, label, errors, tool);
+  if (!isObj(sidecar)) return;
+  const p = envelope?.provenance;
+  if (!isObj(p)) return;
+  for (const key of ["schema", "tool", "contract_version", "tenant_id", "agent_id", "content_trust", "archive_id", "archive_sha256", "job_id", "source_commit"]) {
+    if (p[key] !== undefined || sidecar[key] !== undefined) check(isDeepStrictEqual(sidecar[key], p[key]), `${label}.${key} mismatch`, errors);
+  }
+}
+
+function verifyArtifactFile(ctx, tool, envelope, artifactId, expected, label, options = {}) {
+  const errors = [];
+  const record = {
+    label,
+    artifact_id: artifactId,
+    kind: expected?.kind ?? null,
+    filename: null,
+    size_bytes: expected?.size_bytes ?? null,
+    sha256: expected?.sha256 ?? null,
+    file_sha256: null,
+    sidecar: false,
+    ok: false,
+    errors,
+  };
+  checkRegex(artifactId, RE.art, `${label}.artifact_id`, errors);
+  const tenantId = envelope?.provenance?.tenant_id;
+  checkStr(tenantId, `${label}.tenant_id`, errors, { min: 1 });
+  if (errors.length > 0) return record;
+  const payload = readArtifactPayload(ctx, tenantId, artifactId);
+  if (payload.error) {
+    errors.push(`${label}: ${payload.error}`);
+    return record;
+  }
+  record.filename = payload.filename;
+  record.file_sha256 = `sha256:${createHash("sha256").update(payload.bytes).digest("hex")}`;
+  if (expected?.sha256 !== undefined) check(record.file_sha256 === expected.sha256, `${label}: file sha256 ${record.file_sha256} != ${expected.sha256}`, errors);
+  if (expected?.size_bytes !== undefined) check(payload.bytes.length === expected.size_bytes, `${label}: file size ${payload.bytes.length} != ${expected.size_bytes}`, errors);
+  if (expected?.filename !== undefined) check(payload.filename === expected.filename, `${label}: filename ${payload.filename} != ${expected.filename}`, errors);
+  if (expected?.partial !== undefined) check(expected.partial === false, `${label}.partial must be false`, errors);
+  const sidecarPath = path.join(payload.dir, "provenance.json");
+  if (!existsSync(sidecarPath)) errors.push(`${label}: sidecar provenance.json missing`);
+  else {
+    record.sidecar = true;
+    let sidecar;
+    try {
+      sidecar = JSON.parse(readFileSync(sidecarPath, "utf8"));
+    } catch {
+      errors.push(`${label}: sidecar provenance.json invalid JSON`);
+    }
+    if (sidecar !== undefined) {
+      record.sidecar_provenance = sidecar;
+      if (options.compareProvenance === false) validateProvenanceObject(sidecar, `${label}.sidecar`, errors, options.expectedTool ?? null);
+      else validateSidecarProvenance(sidecar, tool, envelope, `${label}.sidecar`, errors);
+    }
+  }
+  record.payload = payload;
+  record.ok = errors.length === 0;
+  return record;
+}
+
+function verifyArtifactRef(ctx, tool, envelope, ref, label, options = {}) {
+  const errors = [];
+  checkObj(ref, label, errors);
+  if (!isObj(ref)) return { label, ok: false, errors };
+  checkRegex(ref.artifact_id, RE.art, `${label}.artifact_id`, errors);
+  checkEnum(ref.kind, ARTIFACT_KINDS, `${label}.kind`, errors);
+  checkRegex(ref.sha256, RE.sha, `${label}.sha256`, errors);
+  checkInt(ref.size_bytes, `${label}.size_bytes`, errors);
+  checkBool(ref.partial, `${label}.partial`, errors);
+  if (errors.length > 0) return { label, artifact_id: ref.artifact_id ?? null, kind: ref.kind ?? null, ok: false, errors };
+  return verifyArtifactFile(ctx, tool, envelope, ref.artifact_id, { kind: ref.kind, sha256: ref.sha256, size_bytes: ref.size_bytes, partial: ref.partial }, label, options);
+}
+
+function verifyManifestArtifact(ctx, tool, envelope, manifestArtifactId, expectedManifest, label) {
+  const record = verifyArtifactFile(ctx, tool, envelope, manifestArtifactId, {}, label);
+  const errors = [...record.errors];
+  if (record.payload) {
+    let parsed;
+    try {
+      parsed = JSON.parse(record.payload.bytes.toString("utf8"));
+    } catch {
+      errors.push(`${label}: manifest artifact is not valid JSON`);
+    }
+    if (parsed !== undefined) check(isDeepStrictEqual(parsed, expectedManifest), `${label}: manifest artifact content differs from inline manifest`, errors);
+  }
+  record.errors = errors;
+  record.ok = errors.length === 0;
+  return record;
+}
+
+function verifyValidateArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const checks = [];
+  const errors = [];
+  if (input.store_report === true && !isObj(result.artifact)) errors.push("store_report true but result.artifact is null");
+  if (isObj(result.artifact)) checks.push(verifyArtifactRef(ctx, "validate_archive", envelope, result.artifact, "result.artifact"));
+  return finishChecks(checks, errors, "result.artifact");
+}
+
+function verifyExtractArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const ref = result.artifact;
+  if (!isObj(ref)) return [{ label: "result.artifact", ok: false, errors: ["result.artifact missing"] }];
+  const record = verifyArtifactRef(ctx, "extract_content", envelope, ref, "result.artifact");
+  const errors = [];
+  check(result.archive_id === input.archive_id, "result.archive_id mismatch", errors);
+  const summary = result.summary;
+  if (isObj(summary) && isObj(summary.dropped)) {
+    const dropped = summary.dropped;
+    const droppedSum = sumDropped(dropped);
+    check(summary.documents_dropped === droppedSum, `summary.documents_dropped ${summary.documents_dropped} != dropped sum ${droppedSum}`, errors);
+    check(summary.html_candidates === summary.documents_extracted + summary.documents_dropped, "summary.html_candidates != documents_extracted + documents_dropped", errors);
+  } else errors.push("result.summary.dropped missing");
+  if (record.payload) {
+    let text;
+    try {
+      const raw = ref.encoding === "gzip" || record.filename.endsWith(".gz") ? gunzipSync(record.payload.bytes) : record.payload.bytes;
+      text = raw.toString("utf8");
+    } catch (err) {
+      errors.push(`result.artifact: decompress failed: ${err.message}`);
+    }
+    if (text !== undefined) {
+      const parsed = parseJsonl(text);
+      if (parsed.error) errors.push(`result.artifact: ${parsed.error}`);
+      else {
+        check(parsed.items.length === summary?.documents_extracted, `result.artifact: ${parsed.items.length} records != documents_extracted ${summary?.documents_extracted}`, errors);
+        check(parsed.items.every((item) => isObj(item) && typeof item.record_id === "string" && typeof item.url === "string" && typeof item.text === "string" && typeof item.content_sha256 === "string"), "result.artifact: record missing required fields", errors);
+      }
+    }
+  }
+  const artifactIds = envelope.provenance?.artifact_ids;
+  check(Array.isArray(artifactIds) && artifactIds.includes(ref.artifact_id), "provenance.artifact_ids missing result.artifact", errors);
+  return finishChecks([record], errors, "result.artifact");
+}
+
+function verifyQualityArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const checks = [];
+  const errors = [];
+  if (input.store_report !== false && !isObj(result.artifact)) errors.push("store_report enabled but result.artifact is null");
+  if (isObj(result.artifact)) {
+    checks.push(verifyArtifactRef(ctx, "analyze_corpus_quality", envelope, result.artifact, "result.artifact"));
+    const artifactIds = envelope.provenance?.artifact_ids;
+    check(Array.isArray(artifactIds) && artifactIds.includes(result.artifact.artifact_id), "provenance.artifact_ids missing result.artifact", errors);
+  }
+  return finishChecks(checks, errors, "result.artifact");
+}
+
+function verifyDedupArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const checks = [];
+  const errors = [];
+  const refs = [];
+  if (isObj(result.artifacts)) {
+    if (isObj(result.artifacts.deduplicated_corpus)) refs.push(["result.artifacts.deduplicated_corpus", result.artifacts.deduplicated_corpus]);
+    if (isObj(result.artifacts.dedup_report)) refs.push(["result.artifacts.dedup_report", result.artifacts.dedup_report]);
+  }
+  if (refs.length !== 2) errors.push("result.artifacts must contain deduplicated_corpus and dedup_report");
+  const artifactRecords = {};
+  for (const [label, ref] of refs) {
+    const record = verifyArtifactRef(ctx, "deduplicate_corpus", envelope, ref, label);
+    checks.push(record);
+    artifactRecords[label] = record;
+  }
+  const artifactIds = envelope.provenance?.artifact_ids;
+  for (const [, ref] of refs) check(Array.isArray(artifactIds) && artifactIds.includes(ref.artifact_id), `provenance.artifact_ids missing ${ref.artifact_id}`, errors);
+  check(result.input_artifact_id === input.corpus_artifact_id, `result.input_artifact_id ${result.input_artifact_id} != ${input.corpus_artifact_id}`, errors);
+  check(result.method === (input.method ?? "hybrid"), `result.method ${result.method} != ${input.method ?? "hybrid"}`, errors);
+  checkBool(result.clusters_truncated, "result.clusters_truncated", errors);
+  const dropped = result.dropped;
+  if (isObj(dropped)) {
+    for (const key of ["exact", "simhash", "minhash"]) checkInt(dropped[key], `result.dropped.${key}`, errors);
+    check(result.documents_dropped === dropped.exact + dropped.simhash + dropped.minhash, "result.documents_dropped != dropped sum", errors);
+  } else errors.push("result.dropped missing");
+  check(result.documents_in === result.documents_kept + result.documents_dropped, "result.documents_in != kept + dropped", errors);
+  const inputMap = new Map();
+  if (input.corpus_artifact_id) {
+    const payload = readArtifactPayload(ctx, envelope.provenance?.tenant_id, input.corpus_artifact_id);
+    if (payload.error) errors.push(`input corpus artifact: ${payload.error}`);
+    else {
+      try {
+        const raw = payload.filename.endsWith(".gz") ? gunzipSync(payload.bytes) : payload.bytes;
+        const parsed = parseJsonl(raw.toString("utf8"));
+        if (parsed.error) errors.push(`input corpus artifact: ${parsed.error}`);
+        else {
+          parsed.items.forEach((item, index) => {
+            if (isObj(item) && typeof item.record_id === "string") inputMap.set(item.record_id, { ...item, index });
+          });
+          check(inputMap.size === result.documents_in, `input corpus records ${inputMap.size} != documents_in ${result.documents_in}`, errors);
+        }
+      } catch (err) {
+        errors.push(`input corpus artifact: ${err.message}`);
+      }
+    }
+  }
+  const keep = input.keep ?? "first";
+  const clusters = Array.isArray(result.clusters) ? result.clusters : [];
+  if (!Array.isArray(result.clusters)) errors.push("result.clusters missing");
+  const keptIds = new Set();
+  const droppedCounts = { exact: 0, simhash: 0, minhash: 0 };
+  for (const [index, cluster] of clusters.entries()) {
+    const label = `result.clusters[${index}]`;
+    if (!isObj(cluster) || !isObj(cluster.kept_document) || !Array.isArray(cluster.duplicates)) {
+      errors.push(`${label} invalid`);
+      continue;
+    }
+    const kept = cluster.kept_document;
+    const members = [kept, ...cluster.duplicates];
+    const memberIds = members.map((item) => item?.record_id);
+    check(memberIds.every((id) => typeof id === "string" && inputMap.has(id)), `${label} references unknown record_id`, errors);
+    check(cluster.size === members.length, `${label}.size ${cluster.size} != ${members.length}`, errors);
+    check(cluster.cluster_id === clusterIdFor(kept.record_id), `${label}.cluster_id not deterministic`, errors);
+    keptIds.add(kept.record_id);
+    const known = memberIds.map((id) => inputMap.get(id)).filter(Boolean).sort((a, b) => a.index - b.index);
+    if (known.length === members.length && known.length > 0) {
+      let expected = known[0];
+      if (keep === "longest") {
+        for (const item of known) if (item.char_count > expected.char_count) expected = item;
+      } else if (keep === "highest_quality") {
+        for (const item of known) if (item.quality_score > expected.quality_score) expected = item;
+      }
+      check(expected.record_id === kept.record_id, `${label}.kept_document ${kept.record_id} != ${keep} survivor ${expected.record_id}`, errors);
+    }
+    for (const dup of cluster.duplicates) {
+      if (!isObj(dup)) {
+        errors.push(`${label}.duplicates invalid`);
+        continue;
+      }
+      checkEnum(dup.reason, ["exact", "simhash", "minhash"], `${label}.duplicates.reason`, errors);
+      if (dup.reason === "exact") check(dup.content_sha256 === kept.content_sha256, `${label} exact duplicate content_sha256 mismatch`, errors);
+      if (dup.reason === "simhash") check(Number.isInteger(dup.distance) && dup.distance <= (input.simhash_max_hamming ?? 3), `${label} simhash distance invalid`, errors);
+      if (dup.reason === "minhash") check(typeof dup.similarity === "number" && dup.similarity >= (input.minhash_threshold ?? 0.8), `${label} minhash similarity invalid`, errors);
+      if (droppedCounts[dup.reason] !== undefined) droppedCounts[dup.reason] += 1;
+    }
+  }
+  if (result.clusters_truncated === false) {
+    check(droppedCounts.exact === dropped?.exact && droppedCounts.simhash === dropped?.simhash && droppedCounts.minhash === dropped?.minhash, "cluster duplicate counts != dropped counts", errors);
+  }
+  const dedupCorpus = artifactRecords["result.artifacts.deduplicated_corpus"];
+  if (dedupCorpus?.payload) {
+    try {
+      const raw = dedupCorpus.filename.endsWith(".gz") ? gunzipSync(dedupCorpus.payload.bytes) : dedupCorpus.payload.bytes;
+      const parsed = parseJsonl(raw.toString("utf8"));
+      if (parsed.error) errors.push(`deduplicated_corpus: ${parsed.error}`);
+      else {
+        check(parsed.items.length === result.documents_kept, `deduplicated_corpus records ${parsed.items.length} != documents_kept ${result.documents_kept}`, errors);
+        if (result.clusters_truncated === false) {
+          const ids = new Set(parsed.items.map((item) => item?.record_id));
+          check([...keptIds].every((id) => ids.has(id)), "deduplicated_corpus missing cluster kept documents", errors);
+        }
+      }
+    } catch (err) {
+      errors.push(`deduplicated_corpus: ${err.message}`);
+    }
+  }
+  return finishChecks(checks, errors, "result.artifacts");
+}
+
+function verifyExportRecord(item, fields, includeProvenance, manifest, recordLabel, errors) {
+  if (!isObj(item)) {
+    errors.push(`${recordLabel} not an object`);
+    return;
+  }
+  for (const field of fields) check(Object.prototype.hasOwnProperty.call(item, field), `${recordLabel} missing field ${field}`, errors);
+  const extraKeys = Object.keys(item).filter((key) => key !== "_provenance" && !fields.includes(key));
+  check(extraKeys.length === 0, `${recordLabel} has unselected fields ${extraKeys.join(",")}`, errors);
+  if (!includeProvenance) {
+    check(!Object.prototype.hasOwnProperty.call(item, "_provenance"), `${recordLabel} has _provenance but include_provenance is false`, errors);
+    return;
+  }
+  const prov = item._provenance;
+  if (!isObj(prov)) {
+    errors.push(`${recordLabel} missing _provenance`);
+    return;
+  }
+  for (const key of ["archive_id", "archive_sha256", "corpus_artifact_id", "record_id", "url", "date", "warc_offset", "warc_length", "exported_at", "tool_version"]) {
+    check(Object.prototype.hasOwnProperty.call(prov, key), `${recordLabel}._provenance missing ${key}`, errors);
+  }
+  if (isObj(manifest?.source)) {
+    check(prov.archive_id === manifest.source.archive_id, `${recordLabel}._provenance.archive_id mismatch`, errors);
+    check(prov.archive_sha256 === manifest.source.archive_sha256, `${recordLabel}._provenance.archive_sha256 mismatch`, errors);
+    check(prov.corpus_artifact_id === manifest.source.corpus_artifact_id, `${recordLabel}._provenance.corpus_artifact_id mismatch`, errors);
+  }
+  if (Object.prototype.hasOwnProperty.call(item, "record_id")) check(prov.record_id === item.record_id, `${recordLabel}._provenance.record_id mismatch`, errors);
+  if (Object.prototype.hasOwnProperty.call(item, "url")) check(prov.url === item.url, `${recordLabel}._provenance.url mismatch`, errors);
+  check(typeof prov.exported_at === "string" && !Number.isNaN(Date.parse(prov.exported_at)), `${recordLabel}._provenance.exported_at invalid`, errors);
+  checkStr(prov.tool_version, `${recordLabel}._provenance.tool_version`, errors, { min: 1 });
+  checkInt(prov.warc_offset, `${recordLabel}._provenance.warc_offset`, errors);
+  checkInt(prov.warc_length, `${recordLabel}._provenance.warc_length`, errors);
+}
+
+function verifyExportArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const dataset = result.dataset;
+  if (!isObj(dataset)) return [{ label: "result.dataset", ok: false, errors: ["result.dataset missing"] }];
+  const checks = [];
+  const errors = [];
+  const parts = Array.isArray(dataset.parts) ? dataset.parts : [];
+  if (!Array.isArray(dataset.parts)) errors.push("result.dataset.parts missing");
+  check(parts.length >= 1 && parts.length <= 64, `result.dataset.parts length ${parts.length} invalid`, errors);
+  const manifest = dataset.manifest;
+  if (!isObj(manifest)) errors.push("result.dataset.manifest missing");
+  const requestedFields = Array.isArray(input.fields) ? input.fields : EXPORT_FIELDS;
+  const fields = Array.isArray(manifest?.fields) ? manifest.fields : requestedFields;
+  const requestedIncludeProvenance = input.include_provenance ?? true;
+  const includeProvenance = manifest?.include_provenance ?? requestedIncludeProvenance;
+  const requestedFormat = input.format ?? "jsonl.gz";
+  const format = dataset.format ?? requestedFormat;
+  const splitBytes = input.split_bytes ?? null;
+  let totalDocuments = 0;
+  let totalBytes = 0;
+  const partIds = [];
+  for (const [index, part] of parts.entries()) {
+    const label = `result.dataset.parts[${index}]`;
+    if (!isObj(part)) {
+      errors.push(`${label} invalid`);
+      continue;
+    }
+    partIds.push(part.artifact_id);
+    checkInt(part.part, `${label}.part`, errors, { min: 1 });
+    checkStr(part.filename, `${label}.filename`, errors, { min: 1 });
+    checkInt(part.documents, `${label}.documents`, errors);
+    checkInt(part.size_bytes, `${label}.size_bytes`, errors);
+    checkRegex(part.sha256, RE.sha, `${label}.sha256`, errors);
+    if (splitBytes !== null) check(part.size_bytes <= splitBytes, `${label}.size_bytes ${part.size_bytes} > split_bytes ${splitBytes}`, errors);
+    const partRecord = verifyArtifactFile(ctx, "export_dataset", envelope, part.artifact_id, { filename: part.filename, sha256: part.sha256, size_bytes: part.size_bytes }, label);
+    checks.push(partRecord);
+    totalDocuments += Number.isInteger(part.documents) ? part.documents : 0;
+    totalBytes += Number.isInteger(part.size_bytes) ? part.size_bytes : 0;
+    if (partRecord.payload) {
+      let text;
+      try {
+        const raw = format === "jsonl.gz" || partRecord.filename.endsWith(".gz") ? gunzipSync(partRecord.payload.bytes) : partRecord.payload.bytes;
+        text = raw.toString("utf8");
+      } catch (err) {
+        errors.push(`${label}: decompress failed: ${err.message}`);
+      }
+      if (text !== undefined) {
+        const parsed = parseJsonl(text);
+        if (parsed.error) errors.push(`${label}: ${parsed.error}`);
+        else {
+          check(parsed.items.length === part.documents, `${label}: ${parsed.items.length} records != part.documents ${part.documents}`, errors);
+          for (const [recordIndex, item] of parsed.items.entries()) verifyExportRecord(item, fields, includeProvenance, manifest, `${label}.records[${recordIndex}]`, errors);
+        }
+      }
+    }
+  }
+  check(totalDocuments === dataset.documents, `sum part documents ${totalDocuments} != dataset.documents ${dataset.documents}`, errors);
+  check(totalBytes === dataset.bytes, `sum part bytes ${totalBytes} != dataset.bytes ${dataset.bytes}`, errors);
+  check(dataset.format === requestedFormat, "dataset.format mismatch", errors);
+  check(dataset.name === (input.name ?? "dataset"), "dataset.name mismatch", errors);
+  if (isObj(manifest)) {
+    check(manifest.schema === "moon-warc.dataset/1", "manifest.schema invalid", errors);
+    check(manifest.name === dataset.name, "manifest.name mismatch", errors);
+    check(manifest.format === dataset.format, "manifest.format mismatch", errors);
+    check(manifest.documents === dataset.documents, "manifest.documents mismatch", errors);
+    check(manifest.bytes === dataset.bytes, "manifest.bytes mismatch", errors);
+    check(manifest.include_provenance === requestedIncludeProvenance, "manifest.include_provenance mismatch", errors);
+    check(isDeepStrictEqual(manifest.fields, requestedFields), "manifest.fields mismatch", errors);
+    if (isObj(manifest.source)) {
+      check(manifest.source.corpus_artifact_id === input.corpus_artifact_id, "manifest.source.corpus_artifact_id mismatch", errors);
+      if (envelope.provenance?.archive_id !== undefined) check(manifest.source.archive_id === envelope.provenance.archive_id, "manifest.source.archive_id mismatch", errors);
+      if (envelope.provenance?.archive_sha256 !== undefined) check(manifest.source.archive_sha256 === envelope.provenance.archive_sha256, "manifest.source.archive_sha256 mismatch", errors);
+    } else errors.push("manifest.source missing");
+    if (Array.isArray(manifest.parts)) {
+      check(manifest.parts.length === parts.length, "manifest.parts length != dataset.parts length", errors);
+      for (const [index, part] of parts.entries()) {
+        const mpart = manifest.parts[index];
+        if (!isObj(mpart)) {
+          errors.push(`manifest.parts[${index}] invalid`);
+          continue;
+        }
+        check(mpart.part === part.part && mpart.filename === part.filename && mpart.documents === part.documents && mpart.size_bytes === part.size_bytes && mpart.sha256 === part.sha256, `manifest.parts[${index}] mismatch`, errors);
+      }
+    } else errors.push("manifest.parts missing");
+    validateProvenanceObject(manifest.provenance, "manifest.provenance", errors, "export_dataset");
+    if (isObj(manifest.provenance)) {
+      check(manifest.provenance.content_trust === "untrusted", "manifest.provenance.content_trust invalid", errors);
+      if (manifest.provenance.archive_id !== undefined) check(manifest.provenance.archive_id === manifest.source?.archive_id, "manifest.provenance.archive_id mismatch", errors);
+      if (manifest.provenance.archive_sha256 !== undefined) check(manifest.provenance.archive_sha256 === manifest.source?.archive_sha256, "manifest.provenance.archive_sha256 mismatch", errors);
+    }
+  }
+  const manifestId = dataset.manifest_artifact_id;
+  if (typeof manifestId === "string") {
+    const manifestRecord = verifyManifestArtifact(ctx, "export_dataset", envelope, manifestId, manifest, "result.dataset.manifest_artifact");
+    checks.push(manifestRecord);
+    const artifactIds = envelope.provenance?.artifact_ids;
+    check(Array.isArray(artifactIds) && artifactIds.includes(manifestId), "provenance.artifact_ids missing manifest artifact", errors);
+    for (const id of partIds) check(Array.isArray(artifactIds) && artifactIds.includes(id), `provenance.artifact_ids missing part ${id}`, errors);
+  } else errors.push("result.dataset.manifest_artifact_id missing");
+  return finishChecks(checks, errors, "result.dataset");
+}
+
+function verifyJobArtifacts(envelope, input, ctx) {
+  const result = envelope.result;
+  const checks = [];
+  const errors = [];
+  if (!Array.isArray(result.artifacts)) errors.push("result.artifacts missing");
+  else {
+    const producer = typeof result.tool === "string" ? result.tool : null;
+    for (const [index, ref] of result.artifacts.entries()) {
+      const record = verifyArtifactRef(ctx, producer, envelope, ref, `result.artifacts[${index}]`, { compareProvenance: false, expectedTool: producer });
+      checks.push(record);
+      const artifactIds = envelope.provenance?.artifact_ids;
+      check(Array.isArray(artifactIds) && artifactIds.includes(ref.artifact_id), `provenance.artifact_ids missing ${ref.artifact_id}`, errors);
+      if (isObj(record.sidecar_provenance)) {
+        if (producer) check(record.sidecar_provenance.tool === producer, `result.artifacts[${index}].sidecar.tool mismatch`, errors);
+        if (result.job_id) check(record.sidecar_provenance.job_id === result.job_id, `result.artifacts[${index}].sidecar.job_id mismatch`, errors);
+      }
+    }
+  }
+  if (result.artifacts_truncated !== undefined) checkBool(result.artifacts_truncated, "result.artifacts_truncated", errors);
+  return finishChecks(checks, errors, "result.artifacts");
+}
+
+function verifyStepArtifacts(tool, envelope, input, ctx) {
+  if (!isObj(envelope) || envelope.ok !== true || envelope.status !== "completed") return [];
+  const result = envelope.result;
+  if (!isObj(result)) return [];
+  if (tool === "validate_archive") return verifyValidateArtifacts(envelope, input, ctx);
+  if (tool === "extract_content") return verifyExtractArtifacts(envelope, input, ctx);
+  if (tool === "analyze_corpus_quality") return verifyQualityArtifacts(envelope, input, ctx);
+  if (tool === "deduplicate_corpus") return verifyDedupArtifacts(envelope, input, ctx);
+  if (tool === "export_dataset") return verifyExportArtifacts(envelope, input, ctx);
+  if (tool === "get_job_status") return verifyJobArtifacts(envelope, input, ctx);
+  return [];
+}
+
 function getPath(obj, pathValue) {
   if (!pathValue) return obj;
   const parts = String(pathValue).replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean);
@@ -974,6 +1498,18 @@ async function runTask(task, ctx) {
       result.failures.push(`step ${save}: ${validation.errors.join("; ")}`);
     }
     steps[save] = { ...(isObj(stepRecord.envelope) ? stepRecord.envelope : {}), duration_ms: stepRecord.duration_ms, tool: step.tool };
+    let artifactChecks = [];
+    try {
+      artifactChecks = verifyStepArtifacts(step.tool, stepRecord.envelope, input, ctx);
+    } catch (err) {
+      artifactChecks = [{ label: "artifact_checks", ok: false, errors: [err.message] }];
+    }
+    if (artifactChecks.length > 0) {
+      stepRecord.artifact_checks = artifactChecks;
+      for (const item of artifactChecks) {
+        if (!item.ok) result.failures.push(`step ${save}: ${item.label}: ${item.errors.join("; ")}`);
+      }
+    }
     result.steps.push(stepRecord);
   }
   for (const assertion of task.assertions ?? []) {

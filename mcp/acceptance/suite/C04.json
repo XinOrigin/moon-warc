@@ -113,6 +113,30 @@
       "path": "provenance.artifact_ids",
       "op": "length_eq",
       "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.exact_sha256",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.minhash_near",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
     }
   ]
 }

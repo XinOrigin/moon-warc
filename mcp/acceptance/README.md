@@ -22,7 +22,7 @@ node mcp/acceptance/runner.mjs --transport stdio --server-dir <server-checkout>
 
 `--server-dir` defaults to this repository root; `--bin` overrides CLI discovery. `--only A01,H01` and `--workflow historical-change-analysis` filter tasks. `--transport http` is accepted as a Week 5 interface stub and records all tasks as pending (`http_transport_not_implemented_until_week5`).
 
-The runner starts one server process with a fresh `MOON_WARC_HOME`, calls `initialize` (requesting protocol `2026-07-28`), `tools/list`, and `tools/call` for each step. Every envelope is checked for exact key sets, `isError` parity, `content[0].text` parity, `MAX_INLINE_BYTES`, provenance fields, `moon_warc_version` against the CLI, deterministic `snapshot_id` values, and tool-specific result shapes. Tasks whose required tools are absent from `tools/list` are marked `pending` with `missing_tools` instead of failing.
+The runner starts one server process with a fresh `MOON_WARC_HOME`, calls `initialize` (requesting protocol `2026-07-28`), `tools/list`, and `tools/call` for each step. Every envelope is checked for exact key sets, `isError` parity, `content[0].text` parity, `MAX_INLINE_BYTES`, provenance fields, `moon_warc_version` against the CLI, deterministic `snapshot_id` values, and tool-specific result shapes. Artifact-producing steps are verified against the files on disk: SHA-256 and size, sidecar `provenance.json`, export part decompression with selected fields and `_provenance`, dedup keep-policy semantics, and extract summary invariants. Tasks whose required tools are absent from `tools/list` are marked `pending` with `missing_tools` instead of failing.
 
 ## Task definitions
 
