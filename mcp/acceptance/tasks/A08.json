@@ -4,7 +4,7 @@
   "title": "Duplicate registration",
   "tool": "register_archive",
   "status": "passed",
-  "duration_ms": 17,
+  "duration_ms": 7,
   "steps": [
     {
       "tool": "register_archive",
@@ -15,12 +15,12 @@
           "path": "$SERVER/docs/sample-cli.warc"
         }
       },
-      "duration_ms": 10,
+      "duration_ms": 4,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+          "archive_id": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -33,7 +33,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:59:25.387Z",
+          "created_at": "2026-12-25T10:09:27.594Z",
           "deduplicated": false
         },
         "job": null,
@@ -43,17 +43,17 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9B9DRQ9X4A0VRJYC60RM",
+          "request_id": "req_06HASBAA58WZV28N6PEQ3C4Z1C",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:fba4a847e1fee99eb46e423769f41da38ff2c13358eb9594d65b667621fd1a2b",
-          "generated_at": "2026-12-25T08:59:25.387Z",
+          "inputs_hash": "sha256:eb3cf4e57c2a66f48928e1ece7145a76811bf9aafc16eae21cb70a56c39ada86",
+          "generated_at": "2026-12-25T10:09:27.594Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+          "archive_id": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
           "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
-          "source_commit": "c89a029"
+          "source_commit": "39539c0"
         },
         "warnings": []
       },
@@ -73,12 +73,12 @@
           "path": "$SERVER/docs/sample-cli.warc"
         }
       },
-      "duration_ms": 7,
+      "duration_ms": 3,
       "envelope": {
         "ok": true,
         "status": "completed",
         "result": {
-          "archive_id": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+          "archive_id": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
           "tenant_id": "local",
           "owner_agent_id": "local",
           "visibility": "private",
@@ -91,7 +91,7 @@
           },
           "title": null,
           "metadata": {},
-          "created_at": "2026-12-25T08:59:25.387Z",
+          "created_at": "2026-12-25T10:09:27.594Z",
           "deduplicated": true
         },
         "job": null,
@@ -101,17 +101,17 @@
           "tool_version": "0.9.0",
           "contract_version": "moon-warc.mcp/1",
           "engine_version": "0.9.0",
-          "moon_warc_version": "0.8.8",
+          "moon_warc_version": "0.9.0",
           "adapter": "cli",
-          "request_id": "req_06HARV9BAMX82770T51ZWK6C7M",
+          "request_id": "req_06HASBAA5TQHV017DM62TEDB6R",
           "tenant_id": "local",
           "agent_id": "local",
-          "inputs_hash": "sha256:fba4a847e1fee99eb46e423769f41da38ff2c13358eb9594d65b667621fd1a2b",
-          "generated_at": "2026-12-25T08:59:25.397Z",
+          "inputs_hash": "sha256:eb3cf4e57c2a66f48928e1ece7145a76811bf9aafc16eae21cb70a56c39ada86",
+          "generated_at": "2026-12-25T10:09:27.598Z",
           "content_trust": "mixed",
-          "archive_id": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+          "archive_id": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
           "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
-          "source_commit": "c89a029"
+          "source_commit": "39539c0"
         },
         "warnings": []
       },
@@ -161,7 +161,7 @@
       "path": "result.archive_id",
       "op": "eq",
       "expected": "$first.result.archive_id",
-      "actual": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+      "actual": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
       "ok": true
     },
     {
@@ -185,7 +185,7 @@
       "path": "provenance.archive_id",
       "op": "eq",
       "expected": "$first.result.archive_id",
-      "actual": "arc_06HARV9BACC0NYCPG44Y08JSA0",
+      "actual": "arc_06HASBAA5QY9EVCAZNX8Q3SZ1M",
       "ok": true
     },
     {

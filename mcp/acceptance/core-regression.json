@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.core-regression/1",
   "gate": "G13",
-  "generated_at": "2026-12-25T09:26:22.400Z",
-  "source_commit": "cf6be0f",
+  "generated_at": "2026-12-25T10:11:00.116Z",
+  "source_commit": "39539c0",
   "toolchain": {
     "moon": "moon 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moon\nmoonc v1.0.0-rc3+59b6157b9 (2026-12-22) ~/.moon/bin/moonc\nmoonrun 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moonrun",
     "node": "v24.24.0",
@@ -13,7 +13,7 @@
     "moon_check": {
       "command": "moon check --warn-list @a --target all",
       "exit_code": 0,
-      "duration_ms": 555.8,
+      "duration_ms": 805.8,
       "pass": true,
       "targets": "all",
       "warn_list": "@a"
@@ -21,7 +21,7 @@
     "moon_test": {
       "command": "moon test --warn-list @a --target all",
       "exit_code": 0,
-      "duration_ms": 6724.5,
+      "duration_ms": 19657.6,
       "pass": true,
       "targets": {
         "wasm": {
@@ -49,7 +49,7 @@
     "moon_fmt_check": {
       "command": "moon fmt --check",
       "exit_code": 0,
-      "duration_ms": 13.2,
+      "duration_ms": 38.6,
       "pass": true
     },
     "mbti_diff": {
@@ -63,7 +63,7 @@
     "verify_interop": {
       "command": "/root/.capy/work/interop-venv/bin/python scripts/verify_interop.py",
       "exit_code": 0,
-      "duration_ms": 9144.1,
+      "duration_ms": 12999.8,
       "pass": true,
       "python": "/root/.capy/work/interop-venv/bin/python",
       "fixtures": {
@@ -79,7 +79,7 @@
     "check_docs": {
       "command": "python3 tools/gates/check_docs.py",
       "exit_code": 0,
-      "duration_ms": 136.6,
+      "duration_ms": 206.8,
       "pass": true,
       "notes": [
         "size README.md: 10142/10240 bytes",
@@ -102,7 +102,7 @@
     "check_bench": {
       "command": "python3 tools/gates/check_bench.py",
       "exit_code": 0,
-      "duration_ms": 34935.6,
+      "duration_ms": 12910.2,
       "pass": true,
       "summary": {
         "total": {
@@ -121,14 +121,14 @@
     "check_notice": {
       "command": "python3 tools/gates/check_notice.py",
       "exit_code": 0,
-      "duration_ms": 68.3,
+      "duration_ms": 85.9,
       "pass": true,
       "summary": "notice gates passed: NOTICE/LICENSE parity, JS header, zero-import Wasm"
     },
     "check_package": {
       "command": "python3 tools/gates/check_package.py",
       "exit_code": 0,
-      "duration_ms": 406.9,
+      "duration_ms": 351.5,
       "pass": true,
       "summary": {
         "files": 182,

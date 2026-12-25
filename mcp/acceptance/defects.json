@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T09:39:57.000Z",
-  "source_commit": "cf6be0f",
+  "generated_at": "2026-12-25T10:12:00.000Z",
+  "source_commit": "39539c0",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,
@@ -18,13 +18,13 @@
     "p0_total": 1,
     "p1_total": 18,
     "p2_total": 25,
-    "fixed_total": 34,
+    "fixed_total": 35,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 10,
+    "open_p2": 9,
     "open_p2_in_review": 0,
     "open_p2_accepted": 2,
-    "open_p2_unresolved": 8,
+    "open_p2_unresolved": 7,
     "gate_pass": true,
     "gate_status": "passed"
   },
@@ -383,11 +383,11 @@
     {
       "id": "D-040",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "release",
       "title": "moon.mod is 0.9.0 but core library_version()/sample archive headers remain 0.8.8 (CLI --version reports 0.8.8)",
       "source": "Release prep scope audit",
-      "resolution": "Core version string/sample archive bump is outside this PR scope; follow-up release-engineering task"
+      "resolution": "Fixed in 39539c0: library_version() and sample archive headers bumped to 0.9.0 with recomputed WARC-Block-Digest; CLI --version reports moon-warc 0.9.0; acceptance evidence refreshed (stdio 30/30, HTTP 30/30)"
     },
     {
       "id": "D-041",
