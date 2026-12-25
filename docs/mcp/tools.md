@@ -795,7 +795,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc index <path> --format jsonl -o <tmp>` (v0.9 addition); each JSONL record contains `snapshot_id`, logical `offset`/`length`, `url`, `surt`, `timestamp`, `mime`, `status`, `digest`, `record_type`, `record_id` (nullable), `filename`; Engine parses it into SQLite `snapshots`. `filename` identifies the WACZ member (or source WARC file) for provenance and is not returned in `search_snapshots` results. (`--format cdxj` remains the v0.8.8 human/CI output.)
+**CLI adapter mapping.** `moon-warc index <path> --format jsonl --archive-id <arc_...> -o <tmp>` (v0.9 addition); `--archive-id` is required for `--format jsonl` (missing → usage error). Each JSONL record contains `snapshot_id`, logical `offset`/`length`, `url`, `surt`, `timestamp`, `mime`, `status`, `digest`, `record_type`, `record_id` (nullable), `filename`; Engine parses it into SQLite `snapshots`. `filename` identifies the WACZ member (or source WARC file) for provenance and is not returned in `search_snapshots` results. (`--format cdxj` remains the v0.8.8 human/CI output.)
 
 ## 7. Tool 5 — `get_snapshot`
 
