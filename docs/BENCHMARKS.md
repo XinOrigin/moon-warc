@@ -1,11 +1,15 @@
-# Multi-Target Throughput & External Baseline Benchmarks (`v0.9.0` release; core benchmarks measured on `8c1a6f3` v0.8.6 codebase, rc3 toolchain refresh, 2026-12-24)
+# Multi-Target Throughput & External Baseline Benchmarks (`v0.9.0`, rc3)
 
-This report records measured end-to-end throughput across all four MoonBit compilation targets (`native`, `js`, `wasm-gc`, `wasm`), native `moon bench --release` microbenchmarks (**10 cases**), real-world WARC baselines against **warcio 1.8.2** and **FastWARC 2.1.0** on the same file, peak-RSS scaling, Dynamic Huffman compression ratio vs CPython `zlib`, per-package microbenchmarks (`gzip`/`digest`/`corpus`), a stage-level profile with two optimization candidates, and an honest reading of the `76 MiB/s` vs `184 MiB/s` comparison.
+On **2026-12-26**, the four-target pipeline and 10 native microbenchmarks ran on **`494d00b`** (the local `origin/main` snapshot at measurement time). Native reached **83.04 MiB/s** steady and JavaScript reached **34.02 MiB/s** on Node.js 24. All 10 native cases passed the regression gate.
+
+**External comparison skipped.** Python lacked both `warcio` and `fastwarc`, so the real-WARC comparison, peak RSS, compression tests, per-package benchmarks and stage profile below retain the **2026-12-24** results from `8c1a6f3`. The synthetic CPython comparison ran as part of the four-target script.
 
 ## Environment & Toolchain
 
-- **rc3 refresh host (2026-12-24, main `8c1a6f3`)**: Tencent Cloud device `ede0b852942c`, `AMD EPYC 9K65 192-Core Processor` (8 vCPU allocated), 16 GiB RAM, `Linux 5.4.241-1-tlinux4-0025.20 x86_64`. Toolchain: `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9` / `moonrun 0.1.20261218`, Python `3.12.3` (`zlib 1.3`), Node.js `v18.19.1`, GNU `gzip 1.12`, `warcio 1.8.2`, `FastWARC 2.1.0`. CI on measurement commit `8c1a6f3`: [Run `51553627415`](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415) (success, 3 OS × 4 targets), Pages [Run `51553624956`](https://github.com/XinOrigin/moon-warc/actions/runs/51553624956) (success). Final v0.8.8 main `309858d`: CI [Run `51627342805`](https://github.com/XinOrigin/moon-warc/actions/runs/51627342805), Pages [Run `51627340114`](https://github.com/XinOrigin/moon-warc/actions/runs/51627340114) (both success). v0.9.0 release-prep base main `a1ed1d3`: CI [Run `51760391318`](https://github.com/XinOrigin/moon-warc/actions/runs/51760391318) (5/5 success: 3 OS + interop + mcp).
-- **Shared-host caveat**: this device runs other crew threads and co-tenant builds concurrently. Load average is recorded for every run below (best-of-3 / cleanest run reported); individual cases can vary up to ~2× under load spikes. Numbers are conservative relative to a dedicated runner.
+- **2026-12-26 (UTC+08)** · `494d00b61d2a4e77d53c99e97f5efad01c7169c8` · AMD EPYC 9K65 192-Core Processor, 8 CPUs available to the process, 16 GiB RAM, `Linux 5.4.241-1-tlinux4-0025.20 x86_64`.
+- **Toolchain** · `moon 0.1.20261218`, `moonc v1.0.0-rc3+59b6157b9`, `moonrun 0.1.20261218`, Node.js `v24.24.0`, CPython `3.12.3` (`zlib 1.3`).
+- **Load** · Each pair below gives the one-minute load average at the start and end of the command on a shared host. Timing differences across runs can reflect contention.
+- **Historical rc3 host (2026-12-24, `8c1a6f3`, v0.8.6)** · Tencent Cloud device `ede0b852942c`, `AMD EPYC 9K65 192-Core Processor` (8 vCPU allocated), 16 GiB RAM, `Linux 5.4.241-1-tlinux4-0025.20 x86_64`. Toolchain: `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9` / `moonrun 0.1.20261218`, Python `3.12.3` (`zlib 1.3`), Node.js `v18.19.1`, GNU `gzip 1.12`, `warcio 1.8.2`, `FastWARC 2.1.0`. CI on measurement commit `8c1a6f3`: [Run `51553627415`](https://github.com/XinOrigin/moon-warc/actions/runs/51553627415) (success, 3 OS × 4 targets), Pages [Run `51553624956`](https://github.com/XinOrigin/moon-warc/actions/runs/51553624956) (success). Final v0.8.8 main `309858d`: CI [Run `51627342805`](https://github.com/XinOrigin/moon-warc/actions/runs/51627342805), Pages [Run `51627340114`](https://github.com/XinOrigin/moon-warc/actions/runs/51627340114) (both success). v0.9.0 release-prep base main `a1ed1d3`: CI [Run `51760391318`](https://github.com/XinOrigin/moon-warc/actions/runs/51760391318) (5/5 success: 3 OS + interop + mcp).
 - **Historical baseline (`v0.5.0`)**: Tencent Cloud CNB `16 vCPU / 32 GiB RAM` (`AMD EPYC 9754`, `Linux 5.4 x86_64`), `moon 0.1.20261126` / `moonc v1.0.0-rc1+3c0520448` / `moonrun 0.1.20261126`, Node.js `v22.20.0`, Python `3.12.3`. Kept for reference only; not directly comparable to the rc3 host.
 - **Harnesses**: [`scripts/run_benchmarks.py`](../scripts/run_benchmarks.py) (4-target 92.37 MiB pipeline + CPython raw baseline), native [`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) (`moon bench --release --target native`), and [`scripts/bench_external.py`](../scripts/bench_external.py) (real-WARC comparison vs warcio/FastWARC, peak RSS via `os.wait4`, compression ratio, stage breakdown, per-package microbenchmarks). `bench_external.py` materializes its temporary MoonBit probe packages (`_bench_ext_probe`, `_bench_ext_micro`) and removes them on exit.
 
@@ -20,7 +24,21 @@ Each `run_benchmarks.py` run constructs a 240-record ISO 28500 digest-bearing co
 
 Total uncompressed/verified stream data processed per target run: **`92.37 MiB`** (`96,852,000` bytes).
 
-## Measured 4-Target Results (`rc3`, `8c1a6f3`, 2026-12-24, load avg `3.05 -> 3.44`)
+## Measured 4-Target Results (`rc3`, `494d00b`, 2026-12-26, load avg `0.01 -> 2.91`)
+
+All four targets processed `96,852,000 B` (`92.37 MiB`) and returned `7,500` CDXJ hits. For each target the script warms up the 0- and 150-iteration workloads separately, then takes the minimum of three runs for each. Steady time subtracts the 0-iteration baseline (startup and corpus construction) from the 150-iteration wall time. The script calculates rates before rounding. CPython times the loop once, after corpus construction.
+
+| Target | Wall (s) | Baseline (s) | Steady (s) | Wall (MiB/s) | Steady (MiB/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `native` | `1.143` | `0.031` | `1.112` | `80.81` | **`83.04`** |
+| `js` (Node.js `v24.24.0`) | `2.837` | `0.122` | `2.715` | `32.56` | **`34.02`** |
+| `wasm-gc` | `1.834` | `0.054` | `1.781` | `50.35` | **`51.87`** |
+| `wasm` | `2.601` | `0.070` | `2.531` | `35.51` | **`36.50`** |
+| CPython `python3-c-ext` | `0.598` | — | — | `154.56` | — |
+
+JS steady throughput was **1.99×** the `17.12 MiB/s` measured with Node.js `v18.19.1` on `8c1a6f3`. Wall throughput rose from `16.41` to `32.56 MiB/s`, and the zero-iteration baseline fell from `0.232` to `0.122 s`. The commit and host load also changed, so these runs cannot isolate the effect of Node.js 24.
+
+### Historical throughput (`8c1a6f3`, 2026-12-24, load avg `3.05 -> 3.44`)
 
 | Implementation / Target | Wall (s) | Baseline (s) | Steady (s) | Pipeline Processed | Wall Throughput | Steady Throughput | Historical `v0.5.0` CNB (wall / steady) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -30,14 +48,30 @@ Total uncompressed/verified stream data processed per target run: **`92.37 MiB`*
 | **`moon-warc js`** (Pure MoonBit -> JS, Node `v18.19.1`) | `5.628 s` | `0.232 s` | `5.397 s` | `92.37 MiB` | **`16.41 MiB/s`** | **`17.12 MiB/s`** | `41.67 / 43.76 MiB/s` |
 | **`moon-warc wasm`** (Pure MoonBit -> Wasm32) | `3.362 s` | `0.061 s` | `3.301 s` | `92.37 MiB` | **`27.48 MiB/s`** | **`27.98 MiB/s`** | `31.11 / 31.74 MiB/s` |
 
-Notes:
-- The `js` target on this host runs **Node.js `v18.19.1`** (the `v0.5.0` CNB baseline used Node `v22.20.0`); the `js` baseline spawn time is `0.232 s` here vs `0.106 s` on CNB, so `js` is not directly comparable across the two hosts.
-- `native` / `wasm-gc` / `wasm` are ~10–20% slower than the `v0.5.0` CNB baseline on this shared 8-vCPU host (co-tenant load and different CPU model); the CPython raw baseline is ~2% slower (`180.18` vs `184.19 MiB/s`).
-- The CPython baseline is **raw C `zlib` + C `hashlib` + a hand-rolled minimal WARC/SURT/CDXJ loop** in `scripts/run_benchmarks.py` — it is **not** `warcio` (see [Honest Performance Narrative](#honest-performance-narrative-76-vs-184-mibs) and the real-WARC comparison below).
+The `v0.5.0` CNB run used Node.js `v22.20.0` with a `0.106 s` JS baseline. The different hosts and runtimes limit comparisons across these snapshots.
 
-## Native `@bench.T` Microbenchmarks (`moon bench --release --target native`, 10 Cases, `rc3`, `8c1a6f3`)
+## Native `@bench.T` Microbenchmarks (10 Cases, `rc3`, `494d00b`, 2026-12-26)
 
-[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **10** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-inspired AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L`), and single-pass `export_cdx11` + single-HTTP-parse `export_jsonl`. Clean single run on 2026-12-24 (load avg `2.91 -> 2.69`), 10/10 pass:
+[`moon_warc_bench_test.mbt`](../moon_warc_bench_test.mbt) defines **10** `@bench.T` microbenchmarks covering `sample_archive_bytes()` (`3,188 B`, 6 ISO 28500 records / 6 `.warc.gz` members), FineWeb-inspired AI corpus cleaning & SimHash/MinHash deduplication (`sample_corpus_warc_bytes()`), Sans-IO HTTP `206 Range` remote `.wacz` replay (padded with a 32 KiB LCG binary asset at `tail_bytes=2048L`), and single-pass `export_cdx11` + single-HTTP-parse `export_jsonl`.
+
+The first four columns come from `moon bench --release --target native` (load avg `2.91 -> 4.06`, 10/10 passed). The last column shows the first independent run by [`check_bench.py`](../tools/gates/check_bench.py) (load avg `3.44 -> 2.90`).
+
+| Benchmark case | Mean ± σ | Range (min … max) | Sample size | Gate mean |
+| --- | ---: | ---: | ---: | ---: |
+| `bench: parse_archive plain WARC/1.1` | **`21.55 µs`** ± `489.09 ns` | `21.13 µs … 22.60 µs` | `10 × 4,726` | `21.01 µs` |
+| `bench: encode_archive_gz + parse_archive_gz (Dynamic Huffman)` | **`169.48 µs`** ± `21.33 µs` | `154.44 µs … 204.68 µs` | `10 × 645` | `155.24 µs` |
+| `bench: scan_archive_gz streaming` | **`53.92 µs`** ± `1.25 µs` | `53.12 µs … 56.81 µs` | `10 × 1,803` | `54.71 µs` |
+| `bench: sha256 FIPS 180-4 digest` | **`13.32 µs`** ± `1.19 µs` | `12.36 µs … 15.81 µs` | `10 × 8,011` | `12.56 µs` |
+| `bench: build_cdxj_index + lookup_closest` | **`11.44 µs`** ± `37.19 ns` | `11.41 µs … 11.54 µs` | `10 × 7,669` | `11.82 µs` |
+| `bench: WarcGzReader incremental 64B chunked streaming` | **`158.97 µs`** ± `452.59 ns` | `158.52 µs … 159.74 µs` | `10 × 629` | `162.70 µs` |
+| `bench: package_wacz + verify_wacz (PKWARE STORE + Range)` | **`117.56 µs`** ± `22.13 µs` | `102.06 µs … 161.35 µs` | `10 × 912` | `102.34 µs` |
+| `bench: build_corpus + SimHash/MinHash dedup (FineWeb-inspired pipeline)` | **`729.43 µs`** ± `12.73 µs` | `714.37 µs … 747.67 µs` | `10 × 131` | `746.62 µs` |
+| `bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)` | **`74.97 µs`** ± `2.90 µs` | `73.84 µs … 83.19 µs` | `10 × 1,324` | `76.98 µs` |
+| `bench: export_cdx11 + export_jsonl (single-pass)` | **`39.25 µs`** ± `1.09 µs` | `38.70 µs … 42.30 µs` | `10 × 2,560` | `39.64 µs` |
+
+**Gate passed (10/10).** Each gate mean was within `4.00×` its entry in the `benchmarks` map in [`bench_baseline.json`](../tools/gates/bench_baseline.json). Corpus construction and deduplication reached `2.23×` its baseline. Incremental `WarcGzReader` reached `2.18×`. The gate baseline remains unchanged.
+
+### Historical native microbenchmarks (`8c1a6f3`, 2026-12-24, load avg `2.91 -> 2.69`, 10/10 passed)
 
 | Benchmark Case | rc3 Mean ± σ | rc3 Range (Min … Max) | Sample Size | Historical `v0.5.0` CNB (original 5 cases) |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,11 +86,13 @@ Notes:
 | `bench: simulate_remote_wacz_replay (HTTP 206 Range Time Machine)` | **`56.70 µs`** ± `0.86 µs` | `55.80 µs … 58.39 µs` | `10 × 1,785` | *Added in `v0.7.0`* |
 | `bench: export_cdx11 + export_jsonl (single-pass)` | **`26.44 µs`** ± `0.06 µs` | `26.36 µs … 26.54 µs` | `10 × 3,731` | *Added in `v0.8.0`* |
 
-Notes:
-- The previous `v0.8.5` Apple M4 (`moonc v0.10.22`) timings are superseded by this rc3 refresh; the historical `v0.5.0` CNB column is kept only for the original 5 cases.
-- Shared-host variance: across three rc3 runs on `d43b4f3`/`8c1a6f3`, `parse_archive` mean ranged `12.25–16.27 µs`, `encode_archive_gz + parse_archive_gz` `169.55–274.06 µs`, `export_cdx11 + export_jsonl` `26.44–47.03 µs`; the table above is the cleanest run (load avg `2.91 -> 2.69`).
+The 2026-12-24 rc3 measurements superseded the `v0.8.5` Apple M4 (`moonc v0.10.22`) timings. The table uses the cleanest of three shared-host runs on `d43b4f3`/`8c1a6f3`. Across those runs, the means ranged from `12.25–16.27 µs` for `parse_archive`, `169.55–274.06 µs` for `encode_archive_gz + parse_archive_gz` and `26.44–47.03 µs` for `export_cdx11 + export_jsonl`.
 
-## Real-World WARC External Baselines (`E03`/`E04`/`E05`)
+## Historical external benchmarks (`8c1a6f3`, 2026-12-24)
+
+All results in E03–E07 and E10 come from the previous [`bench_external.py`](../scripts/bench_external.py) run with `warcio 1.8.2` and `FastWARC 2.1.0`.
+
+### Real-World WARC External Baselines (`E03`/`E04`/`E05`)
 
 **Workload**: a `31,570,000 B` prefix of the Common Crawl segment `CC-MAIN-20250911014741-20250911044741-00156.warc.gz` (CC-MAIN-2025-38), SHA-256 `fee4856d4ac4ecfaa781d9659e6e7f18674045fd88deb3eb43d9e7ab2f15d106`. It contains **11,668 records** (`1 warcinfo`, `3,889 request`, `3,889 metadata`, `3,728 response`, `161 revisit`), `140,436,981` payload bytes, and `146,738,654` uncompressed member bytes. The prefix ends at a record boundary; `moon-warc validate --strict` reports `valid=true`, `0` errors, `0` warnings.
 
@@ -95,9 +131,9 @@ The same WARC was concatenated 4× (`126,280,000 B`) as a synthetic memory-scali
 | `warcio check` | `31.7` | `32.1` | constant | `0` |
 | `FastWARC` scan | `25.8` | `26.2` | constant | `0` |
 
-`moon-warc inspect` streams with constant memory (~31 MiB, independent of file size), but the current CLI `validate` and `index` commands collect every record into an `Array[@codec.WarcRecord]` before processing, so their peak RSS grows linearly with the archive (`178.5 MiB` is ~5.9× the `31.57 MB` compressed file, ~1.28× the `146.74 MB` uncompressed member bytes, and ~1.33× the `140.44 MB` payload bytes). This is the second optimization candidate below.
+`moon-warc inspect` streams with constant memory (~31 MiB, independent of file size), but the `8c1a6f3` CLI `validate` and `index` commands collect every record into an `Array[@codec.WarcRecord]` before processing, so their peak RSS grows linearly with the archive (`178.5 MiB` is ~5.9× the `31.57 MB` compressed file, ~1.28× the `146.74 MB` uncompressed member bytes, and ~1.33× the `140.44 MB` payload bytes). This is the second optimization candidate below.
 
-## Compression Ratio (`E06`)
+### Compression Ratio (`E06`)
 
 Measured with the temporary MoonBit probe (`encode_archive_gz` at levels 1/6/9) vs CPython `gzip.compress(record_bytes, compresslevel=L, mtime=0)` per record (same per-record multi-member layout), plus single-member CPython gzip for reference:
 
@@ -111,7 +147,7 @@ Measured with the temporary MoonBit probe (`encode_archive_gz` at levels 1/6/9) 
 - `moon-warc` L1 uses Fixed Huffman (`BTYPE=1`) and is `+13.5%` (synthetic) / `+9.6%` (real) larger than CPython L1. `moon-warc` L9 currently equals L6 (no extra search at level 9).
 - Encode time on the real 400-record subset (`1.04 MB` plain): L1 `25.6 ms`, L6 `30.2 ms`, L9 `29.6 ms` (~33–39 MiB/s input).
 
-## Per-Package Microbenchmarks (`E07`)
+### Per-Package Microbenchmarks (`E07`)
 
 Temporary package `_bench_ext_micro` (materialized by `scripts/bench_external.py`), `moon bench --release --target native -p _bench_ext_micro`, 8/8 pass. Inputs: HTML `48,522 B` (`47.4 KiB`), text `18,850 B` (`18.4 KiB`). Table is the cleanest single run (load avg `2.96 -> 5.11`; best-of-3 runs):
 
@@ -128,7 +164,7 @@ Temporary package `_bench_ext_micro` (materialized by `scripts/bench_external.py
 
 The `sha256` mean was inflated by a contention spike; its minimum (`203.22 µs`) is consistent across runs (`202.6–204.3 µs`), i.e. ~`228 MiB/s` uncontended.
 
-## Stage Breakdown & Optimization Candidates (`E10`)
+### Stage Breakdown & Optimization Candidates (`E10`)
 
 Temporary probe `stats` on the real WARC (`8c1a6f3`, min of 3 runs, load avg `12.17 -> 5.91`). `MB/s` is decimal (`10^6 B/s`) for compressed bytes; `MiB/s` is binary (`2^20 B/s`) for uncompressed/plain bytes:
 
@@ -148,16 +184,17 @@ Temporary probe `stats` on the real WARC (`8c1a6f3`, min of 3 runs, load avg `12
 
 Reading:
 - **Inflate dominates**: `gzip_scan_members` (`1,292 ms`) / `gzip_decompress_members` (`1,365 ms`) account for **~90–95%** of `parse_archive_gz` (`1,436 ms`); WARC header parsing is only ~`71 ms` (`parse_archive_plain` on 147.6 MB). `validate_archive` (`1,136 ms`) is roughly SHA-1 (`558 ms`, 49%) + HTTP/chunked/structure/revisit checks (~`578 ms`, 51%). `build_cdxj_index` is `44 ms`.
-- **Candidate 1 — inflate fast path (highest leverage)**: in `gzip/inflate.mbt`, `decode_huffman` refills the bit buffer one byte at a time (`while br.bit_cnt <= 23 && br.byte_pos < data_len`), returns `Result[Int32, GzipError]` per symbol, and `inflate_huffman_block` calls `out.push_byte` / `out.copy_match` per symbol (each checks capacity and returns `Result`). A zlib-style `inflate_fast` loop with 32-bit bulk bit refill, local `bit_buf/bit_cnt/byte_pos/out_len` state, direct `FixedArray[Byte]` writes, and one capacity check per block would target the ~90–95% inflate share. Current inflate is ~`102–108 MiB/s` output vs C `zlib` ~`400+ MiB/s`; a 2×+ inflate gain would lift `parse_archive_gz`, `scan_archive_gz`, `validate`, `index`, and the CLI proportionally. Must preserve RFC 1951 validation (invalid codes, distance checks, output limits) and the existing fuzz/property suites.
+- **Candidate 1 — inflate fast path (highest leverage)**: in `gzip/inflate.mbt`, `decode_huffman` refills the bit buffer one byte at a time (`while br.bit_cnt <= 23 && br.byte_pos < data_len`), returns `Result[Int32, GzipError]` per symbol, and `inflate_huffman_block` calls `out.push_byte` / `out.copy_match` per symbol (each checks capacity and returns `Result`). A zlib-style `inflate_fast` loop with 32-bit bulk bit refill, local `bit_buf/bit_cnt/byte_pos/out_len` state, direct `FixedArray[Byte]` writes, and one capacity check per block would target the ~90–95% inflate share. Inflate on `8c1a6f3` measured ~`102–108 MiB/s` output vs C `zlib` ~`400+ MiB/s`; a 2×+ inflate gain would lift `parse_archive_gz`, `scan_archive_gz`, `validate`, `index`, and the CLI proportionally. Must preserve RFC 1951 validation (invalid codes, distance checks, output limits) and the existing fuzz/property suites.
 - **Candidate 2 — streaming CLI `validate` / `index` (constant memory)**: `cmd_validate` and `cmd_index` push every record into `Array[@codec.WarcRecord]` (`scan_warc_stream(path, format, fn(rec) { records.push(rec) })`), so peak RSS is `178.5 MiB` / `181.0 MiB` on the 31.57 MB file and `687.7 MiB` / `697.7 MiB` on the 126 MB 4× file, vs `31.0 MiB` for streaming `inspect`. Making `validate` and `index` incremental (validate per record with an incremental revisit digest index; append `@cdxj.from_record` entries) would keep peak RSS ~`31 MiB` and improve cache locality. Secondary throughput note: SHA-1/SHA-256 `update` copies byte-by-byte into a 64-byte block and `compress_block` branches per round in an 80-round loop; bulk block processing + four unrolled 20-round loops could improve the `252` / `222 MiB/s` digest throughput (SHA-1 is ~49% of `validate_archive`).
 - No library or CLI code was changed in this benchmark PR; these are profile-backed candidates for a follow-up.
 
-## Honest Performance Narrative (`76` vs `184 MiB/s`)
+## Interpreting the throughput comparison
 
-- **What `184 MiB/s` is**: the CPython baseline in `scripts/run_benchmarks.py` (`184.19 MiB/s` on the `v0.5.0` CNB host; `180.18 MiB/s` on the rc3 host) uses **C `zlib` + C `hashlib` + a hand-rolled minimal WARC/SURT/CDXJ loop**. It is an upper-bound "C extensions" baseline, **not `warcio`**.
-- **What `76 MiB/s` is**: `moon-warc native` is pure MoonBit with zero C FFI (`76.26 MiB/s` steady on the `v0.5.0` CNB host; `62.16 MiB/s` steady on this shared rc3 host). It is ~`2.4×` slower than raw C `zlib`+`hashlib` on the synthetic 92.37 MiB pipeline (`2.9×` on the rc3 host).
-- **Against real tools on the same real WARC**: `warcio 1.8.2 check` (C `zlib` + `hashlib`) is `1.071 s` vs `moon-warc validate --strict` `2.307 s` (`2.15×` slower); `warcio` scan is `0.751 s` vs `moon-warc inspect` `1.066 s` (`1.42×` slower); `FastWARC 2.1.0` (C++ `zlib`) scans in `0.209 s` and verifies block digests in `0.299 s` (`5.1×` / `7.7×` faster than `moon-warc inspect` / `validate`). `moon-warc` is **not** faster than C-backed `warcio` or `FastWARC`; its value is pure-MoonBit zero-FFI portability across `native`/`wasm-gc`/`js`/`wasm`, not raw speed against C.
-- **What `92.37 MiB` is**: a synthetic 240-record loop (150 iterations) measuring plain parse + SHA-256 + `.warc.gz` parse + `.warc.gz` streaming scan + CDXJ index/lookup — not a real-world file benchmark. The real-WARC table above is the real-world reference.
+The synthetic pipeline times 150 iterations over 240 records. CPython uses C `zlib` and `hashlib` with a minimal WARC/SURT/CDXJ loop. Native uses the pure MoonBit library. On `494d00b`, CPython's `154.56 MiB/s` was **1.86×** native's steady `83.04 MiB/s`.
+
+The historical **76 vs 184 MiB/s** comparison came from the `v0.5.0` CNB run (`76.26` native steady and `184.19 MiB/s` CPython, about `2.4×`). On `8c1a6f3`, the same figures were `62.16` and `180.18 MiB/s` (about `2.9×`).
+
+The real-WARC results measure different operations. On `8c1a6f3`, `moon-warc validate` took `2.307 s`, `warcio check` took `1.071 s` and the FastWARC block-digest pass took `0.299 s`. The historical external tables detail which records and digests each command checks.
 
 ## Dynamic Huffman (`BTYPE=2`) Compression Ratio (`v0.4.0` -> `v0.5.0` -> rc3)
 
@@ -188,7 +225,19 @@ Starting in `v0.8.0`, [`docs/index.html`](index.html) Tab 8 embeds an interactiv
 | FineWeb-Inspired AI Corpus Engine (`corpus/`) | Not included | `O(N)` HTML5-hardened boilerplate stripper (non-void self-closing guard, UTF-8 BOM, ISO-8859-1/Win-1252 charset) + entity decoder + streaming `deflate`/`gzip` prefix + Adler-32, Unicode script language detection, windowed MATTR quality scoring, deterministic quality filters, pure `UInt64` optional 64-bit Charikar SimHash (4-Band LSH) + dynamic auto-tuned 64-perm MinHash LSH (multilingual & CJK), RFC 8259 JSONL |
 | Cross-Target Verification, `moon bench` & Examples | Unit tests & multi-target | **732 tests** (wasm/js/native; 688 wasm-gc) across **14 packages** on all 4 targets + **10/10 `moon bench`** + `examples/crawler_to_rag` + `examples/corpus_to_jsonl` + Windows-safe Python oracle (`zipfile`, `@corpus` modes, 3-RTT/4-RTT & `P0-01` tamper rejection) + zero-copy `Uint8Array` CSP-hardened browser workbench, **3-Backend Live Performance Arena (`WasmGC` `347,262 B` vs `Wasm 1.0` `373,370 B` vs `JS` `2,306,347 B`; GNU gzip -9 `139,623 B` / `157,300 B` / `292,095 B`)** & live HTTPS 206 demo (fresh-session single-snapshot `88.3%–88.6%` response body bytes saved on synthetic HTML inside `56,113 B` fixture; same-session cumulative `86.42%`/`84.61%`; ~`2.1%` on a binary-heavy target) |
 
-## Raw Data (2026-12-24, `8c1a6f3`)
+## Raw Data (2026-12-26, `494d00b`)
+
+### 4-target runs (`scripts/run_benchmarks.py`, load avg `0.01 -> 2.91`)
+
+```text
+native: wall=1.143s (baseline=0.031s, steady=1.112s) pipeline=92.37MiB wall_throughput=80.81 MiB/s steady_throughput=83.04 MiB/s
+js: wall=2.837s (baseline=0.122s, steady=2.715s) pipeline=92.37MiB wall_throughput=32.56 MiB/s steady_throughput=34.02 MiB/s
+wasm-gc: wall=1.834s (baseline=0.054s, steady=1.781s) pipeline=92.37MiB wall_throughput=50.35 MiB/s steady_throughput=51.87 MiB/s
+wasm: wall=2.601s (baseline=0.070s, steady=2.531s) pipeline=92.37MiB wall_throughput=35.51 MiB/s steady_throughput=36.50 MiB/s
+python3-c-ext (zlib+hashlib+surt+cdx): wall=0.598s pipeline=92.37MiB throughput=154.56 MiB/s cdx_hits=7500 py_corpus_plain=161420B py_corpus_gz_lvl6=118547B
+```
+
+## Historical Raw Data (2026-12-24, `8c1a6f3`)
 
 ### 4-target runs (`scripts/run_benchmarks.py`, load avg `3.05 -> 3.44`)
 
@@ -254,13 +303,17 @@ corpus simhash64 18,850 B text:        335.61 µs ± 0.68 µs   (335.19 … 337.
 corpus minhash_signature 18,850 B:     370.25 µs ± 11.68 µs  (362.45 … 392.59)  10 × 276
 ```
 
-Reproduce locally:
+## Reproduce locally
 
 ```bash
 export PATH="$HOME/.moon/bin:$PATH"
-moon bench --release --target native
 python3 scripts/run_benchmarks.py
-python3 scripts/bench_external.py --warc /path/to/segment.warc.gz --repeats 3 --memory-scale
+moon bench --release --target native
+python3 tools/gates/check_bench.py
 ```
 
-Optional external baselines: `pip3 install --user warcio==1.8.2 fastwarc==2.1.0`.
+To reproduce the historical external comparison, use the same local WARC prefix with `warcio==1.8.2` and `fastwarc==2.1.0` installed.
+
+```bash
+python3 scripts/bench_external.py --warc /path/to/segment.warc.gz --repeats 3 --memory-scale
+```
