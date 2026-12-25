@@ -11,6 +11,14 @@ import {
   MAX_WORKERS,
   loadConfig,
 } from "../dist/config.js";
+import {
+  AppError,
+  ERROR_CODES,
+  mapErrno,
+  sanitizeHostPaths,
+  sanitizeMessage,
+  sanitizeStderrTail,
+} from "../dist/errors.js";
 import { Logger } from "../dist/log.js";
 import { dataSchemas, makeResultSchema } from "../dist/result.js";
 import { toCallToolResult } from "../dist/tools/envelope.js";
@@ -96,6 +104,81 @@ test("loadConfig derives defaults and validates env overrides", () => {
   assert.equal(invalid.tenantId, "local");
   assert.deepEqual(invalid.scopes, ["read"]);
   assert.equal(invalid.warnings.length, 7);
+});
+
+
+test("sanitizeHostPaths keeps basenames and surrounding punctuation for multiple absolute paths", () => {
+  assert.equal(
+    sanitizeHostPaths("/var/records/one.warc,/mnt/logs/two.warc (input='D:\\exports\\three.warc')"),
+    "one.warc,two.warc (input='three.warc')",
+  );
+});
+
+test("sanitizeHostPaths recognizes Windows drive paths with forward slashes and UNC paths", () => {
+  assert.equal(sanitizeHostPaths("source=c:/exports/month/copy.warc"), "source=copy.warc");
+  assert.equal(sanitizeHostPaths("\\\\files\\exports\\month\\copy.warc"), "copy.warc");
+});
+
+test("sanitizeHostPaths leaves URL paths and relative paths intact", () => {
+  const urls = "https://example.org/warcs/D:/records/entry.warc //example.org/warcs/news.warc";
+  const relative = "records/one.warc ./records/two.warc ../logs/three.warc .\\exports\\four.warc D:logs\\five.warc";
+  assert.equal(sanitizeHostPaths(urls), urls);
+  assert.equal(sanitizeHostPaths(relative), relative);
+});
+
+test("sanitizeMessage replaces controls, folds line breaks and trims whitespace", () => {
+  assert.equal(sanitizeMessage(" \0read\u001ffailed\r\n\t on\u007f\u0085disk\u009f "), "read failed on disk");
+});
+
+test("sanitizeMessage counts the ellipsis within the length limit after cleaning", () => {
+  const full = "x".repeat(1024);
+  assert.equal(sanitizeMessage("  " + full + "\n"), full);
+  assert.equal(sanitizeMessage(full + "y"), "x".repeat(1023) + "…");
+  assert.equal(sanitizeMessage("abcdef", 4), "abc…");
+});
+
+test("sanitizeStderrTail removes host directories and folds controls before truncation", () => {
+  const stderr = "read\0/var/records/one.warc\u001fD:\\exports\\two.warc\r\n";
+  assert.equal(sanitizeStderrTail(stderr), "read one.warc two.warc");
+  assert.equal(sanitizeStderrTail(stderr, 14), "read one.warc…");
+  assert.equal(sanitizeStderrTail("x".repeat(513)), "x".repeat(511) + "…");
+});
+
+test("mapErrno reports only the basename for missing or inaccessible paths", () => {
+  const target = "D:\\exports\\daily.warc";
+  for (const code of ["ENOENT", "ENOTDIR"]) {
+    const error = mapErrno({ code }, target);
+    assert.ok(error instanceof AppError);
+    assert.equal(error.code, "E_PATH_NOT_FOUND");
+    assert.equal(error.message, "Path not found: daily.warc");
+    assert.deepEqual(error.details, { basename: "daily.warc" });
+  }
+  const denied = mapErrno({ code: "EACCES" }, target);
+  assert.equal(denied.code, "E_FORBIDDEN");
+  assert.equal(denied.message, "Permission denied while accessing: daily.warc");
+  assert.deepEqual(denied.details, { reason: "permission_denied" });
+});
+
+test("mapErrno sanitizes paths in ELOOP and unexpected filesystem error messages", () => {
+  const target = "/var/records/cycle.warc";
+  const cause = (code) => Object.assign(new Error(`${code}: realpath '${target}'`), { code });
+  const loop = mapErrno(cause("ELOOP"), target);
+  assert.equal(loop.code, "E_INVALID_ARGUMENT");
+  assert.deepEqual(loop.details, { reason: "invalid_path" });
+  assert.equal(loop.message, "Invalid path: ELOOP: realpath 'cycle.warc'");
+
+  const unexpected = mapErrno(cause("EIO"), target);
+  assert.equal(unexpected.code, "E_INTERNAL");
+  assert.equal(unexpected.message, "Failed to access path: EIO: realpath 'cycle.warc'");
+});
+
+test("AppError defaults retryable by code and honors explicit overrides", () => {
+  const retryable = ["E_UPSTREAM_TIMEOUT", "E_RATE_LIMITED", "E_INTERNAL"];
+  for (const code of ERROR_CODES) {
+    assert.equal(new AppError(code, "failure").retryable, retryable.includes(code), code);
+  }
+  assert.equal(new AppError("E_INTERNAL", "failure", { retryable: false }).retryable, false);
+  assert.equal(new AppError("E_FORBIDDEN", "failure", { retryable: true }).retryable, true);
 });
 
 test("loadConfig warns and falls back for invalid positive integers", () => {
@@ -190,6 +273,7 @@ test("loadConfig parses HTTP boolean flags independently", () => {
     assert.equal(bind.httpTrustedProxy, false);
     assert.deepEqual(bind.warnings, []);
   }
+
 });
 
 test("makeResultSchema enforces success and error envelope branches", () => {

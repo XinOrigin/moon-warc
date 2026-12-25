@@ -106,13 +106,17 @@ export function sanitizeMessage(text: string, maxLength = 1024): string {
   return `${cleaned.slice(0, Math.max(0, maxLength - 1))}…`;
 }
 
+function hostBasename(candidate: string): string {
+  return candidate.split(/[\\/]/).filter(Boolean).pop() ?? candidate;
+}
+
 export function sanitizeHostPaths(text: string): string {
   return text
-    .replace(/(^|[\s'"=(\[])(\/(?!\/)[^\s'")\],;]+)/g, (_match, prefix: string, candidate: string) => {
-      const base = candidate.split("/").filter(Boolean).pop() ?? candidate;
-      return `${prefix}${base}`;
-    })
-    .replace(/\b[A-Za-z]:\\[^\s'")\],;]+/g, (candidate) => candidate.split(/[\\/]/).filter(Boolean).pop() ?? candidate);
+    .replace(
+      /(^|[\s\p{Cc}'"=(\[,;])((?:[A-Za-z]:)?\/(?!\/)[^\s\p{Cc}'")\],;]+)/gu,
+      (_match, prefix: string, candidate: string) => prefix + hostBasename(candidate),
+    )
+    .replace(/(?:\b[A-Za-z]:\\|\\\\)[^\s\p{Cc}'")\],;]+/gu, hostBasename);
 }
 
 export function sanitizeStderrTail(text: string, maxLength = 512): string {
@@ -121,8 +125,8 @@ export function sanitizeStderrTail(text: string, maxLength = 512): string {
 
 export function mapErrno(err: unknown, target: string): AppError {
   const code = (err as NodeJS.ErrnoException | undefined)?.code;
-  const detail = err instanceof Error ? err.message : String(err);
-  const basename = target.split(/[\\/]/).filter(Boolean).pop() ?? target;
+  const detail = sanitizeHostPaths(err instanceof Error ? err.message : String(err));
+  const basename = hostBasename(target);
   switch (code) {
     case "ENOENT":
     case "ENOTDIR":
