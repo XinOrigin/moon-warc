@@ -206,6 +206,7 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
   let record_filenames : Array[String] = []
   let mut source_filename = basename(path)
   let mut first = true
+  let mut logical_base = 0L
   for archive_path in inspection.archive_paths {
     let view = od(
       archive.extract_view(archive_path),
@@ -223,10 +224,11 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
       "failed to parse WACZ archive entry '\{archive_path}': ",
     )
     let member_name = basename(archive_path)
-    for _ in recs {
+    for rec in recs {
       record_filenames.push(member_name)
+      records.push({ ..rec, logical_offset: logical_base + rec.logical_offset, })
+      logical_base += rec.logical_length
     }
-    records.append(recs)
     if first {
       source_filename = member_name
       first = false

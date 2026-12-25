@@ -183,7 +183,14 @@ pub fn segment_record(
     fhdr = fhdr.with_field("WARC-Payload-Digest", pd)
   }
   let out : Array[@codec.WarcRecord] = [
-    { header: fhdr, payload: fslice, offset: 0L, record_length: 0L, },
+    {
+      header: fhdr,
+      payload: fslice,
+      offset: 0L,
+      record_length: 0L,
+      logical_offset: 0L,
+      logical_length: 0L,
+    },
   ]
   let mut pos = max_segment_bytes
   let mut n = 2
@@ -693,6 +700,8 @@ pub fn reassemble_segments(
           payload: full,
           offset: rec.offset,
           record_length: 0L,
+          logical_offset: rec.logical_offset,
+          logical_length: 0L,
         })
       }
       Some(_) =>

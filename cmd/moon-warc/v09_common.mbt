@@ -360,7 +360,7 @@ fn logical_offsets(records : Array[@codec.WarcRecord]) -> Array[Int64] {
   let mut off = 0L
   for rec in records {
     out.push(off)
-    off += rec.record_length
+    off += rec.logical_length
   }
   out
 }

@@ -192,7 +192,7 @@ fn select_snapshot_record(
     Some(off) => {
       for idx, rec in records {
         if offsets[idx] == off &&
-          (q.length is None || rec.record_length == q.length.unwrap()) {
+          (q.length is None || rec.logical_length == q.length.unwrap()) {
           return (idx, rec)
         }
       }
@@ -247,7 +247,7 @@ fn select_snapshot_record(
     Some(sid) => {
       let aid = q.archive_id.unwrap()
       for idx, rec in records {
-        if snapshot_id_for(aid, offsets[idx], rec.record_length) == sid {
+        if snapshot_id_for(aid, offsets[idx], rec.logical_length) == sid {
           return (idx, rec)
         }
       }
@@ -515,7 +515,7 @@ fn snapshot_info_from_record(
   logical_offset? : Int64,
   payload_rec? : @codec.WarcRecord,
 ) -> SnapshotInfo raise CliError {
-  let off = logical_offset.unwrap_or(rec.offset)
+  let off = logical_offset.unwrap_or(rec.logical_offset)
   let prec = payload_rec.unwrap_or(rec)
   let payload = snapshot_payload(prec)
   let total = payload.body.length()
@@ -560,7 +560,7 @@ fn snapshot_info_from_record(
     Some(id) => Some(id)
     None =>
       match q.archive_id {
-        Some(aid) => Some(snapshot_id_for(aid, off, rec.record_length))
+        Some(aid) => Some(snapshot_id_for(aid, off, rec.logical_length))
         None => None
       }
   }
@@ -576,7 +576,7 @@ fn snapshot_info_from_record(
     mime: payload.mime,
     record_id: rec.header.record_id(),
     offset: off,
-    length: rec.record_length,
+    length: rec.logical_length,
     digest,
     headers: payload.headers,
     body,

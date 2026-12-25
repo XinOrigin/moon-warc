@@ -11,7 +11,7 @@ fn print_help(cmd : String) -> Unit {
     "validate" =>
       "Usage: moon-warc validate <file-or-dir>... [--strict|--compat] [--json]\n\nValidate ISO 28500 conformance. --strict is the default.\n--compat downgrades known producer quirks (raw-chunked payload\ndigest, truncated archive prefix) to warnings.\nExit codes: 0 valid, 1 invalid, 2 usage or I/O error.\n\nMultiple files and/or directories are accepted. Directories are\nscanned recursively for .warc, .warc.gz, and .wacz files; batch\noutput adds a summary (JSON: files[] + summary). Batch exit code\nis 2 on any I/O error, else 1 if any file is invalid or failed."
     "index" =>
-      "Usage: moon-warc index <file> [--format cdxj|cdx11|jsonl] [--archive-id <id>] [-o <out>]\n\nBuild a CDXJ (default), CDX-11, or JSONL snapshot index. JSONL\nrecords include snapshot_id (derived from --archive-id when given),\nlogical offset/length, url, surt, timestamp, mime, status, digest,\nrecord_type, record_id, and filename. Without -o, print to stdout."
+      "Usage: moon-warc index <file> [--format cdxj|cdx11|jsonl] [--archive-id <id>] [-o <out>]\n\nBuild a CDXJ (default), CDX-11, or JSONL snapshot index. JSONL\nrequires --archive-id and records include snapshot_id, logical\n(decompressed WARC stream) offset/length, url, surt, timestamp,\nmime, status, digest, record_type, record_id, and filename.\nWithout -o, print to stdout."
     "pack" =>
       "Usage: moon-warc pack <file> -o <out.wacz> [--title <title>] [--url <url>] [--date <date>] [--json]\n\nPackage a .warc or .warc.gz archive as WACZ 1.1.1."
     "verify" =>

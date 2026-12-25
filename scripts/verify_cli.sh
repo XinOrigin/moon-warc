@@ -38,7 +38,7 @@ check() {
   [ -z "$expr" ] || printf '%s' "$OUT" | json_check "$expr"
 }
 "${PYTHON_BIN}" - <<'PY'
-import base64, gzip, hashlib, json, os, pathlib, shutil
+import base64, gzip, hashlib, json, os, pathlib, shutil, zipfile
 def b32_sha1(data: bytes) -> str:
     return "sha1:" + base64.b32encode(hashlib.sha1(data).digest()).decode("ascii")
 def record(headers, payload: bytes) -> bytes:
@@ -90,6 +90,28 @@ for i in range(3):
     spayload = resp_payload(sbody)
     single_records.append(record([("WARC-Type", "response"), ("WARC-Record-ID", f"<urn:uuid:cli-single-{i}>"), ("WARC-Date", f"2026-12-24T00:00:0{i + 1}Z"), ("WARC-Target-URI", f"https://example.org/single/{i}"), ("Content-Type", "application/http; msgtype=response"), ("Content-Length", str(len(spayload)))], spayload))
 w("single-member.warc.gz", gzip.compress(b"".join(single_records)))
+w("multi-member.warc.gz", b"".join(gzip.compress(r) for r in single_records))
+multi_a = gzip.compress(b"".join(single_records[:2]))
+multi_b = gzip.compress(single_records[2])
+multi_cdx_lines = []
+for member_name, member_bytes, recs, base in [("multi-a.warc.gz", multi_a, single_records[:2], 0), ("multi-b.warc.gz", multi_b, single_records[2:], 2)]:
+    for j in range(len(recs)):
+        i = base + j
+        multi_cdx_lines.append(f"org,example)/single/{i} 2026122400000{i + 1} " + json.dumps({"url": f"https://example.org/single/{i}", "filename": member_name, "offset": "0", "length": str(len(member_bytes)), "warc-type": "response", "status": "200", "mime": "text/html"}, separators=(",", ":")))
+multi_cdx = ("\n".join(multi_cdx_lines) + "\n").encode("utf-8")
+multi_pages = (json.dumps({"format": "json-pages-1.0", "id": "pages", "title": "All Pages"}) + "\n" + json.dumps({"url": "https://example.org/single/0", "ts": "2026-12-24T00:00:01Z", "title": "Multi A"}) + "\n").encode("utf-8")
+multi_resources = []
+for path, raw in [("archive/multi-a.warc.gz", multi_a), ("archive/multi-b.warc.gz", multi_b), ("indexes/index.cdx", multi_cdx), ("pages/pages.jsonl", multi_pages)]:
+    multi_resources.append({"name": os.path.basename(path), "path": path, "hash": "sha256:" + hashlib.sha256(raw).hexdigest(), "bytes": len(raw)})
+multi_dp = json.dumps({"profile": "data-package", "wacz_version": "1.1.1", "title": "Multi Member WACZ", "mainPageUrl": "https://example.org/single/0", "mainPageDate": "2026-12-24T00:00:01Z", "resources": multi_resources}, separators=(",", ":")).encode("utf-8")
+multi_dd = json.dumps({"path": "datapackage.json", "hash": "sha256:" + hashlib.sha256(multi_dp).hexdigest()}, separators=(",", ":")).encode("utf-8")
+with zipfile.ZipFile(tmp / "multi-member.wacz", "w", zipfile.ZIP_STORED) as z:
+    z.writestr("archive/multi-a.warc.gz", multi_a)
+    z.writestr("archive/multi-b.warc.gz", multi_b)
+    z.writestr("indexes/index.cdx", multi_cdx)
+    z.writestr("pages/pages.jsonl", multi_pages)
+    z.writestr("datapackage.json", multi_dp)
+    z.writestr("datapackage-digest.json", multi_dd)
 revisit_body = b"revisit body"
 revisit_payload = resp_payload(revisit_body)
 revisit_target = record([("WARC-Type", "response"), ("WARC-Record-ID", "<urn:uuid:cli-revisit-target>"), ("WARC-Date", "2026-12-24T00:00:01Z"), ("WARC-Target-URI", "https://example.org/revisit"), ("Content-Type", "application/http; msgtype=response"), ("Content-Length", str(len(revisit_payload))), ("WARC-Payload-Digest", b32_sha1(revisit_body))], revisit_payload)
@@ -244,7 +266,11 @@ assert by_off[765]["length"] == 1046 and by_off[765]["url"] == "https://example.
 assert by_off[765]["snapshot_id"] == sys.argv[2]
 assert all(x["filename"] == "sample-cli.warc" for x in lines)
 PY
+  check 2 '' index docs/sample-cli.warc --format jsonl
+  printf '%s' "$ERR" | grep -q "archive-id" || { echo "ERROR: index jsonl missing archive-id message: $ERR" >&2; exit 1; }
+  check 2 '' index docs/sample-cli.warc --format jsonl --archive-id ""
   check 0 '' index "$TMPDIR/single-member.warc.gz" --format jsonl --archive-id arc_SMOKE -o "$TMPDIR/$target-single.jsonl"
+  check 0 '' index "$TMPDIR/multi-member.warc.gz" --format jsonl --archive-id arc_SMOKE -o "$TMPDIR/$target-multi.jsonl"
   "${PYTHON_BIN}" - "$TMPDIR/$target-single.jsonl" "$TMPDIR/$target-single-pick.json" <<'PY'
 import json, pathlib, sys
 lines = [json.loads(l) for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -260,6 +286,7 @@ PY
   check 0 'd["url"] == "https://example.org/single/1" and d["timestamp"] == "20261224000002" and d["offset"] == '"$SINGLE_OFF"' and d["snapshot_id"] == "'"$SINGLE_ID"'" and d["body"]["data"] == "<html>single 1</html>"' snapshot "$TMPDIR/single-member.warc.gz" --archive-id arc_SMOKE --snapshot-id "$SINGLE_ID" --json
   check 0 'd["url"] == "https://example.org/single/1" and d["offset"] == '"$SINGLE_OFF"'' snapshot "$TMPDIR/single-member.warc.gz" --offset "$SINGLE_OFF" --json
   check 0 '' index docs/sample-timemachine.wacz --format jsonl --archive-id arc_SMOKE -o "$TMPDIR/$target-wacz.jsonl"
+  check 0 '' index "$TMPDIR/multi-member.wacz" --format jsonl --archive-id arc_SMOKE -o "$TMPDIR/$target-multi-wacz.jsonl"
   "${PYTHON_BIN}" - "$TMPDIR/$target-wacz.jsonl" "$TMPDIR/$target-wacz-pick.json" <<'PY'
 import json, pathlib, sys
 lines = [json.loads(l) for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -273,6 +300,107 @@ PY
   WACZ_ID="$("${PYTHON_BIN}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["snapshot_id"])' "$TMPDIR/$target-wacz-pick.json")"
   WACZ_OFF="$("${PYTHON_BIN}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["offset"])' "$TMPDIR/$target-wacz-pick.json")"
   check 0 'd["url"] == "https://moonbit-archive.org/index.html" and d["timestamp"] == "20261204080000" and d["offset"] == '"$WACZ_OFF"' and d["snapshot_id"] == "'"$WACZ_ID"'" and d["body"]["total_bytes"] == 1103' snapshot docs/sample-timemachine.wacz --archive-id arc_SMOKE --snapshot-id "$WACZ_ID" --json
+  "${PYTHON_BIN}" - "$target" "$ROOT" "$TMPDIR" arc_SMOKE "$TMPDIR/$target-index.jsonl" "$TMPDIR/$target-single.jsonl" "$TMPDIR/$target-multi.jsonl" "$TMPDIR/$target-wacz.jsonl" "$TMPDIR/$target-multi-wacz.jsonl" <<'PY'
+import gzip, hashlib, json, os, pathlib, re, subprocess, sys, zipfile
+target, root, tmp, archive_id, plain_jsonl, single_jsonl, multi_jsonl, wacz_jsonl, multi_wacz_jsonl = sys.argv[1:10]
+alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+def snapshot_id(aid, offset, length):
+    v = int.from_bytes(hashlib.sha256(f"{aid}\0{offset}\0{length}".encode()).digest()[:16], "big") << 2
+    return "snap_" + "".join(alphabet[(v >> (130 - 5 * (i + 1))) & 31] for i in range(26))
+def parse_warc(data):
+    out, pos = [], 0
+    while pos < len(data):
+        assert data[pos:pos + 5] == b"WARC/", f"bad WARC magic at {pos}"
+        he = data.find(b"\r\n\r\n", pos)
+        assert he >= 0, f"missing WARC header end at {pos}"
+        lines = data[pos:he].decode("utf-8", "replace").split("\r\n")
+        headers = {}
+        for line in lines[1:]:
+            if line:
+                k, sep, v = line.partition(":")
+                assert sep, f"bad WARC header line: {line}"
+                headers[k.strip().lower()] = v.strip()
+        cl = int(headers["content-length"])
+        ps = he + 4
+        pe = ps + cl
+        re_ = pe + 4
+        assert data[pe:re_] == b"\r\n\r\n", f"bad WARC record terminator at {pe}"
+        out.append({"offset": pos, "length": re_ - pos, "headers": headers})
+        pos = re_
+    return out
+def logical_records(entries):
+    out, logical = [], 0
+    for filename, data in entries:
+        entry_off = 0
+        for rec in parse_warc(data):
+            assert rec["offset"] == entry_off, (filename, rec["offset"], entry_off)
+            rec["logical_offset"] = logical
+            rec["logical_length"] = rec["length"]
+            rec["filename"] = filename
+            logical += rec["length"]
+            entry_off += rec["length"]
+            out.append(rec)
+    return out
+def oracle_plain(path):
+    return logical_records([(os.path.basename(path), pathlib.Path(path).read_bytes())])
+def oracle_gz(path):
+    return logical_records([(os.path.basename(path), gzip.decompress(pathlib.Path(path).read_bytes()))])
+def oracle_wacz(path):
+    entries = []
+    with zipfile.ZipFile(path) as z:
+        dp = json.loads(z.read("datapackage.json"))
+        for res in dp["resources"]:
+            p = res["path"]
+            if not p.startswith("archive/"):
+                continue
+            raw = z.read(p)
+            data = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" or p.lower().endswith(".gz") else raw
+            entries.append((os.path.basename(p), data))
+    return logical_records(entries)
+def timestamp(headers):
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})", headers.get("warc-date", ""))
+    return "".join(m.groups()) if m else ""
+def check_jsonl(path, recs):
+    got = [json.loads(l) for l in pathlib.Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(got) == len(recs), (path, len(got), len(recs))
+    for i, (g, r) in enumerate(zip(got, recs)):
+        off, length = r["logical_offset"], r["logical_length"]
+        assert g["offset"] == off, (path, i, g["offset"], off)
+        assert g["length"] == length, (path, i, g["length"], length)
+        assert g["snapshot_id"] == snapshot_id(archive_id, off, length), (path, i, g["snapshot_id"])
+        assert g["url"] == r["headers"].get("warc-target-uri", ""), (path, i, g["url"])
+        assert g["record_id"] == r["headers"].get("warc-record-id"), (path, i, g["record_id"])
+        assert g["record_type"] == r["headers"].get("warc-type", "unknown"), (path, i, g["record_type"])
+        assert g["timestamp"] == timestamp(r["headers"]), (path, i, g["timestamp"])
+        assert g["filename"] == r["filename"], (path, i, g["filename"])
+def run_snapshot(path, args):
+    p = subprocess.run(["moon", "run", "cmd/moon-warc", "--target", target, "--", "snapshot", path, "--json", "--no-body"] + args, cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, (path, args, p.returncode, p.stdout, p.stderr)
+    return json.loads(p.stdout)
+def check_snapshots(path, recs):
+    for i, r in enumerate(recs):
+        off, length = r["logical_offset"], r["logical_length"]
+        sid = snapshot_id(archive_id, off, length)
+        for args in (["--archive-id", archive_id, "--snapshot-id", sid], ["--archive-id", archive_id, "--offset", str(off), "--length", str(length)]):
+            d = run_snapshot(path, args)
+            assert d["offset"] == off and d["length"] == length, (path, i, args, d["offset"], d["length"])
+            assert d["snapshot_id"] == sid, (path, i, args, d["snapshot_id"])
+            assert d["url"] == r["headers"].get("warc-target-uri", ""), (path, i, args, d["url"])
+            assert d["record_id"] == r["headers"].get("warc-record-id"), (path, i, args, d["record_id"])
+            assert d["record_type"] == r["headers"].get("warc-type", "unknown"), (path, i, args, d["record_type"])
+            assert d["timestamp"] == timestamp(r["headers"]), (path, i, args, d["timestamp"])
+for path, jsonl, oracle in [
+    ("docs/sample-cli.warc", plain_jsonl, oracle_plain),
+    (f"{tmp}/single-member.warc.gz", single_jsonl, oracle_gz),
+    (f"{tmp}/multi-member.warc.gz", multi_jsonl, oracle_gz),
+    ("docs/sample-timemachine.wacz", wacz_jsonl, oracle_wacz),
+    (f"{tmp}/multi-member.wacz", multi_wacz_jsonl, oracle_wacz),
+]:
+    recs = oracle(path)
+    check_jsonl(jsonl, recs)
+    check_snapshots(path, recs)
+print(f"oracle ok ({target})")
+PY
   check 0 'd["format"] == "warc.gz" and d["records"] == 4 and d["warc_entry"] == "archive/sample-cli.warc.gz"' pack docs/sample-cli.warc.gz -o "$TMPDIR/$target-gz.wacz" --json
   [ -s "$TMPDIR/$target-gz.wacz" ] || { echo "ERROR: pack output missing" >&2; exit 1; }
   check 0 'd["valid"] is True and d["wacz_version"] == "1.1.1" and d["range_verified_records"] == 2' verify "$TMPDIR/$target-gz.wacz" --json

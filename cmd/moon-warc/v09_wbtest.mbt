@@ -19,7 +19,14 @@ fn v09_resp_record(
     ],
     payload,
   )
-  { header: base.header, payload: base.payload, offset, record_length: length, }
+  {
+    header: base.header,
+    payload: base.payload,
+    offset,
+    record_length: length,
+    logical_offset: offset,
+    logical_length: length,
+  }
 }
 
 ///|
@@ -1037,7 +1044,9 @@ test "v09 logical offsets: plain, single-member gz, revisit resolution" {
   assert_eq(gz[0].record_length, gz[1].record_length)
   let goff = logical_offsets(gz)
   assert_true(goff[0] != goff[1] && goff[1] != goff[2])
-  let ids = goff.map(o => snapshot_id_for("arc_TEST", o, gz[0].record_length))
+  let ids = goff.mapi(fn(i, o) {
+    snapshot_id_for("arc_TEST", o, gz[i].logical_length)
+  })
   assert_true(ids[0] != ids[1] && ids[1] != ids[2])
   let mut q = v09_query(None)
   q = { ..q, snapshot_id: Some(ids[1]), archive_id: Some("arc_TEST"), }
@@ -1055,7 +1064,7 @@ test "v09 logical offsets: plain, single-member gz, revisit resolution" {
     _ => fail("info gz")
   }
   assert_eq(info.offset, goff[1])
-  assert_eq(info.length, gz[1].record_length)
+  assert_eq(info.length, gz[1].logical_length)
   assert_eq(info.snapshot_id, Some(ids[1]))
   assert_eq(info.body.unwrap().data, "<html>two</html>")
   let pd = @digest.format_warc_digest_sha256(b"<html>one</html>")
@@ -1067,7 +1076,7 @@ test "v09 logical offsets: plain, single-member gz, revisit resolution" {
     payload_digest=pd,
     refers_to="<urn:uuid:r1>",
   )
-  let records = [r1, r2, rev]
+  let records = @warc.parse_archive(@warc.encode_archive([r1, r2, rev])).unwrap()
   let offsets = logical_offsets(records)
   let (ridx, rrec) = select_snapshot_record(
     records,

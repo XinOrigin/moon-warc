@@ -488,13 +488,13 @@ fn index_jsonl_line(
     pd
   }
   "{\"snapshot_id\":" +
-  q(snapshot_id_for(archive_id, logical_offset, rec.record_length)) +
+  q(snapshot_id_for(archive_id, logical_offset, rec.logical_length)) +
   ",\"record_id\":" +
   oq(hdr.record_id()) +
   ",\"offset\":" +
   logical_offset.to_string() +
   ",\"length\":" +
-  rec.record_length.to_string() +
+  rec.logical_length.to_string() +
   ",\"url\":" +
   q(url) +
   ",\"surt\":" +
@@ -527,7 +527,15 @@ async fn cmd_index(path : String, opts : Options) -> Int32 raise CliError {
       path,
     )
     let offsets = logical_offsets(records)
-    let archive_id = opts.archive_id.unwrap_or("")
+    let archive_id = match opts.archive_id {
+      Some(aid) =>
+        if aid.trim().is_empty() {
+          raise Usage("index --format jsonl requires a non-empty --archive-id")
+        } else {
+          aid
+        }
+      None => raise Usage("index --format jsonl requires --archive-id <id>")
+    }
     let lines : Array[String] = []
     for idx, rec in records {
       lines.push(
