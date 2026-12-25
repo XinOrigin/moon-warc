@@ -1,4 +1,5 @@
-import { mkdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, copyFile, link, mkdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ExecutionAdapter } from "../adapter/types.js";
 import {
@@ -88,6 +89,44 @@ function normalizeFormat(value: unknown): ArchiveFormat | null {
   return value === "warc" || value === "warc.gz" || value === "wacz" ? value : null;
 }
 
+async function blobPathExists(blobPath: string): Promise<boolean> {
+  try {
+    await access(blobPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function placeBlobAtomic(tmpFile: string, blobPath: string): Promise<boolean> {
+  await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
+  try {
+    await link(tmpFile, blobPath);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") {
+      return false;
+    }
+    if (code === "EPERM" || code === "ENOTSUP" || code === "EXDEV" || code === "ENOSYS") {
+      try {
+        await copyFile(tmpFile, blobPath, constants.COPYFILE_EXCL);
+        return true;
+      } catch (copyErr) {
+        if ((copyErr as NodeJS.ErrnoException).code === "EEXIST") {
+          return false;
+        }
+        throw copyErr;
+      }
+    }
+    throw err;
+  }
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
+}
+
 export class ArchiveServiceImpl implements ArchiveService {
   constructor(
     private readonly store: SqliteMetadataStore,
@@ -99,6 +138,27 @@ export class ArchiveServiceImpl implements ArchiveService {
     private readonly logger: Logger,
     private readonly decompression: DecompressionBudget,
   ) {}
+
+  private readonly blobLocks = new Map<string, Promise<void>>();
+
+  private async withBlobLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.blobLocks.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = previous.then(() => current);
+    this.blobLocks.set(key, chained);
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.blobLocks.get(key) === chained) {
+        this.blobLocks.delete(key);
+      }
+    }
+  }
 
   async register(input: RegisterArchiveInput, ctx: ServiceContext): Promise<ArchiveRecord> {
     const now = nowIso(this.clock);
@@ -200,77 +260,26 @@ export class ArchiveServiceImpl implements ArchiveService {
             detected: format,
           });
         }
-        const existing = this.store.findArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
-        if (existing) {
-          const record = archiveRowToRecord(existing, true);
-          this.store.transaction(() => {
-            if (idempotencyKey) {
-              writeIdempotency(
-                this.store,
-                ctx,
-                "register_archive",
-                idempotencyKey,
-                requestHash,
-                null,
-                JSON.stringify(record),
-                now,
-              );
-            }
-            writeAudit(this.store, ctx, {
-              tool: "register_archive",
-              action: "register_archive",
-              targetType: "archive",
-              targetId: existing.archive_id,
-              outcome: "success",
-              detail: { deduplicated: true, format: existing.format, size_bytes: existing.size_bytes },
-              now,
-            });
+        if (format === null) {
+          throw new AppError("E_UNSUPPORTED_FORMAT", "Unrecognized archive format.", {
+            details: { detected: "unknown" },
           });
-          return record;
         }
-        const deleted = this.store.findDeletedArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
-        if (deleted) {
-          const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-          let blobExists = false;
-          try {
-            await stat(blobPath);
-            blobExists = true;
-          } catch {
-            blobExists = false;
-          }
-          assertQuota(
-            this.store,
-            ctx,
-            { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
-            { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
-          );
-          let blobCreated = false;
-          if (!blobExists) {
-            await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
-            await rename(tmpFile, blobPath);
-            blobCreated = true;
-          }
-          const restored: ArchiveRow = {
-            ...deleted,
-            visibility,
-            format,
-            source_kind: sourceRecord.kind,
-            source_json: JSON.stringify(sourceRecord),
-            title,
-            metadata_json: JSON.stringify(metadata),
-            indexed_at: null,
-            indexed_sha256: null,
-            indexed_records: null,
-            created_at: now,
-            deleted_at: null,
-          };
-          const record = archiveRowToRecord(restored, false);
-          try {
-            this.store.transaction(() => {
-              if (blobCreated) {
-                this.store.ensureBlobRow(ctx.tenant_id, sha256, sizeBytes, now);
+        const archiveFormat: ArchiveFormat = format;
+        return await this.withBlobLock(`${ctx.tenant_id}\u0000${sha256}`, async () => {
+          if (idempotencyKey) {
+            const replay = checkIdempotency(this.store, ctx, "register_archive", idempotencyKey, requestHash, now);
+            if (replay?.response_json) {
+              const record = parseJsonObject<ArchiveRecord | null>(replay.response_json, null);
+              if (record) {
+                return { ...record, idempotency_replayed: true };
               }
-              this.store.restoreArchive(restored);
+            }
+          }
+          const existing = this.store.findArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
+          if (existing) {
+            const record = archiveRowToRecord(existing, true);
+            this.store.transaction(() => {
               if (idempotencyKey) {
                 writeIdempotency(
                   this.store,
@@ -287,96 +296,178 @@ export class ArchiveServiceImpl implements ArchiveService {
                 tool: "register_archive",
                 action: "register_archive",
                 targetType: "archive",
-                targetId: restored.archive_id,
+                targetId: existing.archive_id,
                 outcome: "success",
-                detail: { restored: true, format, size_bytes: sizeBytes },
+                detail: { deduplicated: true, format: existing.format, size_bytes: existing.size_bytes },
+                now,
+              });
+            });
+            return record;
+          }
+          const deleted = this.store.findDeletedArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
+          if (deleted) {
+            const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
+            const blobExists = await blobPathExists(blobPath);
+            assertQuota(
+              this.store,
+              ctx,
+              { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+              { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+            );
+            const blobCreated = await placeBlobAtomic(tmpFile, blobPath);
+            const restored: ArchiveRow = {
+              ...deleted,
+              visibility,
+              format: archiveFormat,
+              source_kind: sourceRecord.kind,
+              source_json: JSON.stringify(sourceRecord),
+              title,
+              metadata_json: JSON.stringify(metadata),
+              indexed_at: null,
+              indexed_sha256: null,
+              indexed_records: null,
+              created_at: now,
+              deleted_at: null,
+            };
+            const record = archiveRowToRecord(restored, false);
+            try {
+              this.store.transaction(() => {
+                if (blobCreated) {
+                  this.store.ensureBlobRow(ctx.tenant_id, sha256, sizeBytes, now);
+                }
+                this.store.restoreArchive(restored);
+                if (idempotencyKey) {
+                  writeIdempotency(
+                    this.store,
+                    ctx,
+                    "register_archive",
+                    idempotencyKey,
+                    requestHash,
+                    null,
+                    JSON.stringify(record),
+                    now,
+                  );
+                }
+                writeAudit(this.store, ctx, {
+                  tool: "register_archive",
+                  action: "register_archive",
+                  targetType: "archive",
+                  targetId: restored.archive_id,
+                  outcome: "success",
+                  detail: { restored: true, format, size_bytes: sizeBytes },
+                  now,
+                });
+              });
+            } catch (err) {
+              if (blobCreated && !this.store.hasArchiveReference(ctx.tenant_id, sha256)) {
+                await unlink(blobPath).catch(() => undefined);
+              }
+              if (isUniqueConstraintError(err)) {
+                const winner = this.store.findArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
+                if (winner) {
+                  return archiveRowToRecord(winner, true);
+                }
+              }
+              throw err;
+            }
+            return record;
+          }
+          let archiveId = newArchiveId(this.clock().getTime());
+          while (this.store.getArchive(archiveId) !== null) {
+            archiveId = newArchiveId(this.clock().getTime());
+          }
+          const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
+          const blobExists = await blobPathExists(blobPath);
+          assertQuota(
+            this.store,
+            ctx,
+            { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+            { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+          );
+          const blobCreated = await placeBlobAtomic(tmpFile, blobPath);
+          const row: ArchiveRow = {
+            archive_id: archiveId,
+            tenant_id: ctx.tenant_id,
+            owner_agent_id: ctx.agent_id,
+            visibility,
+            sha256,
+            size_bytes: sizeBytes,
+            format: archiveFormat,
+            source_kind: sourceRecord.kind,
+            source_json: JSON.stringify(sourceRecord),
+            title,
+            metadata_json: JSON.stringify(metadata),
+            indexed_at: null,
+            indexed_sha256: null,
+            indexed_records: null,
+            created_at: now,
+            deleted_at: null,
+          };
+          const record = archiveRowToRecord(row, false);
+          try {
+            this.store.transaction(() => {
+              this.store.upsertBlob(ctx.tenant_id, sha256, sizeBytes, now);
+              this.store.insertArchive(row);
+              if (idempotencyKey) {
+                writeIdempotency(
+                  this.store,
+                  ctx,
+                  "register_archive",
+                  idempotencyKey,
+                  requestHash,
+                  null,
+                  JSON.stringify(record),
+                  now,
+                );
+              }
+              writeAudit(this.store, ctx, {
+                tool: "register_archive",
+                action: "register_archive",
+                targetType: "archive",
+                targetId: archiveId,
+                outcome: "success",
+                detail: { deduplicated: false, format, size_bytes: sizeBytes },
                 now,
               });
             });
           } catch (err) {
-            if (blobCreated) {
+            if (blobCreated && !this.store.hasArchiveReference(ctx.tenant_id, sha256)) {
               await unlink(blobPath).catch(() => undefined);
+            }
+            if (isUniqueConstraintError(err)) {
+              const winner = this.store.findArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
+              if (winner) {
+                const winnerRecord = archiveRowToRecord(winner, true);
+                this.store.transaction(() => {
+                  if (idempotencyKey) {
+                    writeIdempotency(
+                      this.store,
+                      ctx,
+                      "register_archive",
+                      idempotencyKey,
+                      requestHash,
+                      null,
+                      JSON.stringify(winnerRecord),
+                      now,
+                    );
+                  }
+                  writeAudit(this.store, ctx, {
+                    tool: "register_archive",
+                    action: "register_archive",
+                    targetType: "archive",
+                    targetId: winner.archive_id,
+                    outcome: "success",
+                    detail: { deduplicated: true, format: winner.format, size_bytes: winner.size_bytes },
+                    now,
+                  });
+                });
+                return winnerRecord;
+              }
             }
             throw err;
           }
           return record;
-        }
-        let archiveId = newArchiveId(this.clock().getTime());
-        while (this.store.getArchive(archiveId) !== null) {
-          archiveId = newArchiveId(this.clock().getTime());
-        }
-        const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-        let blobExists = false;
-        try {
-          await stat(blobPath);
-          blobExists = true;
-        } catch {
-          blobExists = false;
-        }
-        assertQuota(
-          this.store,
-          ctx,
-          { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
-          { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
-        );
-        let blobCreated = false;
-        if (!blobExists) {
-          await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
-          await rename(tmpFile, blobPath);
-          blobCreated = true;
-        }
-        const row: ArchiveRow = {
-          archive_id: archiveId,
-          tenant_id: ctx.tenant_id,
-          owner_agent_id: ctx.agent_id,
-          visibility,
-          sha256,
-          size_bytes: sizeBytes,
-          format,
-          source_kind: sourceRecord.kind,
-          source_json: JSON.stringify(sourceRecord),
-          title,
-          metadata_json: JSON.stringify(metadata),
-          indexed_at: null,
-          indexed_sha256: null,
-          indexed_records: null,
-          created_at: now,
-          deleted_at: null,
-        };
-        const record = archiveRowToRecord(row, false);
-        try {
-          this.store.transaction(() => {
-            this.store.upsertBlob(ctx.tenant_id, sha256, sizeBytes, now);
-            this.store.insertArchive(row);
-            if (idempotencyKey) {
-              writeIdempotency(
-                this.store,
-                ctx,
-                "register_archive",
-                idempotencyKey,
-                requestHash,
-                null,
-                JSON.stringify(record),
-                now,
-              );
-            }
-            writeAudit(this.store, ctx, {
-              tool: "register_archive",
-              action: "register_archive",
-              targetType: "archive",
-              targetId: archiveId,
-              outcome: "success",
-              detail: { deduplicated: false, format, size_bytes: sizeBytes },
-              now,
-            });
-          });
-        } catch (err) {
-          if (blobCreated) {
-            await unlink(blobPath).catch(() => undefined);
-          }
-          throw err;
-        }
-        return record;
+        });
       } finally {
         await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
       }
@@ -635,11 +726,19 @@ export class ArchiveServiceImpl implements ArchiveService {
     },
     ctx: ServiceContext,
   ): Promise<ValidateReport> {
-    const { attempt } = this.jobs.startSync(job.job_id, ctx);
+    const sync = this.jobs.startSync(job.job_id, ctx);
+    const { attempt } = sync;
+    const signal = ctx.signal ? AbortSignal.any([ctx.signal, sync.signal]) : sync.signal;
+    let reportArtifactId: string | null = null;
     try {
       const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
-      await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal: ctx.signal });
-      const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
+      await this.decompression.consume(job.job_id, row.archive_id, blobPath, row.format, { signal });
+      const output = await this.adapter.validate(blobPath, params.mode, { signal });
+      if (signal.aborted) {
+        throw new AppError("E_BUDGET_EXCEEDED", "Operation cancelled.", {
+          details: { budget: "cancellation" },
+        });
+      }
       const allDiagnostics: ValidateDiagnostic[] = [];
       if (Array.isArray(output.diagnostics)) {
         for (const diag of output.diagnostics) {
@@ -728,12 +827,16 @@ export class ArchiveServiceImpl implements ArchiveService {
             ctx,
           );
           report.artifact = artifactRecordToRef(artifact);
+          reportArtifactId = artifact.artifact_id;
         } finally {
           await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
         }
       }
-      this.store.transaction(() => {
-        this.jobs.completeSync(job.job_id, attempt, report, ctx);
+      const completed = this.store.transaction(() => {
+        const ok = this.jobs.completeSync(job.job_id, attempt, report, ctx);
+        if (!ok) {
+          return false;
+        }
         if (params.idempotencyKey) {
           this.store.setIdempotencyResponse(
             ctx.tenant_id,
@@ -743,14 +846,35 @@ export class ArchiveServiceImpl implements ArchiveService {
             JSON.stringify(report),
           );
         }
+        return true;
       });
+      if (!completed) {
+        if (reportArtifactId !== null) {
+          await this.artifacts.delete({ artifact_id: reportArtifactId }, ctx).catch(() => undefined);
+        }
+        const latest = this.store.getJob(job.job_id);
+        if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
+          this.jobs.cancelSync(job.job_id, ctx);
+        }
+        throw new AppError("E_BUDGET_EXCEEDED", "Job lease was lost before completion.", {
+          details: { budget: "cancellation", job_id: job.job_id },
+        });
+      }
       return report;
     } catch (err) {
       const appErr = isAppError(err)
         ? err
         : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
+      if (reportArtifactId !== null) {
+        await this.artifacts.delete({ artifact_id: reportArtifactId }, ctx).catch(() => undefined);
+      }
+      const latest = this.store.getJob(job.job_id);
       try {
-        this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+        if (latest && (latest.state === "cancelling" || latest.cancel_requested_at !== null)) {
+          this.jobs.cancelSync(job.job_id, ctx);
+        } else {
+          this.jobs.failSync(job.job_id, attempt, appErr, ctx);
+        }
       } catch {
         // Preserve the original error.
       }
