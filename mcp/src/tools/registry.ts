@@ -24,13 +24,17 @@ import {
   type ProvenanceExtras,
 } from "./envelope.js";
 import {
+  cancelJobInputSchema,
   compareInputSchema,
+  getJobStatusInputSchema,
   getSnapshotInputSchema,
   inspectInputSchema,
   registerInputSchema,
   searchInputSchema,
   validateInputSchema,
+  type CancelJobInput,
   type CompareInput,
+  type GetJobStatusInput,
   type GetSnapshotInput,
   type InspectInput,
   type RegisterInput,
@@ -73,6 +77,14 @@ function archiveExtras(archiveId: string | undefined, archiveSha256?: string): P
     archiveId,
     ...(archiveSha256 !== undefined ? { archiveSha256 } : {}),
   };
+}
+
+function storedArchiveExtras(engine: Engine, archiveId: string | null | undefined): ProvenanceExtras {
+  if (!archiveId) {
+    return {};
+  }
+  const row = engine.store.getArchive(archiveId);
+  return archiveExtras(archiveId, row?.sha256);
 }
 
 function errorContentTrust(err: AppError): "trusted" | "untrusted" {
@@ -221,7 +233,6 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     try {
       const submission = await engine.archive.validate(args, ctx);
       if (submission.status === "accepted") {
-        const archive = await engine.archive.get({ archive_id: args.archive_id }, ctx);
         return fitEnvelopeToInlineLimit(
           engine,
           "validate_archive",
@@ -235,15 +246,14 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
             job: submission.job,
             warnings: [],
             contentTrust: "untrusted",
-            extras: { ...archiveExtras(args.archive_id, archive.sha256), jobId: submission.job.job_id },
+            extras: { ...storedArchiveExtras(engine, args.archive_id), jobId: submission.job.job_id },
             generatedAt,
           }),
         );
       }
       const report = submission.result;
-      const archive = await engine.archive.get({ archive_id: report.archive_id }, ctx);
       const extras: ProvenanceExtras = {
-        ...archiveExtras(report.archive_id, archive.sha256),
+        ...storedArchiveExtras(engine, report.archive_id),
         jobId: submission.job_id,
         ...(report.artifact ? { artifactIds: [report.artifact.artifact_id] } : {}),
         ...(submission.idempotency_replayed ? { idempotencyReplayed: true } : {}),
@@ -266,6 +276,8 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       );
     } catch (err) {
       const appErr = normalizeError(err);
+      const jobId =
+        appErr.details && typeof appErr.details.job_id === "string" ? appErr.details.job_id : undefined;
       return makeErrorEnvelope({
         engine,
         tool: "validate_archive",
@@ -273,7 +285,7 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
         inputsHash,
         error: appErr,
         contentTrust: errorContentTrust(appErr),
-        extras: archiveExtras(args.archive_id),
+        extras: { ...storedArchiveExtras(engine, args.archive_id), ...(jobId ? { jobId } : {}) },
         generatedAt,
       });
     }
@@ -413,6 +425,110 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
     }
   };
 
+  const getJobStatusHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as GetJobStatusInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const status =
+        (args.wait_seconds ?? 0) > 0
+          ? await engine.jobs.wait(
+              {
+                job_id: args.job_id,
+                wait_seconds: args.wait_seconds ?? 0,
+                include_result: args.include_result,
+                include_artifacts: args.include_artifacts,
+              },
+              ctx,
+            )
+          : await engine.jobs.get(
+              {
+                job_id: args.job_id,
+                include_result: args.include_result,
+                include_artifacts: args.include_artifacts,
+              },
+              ctx,
+            );
+      const jobRow = engine.store.getJob(args.job_id);
+      const extras: ProvenanceExtras = {
+        jobId: status.job_id,
+        ...storedArchiveExtras(engine, jobRow?.archive_id),
+        ...(status.artifacts.length > 0 ? { artifactIds: status.artifacts.map((artifact) => artifact.artifact_id) } : {}),
+      };
+      const envelope = makeSuccessEnvelope({
+        engine,
+        tool: "get_job_status",
+        ctx,
+        inputsHash,
+        status: "completed",
+        result: status,
+        warnings: [],
+        contentTrust: "mixed",
+        extras,
+        generatedAt,
+      });
+      if (envelope.ok && envelope.result && typeof envelope.result === "object") {
+        (envelope.result as Record<string, unknown>).provenance = envelope.provenance;
+      }
+      return fitEnvelopeToInlineLimit(engine, "get_job_status", envelope);
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "get_job_status",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: { jobId: args.job_id },
+        generatedAt,
+      });
+    }
+  };
+
+  const cancelJobHandler = async (rawArgs: unknown, extra: ToolCallExtra): Promise<ToolEnvelope> => {
+    const args = rawArgs as CancelJobInput;
+    const ctx = buildContext(engine, extra);
+    const inputsHash = inputsHashFor(args);
+    const generatedAt = engine.clock().toISOString();
+    try {
+      const result = await engine.jobs.cancel(
+        { job_id: args.job_id, reason: args.reason, grace_seconds: args.grace_seconds },
+        ctx,
+      );
+      const jobRow = engine.store.getJob(args.job_id);
+      const envelope = makeSuccessEnvelope({
+        engine,
+        tool: "cancel_job",
+        ctx,
+        inputsHash,
+        status: "completed",
+        result,
+        warnings: [],
+        contentTrust: "mixed",
+        extras: { jobId: result.job_id, ...storedArchiveExtras(engine, jobRow?.archive_id) },
+        generatedAt,
+      });
+      if (envelope.ok && envelope.result && typeof envelope.result === "object") {
+        (envelope.result as Record<string, unknown>).provenance = envelope.provenance;
+      }
+      return fitEnvelopeToInlineLimit(engine, "cancel_job", envelope);
+    } catch (err) {
+      const appErr = normalizeError(err);
+      return makeErrorEnvelope({
+        engine,
+        tool: "cancel_job",
+        ctx,
+        inputsHash,
+        error: appErr,
+        contentTrust: errorContentTrust(appErr),
+        extras: { jobId: args.job_id },
+        generatedAt,
+      });
+    }
+  };
+
   return [
     {
       name: "register_archive",
@@ -479,6 +595,28 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       outputSchema: makeResultSchema("compare_snapshots", dataSchemas.compare_snapshots),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       handler: compareHandler,
+    },
+    {
+      name: "get_job_status",
+      title: "Get job status",
+      description:
+        "Read the current state, progress, result, artifacts, and error of a job. Supports long-polling up to 60 seconds. Use after any job-capable tool returns status=accepted. Error messages may contain archive-derived text (untrusted). " +
+        UNTRUSTED_NOTE,
+      inputSchema: getJobStatusInputSchema,
+      outputSchema: makeResultSchema("get_job_status", dataSchemas.get_job_status),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      handler: getJobStatusHandler,
+    },
+    {
+      name: "cancel_job",
+      title: "Cancel job",
+      description:
+        "Request cancellation of a queued or running job. Queued jobs become cancelled immediately; running jobs enter cancelling, receive a cooperative cancel signal, and the CLI child process is terminated after a grace period. If still cancelling after grace_seconds, the result has state=cancelling and poll_after_ms; poll get_job_status. Partial artifacts are discarded. Cancelling an already-cancelled job is idempotent; cancelling a succeeded or failed job returns E_JOB_NOT_CANCELLABLE. " +
+        UNTRUSTED_NOTE,
+      inputSchema: cancelJobInputSchema,
+      outputSchema: makeResultSchema("cancel_job", dataSchemas.cancel_job),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      handler: cancelJobHandler,
     },
   ];
 }

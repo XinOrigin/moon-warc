@@ -2,14 +2,14 @@
   "content": [
     {
       "type": "text",
-      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"format\":\"wacz\",\"mode\":\"strict\",\"valid\":true,\"record_count\":5,\"error_count\":0,\"warning_count\":0,\"diagnostics\":[],\"diagnostics_truncated\":false,\"wacz_verified\":true,\"wacz_version\":\"1.1.1\",\"artifact\":null},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"validate_archive\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HAK898NXNH29NXHZ7TCT4WAG\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:92d72aa08a174845768f6c0ec3fb0d71fd85974c6da15dc84bdd4d18b4605f49\",\"generated_at\":\"2026-12-24T19:57:20.943Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HAK88K6BM1677F2D34X3PWZ8\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"job_id\":\"job_06HAK898P1YS4N31DJ6AQ94ATC\"},\"warnings\":[]}"
+      "text": "{\"ok\":true,\"status\":\"completed\",\"result\":{\"archive_id\":\"arc_06HARRYJ98Z8EBX128NPM8XBFR\",\"format\":\"wacz\",\"mode\":\"strict\",\"valid\":true,\"record_count\":5,\"error_count\":0,\"warning_count\":0,\"diagnostics\":[],\"diagnostics_truncated\":false,\"wacz_verified\":true,\"wacz_version\":\"1.1.1\",\"artifact\":null},\"job\":null,\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"validate_archive\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HARRYVMF8DA5N28XR1NRVJ8G\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:34f6af0fa83f0168f48c8113de3230f0af4575408eec144f3469f448ef8fa53d\",\"generated_at\":\"2026-12-25T08:49:15.172Z\",\"content_trust\":\"untrusted\",\"archive_id\":\"arc_06HARRYJ98Z8EBX128NPM8XBFR\",\"archive_sha256\":\"sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e\",\"job_id\":\"job_06HARRYVMQFG252YTGE4RBYG5M\"},\"warnings\":[]}"
     }
   ],
   "structuredContent": {
     "ok": true,
     "status": "completed",
     "result": {
-      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "archive_id": "arc_06HARRYJ98Z8EBX128NPM8XBFR",
       "format": "wacz",
       "mode": "strict",
       "valid": true,
@@ -31,15 +31,15 @@
       "engine_version": "0.9.0",
       "moon_warc_version": "0.8.8",
       "adapter": "cli",
-      "request_id": "req_06HAK898NXNH29NXHZ7TCT4WAG",
+      "request_id": "req_06HARRYVMF8DA5N28XR1NRVJ8G",
       "tenant_id": "local",
       "agent_id": "local",
-      "inputs_hash": "sha256:92d72aa08a174845768f6c0ec3fb0d71fd85974c6da15dc84bdd4d18b4605f49",
-      "generated_at": "2026-12-24T19:57:20.943Z",
+      "inputs_hash": "sha256:34f6af0fa83f0168f48c8113de3230f0af4575408eec144f3469f448ef8fa53d",
+      "generated_at": "2026-12-25T08:49:15.172Z",
       "content_trust": "untrusted",
-      "archive_id": "arc_06HAK88K6BM1677F2D34X3PWZ8",
+      "archive_id": "arc_06HARRYJ98Z8EBX128NPM8XBFR",
       "archive_sha256": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e",
-      "job_id": "job_06HAK898P1YS4N31DJ6AQ94ATC"
+      "job_id": "job_06HARRYVMQFG252YTGE4RBYG5M"
     },
     "warnings": []
   },

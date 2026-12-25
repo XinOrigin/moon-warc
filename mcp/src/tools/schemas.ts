@@ -121,9 +121,32 @@ export const compareInputSchema = z
   })
   .strict();
 
+const jobIdSchema = z
+  .string()
+  .regex(/^job_[0-9A-HJKMNP-TV-Z]{26}$/, "job_id must be job_<26 Crockford Base32 chars>");
+
+export const getJobStatusInputSchema = z
+  .object({
+    job_id: jobIdSchema,
+    wait_seconds: z.number().int().min(0).max(60).optional(),
+    include_result: z.boolean().optional(),
+    include_artifacts: z.boolean().optional(),
+  })
+  .strict();
+
+export const cancelJobInputSchema = z
+  .object({
+    job_id: jobIdSchema,
+    reason: z.string().max(500).optional(),
+    grace_seconds: z.number().int().min(0).max(30).optional(),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 export type InspectInput = z.infer<typeof inspectInputSchema>;
 export type ValidateInput = z.infer<typeof validateInputSchema>;
 export type SearchInput = z.infer<typeof searchInputSchema>;
 export type GetSnapshotInput = z.infer<typeof getSnapshotInputSchema>;
 export type CompareInput = z.infer<typeof compareInputSchema>;
+export type GetJobStatusInput = z.infer<typeof getJobStatusInputSchema>;
+export type CancelJobInput = z.infer<typeof cancelJobInputSchema>;

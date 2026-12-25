@@ -44,6 +44,7 @@ export class Engine {
   readonly artifacts: ArtifactService;
   private readonly jobsImpl: JobServiceImpl;
   private readonly artifactsImpl: ArtifactServiceImpl;
+  private reaperTimer: NodeJS.Timeout | null = null;
   private closed = false;
 
   private constructor(
@@ -58,7 +59,7 @@ export class Engine {
     this.store = store;
     this.artifactsImpl = new ArtifactServiceImpl(store, this.config, this.clock, this.logger);
     this.artifacts = this.artifactsImpl;
-    this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger);
+    this.jobsImpl = new JobServiceImpl(store, this.config, this.clock, this.logger, this.artifactsImpl);
     this.jobs = this.jobsImpl;
     this.archive = new ArchiveServiceImpl(
       store,
@@ -92,6 +93,25 @@ export class Engine {
         error: err instanceof Error ? err.message : String(err),
       });
     }
+    const adminCtx = engine.createContext({ scopes: ["admin"] });
+    try {
+      await engine.jobsImpl.reap({ now: engine.clock().toISOString() }, adminCtx);
+    } catch (err) {
+      engine.logger.warn("startup reaper failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    engine.jobsImpl.start();
+    engine.reaperTimer = setInterval(() => {
+      void engine.jobsImpl
+        .reap({ now: engine.clock().toISOString() }, engine.createContext({ scopes: ["admin"] }))
+        .catch((err) => {
+          engine.logger.debug("periodic reaper failed", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }, engine.config.reaperIntervalMs);
+    engine.reaperTimer.unref?.();
     return engine;
   }
 
@@ -119,6 +139,11 @@ export class Engine {
       return;
     }
     this.closed = true;
+    if (this.reaperTimer) {
+      clearInterval(this.reaperTimer);
+      this.reaperTimer = null;
+    }
+    await this.jobsImpl.stop().catch(() => undefined);
     this.killAll();
     try {
       this.store.close();

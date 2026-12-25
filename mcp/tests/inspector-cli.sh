@@ -51,6 +51,25 @@ run_inspector --method tools/call --tool-name validate_archive \
   --tool-arg "archive_id=${ARCHIVE_ID}" \
   >"$OUT_DIR/inspector-validate-wacz.json" 2>"$OUT_DIR/inspector-validate-wacz.stderr.log"
 
+JOB_ID="$(node -e "const j=require(process.argv[1]); console.log(j.structuredContent.provenance.job_id)" "$OUT_DIR/inspector-validate-wacz.json")"
+
+echo "== Inspector CLI: get_job_status (WACZ) =="
+run_inspector --method tools/call --tool-name get_job_status \
+  --tool-arg "job_id=${JOB_ID}" \
+  >"$OUT_DIR/inspector-get-job-status.json" 2>"$OUT_DIR/inspector-get-job-status.stderr.log"
+
+echo "== Inspector CLI: cancel_job on succeeded job (error case) =="
+set +e
+run_inspector --method tools/call --tool-name cancel_job \
+  --tool-arg "job_id=${JOB_ID}" \
+  >"$OUT_DIR/inspector-cancel-succeeded.json" 2>"$OUT_DIR/inspector-cancel-succeeded.stderr.log"
+CANCEL_EXIT=$?
+set -e
+if [ "$CANCEL_EXIT" -ne 5 ]; then
+  echo "ERROR: expected Inspector exit code 5 for cancel_job isError result, got $CANCEL_EXIT" >&2
+  exit 1
+fi
+
 echo "== Inspector CLI: search_snapshots (WACZ) =="
 run_inspector --method tools/call --tool-name search_snapshots \
   --tool-arg "archive_id=${ARCHIVE_ID}" \
@@ -104,7 +123,9 @@ const names = list.tools.map((tool) => tool.name).sort();
 assert(
   JSON.stringify(names) ===
     JSON.stringify([
+      "cancel_job",
       "compare_snapshots",
+      "get_job_status",
       "get_snapshot",
       "inspect_archive",
       "register_archive",
@@ -124,6 +145,14 @@ assert(
   JSON.stringify(validateTool.inputSchema.properties.mode.enum) === JSON.stringify(["strict", "compat"]),
   "validate mode enum",
 );
+const getJobTool = list.tools.find((tool) => tool.name === "get_job_status");
+assert(getJobTool.inputSchema.additionalProperties === false, "get_job_status input schema must be strict");
+assert(JSON.stringify(getJobTool.inputSchema.required) === JSON.stringify(["job_id"]), "get_job_status required job_id");
+assert(getJobTool.annotations.readOnlyHint === true, "get_job_status readOnlyHint");
+const cancelJobTool = list.tools.find((tool) => tool.name === "cancel_job");
+assert(cancelJobTool.inputSchema.additionalProperties === false, "cancel_job input schema must be strict");
+assert(JSON.stringify(cancelJobTool.inputSchema.required) === JSON.stringify(["job_id"]), "cancel_job required job_id");
+assert(cancelJobTool.annotations.destructiveHint === true, "cancel_job destructiveHint");
 
 const register = readJson("inspector-register-wacz.json");
 assert(register.isError === false, "register isError");
@@ -154,6 +183,21 @@ assert(validateWacz.structuredContent.status === "completed", "validate wacz sta
 assert(validateWacz.structuredContent.result.valid === true, "validate wacz valid");
 assert(validateWacz.structuredContent.result.wacz_verified === true, "validate wacz verified");
 
+const getJobStatus = readJson("inspector-get-job-status.json");
+assert(getJobStatus.isError === false, "get_job_status isError");
+assert(getJobStatus.structuredContent.ok === true, "get_job_status ok");
+assert(getJobStatus.structuredContent.status === "completed", "get_job_status status");
+assert(getJobStatus.structuredContent.result.state === "succeeded", "get_job_status state");
+assert(getJobStatus.structuredContent.result.job_id === validateWacz.structuredContent.provenance.job_id, "get_job_status job_id");
+assert(getJobStatus.structuredContent.result.provenance.job_id === getJobStatus.structuredContent.provenance.job_id, "get_job_status result provenance");
+assert(getJobStatus.structuredContent.provenance.content_trust === "mixed", "get_job_status content_trust");
+
+const cancelSucceeded = readJson("inspector-cancel-succeeded.json");
+assert(cancelSucceeded.isError === true, "cancel_job error isError");
+assert(cancelSucceeded.structuredContent.ok === false, "cancel_job error ok");
+assert(cancelSucceeded.structuredContent.error.code === "E_JOB_NOT_CANCELLABLE", "cancel_job error code");
+assert(cancelSucceeded.structuredContent.error.details.state === "succeeded", "cancel_job error state");
+
 const searchWacz = readJson("inspector-search-wacz.json");
 assert(searchWacz.isError === false, "search wacz isError");
 assert(searchWacz.structuredContent.result.items.length === 4, "search wacz items");
@@ -178,5 +222,5 @@ assert(JSON.stringify(Object.keys(errorMissing.structuredContent).sort()) === JS
 assert(errorMissing.structuredContent.error.code === "E_NOT_FOUND", "error case code");
 assert(errorMissing.structuredContent.error.request_id === errorMissing.structuredContent.provenance.request_id, "error request_id matches provenance");
 
-console.log("Inspector CLI assertions passed: tools/list + 6 tool calls + 1 error case");
+console.log("Inspector CLI assertions passed: tools/list + 8 tool calls + 2 error cases");
 NODE

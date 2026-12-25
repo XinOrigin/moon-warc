@@ -128,7 +128,9 @@ test("independent raw JSON-RPC host completes initialize, tools/list, register, 
     const list = await host.request("tools/list", {});
     const names = list.result.tools.map((tool) => tool.name).sort();
     assert.deepEqual(names, [
+      "cancel_job",
       "compare_snapshots",
+      "get_job_status",
       "get_snapshot",
       "inspect_archive",
       "register_archive",

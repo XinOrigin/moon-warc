@@ -376,7 +376,42 @@ export interface ResumeJobResult extends JobStatus {
   resumed: boolean;
 }
 
+export interface JobProvenanceMeta {
+  request_id: string;
+  generated_at: string;
+}
+
+export interface JobRunHelpers {
+  meta: JobProvenanceMeta;
+  updateProgress(progress: Progress): void;
+  writeCheckpoint(patch: Record<string, unknown>): void;
+  putArtifact(input: ArtifactPutInput): Promise<ArtifactRecord>;
+}
+
+export type JobExecutor = (job: JobRow, ctx: ServiceContext, helpers: JobRunHelpers) => Promise<unknown>;
+
+export interface ReapReport {
+  interrupted: number;
+  expired_artifacts: number;
+  stuck_cancelling?: number;
+  purged_jobs?: number;
+  expired_partial_artifacts?: number;
+  orphan_temps?: number;
+  orphan_blobs?: number;
+}
+
+export interface GcReport {
+  expired: number;
+  deleted: number;
+  partial_deleted?: number;
+  orphan_temps?: number;
+  orphan_blobs?: number;
+}
+
 export interface JobService {
+  registerExecutor(toolName: string, executor: JobExecutor): void;
+  start(): void;
+  stop(): Promise<void>;
   submit(input: {
     tool_name: string;
     archive_id?: string;
@@ -386,12 +421,14 @@ export interface JobService {
     max_attempts?: number;
     priority?: number;
   }, ctx: ServiceContext): Promise<SubmitJobResult>;
+  claimNext(workerId: string): JobRow | null;
+  heartbeat(jobId: string, workerId: string): boolean;
   get(input: { job_id: string; include_result?: boolean; include_artifacts?: boolean }, ctx: ServiceContext): Promise<JobStatus>;
-  wait(input: { job_id: string; wait_seconds: number }, ctx: ServiceContext): Promise<JobStatus>;
+  wait(input: { job_id: string; wait_seconds: number; include_result?: boolean; include_artifacts?: boolean }, ctx: ServiceContext): Promise<JobStatus>;
   cancel(input: { job_id: string; reason?: string; grace_seconds?: number }, ctx: ServiceContext): Promise<CancelJobResult>;
   resume(input: { job_id: string }, ctx: ServiceContext): Promise<ResumeJobResult>;
   list(input: { state?: JobState; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<JobStatus>>;
-  reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }>;
+  reap(input: { now: string }, ctx: ServiceContext): Promise<ReapReport>;
 }
 
 export interface ArtifactService {
@@ -402,7 +439,7 @@ export interface ArtifactService {
   list(input: { job_id?: string; archive_id?: string; kind?: ArtifactKind; cursor?: string; limit?: number }, ctx: ServiceContext): Promise<Page<ArtifactRecord>>;
   delete(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; deleted_at: string }>;
   verify(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; ok: boolean; expected_sha256: string; actual_sha256: string }>;
-  gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<{ expired: number; deleted: number }>;
+  gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<GcReport>;
 }
 
 export interface ServiceWarning extends Warning {}

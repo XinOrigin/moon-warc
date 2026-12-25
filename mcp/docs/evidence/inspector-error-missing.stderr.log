@@ -1,3 +1,1 @@
-(node:2709178) ExperimentalWarning: SQLite is an experimental feature and might change at any time
-(Use `node --trace-warnings ...` to show where the warning was created)
 {"error":{"code":"tool_is_error","message":"Tool 'inspect_archive' returned isError:true."}}

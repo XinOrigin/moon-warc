@@ -1,17 +1,20 @@
-import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { chmod, mkdir, open, readFile, readdir, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
-import { hashFile } from "../archive.js";
 import type { ServerConfig } from "../config.js";
 import { AppError } from "../errors.js";
-import { newArtifactId, sha256Prefixed } from "../ids.js";
+import { newArtifactId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
 import {
+  addHours,
   artifactDirFor,
   artifactRowToRecord,
   authorizeArtifact,
+  blobPathFor,
   expiryForRetention,
   nowIso,
+  parseJsonObject,
   requireScope,
   writeAudit,
 } from "./helpers.js";
@@ -20,24 +23,62 @@ import type {
   ArtifactPutInput,
   ArtifactRecord,
   ArtifactService,
+  GcReport,
   Page,
   ServiceContext,
 } from "./types.js";
 
 const FILENAME_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 
-async function copyFileWithFsync(source: string, dest: string): Promise<void> {
-  const src = await open(source, "r");
+async function copyAndHash(
+  sourcePath: string,
+  destPath: string,
+  maxBytes: number,
+  signal?: AbortSignal,
+): Promise<{ sha256: string; sizeBytes: number }> {
+  let src;
+  try {
+    src = await open(sourcePath, "r");
+  } catch {
+    throw new AppError("E_NOT_FOUND", "Artifact source file not found.", {
+      details: { resource: "artifact_source" },
+    });
+  }
   let dst;
   try {
-    dst = await open(dest, "w", 0o600);
+    const info = await src.stat();
+    if (!info.isFile()) {
+      throw new AppError("E_NOT_FOUND", "Artifact source is not a regular file.", {
+        details: { resource: "artifact_source" },
+      });
+    }
+    if (info.size > maxBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Artifact exceeds MAX_ARTIFACT_BYTES (${maxBytes}).`, {
+        details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: info.size },
+      });
+    }
+    dst = await open(destPath, "w", 0o600);
+    const hash = createHash("sha256");
     const buffer = Buffer.alloc(64 * 1024);
     let position = 0;
+    let size = 0;
     for (;;) {
       const { bytesRead } = await src.read(buffer, 0, buffer.length, position);
       if (bytesRead === 0) {
         break;
       }
+      if (signal?.aborted) {
+        throw new AppError("E_BUDGET_EXCEEDED", "Operation cancelled.", {
+          details: { budget: "cancellation" },
+        });
+      }
+      size += bytesRead;
+      if (size > maxBytes) {
+        throw new AppError("E_LIMIT_EXCEEDED", `Artifact exceeds MAX_ARTIFACT_BYTES (${maxBytes}).`, {
+          details: { limit: "MAX_ARTIFACT_BYTES", max: maxBytes, actual: size },
+        });
+      }
+      hash.update(buffer.subarray(0, bytesRead));
       let written = 0;
       while (written < bytesRead) {
         const result = await dst.write(buffer, written, bytesRead - written);
@@ -46,6 +87,10 @@ async function copyFileWithFsync(source: string, dest: string): Promise<void> {
       position += bytesRead;
     }
     await dst.sync();
+    return { sha256: `sha256:${hash.digest("hex")}`, sizeBytes: size };
+  } catch (err) {
+    await unlink(destPath).catch(() => undefined);
+    throw err;
   } finally {
     await src.close().catch(() => undefined);
     if (dst) {
@@ -54,17 +99,59 @@ async function copyFileWithFsync(source: string, dest: string): Promise<void> {
   }
 }
 
+async function fsyncDir(dir: string): Promise<void> {
+  try {
+    const handle = await open(dir, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  } catch {}
+}
+
 async function writeFileAtomic(dest: string, content: string): Promise<void> {
   const tmp = `${dest}.tmp`;
-  const handle = await open(tmp, "w", 0o600);
   try {
-    await handle.writeFile(content, "utf8");
-    await handle.sync();
+    const handle = await open(tmp, "w", 0o600);
+    try {
+      await handle.writeFile(content, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+    await rename(tmp, dest);
+    await chmod(dest, 0o600);
+    await fsyncDir(path.dirname(dest));
+  } catch (err) {
+    await unlink(tmp).catch(() => undefined);
+    throw err;
+  }
+}
+
+async function hashFileStream(filePath: string): Promise<string | null> {
+  let handle;
+  try {
+    handle = await open(filePath, "r");
+  } catch {
+    return null;
+  }
+  try {
+    const hash = createHash("sha256");
+    const buffer = Buffer.alloc(64 * 1024);
+    let position = 0;
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, position);
+      if (bytesRead === 0) {
+        break;
+      }
+      hash.update(buffer.subarray(0, bytesRead));
+      position += bytesRead;
+    }
+    return `sha256:${hash.digest("hex")}`;
   } finally {
     await handle.close().catch(() => undefined);
   }
-  await rename(tmp, dest);
-  await chmod(dest, 0o600);
 }
 
 export class ArtifactServiceImpl implements ArtifactService {
@@ -108,7 +195,57 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { artifact_id: row.artifact_id },
       });
     }
-    return path.join(this.config.homeDir, row.storage_key);
+    const root = path.resolve(this.config.homeDir, expectedPrefix);
+    const full = path.resolve(this.config.homeDir, row.storage_key);
+    if (!full.startsWith(`${root}${path.sep}`)) {
+      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact storage key is invalid.", {
+        details: { artifact_id: row.artifact_id },
+      });
+    }
+    return full;
+  }
+
+  private async recordWithSidecar(row: ArtifactRow): Promise<ArtifactRecord> {
+    const record = artifactRowToRecord(row);
+    const filePath = this.artifactFilePath(row);
+    const sidecarPath = path.join(path.dirname(filePath), "provenance.json");
+    try {
+      const raw = await readFile(sidecarPath, "utf8");
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        record.provenance = parsed as ArtifactRecord["provenance"];
+        return record;
+      }
+    } catch {}
+    this.logger.warn("artifact provenance sidecar missing; using metadata provenance", {
+      artifact_id: row.artifact_id,
+    });
+    return record;
+  }
+
+  private checkQuota(tenantId: string, agentId: string, sizeBytes: number): void {
+    const tenantUsage = this.store.tenantUsageBytes(tenantId);
+    if (tenantUsage + sizeBytes > this.config.tenantQuotaBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", "Tenant storage quota exceeded.", {
+        details: {
+          limit: "TENANT_QUOTA_BYTES",
+          quota: "tenant",
+          max: this.config.tenantQuotaBytes,
+          actual: tenantUsage + sizeBytes,
+        },
+      });
+    }
+    const agentUsage = this.store.agentUsageBytes(tenantId, agentId);
+    if (agentUsage + sizeBytes > this.config.agentQuotaBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", "Agent storage quota exceeded.", {
+        details: {
+          limit: "AGENT_QUOTA_BYTES",
+          quota: "agent",
+          max: this.config.agentQuotaBytes,
+          actual: agentUsage + sizeBytes,
+        },
+      });
+    }
   }
 
   async put(input: ArtifactPutInput, ctx: ServiceContext): Promise<ArtifactRecord> {
@@ -124,59 +261,62 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { reason: "artifact_source_path" },
       });
     }
-    let sourceHash: { sha256: string; sizeBytes: number };
+    let info;
     try {
-      sourceHash = await hashFile(input.source_path, { maxBytes: this.config.maxArtifactBytes });
-    } catch (err) {
-      if (err instanceof AppError) {
-        throw err;
-      }
+      info = await stat(input.source_path);
+    } catch {
       throw new AppError("E_NOT_FOUND", "Artifact source file not found.", {
         details: { resource: "artifact_source" },
       });
     }
-    const sha256 = sourceHash.sha256;
-    const artifactId = newArtifactId();
+    if (!info.isFile()) {
+      throw new AppError("E_NOT_FOUND", "Artifact source is not a regular file.", {
+        details: { resource: "artifact_source" },
+      });
+    }
+    if (info.size > this.config.maxArtifactBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Artifact exceeds MAX_ARTIFACT_BYTES (${this.config.maxArtifactBytes}).`, {
+        details: { limit: "MAX_ARTIFACT_BYTES", max: this.config.maxArtifactBytes, actual: info.size },
+      });
+    }
+    this.checkQuota(input.tenant_id, input.agent_id, info.size);
+    const artifactId = newArtifactId(this.clock().getTime());
     const createdAt = nowIso(this.clock);
     const expiresAt = expiryForRetention(input.retention_class, createdAt);
     const dir = artifactDirFor(this.config.homeDir, input.tenant_id, artifactId);
     const target = path.join(dir, input.filename);
     const storageKey = `tenants/${input.tenant_id}/artifacts/${artifactId}/${input.filename}`;
+    const provenance = { ...input.provenance, artifact_ids: [artifactId] };
     await mkdir(dir, { recursive: true, mode: 0o700 });
     try {
-      await copyFileWithFsync(input.source_path, `${target}.tmp`);
+      const copied = await copyAndHash(input.source_path, `${target}.tmp`, this.config.maxArtifactBytes, ctx.signal);
       await rename(`${target}.tmp`, target);
       await chmod(target, 0o600);
-      await writeFileAtomic(path.join(dir, "provenance.json"), JSON.stringify(input.provenance, null, 2));
-    } catch (err) {
-      await unlink(target).catch(() => undefined);
-      await unlink(`${target}.tmp`).catch(() => undefined);
-      await unlink(path.join(dir, "provenance.json")).catch(() => undefined);
-      throw err;
-    }
-    const row: ArtifactRow = {
-      artifact_id: artifactId,
-      tenant_id: input.tenant_id,
-      agent_id: input.agent_id,
-      job_id: input.job_id ?? null,
-      archive_id: input.archive_id ?? null,
-      kind: input.kind,
-      media_type: input.media_type,
-      encoding: input.encoding,
-      filename: input.filename,
-      storage_key: storageKey,
-      size_bytes: sourceHash.sizeBytes,
-      sha256,
-      retention_class: input.retention_class,
-      visibility: input.visibility,
-      partial: input.partial ? 1 : 0,
-      provenance_json: JSON.stringify(input.provenance),
-      created_at: createdAt,
-      expires_at: expiresAt,
-      deleted_at: null,
-    };
-    try {
+      await fsyncDir(dir);
+      await writeFileAtomic(path.join(dir, "provenance.json"), JSON.stringify(provenance, null, 2));
+      const row: ArtifactRow = {
+        artifact_id: artifactId,
+        tenant_id: input.tenant_id,
+        agent_id: input.agent_id,
+        job_id: input.job_id ?? null,
+        archive_id: input.archive_id ?? null,
+        kind: input.kind,
+        media_type: input.media_type,
+        encoding: input.encoding,
+        filename: input.filename,
+        storage_key: storageKey,
+        size_bytes: copied.sizeBytes,
+        sha256: copied.sha256,
+        retention_class: input.retention_class,
+        visibility: input.visibility,
+        partial: input.partial ? 1 : 0,
+        provenance_json: JSON.stringify(provenance),
+        created_at: createdAt,
+        expires_at: expiresAt,
+        deleted_at: null,
+      };
       this.store.transaction(() => {
+        this.checkQuota(input.tenant_id, input.agent_id, copied.sizeBytes);
         this.store.insertArtifact(row);
         writeAudit(this.store, ctx, {
           tool: input.provenance.tool,
@@ -188,19 +328,22 @@ export class ArtifactServiceImpl implements ArtifactService {
           now: createdAt,
         });
       });
+      this.logger.debug("artifact committed", {
+        artifact_id: artifactId,
+        kind: input.kind,
+        size_bytes: row.size_bytes,
+      });
+      return artifactRowToRecord(row);
     } catch (err) {
-      await unlink(target).catch(() => undefined);
-      await unlink(path.join(dir, "provenance.json")).catch(() => undefined);
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
       throw err;
     }
-    this.logger.debug("artifact committed", { artifact_id: artifactId, kind: input.kind, size_bytes: row.size_bytes });
-    return artifactRowToRecord(row);
   }
 
   async stat(input: { artifact_id: string }, ctx: ServiceContext): Promise<ArtifactRecord> {
     requireScope(ctx, "read");
     const row = this.loadArtifact(input.artifact_id, ctx);
-    return artifactRowToRecord(row);
+    return this.recordWithSidecar(row);
   }
 
   async open(
@@ -211,30 +354,52 @@ export class ArtifactServiceImpl implements ArtifactService {
     const row = this.loadArtifact(input.artifact_id, ctx);
     const maxBytes = Math.min(Math.max(input.max_bytes ?? 1024 * 1024, 1), 16 * 1024 * 1024);
     const filePath = this.artifactFilePath(row);
-    let fileBytes: Buffer;
+    let handle;
     try {
-      fileBytes = await readFile(filePath);
+      handle = await open(filePath, "r");
     } catch {
       throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
         details: { artifact_id: row.artifact_id },
       });
     }
-    const actualSha = sha256Prefixed(fileBytes);
-    if (actualSha !== row.sha256) {
-      throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
-        details: {
-          artifact_id: row.artifact_id,
-          expected_sha256: row.sha256,
-          actual_sha256: actualSha,
-        },
-      });
+    try {
+      const hash = createHash("sha256");
+      const chunks: Buffer[] = [];
+      let collected = 0;
+      let total = 0;
+      const buffer = Buffer.alloc(64 * 1024);
+      for (;;) {
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, total);
+        if (bytesRead === 0) {
+          break;
+        }
+        const chunk = buffer.subarray(0, bytesRead);
+        hash.update(chunk);
+        total += bytesRead;
+        if (collected < maxBytes) {
+          const take = Math.min(bytesRead, maxBytes - collected);
+          chunks.push(Buffer.from(chunk.subarray(0, take)));
+          collected += take;
+        }
+      }
+      const actualSha = `sha256:${hash.digest("hex")}`;
+      if (actualSha !== row.sha256) {
+        throw new AppError("E_ARTIFACT_CORRUPT", "Artifact SHA-256 mismatch on read.", {
+          details: {
+            artifact_id: row.artifact_id,
+            expected_sha256: row.sha256,
+            actual_sha256: actualSha,
+          },
+        });
+      }
+      return {
+        data: Buffer.concat(chunks),
+        truncated: total > maxBytes,
+        artifact: await this.recordWithSidecar(row),
+      };
+    } finally {
+      await handle.close().catch(() => undefined);
     }
-    const truncated = fileBytes.length > maxBytes;
-    return {
-      data: truncated ? fileBytes.subarray(0, maxBytes) : fileBytes,
-      truncated,
-      artifact: artifactRowToRecord(row),
-    };
   }
 
   async readText(
@@ -292,9 +457,7 @@ export class ArtifactServiceImpl implements ArtifactService {
         now: deletedAt,
       });
     });
-    const filePath = this.artifactFilePath(row);
-    await unlink(filePath).catch(() => undefined);
-    await unlink(path.join(path.dirname(filePath), "provenance.json")).catch(() => undefined);
+    await this.removeArtifactFiles(row);
     return { artifact_id: row.artifact_id, deleted_at: deletedAt };
   }
 
@@ -307,11 +470,8 @@ export class ArtifactServiceImpl implements ArtifactService {
       });
     }
     authorizeArtifact(row, input.artifact_id, ctx);
-    const filePath = this.artifactFilePath(row);
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(filePath);
-    } catch {
+    const actual = await hashFileStream(this.artifactFilePath(row));
+    if (actual === null) {
       return {
         artifact_id: row.artifact_id,
         ok: false,
@@ -319,7 +479,6 @@ export class ArtifactServiceImpl implements ArtifactService {
         actual_sha256: "sha256:missing",
       };
     }
-    const actual = sha256Prefixed(bytes);
     return {
       artifact_id: row.artifact_id,
       ok: actual === row.sha256,
@@ -328,20 +487,135 @@ export class ArtifactServiceImpl implements ArtifactService {
     };
   }
 
-  async gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<{ expired: number; deleted: number }> {
-    requireScope(ctx, "admin");
-    const rows = this.store.listExpiredArtifacts(input.now);
-    if (input.dry_run) {
-      return { expired: rows.length, deleted: 0 };
+  async deletePartialForJob(jobId: string, _ctx: ServiceContext): Promise<number> {
+    const rows = this.store.listPartialArtifactsByJob(jobId);
+    if (rows.length === 0) {
+      return 0;
     }
-    let deleted = 0;
+    const deletedAt = nowIso(this.clock);
     for (const row of rows) {
-      this.store.markArtifactDeleted(row.artifact_id, input.now);
+      this.store.markArtifactDeleted(row.artifact_id, deletedAt);
+      await this.removeArtifactFiles(row);
+    }
+    return rows.length;
+  }
+
+  private async removeArtifactFiles(row: ArtifactRow): Promise<void> {
+    try {
       const filePath = this.artifactFilePath(row);
       await unlink(filePath).catch(() => undefined);
       await unlink(path.join(path.dirname(filePath), "provenance.json")).catch(() => undefined);
-      deleted += 1;
+    } catch {}
+  }
+
+  async gc(input: { now: string; dry_run?: boolean }, ctx: ServiceContext): Promise<GcReport> {
+    requireScope(ctx, "admin");
+    const dryRun = input.dry_run === true;
+    let expired = 0;
+    let deleted = 0;
+    if (dryRun) {
+      expired = this.store.countExpiredArtifacts(input.now);
+    } else {
+      for (;;) {
+        const rows = this.store.listExpiredArtifacts(input.now, 100);
+        if (rows.length === 0) {
+          break;
+        }
+        for (const row of rows) {
+          this.store.markArtifactDeleted(row.artifact_id, input.now);
+          await this.removeArtifactFiles(row);
+          deleted += 1;
+        }
+        expired += rows.length;
+      }
     }
-    return { expired: rows.length, deleted };
+    const partialCutoff = addHours(input.now, -24);
+    let partialDeleted = 0;
+    if (dryRun) {
+      partialDeleted = this.store.countPartialArtifacts(partialCutoff);
+    } else {
+      for (;;) {
+        const rows = this.store.listPartialArtifacts(partialCutoff, 100);
+        if (rows.length === 0) {
+          break;
+        }
+        for (const row of rows) {
+          this.store.markArtifactDeleted(row.artifact_id, input.now);
+          await this.removeArtifactFiles(row);
+          partialDeleted += 1;
+        }
+      }
+    }
+    const tempCutoff = Date.parse(addHours(input.now, -24));
+    const resumable = new Set<string>();
+    for (const row of this.store.listResumableCheckpoints()) {
+      const checkpoint = parseJsonObject<Record<string, unknown>>(row.checkpoint_json, {});
+      if (Array.isArray(checkpoint.temp_files) && checkpoint.temp_files.length > 0) {
+        resumable.add(row.job_id);
+      }
+    }
+    let orphanTemps = 0;
+    const tenantsDir = path.join(this.config.homeDir, "tenants");
+    let tenantEntries: Array<{ name: string; isDirectory(): boolean }> = [];
+    try {
+      tenantEntries = await readdir(tenantsDir, { withFileTypes: true });
+    } catch {
+      tenantEntries = [];
+    }
+    for (const tenantEntry of tenantEntries) {
+      if (!tenantEntry.isDirectory()) {
+        continue;
+      }
+      const tmpDir = path.join(tenantsDir, tenantEntry.name, "tmp");
+      let entries: Array<{ name: string; isDirectory(): boolean }> = [];
+      try {
+        entries = await readdir(tmpDir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || resumable.has(entry.name)) {
+          continue;
+        }
+        const entryPath = path.join(tmpDir, entry.name);
+        let info;
+        try {
+          info = await stat(entryPath);
+        } catch {
+          continue;
+        }
+        if (info.mtimeMs >= tempCutoff) {
+          continue;
+        }
+        orphanTemps += 1;
+        if (!dryRun) {
+          await rm(entryPath, { recursive: true, force: true }).catch(() => undefined);
+        }
+      }
+    }
+    const blobCutoff = addHours(input.now, -24);
+    let orphanBlobs = 0;
+    if (dryRun) {
+      orphanBlobs = this.store.countOrphanBlobs(blobCutoff);
+    } else {
+      for (;;) {
+        const rows = this.store.listOrphanBlobs(blobCutoff, 100);
+        if (rows.length === 0) {
+          break;
+        }
+        for (const row of rows) {
+          this.store.deleteBlob(row.tenant_id, row.sha256);
+          await unlink(blobPathFor(this.config.homeDir, row.tenant_id, row.sha256)).catch(() => undefined);
+          orphanBlobs += 1;
+        }
+      }
+    }
+    return {
+      expired,
+      deleted,
+      partial_deleted: partialDeleted,
+      orphan_temps: orphanTemps,
+      orphan_blobs: orphanBlobs,
+    };
   }
 }

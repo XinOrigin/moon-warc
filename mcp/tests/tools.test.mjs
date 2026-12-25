@@ -40,7 +40,9 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     [
+      "cancel_job",
       "compare_snapshots",
+      "get_job_status",
       "get_snapshot",
       "inspect_archive",
       "register_archive",
@@ -103,6 +105,33 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.ok(compare);
   assert.equal(compare.inputSchema.additionalProperties, false);
   assert.deepEqual(compare.inputSchema.required, ["left", "right"]);
+
+  const getJob = tools.find((tool) => tool.name === "get_job_status");
+  assert.ok(getJob);
+  assert.equal(getJob.inputSchema.additionalProperties, false);
+  assert.deepEqual(getJob.inputSchema.required, ["job_id"]);
+  assert.deepEqual(Object.keys(getJob.inputSchema.properties).sort(), [
+    "include_artifacts",
+    "include_result",
+    "job_id",
+    "wait_seconds",
+  ]);
+  assert.equal(getJob.annotations.readOnlyHint, true);
+  assert.equal(getJob.annotations.destructiveHint, false);
+  assert.equal(getJob.annotations.idempotentHint, true);
+  assert.equal(getJob.annotations.openWorldHint, false);
+  assert.ok(getJob.outputSchema);
+
+  const cancelJob = tools.find((tool) => tool.name === "cancel_job");
+  assert.ok(cancelJob);
+  assert.equal(cancelJob.inputSchema.additionalProperties, false);
+  assert.deepEqual(cancelJob.inputSchema.required, ["job_id"]);
+  assert.deepEqual(Object.keys(cancelJob.inputSchema.properties).sort(), ["grace_seconds", "job_id", "reason"]);
+  assert.equal(cancelJob.annotations.readOnlyHint, false);
+  assert.equal(cancelJob.annotations.destructiveHint, true);
+  assert.equal(cancelJob.annotations.idempotentHint, true);
+  assert.equal(cancelJob.annotations.openWorldHint, false);
+  assert.ok(cancelJob.outputSchema);
 });
 
 test("inspect_archive on the real WACZ sample returns summary and provenance", async () => {

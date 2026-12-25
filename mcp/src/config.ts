@@ -34,6 +34,15 @@ export interface ServerConfig {
   maxTitleChars: number;
   maxArtifactBytes: number;
   maxJobSeconds: number;
+  workers: number;
+  maxConcurrentPerAgent: number;
+  maxConcurrentPerTenant: number;
+  jobLeaseSeconds: number;
+  jobHeartbeatSeconds: number;
+  jobPollMs: number;
+  reaperIntervalMs: number;
+  tenantQuotaBytes: number;
+  agentQuotaBytes: number;
   maxUrlFetchBytes: number;
   urlFetchTimeoutMs: number;
   maxRedirects: number;
@@ -62,6 +71,15 @@ export const DEFAULT_MAX_METADATA_KEYS = 32;
 export const DEFAULT_MAX_TITLE_CHARS = 256;
 export const DEFAULT_MAX_ARTIFACT_BYTES = 1024 * 1024 * 1024;
 export const DEFAULT_MAX_JOB_SECONDS = 900;
+export const DEFAULT_WORKERS = 2;
+export const DEFAULT_MAX_CONCURRENT_PER_AGENT = 2;
+export const DEFAULT_MAX_CONCURRENT_PER_TENANT = 4;
+export const DEFAULT_JOB_LEASE_SECONDS = 90;
+export const DEFAULT_JOB_HEARTBEAT_SECONDS = 15;
+export const DEFAULT_JOB_POLL_MS = 250;
+export const DEFAULT_REAPER_INTERVAL_MS = 30_000;
+export const DEFAULT_TENANT_QUOTA_BYTES = 10 * 1024 * 1024 * 1024;
+export const DEFAULT_AGENT_QUOTA_BYTES = 4 * 1024 * 1024 * 1024;
 export const DEFAULT_MAX_URL_FETCH_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_URL_FETCH_TIMEOUT_MS = 300_000;
 export const DEFAULT_MAX_REDIRECTS = 5;
@@ -247,7 +265,56 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     maxMetadataKeys: DEFAULT_MAX_METADATA_KEYS,
     maxTitleChars: DEFAULT_MAX_TITLE_CHARS,
     maxArtifactBytes: DEFAULT_MAX_ARTIFACT_BYTES,
-    maxJobSeconds: DEFAULT_MAX_JOB_SECONDS,
+    maxJobSeconds: parsePositiveInt(env, "MOON_WARC_MAX_JOB_SECONDS", DEFAULT_MAX_JOB_SECONDS, warnings, DEFAULT_MAX_JOB_SECONDS),
+    workers: parsePositiveInt(env, "MOON_WARC_WORKERS", DEFAULT_WORKERS, warnings, 8),
+    maxConcurrentPerAgent: parsePositiveInt(
+      env,
+      "MOON_WARC_MAX_CONCURRENT_JOBS_PER_AGENT",
+      DEFAULT_MAX_CONCURRENT_PER_AGENT,
+      warnings,
+      8,
+    ),
+    maxConcurrentPerTenant: parsePositiveInt(
+      env,
+      "MOON_WARC_MAX_CONCURRENT_JOBS_PER_TENANT",
+      DEFAULT_MAX_CONCURRENT_PER_TENANT,
+      warnings,
+      16,
+    ),
+    jobLeaseSeconds: parsePositiveInt(
+      env,
+      "MOON_WARC_JOB_LEASE_SECONDS",
+      DEFAULT_JOB_LEASE_SECONDS,
+      warnings,
+      DEFAULT_JOB_LEASE_SECONDS,
+    ),
+    jobHeartbeatSeconds: parsePositiveInt(
+      env,
+      "MOON_WARC_JOB_HEARTBEAT_SECONDS",
+      DEFAULT_JOB_HEARTBEAT_SECONDS,
+      warnings,
+      DEFAULT_JOB_HEARTBEAT_SECONDS,
+    ),
+    jobPollMs: parsePositiveInt(env, "MOON_WARC_JOB_POLL_MS", DEFAULT_JOB_POLL_MS, warnings, 5000),
+    reaperIntervalMs: parsePositiveInt(
+      env,
+      "MOON_WARC_REAPER_INTERVAL_MS",
+      DEFAULT_REAPER_INTERVAL_MS,
+      warnings,
+      3_600_000,
+    ),
+    tenantQuotaBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_TENANT_QUOTA_BYTES",
+      DEFAULT_TENANT_QUOTA_BYTES,
+      warnings,
+    ),
+    agentQuotaBytes: parsePositiveInt(
+      env,
+      "MOON_WARC_AGENT_QUOTA_BYTES",
+      DEFAULT_AGENT_QUOTA_BYTES,
+      warnings,
+    ),
     maxUrlFetchBytes: parsePositiveInt(
       env,
       "MOON_WARC_MCP_MAX_URL_FETCH_BYTES",

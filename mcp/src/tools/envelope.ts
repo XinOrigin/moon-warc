@@ -195,6 +195,21 @@ function trimValidateDiagnostics(result: Record<string, unknown>): boolean {
   return true;
 }
 
+function trimJobStatusResult(result: Record<string, unknown>): boolean {
+  if (result.result === null || result.result === undefined) {
+    return false;
+  }
+  const artifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
+  result.result = {
+    truncated: true,
+    job_id: result.job_id,
+    artifact_ids: artifacts
+      .map((artifact) => (artifact && typeof artifact === "object" ? (artifact as Record<string, unknown>).artifact_id : undefined))
+      .filter((id): id is string => typeof id === "string"),
+  };
+  return true;
+}
+
 function trimInspectWacz(result: Record<string, unknown>): boolean {
   const wacz = result.wacz as Record<string, unknown> | null | undefined;
   if (!wacz) {
@@ -235,6 +250,8 @@ export function fitEnvelopeToInlineLimit(engine: Engine, tool: ToolName, envelop
       changed = trimValidateDiagnostics(result);
     } else if (tool === "inspect_archive") {
       changed = trimInspectWacz(result);
+    } else if (tool === "get_job_status" || tool === "cancel_job") {
+      changed = trimJobStatusResult(result);
     }
     if (!changed) {
       break;

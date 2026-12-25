@@ -10,10 +10,9 @@ import {
 } from "../archive.js";
 import { requestHash as hashRequest, stripControlFields } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
-import { AppError, ERROR_CODES, isAppError, sanitizeMessage, type ErrorCode } from "../errors.js";
+import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { newArchiveId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
-import type { JobHandle, Progress } from "../result.js";
 import type { ArchiveRow, JobRow, SqliteMetadataStore } from "../store/sqlite.js";
 import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
@@ -31,13 +30,14 @@ import {
   writeAudit,
   writeIdempotency,
 } from "./helpers.js";
-import type { JobServiceImpl } from "./jobs.js";
+import { jobErrorFromRow, jobHandleFromRow, type JobServiceImpl } from "./jobs.js";
 import { buildProvenance } from "./provenance.js";
 import type {
   ArchiveRecord,
   ArchiveService,
   InspectArchiveInput,
   InspectReport,
+  JobRunHelpers,
   JobSubmission,
   Page,
   RegisterArchiveInput,
@@ -46,30 +46,6 @@ import type {
   ValidateDiagnostic,
   ValidateReport,
 } from "./types.js";
-
-function jobHandleFromRow(row: {
-  job_id: string;
-  state: string;
-  progress_json: string;
-}): JobHandle {
-  const progress = parseJsonObject<Progress>(row.progress_json, {
-    phase: row.state,
-    done: 0,
-    total: null,
-    unit: "records",
-    pct: null,
-  });
-  const state = row.state === "running" || row.state === "cancelling" || row.state === "interrupted"
-    ? row.state
-    : "queued";
-  return {
-    job_id: row.job_id,
-    state,
-    progress,
-    poll_after_ms: 1000,
-    poll_tool: "get_job_status",
-  };
-}
 
 function sanitizeMetadata(metadata: Record<string, string> | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -95,7 +71,38 @@ export class ArchiveServiceImpl implements ArchiveService {
     private readonly jobs: JobServiceImpl,
     private readonly clock: () => Date,
     private readonly logger: Logger,
-  ) {}
+  ) {
+    this.jobs.registerExecutor("validate_archive", (job, jobCtx, helpers) =>
+      this.runValidateJob(job, jobCtx, helpers),
+    );
+  }
+
+  private checkQuota(ctx: ServiceContext, sizeBytes: number, includeTenant: boolean): void {
+    if (includeTenant) {
+      const tenantUsage = this.store.tenantUsageBytes(ctx.tenant_id);
+      if (tenantUsage + sizeBytes > this.config.tenantQuotaBytes) {
+        throw new AppError("E_LIMIT_EXCEEDED", "Tenant storage quota exceeded.", {
+          details: {
+            limit: "TENANT_QUOTA_BYTES",
+            quota: "tenant",
+            max: this.config.tenantQuotaBytes,
+            actual: tenantUsage + sizeBytes,
+          },
+        });
+      }
+    }
+    const agentUsage = this.store.agentUsageBytes(ctx.tenant_id, ctx.agent_id);
+    if (agentUsage + sizeBytes > this.config.agentQuotaBytes) {
+      throw new AppError("E_LIMIT_EXCEEDED", "Agent storage quota exceeded.", {
+        details: {
+          limit: "AGENT_QUOTA_BYTES",
+          quota: "agent",
+          max: this.config.agentQuotaBytes,
+          actual: agentUsage + sizeBytes,
+        },
+      });
+    }
+  }
 
   async register(input: RegisterArchiveInput, ctx: ServiceContext): Promise<ArchiveRecord> {
     const now = nowIso(this.clock);
@@ -229,9 +236,14 @@ export class ArchiveServiceImpl implements ArchiveService {
         if (deleted) {
           const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
           let blobCreated = false;
+          let blobExists = true;
           try {
             await stat(blobPath);
           } catch {
+            blobExists = false;
+          }
+          this.checkQuota(ctx, sizeBytes, !blobExists);
+          if (!blobExists) {
             await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
             await rename(tmpFile, blobPath);
             blobCreated = true;
@@ -293,9 +305,14 @@ export class ArchiveServiceImpl implements ArchiveService {
         }
         const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
         let blobCreated = false;
+        let blobExists = true;
         try {
           await stat(blobPath);
         } catch {
+          blobExists = false;
+        }
+        this.checkQuota(ctx, sizeBytes, !blobExists);
+        if (!blobExists) {
           await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
           await rename(tmpFile, blobPath);
           blobCreated = true;
@@ -458,22 +475,16 @@ export class ArchiveServiceImpl implements ArchiveService {
       }
       throw appErr;
     }
-    const mode = input.mode ?? "strict";
-    const maxDiagnostics = Math.min(Math.max(input.max_diagnostics ?? 200, 1), this.config.maxDiagnostics);
-    const includeWacz = input.include_wacz !== false;
-    const storeReport = input.store_report === true;
-    const retention = input.retention ?? "ephemeral";
     const semantic = stripControlFields(input as unknown as Record<string, unknown>);
     const requestHash = hashRequest(semantic);
     this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
-    const idempotencyKey = input.idempotency_key;
     const submitted = await this.jobs.submit(
       {
         tool_name: "validate_archive",
         archive_id: row.archive_id,
         request: semantic,
         request_hash: requestHash,
-        idempotency_key: idempotencyKey,
+        idempotency_key: input.idempotency_key,
       },
       ctx,
     );
@@ -497,16 +508,8 @@ export class ArchiveServiceImpl implements ArchiveService {
             return { status: "accepted", job: jobHandleFromRow(job) };
           }
           if (job.state === "failed") {
-            const stored = parseJsonObject<{
-              code?: string;
-              message?: string;
-              retryable?: boolean;
-              details?: Record<string, unknown>;
-            }>(job.error_json, {});
-            const code = typeof stored.code === "string" && (ERROR_CODES as readonly string[]).includes(stored.code)
-              ? (stored.code as ErrorCode)
-              : "E_INTERNAL";
-            throw new AppError(code, stored.message ?? "Job failed.", {
+            const stored = jobErrorFromRow(job) ?? new AppError("E_INTERNAL", "Job failed.");
+            throw new AppError(stored.code, stored.message, {
               retryable: stored.retryable,
               details: {
                 ...(stored.details ?? {}),
@@ -515,6 +518,7 @@ export class ArchiveServiceImpl implements ArchiveService {
                 attempt: job.attempt,
                 max_attempts: job.max_attempts,
               },
+              source: stored.source,
             });
           }
           throw new AppError("E_JOB_NOT_RESUMABLE", "Job was cancelled; pass resume:true to resume it.", {
@@ -556,184 +560,159 @@ export class ArchiveServiceImpl implements ArchiveService {
     if (input.async === true || input.wait_seconds === 0) {
       return { status: "accepted", job: jobHandleFromRow(job) };
     }
-    const runPromise = this.executeValidate(
-      job,
-      row,
-      {
-        mode,
-        maxDiagnostics,
-        includeWacz,
-        storeReport,
-        retention,
-        requestHash,
-        idempotencyKey,
-        generatedAt: now,
-      },
-      ctx,
-    );
-    const waitMs = Math.min(Math.max(input.wait_seconds ?? 30, 0), 60) * 1000;
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<"timeout">((resolve) => {
-      timer = setTimeout(() => resolve("timeout"), waitMs);
-    });
-    try {
-      const outcome = await Promise.race([
-        runPromise.then((report) => ({ kind: "done" as const, report })),
-        timeout.then(() => ({ kind: "timeout" as const })),
-      ]);
-      if (outcome.kind === "timeout") {
-        runPromise.catch(() => undefined);
-        const current = this.store.getJob(job.job_id) ?? job;
-        return { status: "accepted", job: jobHandleFromRow(current) };
-      }
-      return { status: "completed", result: outcome.report, job_id: job.job_id };
-    } finally {
-      if (timer) {
-        clearTimeout(timer);
-      }
+    const waitSeconds = Math.min(Math.max(input.wait_seconds ?? 30, 0), 60);
+    const status = await this.jobs.wait({ job_id: job.job_id, wait_seconds: waitSeconds }, ctx);
+    if (status.state === "succeeded") {
+      return { status: "completed", result: status.result as ValidateReport, job_id: job.job_id };
     }
-  }
-
-  private async executeValidate(
-    job: JobRow,
-    row: ArchiveRow,
-    params: {
-      mode: "strict" | "compat";
-      maxDiagnostics: number;
-      includeWacz: boolean;
-      storeReport: boolean;
-      retention: "ephemeral" | "standard" | "pinned";
-      requestHash: string;
-      idempotencyKey?: string;
-      generatedAt: string;
-    },
-    ctx: ServiceContext,
-  ): Promise<ValidateReport> {
-    const { attempt } = this.jobs.startSync(job.job_id, ctx);
-    try {
-      const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
-      const output = await this.adapter.validate(blobPath, params.mode, { signal: ctx.signal });
-      const allDiagnostics: ValidateDiagnostic[] = [];
-      if (Array.isArray(output.diagnostics)) {
-        for (const diag of output.diagnostics) {
-          const severity = diag.severity === "warning" ? "warning" : "error";
-          allDiagnostics.push({
-            severity,
-            code: String(diag.code ?? (severity === "error" ? "VALIDATION_ERROR" : "VALIDATION_WARNING")),
-            record_index: Number.isInteger(diag.record_index) ? Number(diag.record_index) : -1,
-            offset: Number.isInteger(diag.offset) && Number(diag.offset) >= 0 ? Number(diag.offset) : 0,
-            message: sanitizeMessage(String(diag.message ?? ""), 512),
-          });
-        }
-      }
-      const valid = output.valid === true;
-      let errorCount = Number(output.error_count ?? 0);
-      const warningCount = Number(output.warning_count ?? 0);
-      if (!valid && typeof output.error === "string" && output.error.length > 0 && allDiagnostics.length === 0) {
-        const code = /truncat|trailing .*incomplete|unexpectedeof|unexpected eof|eof/i.test(output.error)
-          ? "TRUNCATED_ARCHIVE"
-          : "PARSE_ERROR";
-        allDiagnostics.push({
-          severity: "error",
-          code,
-          record_index: -1,
-          offset: 0,
-          message: sanitizeMessage(output.error, 512),
-        });
-        if (errorCount === 0) {
-          errorCount = 1;
-        }
-      }
-      const diagnosticsTruncated = allDiagnostics.length > params.maxDiagnostics;
-      const diagnostics = allDiagnostics.slice(0, params.maxDiagnostics);
-      const report: ValidateReport = {
-        archive_id: row.archive_id,
-        format: normalizeFormat(output.format) ?? row.format,
-        mode: params.mode,
-        valid,
-        record_count: Number(output.record_count ?? 0),
-        error_count: errorCount,
-        warning_count: warningCount,
-        diagnostics,
-        diagnostics_truncated: diagnosticsTruncated,
-        wacz_verified: row.format === "wacz" && params.includeWacz ? (output.wacz_verified ?? null) : null,
-        wacz_version: row.format === "wacz" && params.includeWacz ? (output.wacz_version ?? null) : null,
-        artifact: null,
-      };
-      if (params.storeReport) {
-        const tmpDir = tmpDirFor(this.config.homeDir, ctx.tenant_id, ctx.request_id || newRequestId());
-        await mkdir(tmpDir, { recursive: true, mode: 0o700 });
-        const reportPath = path.join(tmpDir, "report.json");
-        const fullReport: ValidateReport = {
-          ...report,
-          diagnostics: allDiagnostics.slice(0, this.config.maxDiagnostics),
-          diagnostics_truncated: allDiagnostics.length > this.config.maxDiagnostics,
-        };
-        await writeFile(reportPath, JSON.stringify(fullReport, null, 2), { mode: 0o600 });
-        try {
-          const artifactProvenance = buildProvenance({
-            config: this.config,
-            adapter: this.adapter,
-            tool: "validate_archive",
-            ctx,
-            inputsHash: params.requestHash,
-            contentTrust: "untrusted",
-            generatedAt: params.generatedAt,
-            archiveId: row.archive_id,
-            archiveSha256: row.sha256,
-            jobId: job.job_id,
-          });
-          const artifact = await this.artifacts.put(
-            {
-              tenant_id: ctx.tenant_id,
-              agent_id: ctx.agent_id,
-              job_id: job.job_id,
-              archive_id: row.archive_id,
-              kind: "validation_report",
-              media_type: "application/json",
-              encoding: "identity",
-              filename: "report.json",
-              source_path: reportPath,
-              retention_class: params.retention,
-              visibility: row.visibility,
-              provenance: artifactProvenance,
-            },
-            ctx,
-          );
-          report.artifact = artifactRecordToRef(artifact);
-        } finally {
-          await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
-        }
-      }
-      this.store.transaction(() => {
-        this.jobs.completeSync(job.job_id, attempt, report, ctx);
-        if (params.idempotencyKey) {
-          this.store.setIdempotencyResponse(
-            ctx.tenant_id,
-            ctx.agent_id,
-            "validate_archive",
-            params.idempotencyKey,
-            JSON.stringify(report),
-          );
-        }
-      });
-      return report;
-    } catch (err) {
-      const appErr = isAppError(err)
-        ? err
-        : new AppError("E_INTERNAL", err instanceof Error ? err.message : String(err));
-      try {
-        this.jobs.failSync(job.job_id, attempt, appErr, ctx);
-      } catch {
-        // Preserve the original error.
-      }
+    if (status.state === "failed") {
+      const current = this.store.getJob(job.job_id);
+      const stored = current ? jobErrorFromRow(current) : null;
+      const appErr = stored ?? new AppError("E_INTERNAL", "Job failed.");
       throw new AppError(appErr.code, appErr.message, {
         retryable: appErr.retryable,
-        details: { ...(appErr.details ?? {}), job_id: job.job_id },
-        hint: appErr.hint,
+        details: {
+          ...(appErr.details ?? {}),
+          job_id: job.job_id,
+          state: status.state,
+          attempt: status.attempt,
+          max_attempts: status.max_attempts,
+        },
         source: appErr.source,
       });
     }
+    if (status.state === "cancelled") {
+      throw new AppError("E_JOB_NOT_RESUMABLE", "Job was cancelled; pass resume:true to resume it.", {
+        details: {
+          state: status.state,
+          attempt: status.attempt,
+          max_attempts: status.max_attempts,
+          job_id: job.job_id,
+        },
+      });
+    }
+    const current = this.store.getJob(job.job_id) ?? job;
+    return { status: "accepted", job: jobHandleFromRow(current) };
+  }
+
+  private async runValidateJob(
+    job: JobRow,
+    ctx: ServiceContext,
+    helpers: JobRunHelpers,
+  ): Promise<ValidateReport> {
+    const request = parseJsonObject<Record<string, unknown>>(job.request_json, {});
+    const archiveId = typeof request.archive_id === "string" ? request.archive_id : job.archive_id ?? "";
+    const row = this.store.getArchive(archiveId);
+    if (!row || row.deleted_at !== null) {
+      throw new AppError("E_NOT_FOUND", "Archive not found.", {
+        details: { resource: "archive", id: archiveId },
+      });
+    }
+    const mode = request.mode === "compat" ? "compat" : "strict";
+    const maxDiagnostics = Math.min(
+      Math.max(typeof request.max_diagnostics === "number" ? request.max_diagnostics : 200, 1),
+      this.config.maxDiagnostics,
+    );
+    const includeWacz = request.include_wacz !== false;
+    const storeReport = request.store_report === true;
+    const retention =
+      request.retention === "standard" || request.retention === "pinned" || request.retention === "ephemeral"
+        ? request.retention
+        : "ephemeral";
+    helpers.updateProgress({ phase: "validate", done: 0, total: null, unit: "records", pct: null });
+    const blobPath = await ensureBlob(this.config.homeDir, row.tenant_id, row.sha256);
+    const output = await this.adapter.validate(blobPath, mode, { signal: ctx.signal });
+    if (ctx.signal?.aborted) {
+      throw new AppError("E_BUDGET_EXCEEDED", "Job was cancelled.", { details: { budget: "cancellation" } });
+    }
+    const allDiagnostics: ValidateDiagnostic[] = [];
+    if (Array.isArray(output.diagnostics)) {
+      for (const diag of output.diagnostics) {
+        const severity = diag.severity === "warning" ? "warning" : "error";
+        allDiagnostics.push({
+          severity,
+          code: String(diag.code ?? (severity === "error" ? "VALIDATION_ERROR" : "VALIDATION_WARNING")),
+          record_index: Number.isInteger(diag.record_index) ? Number(diag.record_index) : -1,
+          offset: Number.isInteger(diag.offset) && Number(diag.offset) >= 0 ? Number(diag.offset) : 0,
+          message: sanitizeMessage(String(diag.message ?? ""), 512),
+        });
+      }
+    }
+    const valid = output.valid === true;
+    let errorCount = Number(output.error_count ?? 0);
+    const warningCount = Number(output.warning_count ?? 0);
+    if (!valid && typeof output.error === "string" && output.error.length > 0 && allDiagnostics.length === 0) {
+      const code = /truncat|trailing .*incomplete|unexpectedeof|unexpected eof|eof/i.test(output.error)
+        ? "TRUNCATED_ARCHIVE"
+        : "PARSE_ERROR";
+      allDiagnostics.push({
+        severity: "error",
+        code,
+        record_index: -1,
+        offset: 0,
+        message: sanitizeMessage(output.error, 512),
+      });
+      if (errorCount === 0) {
+        errorCount = 1;
+      }
+    }
+    const diagnosticsTruncated = allDiagnostics.length > maxDiagnostics;
+    const diagnostics = allDiagnostics.slice(0, maxDiagnostics);
+    const report: ValidateReport = {
+      archive_id: row.archive_id,
+      format: normalizeFormat(output.format) ?? row.format,
+      mode,
+      valid,
+      record_count: Number(output.record_count ?? 0),
+      error_count: errorCount,
+      warning_count: warningCount,
+      diagnostics,
+      diagnostics_truncated: diagnosticsTruncated,
+      wacz_verified: row.format === "wacz" && includeWacz ? (output.wacz_verified ?? null) : null,
+      wacz_version: row.format === "wacz" && includeWacz ? (output.wacz_version ?? null) : null,
+      artifact: null,
+    };
+    helpers.updateProgress({ phase: "commit", done: 0, total: 1, unit: "records", pct: null });
+    if (storeReport) {
+      const tmpDir = tmpDirFor(this.config.homeDir, job.tenant_id, job.job_id);
+      await mkdir(tmpDir, { recursive: true, mode: 0o700 });
+      const reportPath = path.join(tmpDir, "report.json");
+      const fullReport: ValidateReport = {
+        ...report,
+        diagnostics: allDiagnostics.slice(0, this.config.maxDiagnostics),
+        diagnostics_truncated: allDiagnostics.length > this.config.maxDiagnostics,
+      };
+      await writeFile(reportPath, JSON.stringify(fullReport, null, 2), { mode: 0o600 });
+      const artifactProvenance = buildProvenance({
+        config: this.config,
+        adapter: this.adapter,
+        tool: "validate_archive",
+        ctx,
+        inputsHash: job.request_hash,
+        contentTrust: "untrusted",
+        generatedAt: helpers.meta.generated_at,
+        archiveId: row.archive_id,
+        archiveSha256: row.sha256,
+        jobId: job.job_id,
+      });
+      const artifact = await helpers.putArtifact({
+        tenant_id: job.tenant_id,
+        agent_id: job.agent_id,
+        job_id: job.job_id,
+        archive_id: row.archive_id,
+        kind: "validation_report",
+        media_type: "application/json",
+        encoding: "identity",
+        filename: "report.json",
+        source_path: reportPath,
+        retention_class: retention,
+        visibility: row.visibility,
+        provenance: artifactProvenance,
+      });
+      report.artifact = artifactRecordToRef(artifact);
+    }
+    helpers.updateProgress({ phase: "done", done: 1, total: 1, unit: "records", pct: 100 });
+    return report;
   }
 
   async get(input: { archive_id: string }, ctx: ServiceContext): Promise<ArchiveRecord> {

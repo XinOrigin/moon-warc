@@ -1,3 +1,1 @@
-(node:2707885) ExperimentalWarning: SQLite is an experimental feature and might change at any time
-(Use `node --trace-warnings ...` to show where the warning was created)
-Schema portability: 0 errors, 23 warnings across 6 tools. Re-run with --strict for details.
+Schema portability: 0 errors, 35 warnings across 8 tools. Re-run with --strict for details.

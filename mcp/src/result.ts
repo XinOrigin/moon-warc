@@ -7,6 +7,8 @@ export const TOOL_NAMES = [
   "search_snapshots",
   "get_snapshot",
   "compare_snapshots",
+  "get_job_status",
+  "cancel_job",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -309,6 +311,44 @@ export const comparisonReportSchema = z
   })
   .strict();
 
+export const jobStatusErrorSchema = z
+  .object({
+    code: z.string(),
+    message: z.string().max(1024),
+    retryable: z.boolean(),
+    details: z.record(z.unknown()).optional(),
+  })
+  .strict();
+
+export const jobStatusSchema = z
+  .object({
+    job_id: z.string().regex(/^job_[0-9A-HJKMNP-TV-Z]{26}$/),
+    tool: z.string(),
+    state: z.enum(["queued", "running", "cancelling", "interrupted", "succeeded", "failed", "cancelled"]),
+    attempt: z.number().int().nonnegative(),
+    max_attempts: z.number().int().min(1),
+    progress: progressSchema,
+    created_at: z.string(),
+    started_at: z.string().nullable(),
+    updated_at: z.string(),
+    finished_at: z.string().nullable(),
+    cancel_requested: z.boolean(),
+    resumable: z.boolean(),
+    result: z.unknown(),
+    artifacts: z.array(artifactRefSchema).max(128),
+    artifacts_truncated: z.boolean(),
+    error: jobStatusErrorSchema.nullable(),
+    provenance: provenanceSchema,
+  })
+  .strict();
+
+export const cancelJobResultSchema = jobStatusSchema
+  .extend({
+    already_terminal: z.boolean(),
+    poll_after_ms: z.number().int().min(250).max(5000).optional(),
+  })
+  .strict();
+
 export const dataSchemas = {
   register_archive: archiveRecordSchema,
   inspect_archive: inspectReportSchema,
@@ -316,6 +356,8 @@ export const dataSchemas = {
   search_snapshots: snapshotPageSchema,
   get_snapshot: snapshotDetailSchema,
   compare_snapshots: comparisonReportSchema,
+  get_job_status: jobStatusSchema,
+  cancel_job: cancelJobResultSchema,
 } as const;
 
 export const ENVELOPE_ALLOF = [
