@@ -10,6 +10,7 @@ import {
   addHours,
   artifactDirFor,
   artifactRowToRecord,
+  assertQuota,
   authorizeArtifact,
   blobPathFor,
   expiryForRetention,
@@ -223,31 +224,6 @@ export class ArtifactServiceImpl implements ArtifactService {
     return record;
   }
 
-  private checkQuota(tenantId: string, agentId: string, sizeBytes: number): void {
-    const tenantUsage = this.store.tenantUsageBytes(tenantId);
-    if (tenantUsage + sizeBytes > this.config.tenantQuotaBytes) {
-      throw new AppError("E_LIMIT_EXCEEDED", "Tenant storage quota exceeded.", {
-        details: {
-          limit: "TENANT_QUOTA_BYTES",
-          quota: "tenant",
-          max: this.config.tenantQuotaBytes,
-          actual: tenantUsage + sizeBytes,
-        },
-      });
-    }
-    const agentUsage = this.store.agentUsageBytes(tenantId, agentId);
-    if (agentUsage + sizeBytes > this.config.agentQuotaBytes) {
-      throw new AppError("E_LIMIT_EXCEEDED", "Agent storage quota exceeded.", {
-        details: {
-          limit: "AGENT_QUOTA_BYTES",
-          quota: "agent",
-          max: this.config.agentQuotaBytes,
-          actual: agentUsage + sizeBytes,
-        },
-      });
-    }
-  }
-
   async put(input: ArtifactPutInput, ctx: ServiceContext): Promise<ArtifactRecord> {
     if (!FILENAME_PATTERN.test(input.filename) || input.filename.startsWith(".") || input.filename.includes("..")) {
       throw new AppError("E_INVALID_ARGUMENT", "Artifact filename is not allowed.", {
@@ -279,7 +255,12 @@ export class ArtifactServiceImpl implements ArtifactService {
         details: { limit: "MAX_ARTIFACT_BYTES", max: this.config.maxArtifactBytes, actual: info.size },
       });
     }
-    this.checkQuota(input.tenant_id, input.agent_id, info.size);
+    assertQuota(
+      this.store,
+      ctx,
+      { tenantBytes: info.size, agentBytes: info.size },
+      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+    );
     const artifactId = newArtifactId(this.clock().getTime());
     const createdAt = nowIso(this.clock);
     const expiresAt = expiryForRetention(input.retention_class, createdAt);
@@ -316,7 +297,12 @@ export class ArtifactServiceImpl implements ArtifactService {
         deleted_at: null,
       };
       this.store.transaction(() => {
-        this.checkQuota(input.tenant_id, input.agent_id, copied.sizeBytes);
+        assertQuota(
+          this.store,
+          ctx,
+          { tenantBytes: copied.sizeBytes, agentBytes: copied.sizeBytes },
+          { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+        );
         this.store.insertArtifact(row);
         writeAudit(this.store, ctx, {
           tool: input.provenance.tool,

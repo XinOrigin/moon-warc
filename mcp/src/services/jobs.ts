@@ -576,6 +576,28 @@ export class JobServiceImpl implements JobService {
           }
         }
       }
+      const activeTenant = this.store.countActiveJobs(ctx.tenant_id);
+      if (activeTenant >= this.config.maxConcurrentPerTenant) {
+        throw new AppError("E_RATE_LIMITED", "Tenant job concurrency limit exceeded.", {
+          details: {
+            scope: "tenant",
+            retry_after_ms: 1000,
+            limit: "MAX_CONCURRENT_JOBS_PER_TENANT",
+            max: this.config.maxConcurrentPerTenant,
+          },
+        });
+      }
+      const activeAgent = this.store.countActiveJobs(ctx.tenant_id, ctx.agent_id);
+      if (activeAgent >= this.config.maxConcurrentPerAgent) {
+        throw new AppError("E_RATE_LIMITED", "Agent job concurrency limit exceeded.", {
+          details: {
+            scope: "agent",
+            retry_after_ms: 1000,
+            limit: "MAX_CONCURRENT_JOBS_PER_AGENT",
+            max: this.config.maxConcurrentPerAgent,
+          },
+        });
+      }
       const jobId = newJobId(this.clock().getTime());
       const row: JobRow = {
         job_id: jobId,

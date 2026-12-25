@@ -85,6 +85,10 @@ export class Engine {
       engine.config.tenantId,
       engine.config.agentId,
       engine.clock().toISOString(),
+      {
+        tenantQuotaBytes: engine.config.tenantQuotaBytes,
+        agentQuotaBytes: engine.config.agentQuotaBytes,
+      },
     );
     try {
       await adapter.version();

@@ -18,6 +18,7 @@ import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
   archiveRowToRecord,
   artifactRecordToRef,
+  assertQuota,
   authorizeArchive,
   blobPathFor,
   checkIdempotency,
@@ -75,33 +76,6 @@ export class ArchiveServiceImpl implements ArchiveService {
     this.jobs.registerExecutor("validate_archive", (job, jobCtx, helpers) =>
       this.runValidateJob(job, jobCtx, helpers),
     );
-  }
-
-  private checkQuota(ctx: ServiceContext, sizeBytes: number, includeTenant: boolean): void {
-    if (includeTenant) {
-      const tenantUsage = this.store.tenantUsageBytes(ctx.tenant_id);
-      if (tenantUsage + sizeBytes > this.config.tenantQuotaBytes) {
-        throw new AppError("E_LIMIT_EXCEEDED", "Tenant storage quota exceeded.", {
-          details: {
-            limit: "TENANT_QUOTA_BYTES",
-            quota: "tenant",
-            max: this.config.tenantQuotaBytes,
-            actual: tenantUsage + sizeBytes,
-          },
-        });
-      }
-    }
-    const agentUsage = this.store.agentUsageBytes(ctx.tenant_id, ctx.agent_id);
-    if (agentUsage + sizeBytes > this.config.agentQuotaBytes) {
-      throw new AppError("E_LIMIT_EXCEEDED", "Agent storage quota exceeded.", {
-        details: {
-          limit: "AGENT_QUOTA_BYTES",
-          quota: "agent",
-          max: this.config.agentQuotaBytes,
-          actual: agentUsage + sizeBytes,
-        },
-      });
-    }
   }
 
   async register(input: RegisterArchiveInput, ctx: ServiceContext): Promise<ArchiveRecord> {
@@ -235,14 +209,20 @@ export class ArchiveServiceImpl implements ArchiveService {
         const deleted = this.store.findDeletedArchiveByContent(ctx.tenant_id, ctx.agent_id, sha256, sizeBytes);
         if (deleted) {
           const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-          let blobCreated = false;
-          let blobExists = true;
+          let blobExists = false;
           try {
             await stat(blobPath);
+            blobExists = true;
           } catch {
             blobExists = false;
           }
-          this.checkQuota(ctx, sizeBytes, !blobExists);
+          assertQuota(
+            this.store,
+            ctx,
+            { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+            { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+          );
+          let blobCreated = false;
           if (!blobExists) {
             await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
             await rename(tmpFile, blobPath);
@@ -304,14 +284,20 @@ export class ArchiveServiceImpl implements ArchiveService {
           archiveId = newArchiveId(this.clock().getTime());
         }
         const blobPath = blobPathFor(this.config.homeDir, ctx.tenant_id, sha256);
-        let blobCreated = false;
-        let blobExists = true;
+        let blobExists = false;
         try {
           await stat(blobPath);
+          blobExists = true;
         } catch {
           blobExists = false;
         }
-        this.checkQuota(ctx, sizeBytes, !blobExists);
+        assertQuota(
+          this.store,
+          ctx,
+          { tenantBytes: blobExists ? 0 : sizeBytes, agentBytes: sizeBytes },
+          { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+        );
+        let blobCreated = false;
         if (!blobExists) {
           await mkdir(path.dirname(blobPath), { recursive: true, mode: 0o700 });
           await rename(tmpFile, blobPath);

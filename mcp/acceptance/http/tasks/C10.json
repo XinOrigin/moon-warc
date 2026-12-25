@@ -1,0 +1,15 @@
+{
+  "id": "C10",
+  "workflow": "archive-to-corpus",
+  "title": "Async job lifecycle: poll, cancel, resume",
+  "tool": "extract_content",
+  "status": "pending",
+  "duration_ms": 0,
+  "steps": [],
+  "assertions": [],
+  "failures": [],
+  "pending_reason": "missing_tools: extract_content",
+  "missing_tools": [
+    "extract_content"
+  ]
+}

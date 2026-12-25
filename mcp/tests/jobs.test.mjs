@@ -178,7 +178,7 @@ test("JobService worker claims once, heartbeats, completes with attempt and idem
 
 test("JobService claims each job once across workers and enforces concurrency caps", async () => {
   const { tmp, store, jobs, ctx } = await openServices({
-    MOON_WARC_WORKERS: "2",
+    MOON_WARC_WORKERS: "4",
     MOON_WARC_MAX_CONCURRENT_JOBS_PER_AGENT: "2",
     MOON_WARC_MAX_CONCURRENT_JOBS_PER_TENANT: "4",
   });
@@ -196,7 +196,7 @@ test("JobService claims each job once across workers and enforces concurrency ca
     });
     jobs.start();
     const submitted = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       submitted.push(
         await jobs.submit(
           { tool_name: "validate_archive", request: { i }, request_hash: `sha256:${i}` },
@@ -204,10 +204,31 @@ test("JobService claims each job once across workers and enforces concurrency ca
         ),
       );
     }
+    await assert.rejects(
+      () =>
+        jobs.submit(
+          { tool_name: "validate_archive", request: { i: 2 }, request_hash: "sha256:2" },
+          ctx,
+        ),
+      (err) =>
+        err.code === "E_RATE_LIMITED" &&
+        err.details.scope === "agent" &&
+        err.details.limit === "MAX_CONCURRENT_JOBS_PER_AGENT" &&
+        err.details.max === 2,
+    );
     const statuses = await Promise.all(
       submitted.map((entry) => jobs.wait({ job_id: entry.job.job_id, wait_seconds: 10 }, ctx)),
     );
     for (const status of statuses) {
+      assert.equal(status.state, "succeeded");
+      assert.equal(status.attempt, 1);
+    }
+    for (let i = 2; i < 5; i += 1) {
+      const entry = await jobs.submit(
+        { tool_name: "validate_archive", request: { i }, request_hash: `sha256:${i}` },
+        ctx,
+      );
+      const status = await jobs.wait({ job_id: entry.job.job_id, wait_seconds: 10 }, ctx);
       assert.equal(status.state, "succeeded");
       assert.equal(status.attempt, 1);
     }

@@ -189,6 +189,7 @@ async fn scan_warc_stream(
 struct LoadedWacz {
   inspection : @pipeline.WaczInspection
   records : Array[@codec.WarcRecord]
+  record_filenames : Array[String]
   source_filename : String
   file_size : Int64
 }
@@ -202,8 +203,10 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
     "invalid WACZ ZIP container: ",
   )
   let records : Array[@codec.WarcRecord] = []
+  let record_filenames : Array[String] = []
   let mut source_filename = basename(path)
   let mut first = true
+  let mut logical_base = 0L
   for archive_path in inspection.archive_paths {
     let view = od(
       archive.extract_view(archive_path),
@@ -220,14 +223,19 @@ async fn load_wacz(path : String) -> LoadedWacz raise CliError {
       parsed,
       "failed to parse WACZ archive entry '\{archive_path}': ",
     )
-    records.append(recs)
+    let member_name = basename(archive_path)
+    for rec in recs {
+      record_filenames.push(member_name)
+      records.push({ ..rec, logical_offset: logical_base + rec.logical_offset, })
+      logical_base += rec.logical_length
+    }
     if first {
-      source_filename = basename(archive_path)
+      source_filename = member_name
       first = false
     }
   }
   let file_size = bytes.length().to_int64()
-  { inspection, records, source_filename, file_size, }
+  { inspection, records, record_filenames, source_filename, file_size, }
 }
 
 ///|

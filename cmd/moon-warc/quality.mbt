@@ -297,9 +297,7 @@ fn quality_json(r : QualityReport) -> String {
     .join(",")
   "{\"file\":" +
   q(r.file) +
-  ",\"source\":{\"kind\":\"corpus\",\"path\":" +
-  q(r.file) +
-  "},\"documents\":" +
+  ",\"source\":{\"kind\":\"artifact\"},\"documents\":" +
   r.documents.to_string() +
   ",\"total_chars\":" +
   r.total_chars.to_string() +

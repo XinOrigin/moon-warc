@@ -48,6 +48,10 @@ export function newEventId(nowMs?: number): string {
   return `evt_${ulid(nowMs)}`;
 }
 
+export function newTokenId(nowMs?: number): string {
+  return `tok_${ulid(nowMs)}`;
+}
+
 export function sha256Hex(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }

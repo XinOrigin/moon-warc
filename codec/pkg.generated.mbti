@@ -86,6 +86,8 @@ pub(all) struct WarcRecord {
   payload : Bytes
   offset : Int64
   record_length : Int64
+  logical_offset : Int64
+  logical_length : Int64
 }
 
 // Type aliases

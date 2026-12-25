@@ -11,6 +11,44 @@ import type {
 } from "../store/sqlite.js";
 import type { ArchiveRecord, ArtifactRecord, Scope, ServiceContext } from "./types.js";
 
+export function assertQuota(
+  store: SqliteMetadataStore,
+  ctx: ServiceContext,
+  additional: { tenantBytes: number; agentBytes: number },
+  limits: { tenantQuotaBytes: number; agentQuotaBytes: number },
+): void {
+  if (additional.tenantBytes > 0) {
+    const tenant = store.getTenant(ctx.tenant_id);
+    const max = tenant?.quota_bytes ?? limits.tenantQuotaBytes;
+    const used = store.tenantUsageBytes(ctx.tenant_id);
+    if (used + additional.tenantBytes > max) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Tenant storage quota exceeded (${max} bytes).`, {
+        details: {
+          limit: "TENANT_QUOTA_BYTES",
+          max,
+          actual: used + additional.tenantBytes,
+          quota: "tenant",
+        },
+      });
+    }
+  }
+  if (additional.agentBytes > 0) {
+    const agent = store.getAgent(ctx.tenant_id, ctx.agent_id);
+    const max = agent?.quota_bytes ?? limits.agentQuotaBytes;
+    const used = store.agentUsageBytes(ctx.tenant_id, ctx.agent_id);
+    if (used + additional.agentBytes > max) {
+      throw new AppError("E_LIMIT_EXCEEDED", `Agent storage quota exceeded (${max} bytes).`, {
+        details: {
+          limit: "AGENT_QUOTA_BYTES",
+          max,
+          actual: used + additional.agentBytes,
+          quota: "agent",
+        },
+      });
+    }
+  }
+}
+
 export function requireScope(ctx: ServiceContext, scope: Scope): void {
   if (ctx.scopes.includes(scope) || ctx.scopes.includes("admin")) {
     return;

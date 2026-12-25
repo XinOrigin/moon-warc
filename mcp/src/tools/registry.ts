@@ -1,3 +1,4 @@
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
@@ -14,8 +15,9 @@ import {
   type ToolName,
   type Warning,
 } from "../result.js";
+import { isScope } from "../auth/tokens.js";
 import { writeAudit } from "../services/helpers.js";
-import type { ServiceContext } from "../services/types.js";
+import type { Scope, ServiceContext } from "../services/types.js";
 import {
   fitEnvelopeToInlineLimit,
   makeErrorEnvelope,
@@ -45,6 +47,7 @@ import {
 export interface ToolCallExtra {
   requestId?: string | number;
   signal?: AbortSignal;
+  authInfo?: AuthInfo;
 }
 
 export interface ToolDefinition {
@@ -99,6 +102,29 @@ function normalizeError(err: unknown): AppError {
 }
 
 function buildContext(engine: Engine, extra: ToolCallExtra): ServiceContext {
+  const auth = extra.authInfo;
+  if (auth) {
+    const data = auth.extra as { tenant_id?: unknown; agent_id?: unknown } | undefined;
+    if (typeof data?.tenant_id !== "string" || typeof data?.agent_id !== "string") {
+      throw new AppError("E_UNAUTHENTICATED", "Missing transport identity.", {
+        details: { reason: "missing_identity" },
+      });
+    }
+    const scopes: Scope[] = [];
+    for (const scope of auth.scopes ?? []) {
+      if (isScope(scope) && !scopes.includes(scope)) {
+        scopes.push(scope);
+      }
+    }
+    return engine.createContext({
+      tenant_id: data.tenant_id,
+      agent_id: data.agent_id,
+      scopes,
+      transport: "http",
+      request_id: newRequestId(engine.clock().getTime()),
+      signal: extra.signal,
+    });
+  }
   return engine.createContext({
     request_id: newRequestId(engine.clock().getTime()),
     signal: extra.signal,
@@ -113,7 +139,7 @@ function auditReadDenial(
   err: AppError,
   now: string,
 ): void {
-  if (err.code !== "E_FORBIDDEN") {
+  if (err.code !== "E_FORBIDDEN" && err.code !== "E_NOT_FOUND") {
     return;
   }
   try {
@@ -640,10 +666,14 @@ export function registerToolsOnServer(
         outputSchema: definition.outputSchema,
         annotations: { title: definition.title, ...definition.annotations },
       },
-      async (args: unknown, extra: { requestId?: string | number; signal?: AbortSignal }): Promise<CallToolResult> => {
+      async (
+        args: unknown,
+        extra: { requestId?: string | number; signal?: AbortSignal; authInfo?: AuthInfo },
+      ): Promise<CallToolResult> => {
         const envelope = await definition.handler(args, {
           requestId: extra.requestId,
           signal: extra.signal,
+          authInfo: extra.authInfo,
         });
         return toCallToolResult(definition.name, envelope, runtime.logger);
       },

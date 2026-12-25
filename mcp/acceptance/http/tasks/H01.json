@@ -1,0 +1,492 @@
+{
+  "id": "H01",
+  "workflow": "historical-change-analysis",
+  "title": "Exact URL search",
+  "tool": "search_snapshots",
+  "status": "passed",
+  "duration_ms": 35,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "url",
+          "url": "https://127.0.0.1:34043/f/0/mcp/acceptance/fixtures/history.warc"
+        }
+      },
+      "duration_ms": 8,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "tenant_id": "acceptance",
+          "owner_agent_id": "acceptance",
+          "visibility": "private",
+          "sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "size_bytes": 4391,
+          "format": "warc",
+          "source": {
+            "kind": "url",
+            "url": "https://127.0.0.1:34043/f/0/mcp/acceptance/fixtures/history.warc",
+            "final_url": "https://127.0.0.1:34043/f/0/mcp/acceptance/fixtures/history.warc",
+            "fetched_bytes": 4391,
+            "content_type": "application/octet-stream"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T08:59:10.009Z",
+          "deduplicated": false
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARV7F75741WTNG6SQ23Z8CW",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:3983f37e9c71fad3048e5b483516e17a1a2c1e77f5f43adf8f9c6e4a6afb02d1",
+          "generated_at": "2026-12-25T08:59:10.009Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "3d7e2f5"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search",
+      "input": {
+        "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+        "url": "https://history.test/page"
+      },
+      "duration_ms": 21,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "items": [
+            {
+              "snapshot_id": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260101000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 256,
+              "length": 455,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
+            },
+            {
+              "snapshot_id": "snap_Q1FEBDHE04B7PRXZG6T3CDEMKW",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260201000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 711,
+              "length": 478,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
+            },
+            {
+              "snapshot_id": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260301000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 1189,
+              "length": 478,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
+            }
+          ],
+          "next_cursor": null,
+          "has_more": false,
+          "total_estimate": 3,
+          "index": {
+            "built_at": "2026-12-25T08:59:10.032Z",
+            "records": 12
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "search_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARV7F81HP98XTT05T999FKR",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:8490df0bcd3f10217b231e64bc1b0fd1bc1edd2a992c03a696ba619ecf33bda7",
+          "generated_at": "2026-12-25T08:59:10.016Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "3d7e2f5"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "search2",
+      "input": {
+        "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+        "url": "https://history.test/page"
+      },
+      "duration_ms": 5,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "items": [
+            {
+              "snapshot_id": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260101000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 256,
+              "length": 455,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
+            },
+            {
+              "snapshot_id": "snap_Q1FEBDHE04B7PRXZG6T3CDEMKW",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260201000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 711,
+              "length": 478,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
+            },
+            {
+              "snapshot_id": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+              "url": "https://history.test/page",
+              "surt": "test,history)/page",
+              "timestamp": "20260301000000000",
+              "record_type": "response",
+              "http_status": 200,
+              "mime": "text/html",
+              "digest": null,
+              "offset": 1189,
+              "length": 478,
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
+            }
+          ],
+          "next_cursor": null,
+          "has_more": false,
+          "total_estimate": 3,
+          "index": {
+            "built_at": "2026-12-25T08:59:10.032Z",
+            "records": 12
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "search_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARV7FAW7R96HFEYHXFABHYG",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:8490df0bcd3f10217b231e64bc1b0fd1bc1edd2a992c03a696ba619ecf33bda7",
+          "generated_at": "2026-12-25T08:59:10.039Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "3d7e2f5"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "length_eq",
+      "expected": 3,
+      "actual": [
+        {
+          "snapshot_id": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260101000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 256,
+          "length": 455,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
+        },
+        {
+          "snapshot_id": "snap_Q1FEBDHE04B7PRXZG6T3CDEMKW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260201000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 711,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
+        },
+        {
+          "snapshot_id": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260301000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 1189,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "expected": 3,
+      "actual": 3,
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.has_more",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.next_cursor",
+      "op": "not_exists",
+      "actual": null,
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "actual": [
+        {
+          "snapshot_id": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260101000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 256,
+          "length": 455,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
+        },
+        {
+          "snapshot_id": "snap_Q1FEBDHE04B7PRXZG6T3CDEMKW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260201000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 711,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
+        },
+        {
+          "snapshot_id": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260301000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 1189,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "every",
+      "actual": [
+        {
+          "snapshot_id": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260101000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 256,
+          "length": 455,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000002>"
+        },
+        {
+          "snapshot_id": "snap_Q1FEBDHE04B7PRXZG6T3CDEMKW",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260201000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 711,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000003>"
+        },
+        {
+          "snapshot_id": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+          "url": "https://history.test/page",
+          "surt": "test,history)/page",
+          "timestamp": "20260301000000000",
+          "record_type": "response",
+          "http_status": 200,
+          "mime": "text/html",
+          "digest": null,
+          "offset": 1189,
+          "length": 478,
+          "record_id": "<urn:uuid:00000000-0000-4000-8000-000000000004>"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.items.0.timestamp",
+      "op": "eq",
+      "expected": "20260101000000000",
+      "actual": "20260101000000000",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.items.1.timestamp",
+      "op": "eq",
+      "expected": "20260201000000000",
+      "actual": "20260201000000000",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.timestamp",
+      "op": "eq",
+      "expected": "20260301000000000",
+      "actual": "20260301000000000",
+      "ok": true
+    },
+    {
+      "step": "search2",
+      "path": "result.items.0.snapshot_id",
+      "op": "eq",
+      "expected": "$search.result.items.0.snapshot_id",
+      "actual": "snap_PX1WCS9Z99S6FTPR5YPAXFSMZW",
+      "ok": true
+    },
+    {
+      "step": "search2",
+      "path": "result.items.2.snapshot_id",
+      "op": "eq",
+      "expected": "$search.result.items.2.snapshot_id",
+      "actual": "snap_W2YQ29WQ6MYH53HSWB9AWN48W4",
+      "ok": true
+    },
+    {
+      "step": "search2",
+      "path": "result.index.built_at",
+      "op": "eq",
+      "expected": "$search.result.index.built_at",
+      "actual": "2026-12-25T08:59:10.032Z",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "expected": "$archive.result.archive_id",
+      "actual": "arc_06HARV7F7HB8YE68ZVYDYCT2KG",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "expected": "$archive.result.sha256",
+      "actual": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "path": "provenance.content_trust",
+      "op": "eq",
+      "expected": "untrusted",
+      "actual": "untrusted",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "adapted": true
+}

@@ -185,14 +185,15 @@ fn timestamp_matches(record_ts : String, query_ts : String) -> Bool {
 ///|
 fn select_snapshot_record(
   records : Array[@codec.WarcRecord],
+  offsets : Array[Int64],
   q : SnapshotQuery,
-) -> @codec.WarcRecord raise CliError {
+) -> (Int32, @codec.WarcRecord) raise CliError {
   match q.offset {
     Some(off) => {
-      for rec in records {
-        if rec.offset == off &&
-          (q.length is None || rec.record_length == q.length.unwrap()) {
-          return rec
+      for idx, rec in records {
+        if offsets[idx] == off &&
+          (q.length is None || rec.logical_length == q.length.unwrap()) {
+          return (idx, rec)
         }
       }
       let suffix = match q.length {
@@ -205,9 +206,8 @@ fn select_snapshot_record(
   }
   match q.url {
     Some(url) => {
-      let mut best : @codec.WarcRecord? = None
-      let mut best_ts = ""
       let mut best_idx = -1
+      let mut best_ts = ""
       for idx, rec in records {
         let target = rec.header.target_uri()
         let matched = match target {
@@ -225,39 +225,64 @@ fn select_snapshot_record(
           Some(ts) => if !timestamp_matches(entry.timestamp, ts) { continue }
           None => ()
         }
-        if best is None ||
+        if best_idx < 0 ||
           entry.timestamp.compare(best_ts) > 0 ||
           (entry.timestamp == best_ts && idx > best_idx) {
-          best = Some(rec)
-          best_ts = entry.timestamp
           best_idx = idx
+          best_ts = entry.timestamp
         }
       }
-      match best {
-        Some(rec) => return rec
-        None => {
-          let suffix = match q.timestamp {
-            Some(ts) => " at timestamp \{ts}"
-            None => ""
-          }
-          raise Data("snapshot not found for url '\{url}'\{suffix}")
-        }
+      if best_idx >= 0 {
+        return (best_idx, records[best_idx])
       }
+      let suffix = match q.timestamp {
+        Some(ts) => " at timestamp \{ts}"
+        None => ""
+      }
+      raise Data("snapshot not found for url '\{url}'\{suffix}")
     }
     None => ()
   }
   match q.snapshot_id {
     Some(sid) => {
       let aid = q.archive_id.unwrap()
-      for rec in records {
-        if snapshot_id_for(aid, rec.offset, rec.record_length) == sid {
-          return rec
+      for idx, rec in records {
+        if snapshot_id_for(aid, offsets[idx], rec.logical_length) == sid {
+          return (idx, rec)
         }
       }
       raise Data("snapshot not found for snapshot_id '\{sid}'")
     }
     None => raise Usage("snapshot requires --url, --offset, or --snapshot-id")
   }
+}
+
+///|
+fn resolve_revisit_payload(
+  records : Array[@codec.WarcRecord],
+  idx : Int32,
+) -> @codec.WarcRecord raise CliError {
+  let rec = records[idx]
+  if rec.header.warc_type() != Some(@header.Revisit) {
+    return rec
+  }
+  for r in @warc.resolve_revisits(records) {
+    if r.revisit_index == idx {
+      match r.target_index {
+        Some(ti) => return records[ti]
+        None => ()
+      }
+    }
+  }
+  if rec.payload.length() > 0 {
+    let p = snapshot_payload(rec)
+    if p.http_status is Some(_) || p.body.length() > 0 {
+      return rec
+    }
+  }
+  raise Data(
+    "revisit record '\{rec.header.record_id().unwrap_or("")}' could not be resolved to a payload record",
+  )
 }
 
 ///|
@@ -367,7 +392,7 @@ fn build_headers(hdrs : Array[(String, String)]) -> Array[(String, String)] {
     if !vals.contains(name) {
       keys.push(name)
     }
-    vals[name] = strip_control(pair.1.trim().to_owned())
+    vals[name] = truncate_chars(strip_control(pair.1.trim().to_owned()), 1024)
   }
   keys.map(k => (k, vals[k]))
 }
@@ -487,8 +512,12 @@ fn snapshot_info_from_record(
   rec : @codec.WarcRecord,
   file : String,
   q : SnapshotQuery,
+  logical_offset? : Int64,
+  payload_rec? : @codec.WarcRecord,
 ) -> SnapshotInfo raise CliError {
-  let payload = snapshot_payload(rec)
+  let off = logical_offset.unwrap_or(rec.logical_offset)
+  let prec = payload_rec.unwrap_or(rec)
+  let payload = snapshot_payload(prec)
   let total = payload.body.length()
   if total > MAX_SNAPSHOT_BODY_BYTES {
     raise Data("snapshot body exceeds MAX_SNAPSHOT_BODY_BYTES")
@@ -531,7 +560,7 @@ fn snapshot_info_from_record(
     Some(id) => Some(id)
     None =>
       match q.archive_id {
-        Some(aid) => Some(snapshot_id_for(aid, rec.offset, rec.record_length))
+        Some(aid) => Some(snapshot_id_for(aid, off, rec.logical_length))
         None => None
       }
   }
@@ -546,8 +575,8 @@ fn snapshot_info_from_record(
     http_status: payload.http_status,
     mime: payload.mime,
     record_id: rec.header.record_id(),
-    offset: rec.offset,
-    length: rec.record_length,
+    offset: off,
+    length: rec.logical_length,
     digest,
     headers: payload.headers,
     body,
@@ -636,11 +665,22 @@ async fn cmd_snapshot(path : String, opts : Options) -> Int32 raise CliError {
     e => raise e
   }
   let records = loaded.0
-  let rec = select_snapshot_record(records, q) catch {
+  let offsets = logical_offsets(records)
+  let (idx, rec) = select_snapshot_record(records, offsets, q) catch {
     Data(msg) => return report_data_error(opts.json, msg)
     e => raise e
   }
-  let info = snapshot_info_from_record(rec, path, q) catch {
+  let payload_rec = resolve_revisit_payload(records, idx) catch {
+    Data(msg) => return report_data_error(opts.json, msg)
+    e => raise e
+  }
+  let info = snapshot_info_from_record(
+    rec,
+    path,
+    q,
+    logical_offset=offsets[idx],
+    payload_rec~,
+  ) catch {
     Data(msg) => return report_data_error(opts.json, msg)
     e => raise e
   }

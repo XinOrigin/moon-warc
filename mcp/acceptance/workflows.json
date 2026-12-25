@@ -3,12 +3,12 @@
     "id": "archive-audit",
     "name": "Archive Audit",
     "workflow": "archive-audit",
-    "status": "pending",
+    "status": "passed",
     "tasks_total": 10,
     "tasks_executed": 10,
-    "passed": 9,
+    "passed": 10,
     "failed": 0,
-    "pending": 1,
+    "pending": 0,
     "tools": [
       "register_archive",
       "inspect_archive",
@@ -34,7 +34,7 @@
       "A06": "passed",
       "A07": "passed",
       "A08": "passed",
-      "A09": "pending",
+      "A09": "passed",
       "A10": "passed"
     }
   },

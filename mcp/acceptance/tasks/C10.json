@@ -8,10 +8,8 @@
   "steps": [],
   "assertions": [],
   "failures": [],
-  "pending_reason": "missing_tools: extract_content, get_job_status, cancel_job",
+  "pending_reason": "missing_tools: extract_content",
   "missing_tools": [
-    "extract_content",
-    "get_job_status",
-    "cancel_job"
+    "extract_content"
   ]
 }

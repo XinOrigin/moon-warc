@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { loadConfig } from "../dist/config.js";
 import { newJobId } from "../dist/ids.js";
@@ -163,7 +164,10 @@ test("ArtifactService enforces quotas, guards, size limits, partial flags, and c
     const now = new Date("2026-01-01T00:00:00.000Z");
     const artifacts = new ArtifactServiceImpl(store, config, () => now, new Logger("silent"));
     const ctx = makeCtx();
-    store.ensureAgent("local", "local", now.toISOString());
+    store.ensureAgent("local", "local", now.toISOString(), {
+      tenantQuotaBytes: config.tenantQuotaBytes,
+      agentQuotaBytes: config.agentQuotaBytes,
+    });
     const source30 = makeSource(tmp.dir, "a.json", "x".repeat(30));
     const source20 = makeSource(tmp.dir, "b.json", "y".repeat(20));
 
@@ -208,6 +212,12 @@ test("ArtifactService enforces quotas, guards, size limits, partial flags, and c
       (err) => err.code === "E_LIMIT_EXCEEDED" && err.details.limit === "MAX_ARTIFACT_BYTES",
     );
 
+    const quotaDb = new DatabaseSync(path.join(tmp.dir, "metadata.sqlite3"));
+    try {
+      quotaDb.prepare("UPDATE tenants SET quota_bytes = 40 WHERE tenant_id = 'local'").run();
+    } finally {
+      quotaDb.close();
+    }
     const tenantConfig = { ...config, agentQuotaBytes: 1000, tenantQuotaBytes: 40 };
     const tenantArtifacts = new ArtifactServiceImpl(store, tenantConfig, () => now, new Logger("silent"));
     await assert.rejects(

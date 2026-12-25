@@ -1,0 +1,110 @@
+[
+  {
+    "id": "archive-audit",
+    "name": "Archive Audit",
+    "workflow": "archive-audit",
+    "status": "passed",
+    "tasks_total": 10,
+    "tasks_executed": 10,
+    "passed": 10,
+    "failed": 0,
+    "pending": 0,
+    "tools": [
+      "register_archive",
+      "inspect_archive",
+      "validate_archive",
+      "get_job_status"
+    ],
+    "fixtures": [
+      "docs/sample-cli.warc.gz",
+      "docs/sample-timemachine.wacz",
+      "docs/sample-cli.warc",
+      "mcp/acceptance/fixtures/invalid.warc",
+      "mcp/acceptance/fixtures/quirks.warc",
+      "mcp/acceptance/fixtures/truncated.warc",
+      "fixtures/interop/internetarchive/ia-blackbook-excerpt.warc.gz",
+      "generated:large.warc.gz"
+    ],
+    "task_statuses": {
+      "A01": "passed",
+      "A02": "passed",
+      "A03": "passed",
+      "A04": "passed",
+      "A05": "passed",
+      "A06": "passed",
+      "A07": "passed",
+      "A08": "passed",
+      "A09": "passed",
+      "A10": "passed"
+    }
+  },
+  {
+    "id": "archive-to-corpus",
+    "name": "Archive-to-Corpus",
+    "workflow": "archive-to-corpus",
+    "status": "pending",
+    "tasks_total": 10,
+    "tasks_executed": 10,
+    "passed": 0,
+    "failed": 0,
+    "pending": 10,
+    "tools": [
+      "register_archive",
+      "extract_content",
+      "analyze_corpus_quality",
+      "deduplicate_corpus",
+      "export_dataset",
+      "get_job_status",
+      "cancel_job"
+    ],
+    "fixtures": [
+      "mcp/acceptance/fixtures/corpus.warc"
+    ],
+    "task_statuses": {
+      "C01": "pending",
+      "C02": "pending",
+      "C03": "pending",
+      "C04": "pending",
+      "C05": "pending",
+      "C06": "pending",
+      "C07": "pending",
+      "C08": "pending",
+      "C09": "pending",
+      "C10": "pending"
+    }
+  },
+  {
+    "id": "historical-change-analysis",
+    "name": "Historical Change Analysis",
+    "workflow": "historical-change-analysis",
+    "status": "passed",
+    "tasks_total": 10,
+    "tasks_executed": 10,
+    "passed": 10,
+    "failed": 0,
+    "pending": 0,
+    "tools": [
+      "register_archive",
+      "search_snapshots",
+      "get_snapshot",
+      "compare_snapshots"
+    ],
+    "fixtures": [
+      "mcp/acceptance/fixtures/history.warc",
+      "mcp/acceptance/fixtures/history-alt.warc",
+      "generated:big.warc"
+    ],
+    "task_statuses": {
+      "H01": "passed",
+      "H02": "passed",
+      "H03": "passed",
+      "H04": "passed",
+      "H05": "passed",
+      "H06": "passed",
+      "H07": "passed",
+      "H08": "passed",
+      "H09": "passed",
+      "H10": "passed"
+    }
+  }
+]

@@ -200,8 +200,8 @@ assert(cancelSucceeded.structuredContent.error.details.state === "succeeded", "c
 
 const searchWacz = readJson("inspector-search-wacz.json");
 assert(searchWacz.isError === false, "search wacz isError");
-assert(searchWacz.structuredContent.result.items.length === 4, "search wacz items");
-assert(searchWacz.structuredContent.result.total_estimate === 4, "search wacz total");
+assert(searchWacz.structuredContent.result.items.length === 5, "search wacz items");
+assert(searchWacz.structuredContent.result.total_estimate === 5, "search wacz total");
 
 const getSnapshot = readJson("inspector-get-snapshot-wacz.json");
 assert(getSnapshot.isError === false, "get snapshot isError");

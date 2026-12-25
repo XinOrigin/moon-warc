@@ -2,7 +2,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\"ok\":false,\"error\":{\"code\":\"E_JOB_NOT_CANCELLABLE\",\"message\":\"Job is already succeeded.\",\"retryable\":false,\"request_id\":\"req_06HARRZ5FZRN345Z70CQP73R84\",\"details\":{\"state\":\"succeeded\"}},\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"cancel_job\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HARRZ5FZRN345Z70CQP73R84\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:39306efff0f31e43e285189efaa07d093ca6691c28be3b971486ae52c9acb46f\",\"generated_at\":\"2026-12-25T08:49:17.696Z\",\"content_trust\":\"trusted\",\"job_id\":\"job_06HARRYVMQFG252YTGE4RBYG5M\"}}"
+      "text": "{\"ok\":false,\"error\":{\"code\":\"E_JOB_NOT_CANCELLABLE\",\"message\":\"Job is already succeeded.\",\"retryable\":false,\"request_id\":\"req_06HARV91378FBR22AS95Q1N6YC\",\"details\":{\"state\":\"succeeded\"}},\"provenance\":{\"schema\":\"moon-warc.provenance/1\",\"tool\":\"cancel_job\",\"tool_version\":\"0.9.0\",\"contract_version\":\"moon-warc.mcp/1\",\"engine_version\":\"0.9.0\",\"moon_warc_version\":\"0.8.8\",\"adapter\":\"cli\",\"request_id\":\"req_06HARV91378FBR22AS95Q1N6YC\",\"tenant_id\":\"local\",\"agent_id\":\"local\",\"inputs_hash\":\"sha256:f7bfd61d52893cd6f78132872ef9b0688c9ea47bcd8f32de3623f62c78378d39\",\"generated_at\":\"2026-12-25T08:59:22.777Z\",\"content_trust\":\"trusted\",\"job_id\":\"job_06HARV8Q9QE7TNEYXBND4NTR8C\"}}"
     }
   ],
   "structuredContent": {
@@ -11,7 +11,7 @@
       "code": "E_JOB_NOT_CANCELLABLE",
       "message": "Job is already succeeded.",
       "retryable": false,
-      "request_id": "req_06HARRZ5FZRN345Z70CQP73R84",
+      "request_id": "req_06HARV91378FBR22AS95Q1N6YC",
       "details": {
         "state": "succeeded"
       }
@@ -24,13 +24,13 @@
       "engine_version": "0.9.0",
       "moon_warc_version": "0.8.8",
       "adapter": "cli",
-      "request_id": "req_06HARRZ5FZRN345Z70CQP73R84",
+      "request_id": "req_06HARV91378FBR22AS95Q1N6YC",
       "tenant_id": "local",
       "agent_id": "local",
-      "inputs_hash": "sha256:39306efff0f31e43e285189efaa07d093ca6691c28be3b971486ae52c9acb46f",
-      "generated_at": "2026-12-25T08:49:17.696Z",
+      "inputs_hash": "sha256:f7bfd61d52893cd6f78132872ef9b0688c9ea47bcd8f32de3623f62c78378d39",
+      "generated_at": "2026-12-25T08:59:22.777Z",
       "content_trust": "trusted",
-      "job_id": "job_06HARRYVMQFG252YTGE4RBYG5M"
+      "job_id": "job_06HARV8Q9QE7TNEYXBND4NTR8C"
     }
   },
   "isError": true
