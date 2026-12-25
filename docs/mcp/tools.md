@@ -659,7 +659,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc validate <path> --strict|--compat --json` (v0.8.8). Exit `0` → valid; exit `1` with report → invalid; exit `1` with `{valid:false,error}` → invalid with synthetic `PARSE_ERROR`/`TRUNCATED_ARCHIVE` diagnostic; exit `2` → `E_ADAPTER_ERROR`.
+**CLI adapter mapping.** `moon-warc validate <path> --strict|--compat --json` (v0.8.8). Exit `0` → valid; exit `1` with report → invalid; exit `1` with `{valid:false,error}` → invalid with synthetic `PARSE_ERROR`/`TRUNCATED_ARCHIVE` diagnostic; exit `2` → `E_PATH_NOT_FOUND` when stderr indicates a missing file, `E_FORBIDDEN` when stderr indicates a permission denial, `E_NOT_IMPLEMENTED` for an unknown subcommand, otherwise `E_ADAPTER_ERROR`.
 
 ## 6. Tool 4 — `search_snapshots`
 
@@ -799,7 +799,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 
 ## 7. Tool 5 — `get_snapshot`
 
-**Description.** Fetch one snapshot's metadata and a bounded body preview by `snapshot_id` or by `url` (+ optional `timestamp`; omitted means latest capture). `offset`/`length` are logical (decompressed) WARC stream coordinates: `offset` is the record's first byte in the decompressed WARC stream (equal to the file offset for plain `.warc`), `length` is its `record_length`; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Decodes HTTP chunked transfer encoding and `gzip`/`deflate` content encoding; unsupported encodings (`br`, `zstd`) are returned raw with `decoded: false`. Body text, headers, and URLs are untrusted data.
+**Description.** Fetch one snapshot's metadata and a bounded body preview by `snapshot_id` or by `url` (+ optional `timestamp`; omitted means latest capture; 17 digits match exactly, shorter 4–16 digit values match the earliest capture in the implied period). `offset`/`length` are logical (decompressed) WARC stream coordinates: `offset` is the record's first byte in the decompressed WARC stream (equal to the file offset for plain `.warc`), `length` is its `record_length`; `snapshot_id` is derived from `(archive_id, logical offset, length)`. Decodes HTTP chunked transfer encoding and `gzip`/`deflate` content encoding; unsupported encodings (`br`, `zstd`) are returned raw with `decoded: false`. Body text, headers, and URLs are untrusted data.
 
 **Annotations.** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`.
 
@@ -814,7 +814,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
     "archive_id": { "type": "string", "pattern": "^arc_[0-9A-HJKMNP-TV-Z]{26}$" },
     "snapshot_id": { "type": "string", "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$" },
     "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
-    "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$" },
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4,17}$", "description": "With url: a 17-digit timestamp matches that exact capture; a shorter 4–16 digit timestamp is a prefix range and returns the earliest capture in that period." },
     "include_body": { "type": "boolean", "default": true },
     "max_body_bytes": { "type": "integer", "minimum": 1, "maximum": 262144, "default": 131072 },
     "body_encoding": { "enum": ["auto", "utf8", "base64"], "default": "auto" }
@@ -1013,7 +1013,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT` (explicit `text` mode on binary/non-text, bad selector), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_LIMIT_EXCEEDED` (body > 8 MiB per side), `E_BUDGET_EXCEEDED`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT` (explicit `text` mode on binary/non-text, bad selector), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_LIMIT_EXCEEDED` (body > 8 MiB per side), `E_BUDGET_EXCEEDED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** None.
 
@@ -1170,7 +1170,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED` (`require_valid: true` and archive invalid), `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_CORRUPT`, `E_VALIDATION_FAILED` (`require_valid: true` and archive invalid), `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** `documents_preview` is capped by `preview_documents` (0–50, default 10) and inline size; full documents are in the `corpus_jsonl` artifact. `preview_truncated` is true if either cap applied.
 
@@ -1251,7 +1251,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc extract <path> -o <out.jsonl> --json` (v0.9 addition) with `--dedup none|exact|simhash|minhash|hybrid` (default `none`), `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl|jsonl.gz`. `clean` (v0.8.8) remains the human/CI command with its hybrid default.
+**CLI adapter mapping.** `moon-warc extract <path> -o <out.jsonl> --json` (v0.9 addition) with `--dedup none|exact|simhash|minhash|hybrid` (default `none`), `--min-chars`, `--max-chars`, `--max-docs`, `--max-body-bytes`, `--artifact-format jsonl|jsonl.gz`, and optional `--url-prefix`, `--from`, `--to`, `--mime`, `--status-min`, `--status-max`, `--allowed-languages` (comma-separated). `clean` (v0.8.8) remains the human/CI command with its hybrid default.
 
 ## 10. Tool 8 — `analyze_corpus_quality`
 
@@ -1292,7 +1292,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 ```json
 {
   "type": "object",
-  "required": ["source", "documents", "total_chars", "total_words", "avg_chars", "median_chars", "quality_score", "languages", "domains", "quality_histogram", "duplicates", "extraction", "warnings", "examples", "artifact"],
+  "required": ["source", "documents", "total_chars", "total_words", "avg_chars", "median_chars", "quality_score", "languages", "domains", "quality_histogram", "duplicates", "extraction", "warnings", "warnings_truncated", "domains_truncated", "examples_truncated", "examples", "artifact"],
   "additionalProperties": false,
   "properties": {
     "source": {
@@ -1354,13 +1354,27 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
         "records_scanned": { "type": "integer" },
         "html_candidates": { "type": "integer" },
         "kept": { "type": "integer" },
-        "dropped": { "type": "object" }
+        "dropped": {
+          "type": "object",
+          "required": ["non_html", "http_status", "too_short", "low_quality", "language", "exact_dup", "near_dup", "unsupported_encoding"],
+          "additionalProperties": false,
+          "properties": {
+            "non_html": { "type": "integer" },
+            "http_status": { "type": "integer" },
+            "too_short": { "type": "integer" },
+            "low_quality": { "type": "integer" },
+            "language": { "type": "integer" },
+            "exact_dup": { "type": "integer" },
+            "near_dup": { "type": "integer" },
+            "unsupported_encoding": { "type": "integer" }
+          }
+        }
       }
     },
     "warnings": { "type": "array", "items": { "type": "string", "maxLength": 512 } },
-    "examples_truncated": { "type": "boolean" },
-    "domains_truncated": { "type": "boolean" },
     "warnings_truncated": { "type": "boolean" },
+    "domains_truncated": { "type": "boolean" },
+    "examples_truncated": { "type": "boolean" },
     "examples": {
       "type": "array",
       "maxItems": 20,
@@ -1384,7 +1398,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 
 **Errors.** `E_INVALID_ARGUMENT` (both or neither source, filter with artifact source), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
-**Pagination.** `examples` capped by `preview_examples` (0–20, default 5) and inline size; full report in the artifact when `store_report: true`. When the inline size trim applies, the affected list (`examples`, `domains`, or `warnings`) is halved and the matching `examples_truncated`, `domains_truncated`, or `warnings_truncated` flag is set to `true`.
+**Pagination.** `examples` capped by `preview_examples` (0–20, default 5) and inline size; full report in the artifact when `store_report: true`. Inline trimming may reduce `examples`, `domains`, or `warnings` (in that order); each sets its corresponding `examples_truncated`/`domains_truncated`/`warnings_truncated` flag.
 
 **Size limits.** Job wall clock ≤ 900 s; `max_documents` 1–1,000,000 (default 100,000); report artifact ≤ 64 MiB; inline result ≤ 256 KiB.
 
@@ -1422,6 +1436,9 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
     "duplicates": { "exact_sha256": 0, "simhash_near": 0, "minhash_near": 0 },
     "extraction": null,
     "warnings": [],
+    "warnings_truncated": false,
+    "domains_truncated": false,
+    "examples_truncated": false,
     "examples": [{ "url": "https://example.org/", "title": "Example", "language": "en", "quality_score": 0.74, "char_count": 420 }],
     "artifact": { "artifact_id": "art_01JFB2Q9X7K3M4N5P6Q7R8S9T1", "kind": "corpus_quality_report", "media_type": "application/json", "encoding": "identity", "size_bytes": 900, "sha256": "sha256:6c3d...", "retention_class": "standard", "expires_at": "2027-01-23T15:30:00.000Z", "partial": false }
   },
@@ -1431,7 +1448,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc quality <corpus.jsonl> --json` (v0.9 addition); for an archive source, the Engine runs `extract` first into a temporary corpus artifact.
+**CLI adapter mapping.** `moon-warc quality <corpus.jsonl> --json --preview-examples <n> --max-documents <n> [-o <report.json>]` (v0.9 addition); for an archive source, the Engine runs `extract` first into a temporary corpus artifact.
 
 ## 11. Tool 9 — `deduplicate_corpus`
 
@@ -1587,7 +1604,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc dedup <corpus.jsonl> --method <m> [--simhash-max-hamming <n>] [--minhash-threshold <t>] --keep <k> -o <out.jsonl> --report <report.json> --json` (v0.9 addition).
+**CLI adapter mapping.** `moon-warc dedup <corpus.jsonl> --method <m> --simhash-max-hamming <n> --minhash-threshold <t> --keep <k> --preview-clusters <n> --max-documents <n> -o <out.jsonl> --report <report.json> --json` (v0.9 addition).
 
 ## 12. Tool 10 — `export_dataset`
 
@@ -1769,7 +1786,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**CLI adapter mapping.** `moon-warc export <corpus.jsonl> --format jsonl|jsonl.gz [--fields <csv>] [--include-provenance] [--split-bytes <n>] -o <out> --manifest <manifest.json> --json` (v0.9 addition).
+**CLI adapter mapping.** `moon-warc export <corpus.jsonl> --format jsonl|jsonl.gz --corpus-artifact-id <art_...> --name <name> --max-documents <n> --max-bytes <n> (--include-provenance|--no-provenance) [--fields <csv>] [--split-bytes <n>] [--archive-id <arc_...>] [--archive-sha256 <sha256:...>] -o <out> --manifest <manifest.json> --json` (v0.9 addition).
 
 ## 13. Tool 11 — `get_job_status`
 
@@ -1926,7 +1943,17 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
     "result": {},
     "artifacts": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/ArtifactRef" } },
     "artifacts_truncated": { "type": "boolean" },
-    "error": { "type": ["object", "null"] },
+    "error": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string", "maxLength": 1024 },
+        "retryable": { "type": "boolean" },
+        "details": { "type": "object" }
+      }
+    },
     "provenance": { "$ref": "#/$defs/Provenance" }
   }
 }

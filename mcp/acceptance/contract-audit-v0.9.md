@@ -1,7 +1,7 @@
 # Contract conformance audit — v0.9 MCP server
 
 Date: 2026-12-25  
-Audited commit: `1a3662e` (`main`, merge of PR #81)  
+Audited commit: `1a3662e` (`main`, merge of PR #81); CA-01 – CA-04 fixed in PR #91 and CA-05 – CA-32 fixed in PR #94  
 Scope: `docs/mcp/tools.md` and `docs/mcp/application-api.md` (with `job-artifact-model.md` where referenced) versus the actual `tools/list` JSON Schema and runtime behavior of the `moon-warc` MCP server.  
 Mode: read-only on `mcp/src`; this report is the only change in the PR. Defects are reported, not fixed.
 
@@ -16,44 +16,44 @@ Mode: read-only on `mcp/src`; this report is the only change in the PR. Defects 
 
 All findings below were reproduced against the built server and CLI at `1a3662e` unless marked **static** (code-path verified, not runtime-reproduced). Known/tracked defects D1–D12 and `mcp/acceptance/defects.json` entries are listed separately in §5 and are not re-filed; D11 is explicitly excluded per MOON-113.
 
-**Fix status (2026-12-25):** CA-01, CA-02, CA-03, CA-04 and the Cline `metadata.propertyNames` host blocker are fixed in this PR and recorded as D-057–D-061 in `defects.json`; the P2 findings CA-05–CA-32 remain tracked separately.
+**Fix status (2026-12-25):** CA-01, CA-02, CA-03, CA-04 and the Cline `metadata.propertyNames` host blocker are fixed in PR #91 and recorded as D-057–D-061 in `defects.json`; the P2 findings CA-05–CA-32 are fixed in PR #94 and recorded as CA-05–CA-32 in `defects.json`.
 
 ### 1.1 Findings index
 
-| ID | Severity | Area | Finding | Evidence |
+| ID | Severity | Area | Finding | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| CA-01 | P0 | security/adapter | CLI child environment leaks `MOON_WARC_HTTP_TOKEN` bearer token | runtime (stdio + HTTP) |
-| CA-02 | P1 | jobs/validate | `validate_archive` with `async:true` or `wait_seconds:0` returns a queued job that never executes and consumes concurrency slots | runtime |
-| CA-03 | P1 | tools/get_job_status | `include_result` / `include_artifacts` ignored when `wait_seconds > 0` | runtime |
-| CA-04 | P1 | corpus/quality | Archive-source `analyze_corpus_quality` silently clamps extraction `max_documents` to 100,000 despite documented 1,000,000 | runtime |
-| CA-05 | P2 | schema/output | `outputSchema` is not the documented envelope schema | runtime (`tools/list`) |
-| CA-06 | P2 | schema/input | Draft-07 `$schema`, all `default` keywords omitted, `anyOf` instead of `oneOf`/type arrays | runtime (`tools/list`) |
-| CA-07 | P2 | schema/compare | `compare_snapshots` `left`/`right` lack `SnapshotSelector` `oneOf` | runtime (`tools/list` + call) |
-| CA-08 | P2 | schema/export | `export_dataset.fields` lacks `uniqueItems: true` | runtime (`tools/list` + call) |
-| CA-09 | P2 | schema/get_snapshot | Result schema lacks `headers.maxProperties: 64` and `offset`/`length` minimum 0 | runtime (`tools/list`) + CLI test |
-| CA-10 | P2 | schema/compare | `metadata_diff.changed.items` requires only `field`, docs require `field`/`left`/`right` | runtime (`tools/list` + call) |
-| CA-11 | P2 | schema/docs | Quality `extraction.dropped` and `cancel_job` result `error` are under-specified in docs | runtime (`tools/list`) |
-| CA-12 | P2 | errors/compare | `compare_snapshots` can return `E_NOT_IMPLEMENTED`, missing from both error lists | runtime |
-| CA-13 | P2 | errors/extract | `extract_content` can return `E_ARTIFACT_CORRUPT`, missing from both error lists | runtime |
-| CA-14 | P2 | errors/envelope | `E_INTERNAL` details omit documented `request_id` | runtime |
-| CA-15 | P2 | errors/artifacts | `E_ARTIFACT_CORRUPT` on missing artifact file lacks `expected_sha256`/`actual_sha256` | runtime |
-| CA-16 | P2 | errors/adapter | CLI exit code 2 maps to `E_INVALID_ARGUMENT`/`E_FORBIDDEN`, docs say `E_ADAPTER_ERROR` (or `E_PATH_NOT_FOUND`) | runtime |
-| CA-17 | P2 | transport/http | Undocumented HTTP 406 and JSON-RPC `-32000`; undocumented 400/202/200 DELETE behavior | runtime (raw HTTP) |
-| CA-18 | P2 | replay/get_snapshot | Short timestamps are prefix ranges (earliest match), not exact timestamps | runtime |
-| CA-19 | P2 | idempotency | Failed/cancelled retry with `resume:false` throws instead of returning existing job status | runtime |
-| CA-20 | P2 | budgets/rate | `JOB_SUBMIT_RPM` not enforced on stdio | runtime |
-| CA-21 | P2 | docs/adapter | CLI adapter mapping tables omit flags the adapter actually passes | runtime (argv log + `--help`) |
-| CA-22 | P2 | docs/adapter | `replay()` listed in §8.1 but absent from `ExecutionAdapter`/`CliExecutionAdapter` | static |
-| CA-23 | P2 | services/list | Internal `list` methods ignore `cursor` and always return `next_cursor: null` | static |
-| CA-24 | P2 | artifacts/open | `ArtifactService.open` reads the whole file into memory instead of streaming verification | static |
-| CA-25 | P2 | budgets/sync | `get_snapshot`/`compare_snapshots` use 120 s adapter timeout, docs say 60 s sync budget | static |
-| CA-26 | P2 | jobs/validate | Sync validate holds a 90 s lease without heartbeat; reaper marks it `interrupted` at 90 s while it runs to 120 s | runtime |
-| CA-27 | P2 | budgets/report | 64 MiB report-artifact caps for validate/quality are not enforced (1 GiB artifact limit applies) | static |
-| CA-28 | P2 | adapter/temp | Sync temp dirs use `tmp/<request_id>` instead of documented `tmp/<job_id>` | static |
-| CA-29 | P2 | docs/CI | §8.2 claims CLI JSON fixtures and a native+js CLI contract test in CI; CI builds native only | static |
-| CA-30 | P2 | provenance | `source_commit` only comes from `MOON_WARC_SOURCE_COMMIT`, not build-time git commit | runtime |
-| CA-31 | P2 | artifacts/partial | Partial artifacts are never created; `partial` is always `false` | static + observed |
-| CA-32 | P2 | envelope/inline | Quality inline trimming drops examples/domains/warnings without setting a `truncated` flag | static |
+| CA-01 | P0 | security/adapter | CLI child environment leaks `MOON_WARC_HTTP_TOKEN` bearer token | runtime (stdio + HTTP) | fixed |
+| CA-02 | P1 | jobs/validate | `validate_archive` with `async:true` or `wait_seconds:0` returns a queued job that never executes and consumes concurrency slots | runtime | fixed |
+| CA-03 | P1 | tools/get_job_status | `include_result` / `include_artifacts` ignored when `wait_seconds > 0` | runtime | fixed |
+| CA-04 | P1 | corpus/quality | Archive-source `analyze_corpus_quality` silently clamps extraction `max_documents` to 100,000 despite documented 1,000,000 | runtime | fixed |
+| CA-05 | P2 | schema/output | `outputSchema` is not the documented envelope schema | runtime (`tools/list`) | fixed |
+| CA-06 | P2 | schema/input | Draft-07 `$schema`, all `default` keywords omitted, `anyOf` instead of `oneOf`/type arrays | runtime (`tools/list`) | fixed |
+| CA-07 | P2 | schema/compare | `compare_snapshots` `left`/`right` lack `SnapshotSelector` `oneOf` | runtime (`tools/list` + call) | fixed |
+| CA-08 | P2 | schema/export | `export_dataset.fields` lacks `uniqueItems: true` | runtime (`tools/list` + call) | fixed |
+| CA-09 | P2 | schema/get_snapshot | Result schema lacks `headers.maxProperties: 64` and `offset`/`length` minimum 0 | runtime (`tools/list`) + CLI test | fixed |
+| CA-10 | P2 | schema/compare | `metadata_diff.changed.items` requires only `field`, docs require `field`/`left`/`right` | runtime (`tools/list` + call) | fixed |
+| CA-11 | P2 | schema/docs | Quality `extraction.dropped` and `cancel_job` result `error` are under-specified in docs | runtime (`tools/list`) | fixed |
+| CA-12 | P2 | errors/compare | `compare_snapshots` can return `E_NOT_IMPLEMENTED`, missing from both error lists | runtime | fixed |
+| CA-13 | P2 | errors/extract | `extract_content` can return `E_ARTIFACT_CORRUPT`, missing from both error lists | runtime | fixed |
+| CA-14 | P2 | errors/envelope | `E_INTERNAL` details omit documented `request_id` | runtime | fixed |
+| CA-15 | P2 | errors/artifacts | `E_ARTIFACT_CORRUPT` on missing artifact file lacks `expected_sha256`/`actual_sha256` | runtime | fixed |
+| CA-16 | P2 | errors/adapter | CLI exit code 2 maps to `E_INVALID_ARGUMENT`/`E_FORBIDDEN`, docs say `E_ADAPTER_ERROR` (or `E_PATH_NOT_FOUND`) | runtime | fixed |
+| CA-17 | P2 | transport/http | Undocumented HTTP 406 and JSON-RPC `-32000`; undocumented 400/202/200 DELETE behavior | runtime (raw HTTP) | fixed |
+| CA-18 | P2 | replay/get_snapshot | Short timestamps are prefix ranges (earliest match), not exact timestamps | runtime | fixed |
+| CA-19 | P2 | idempotency | Failed/cancelled retry with `resume:false` throws instead of returning existing job status | runtime | fixed |
+| CA-20 | P2 | budgets/rate | `JOB_SUBMIT_RPM` not enforced on stdio | runtime | fixed |
+| CA-21 | P2 | docs/adapter | CLI adapter mapping tables omit flags the adapter actually passes | runtime (argv log + `--help`) | fixed |
+| CA-22 | P2 | docs/adapter | `replay()` listed in §8.1 but absent from `ExecutionAdapter`/`CliExecutionAdapter` | static | fixed |
+| CA-23 | P2 | services/list | Internal `list` methods ignore `cursor` and always return `next_cursor: null` | static | fixed |
+| CA-24 | P2 | artifacts/open | `ArtifactService.open` reads the whole file into memory instead of streaming verification | static | fixed |
+| CA-25 | P2 | budgets/sync | `get_snapshot`/`compare_snapshots` use 120 s adapter timeout, docs say 60 s sync budget | static | fixed |
+| CA-26 | P2 | jobs/validate | Sync validate holds a 90 s lease without heartbeat; reaper marks it `interrupted` at 90 s while it runs to 120 s | runtime | fixed |
+| CA-27 | P2 | budgets/report | 64 MiB report-artifact caps for validate/quality are not enforced (1 GiB artifact limit applies) | static | fixed |
+| CA-28 | P2 | adapter/temp | Sync temp dirs use `tmp/<request_id>` instead of documented `tmp/<job_id>` | static | fixed |
+| CA-29 | P2 | docs/CI | §8.2 claims CLI JSON fixtures and a native+js CLI contract test in CI; CI builds native only | static | fixed |
+| CA-30 | P2 | provenance | `source_commit` only comes from `MOON_WARC_SOURCE_COMMIT`, not build-time git commit | runtime | fixed |
+| CA-31 | P2 | artifacts/partial | Partial artifacts are never created; `partial` is always `false` | static + observed | fixed |
+| CA-32 | P2 | envelope/inline | Quality inline trimming drops examples/domains/warnings without setting a `truncated` flag | static | fixed |
 
 ## 2. Method and environment
 
@@ -473,7 +473,7 @@ These are already tracked in `mcp/acceptance/{errors,budgets,provenance,security
 
 ## 6. Out of scope / not verified
 
-- Fixes: no source, test, or contract-doc changes were made; this is a read-only audit plus this report.
+- Fixes: CA-05 – CA-32 are fixed in the follow-up MCP P2 alignment PR (schema emission, error details/mapping, cursor pagination, streaming artifact verification, 60 s sync snapshot budget, sync validate heartbeat, 64 MiB report cap, build-time source_commit, partial artifacts, quality truncation flags, and docs alignment). CA-01 – CA-04 are tracked by other threads.
 - Not re-audited: core MoonBit CLI behavior beyond the MCP contract surface; acceptance metrics G1–G18; performance/latency/throughput; host compatibility (G2); MOON-101/102 internals (D-041/D-042).
 - Static-only findings (CA-22 … CA-25, CA-27 … CA-29, CA-31, CA-32) were verified by code inspection and, where noted, CLI `--help`/tests; they were not all runtime-reproduced (large-report and 60 s-timeout scenarios would require heavy fixtures).
 - The token value in CA-01 is redacted; the probe used a synthetic test token.

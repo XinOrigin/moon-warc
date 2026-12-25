@@ -721,7 +721,7 @@ export class CliExecutionAdapter implements ExecutionAdapter {
     return { records: parseIndexJsonl(raw), raw };
   }
 
-  async snapshot(request: SnapshotRequest, options: { signal?: AbortSignal } = {}): Promise<SnapshotOutput> {
+  async snapshot(request: SnapshotRequest, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<SnapshotOutput> {
     const args = ["snapshot", "--json"];
     if (request.snapshotId) {
       args.push("--snapshot-id", request.snapshotId);
@@ -795,8 +795,9 @@ export class CliExecutionAdapter implements ExecutionAdapter {
           details: { reason: "permission_denied" },
         });
       }
-      throw new AppError("E_INVALID_ARGUMENT", raw || `moon-warc ${command} usage error.`, {
+      throw new AppError("E_ADAPTER_ERROR", raw || `moon-warc ${command} usage error.`, {
         source: "cli",
+        details: { exit_code: run.exitCode, stderr_tail: sanitizeStderrTail(run.stderr, 512) },
       });
     }
     if (run.exitCode === 1) {

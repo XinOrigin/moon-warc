@@ -359,6 +359,7 @@ function buildServerEnv(opts, ctx, bin) {
     MOON_WARC_HOME: ctx.homeDir,
     MOON_WARC_ROOTS: [ctx.serverDir, ctx.repoRoot, ctx.fixturesDir, ctx.generatedDir, os.tmpdir()].join(path.delimiter),
     MOON_WARC_MCP_LOG_LEVEL: "error",
+    MOON_WARC_HTTP_JOB_SUBMIT_RPM: "120",
   };
   if (bin) env.MOON_WARC_BIN = bin;
   if (ctx.serverCommit) env.MOON_WARC_SOURCE_COMMIT = ctx.serverCommit;

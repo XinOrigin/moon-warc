@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { hashFile, isInsideRoot, noFollowOpenFlags } from "../archive.js";
+import { requestHash } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError } from "../errors.js";
 import { newArtifactId } from "../ids.js";
@@ -9,6 +10,8 @@ import type { Logger } from "../log.js";
 import type { SqliteMetadataStore, ArtifactRow } from "../store/sqlite.js";
 import {
   artifactDirFor,
+  decodeKeysetCursor,
+  encodeKeysetCursor,
   artifactRowToRecord,
   assertQuota,
   authorizeArtifact,
@@ -321,7 +324,11 @@ export class ArtifactServiceImpl implements ArtifactService {
       handle = await open(filePath, noFollowOpenFlags());
     } catch {
       throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
-        details: { artifact_id: row.artifact_id },
+        details: {
+          artifact_id: row.artifact_id,
+          expected_sha256: row.sha256,
+          actual_sha256: "sha256:missing",
+        },
       });
     }
     let prefix: Buffer;
@@ -384,6 +391,21 @@ export class ArtifactServiceImpl implements ArtifactService {
   ): Promise<Page<ArtifactRecord>> {
     requireScope(ctx, "read");
     const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
+    const queryHash = requestHash({
+      job_id: input.job_id ?? null,
+      archive_id: input.archive_id ?? null,
+      kind: input.kind ?? null,
+    });
+    let cursorKey: [string, string] | undefined;
+    if (input.cursor !== undefined) {
+      const payload = decodeKeysetCursor(input.cursor);
+      if (payload.queryHash !== queryHash) {
+        throw new AppError("E_INVALID_ARGUMENT", "Cursor does not match the current query.", {
+          details: { field: "cursor", reason: "query_mismatch" },
+        });
+      }
+      cursorKey = [payload.key[0] as string, payload.key[1] as string];
+    }
     const rows = this.store.listArtifacts({
       tenantId: ctx.tenant_id,
       agentId: ctx.agent_id,
@@ -391,10 +413,15 @@ export class ArtifactServiceImpl implements ArtifactService {
       archiveId: input.archive_id,
       kind: input.kind,
       now: nowIso(this.clock),
-      limit,
+      limit: limit + 1,
+      cursorKey,
     });
-    const items = rows.map((row) => artifactRowToRecord(row));
-    return { items, next_cursor: null, has_more: false, total_estimate: items.length };
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const items = pageRows.map((row) => artifactRowToRecord(row));
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last ? encodeKeysetCursor(queryHash, [last.created_at, last.artifact_id]) : null;
+    return { items, next_cursor: nextCursor, has_more: hasMore, total_estimate: items.length };
   }
 
   async delete(input: { artifact_id: string }, ctx: ServiceContext): Promise<{ artifact_id: string; deleted_at: string }> {
@@ -443,7 +470,11 @@ export class ArtifactServiceImpl implements ArtifactService {
       });
     } catch {
       throw new AppError("E_ARTIFACT_CORRUPT", "Artifact file is missing.", {
-        details: { artifact_id: row.artifact_id },
+        details: {
+          artifact_id: row.artifact_id,
+          expected_sha256: row.sha256,
+          actual_sha256: "sha256:missing",
+        },
       });
     }
     if (hash.sha256 !== row.sha256) {

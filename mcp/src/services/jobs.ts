@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { rm, unlink } from "node:fs/promises";
-import { canonicalJson } from "../canonical.js";
+import { canonicalJson, requestHash } from "../canonical.js";
 import {
   MAX_CONCURRENT_JOBS_PER_AGENT,
   MAX_CONCURRENT_JOBS_PER_TENANT,
@@ -10,12 +10,15 @@ import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { newJobId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { JobHandle, Progress } from "../result.js";
+import { SlidingWindowLimiter, type RateLimitDecision } from "../transport/rateLimit.js";
 import type { JobRow, JobState, SqliteMetadataStore } from "../store/sqlite.js";
 import type { ArtifactServiceImpl } from "./artifacts.js";
 import {
   addDays,
   artifactRowToRef,
   blobPathFor,
+  decodeKeysetCursor,
+  encodeKeysetCursor,
   nowIso,
   parseJsonObject,
   requireScope,
@@ -143,6 +146,7 @@ export class JobServiceImpl implements JobService {
   private readonly executors = new Map<string, JobExecutor>();
   private readonly workerId: string;
   private readonly activeRuns = new Map<string, { abort: AbortController; workerId: string; cancelRequested: boolean }>();
+  private readonly submitLimiter: SlidingWindowLimiter;
   private readonly syncHeartbeats = new Map<string, NodeJS.Timeout>();
   private activeWorkers = 0;
   private stopped = false;
@@ -157,6 +161,11 @@ export class JobServiceImpl implements JobService {
     private readonly artifacts?: ArtifactServiceImpl,
   ) {
     this.workerId = `worker-${process.pid}-${randomBytes(4).toString("hex")}`;
+    this.submitLimiter = new SlidingWindowLimiter(this.config.jobSubmitRpm, 60_000, () => this.clock().getTime());
+  }
+
+  checkSubmitRate(tenantId: string, agentId: string, count = 1): RateLimitDecision {
+    return this.submitLimiter.checkMany(`${tenantId}:${agentId}`, count);
   }
 
   registerExecutor(toolName: string, executor: JobExecutor): void {
@@ -312,13 +321,13 @@ export class JobServiceImpl implements JobService {
         if (!this.artifacts) {
           throw new AppError("E_INTERNAL", "Artifact service is not available to the job worker.");
         }
-        const record = await this.artifacts.put(input, ctx);
+        const record = await this.artifacts.put({ ...input, partial: true }, ctx);
         createdArtifacts.push(record.artifact_id);
         if (abort.signal.aborted) {
           await this.deleteArtifactRecord(record.artifact_id, ctx);
           throw new JobCancelledError();
         }
-        return record;
+        return { ...record, partial: false };
       },
       deleteArtifact: async (artifactId: string): Promise<void> => {
         await this.deleteArtifactRecord(artifactId, ctx);
@@ -400,6 +409,9 @@ export class JobServiceImpl implements JobService {
           JSON.stringify(progress),
           now,
         );
+        if (ok) {
+          this.store.commitJobArtifacts(job.job_id);
+        }
         if (ok && job.idempotency_key) {
           this.store.setIdempotencyResponse(
             job.tenant_id,
@@ -567,6 +579,20 @@ export class JobServiceImpl implements JobService {
     ctx: ServiceContext,
   ): Promise<SubmitJobResult> {
     requireScope(ctx, "run");
+    if (ctx.submit_rate_checked !== true) {
+      const decision = this.checkSubmitRate(ctx.tenant_id, ctx.agent_id);
+      if (!decision.allowed) {
+        throw new AppError("E_RATE_LIMITED", "Job submit rate limit exceeded.", {
+          retryable: true,
+          details: {
+            retry_after_ms: decision.retryAfterMs,
+            scope: "agent",
+            limit: "JOB_SUBMIT_RPM",
+            max: this.config.jobSubmitRpm,
+          },
+        });
+      }
+    }
     const now = nowIso(this.clock);
     const result = this.store.transaction(() => {
       this.store.ensureAgent(ctx.tenant_id, ctx.agent_id, now);
@@ -814,6 +840,7 @@ export class JobServiceImpl implements JobService {
       this.finishSyncRun(jobId);
     }
   }
+
 
   private loadVisibleJob(jobId: string, ctx: ServiceContext): JobRow {
     const row = this.store.getJob(jobId);
@@ -1099,9 +1126,24 @@ export class JobServiceImpl implements JobService {
   ): Promise<Page<JobStatus>> {
     requireScope(ctx, "read");
     const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
-    const rows = this.store.listJobs(ctx.tenant_id, ctx.agent_id, input.state, limit);
-    const items = rows.map((row) => this.toStatus(row, { includeResult: false, includeArtifacts: false }));
-    return { items, next_cursor: null, has_more: false, total_estimate: items.length };
+    const queryHash = requestHash({ state: input.state ?? null });
+    let cursorKey: [string, string] | undefined;
+    if (input.cursor !== undefined) {
+      const payload = decodeKeysetCursor(input.cursor);
+      if (payload.queryHash !== queryHash) {
+        throw new AppError("E_INVALID_ARGUMENT", "Cursor does not match the current query.", {
+          details: { field: "cursor", reason: "query_mismatch" },
+        });
+      }
+      cursorKey = [payload.key[0] as string, payload.key[1] as string];
+    }
+    const rows = this.store.listJobs(ctx.tenant_id, ctx.agent_id, input.state, limit + 1, cursorKey);
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const items = pageRows.map((row) => this.toStatus(row, { includeResult: false, includeArtifacts: false }));
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last ? encodeKeysetCursor(queryHash, [last.created_at, last.job_id]) : null;
+    return { items, next_cursor: nextCursor, has_more: hasMore, total_estimate: items.length };
   }
 
   async reap(input: { now: string }, ctx: ServiceContext): Promise<{ interrupted: number; expired_artifacts: number }> {

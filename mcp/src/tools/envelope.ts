@@ -117,7 +117,11 @@ export function makeErrorEnvelope(params: ErrorEnvelopeParams): ToolEnvelope {
     retryable: params.error.retryable,
     request_id: params.ctx.request_id,
   };
-  const details = boundDetails(params.error.details);
+  let mergedDetails = params.error.details;
+  if (params.error.code === "E_INTERNAL") {
+    mergedDetails = { ...(mergedDetails ?? {}), request_id: params.ctx.request_id };
+  }
+  const details = boundDetails(mergedDetails);
   if (details !== undefined) {
     body.details = details;
   }

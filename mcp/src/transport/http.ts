@@ -276,7 +276,6 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
   bootstrapToken(engine.store, config, logger);
 
   const tokenLimiter = new SlidingWindowLimiter(config.rateLimitRpm, 60_000, () => clock().getTime());
-  const jobLimiter = new SlidingWindowLimiter(config.jobSubmitRpm, 60_000, () => clock().getTime());
   const authFailureLimiter = new SlidingWindowLimiter(config.rateLimitRpm, 60_000, () => clock().getTime());
 
   let actualPort = config.httpPort;
@@ -448,6 +447,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
     }
 
     let parsedBody: unknown;
+    let submitRateChecked = false;
     if (method === "POST") {
       const contentType = headerValue(req.headers["content-type"]) ?? "";
       if (!/^application\/json(?:\s*;|$)/i.test(contentType.trim())) {
@@ -494,7 +494,8 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
       }
       const jobRequests = extractJobSubmitRequests(parsedBody);
       if (jobRequests.length > 0) {
-        const jobDecision = jobLimiter.checkMany(`${claims.tenant_id}:${claims.agent_id}`, jobRequests.length);
+        const jobDecision = engine.jobs.checkSubmitRate(claims.tenant_id, claims.agent_id, jobRequests.length);
+        submitRateChecked = true;
         if (!jobDecision.allowed) {
           const retryAfterSeconds = Math.max(1, Math.ceil(jobDecision.retryAfterMs / 1000));
           try {
@@ -538,6 +539,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
         tenant_id: claims.tenant_id,
         agent_id: claims.agent_id,
         token_id: claims.token_id,
+        submit_rate_checked: submitRateChecked,
       },
     };
     (req as IncomingMessage & { auth?: AuthInfo }).auth = authInfo;

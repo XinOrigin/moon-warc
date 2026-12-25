@@ -244,8 +244,9 @@ interface SnapshotSelector {
 Transport mapping:
 
 - Tool execution errors (all codes above except `E_UNAUTHENTICATED` at the HTTP layer) are returned as a successful JSON-RPC response whose `result` has `isError: true` and `structuredContent` equal to the error envelope. This lets the model see and correct the error.
-- HTTP transport errors: `401` for missing/invalid/expired/revoked bearer token (with `WWW-Authenticate: Bearer`), `403` for Host/Origin rejection, `404` for unknown paths, `405` for unsupported methods, `413` for request bodies over 1 MiB, `415` for unsupported content types, `421` for Host not in the allowlist, `429` for rate limits (with `Retry-After`), `500`/`503` for server failures.
-- JSON-RPC protocol errors: `-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params (schema validation before tool dispatch), `-32603` internal error.
+- HTTP transport errors: `400` for malformed JSON bodies with JSON-RPC `-32700`, `401` for missing/invalid/expired/revoked bearer token (with `WWW-Authenticate: Bearer`), `403` for Host/Origin rejection, `404` for unknown paths, `405` for unsupported methods (`GET`/`PUT`, with `Allow: POST, DELETE` and JSON-RPC `-32000`), `406` when `Accept` does not include both `application/json` and `text/event-stream` (JSON-RPC `-32000`), `413` for request bodies over 1 MiB, `415` for unsupported content types, `421` for Host not in the allowlist, `429` for rate limits with `Retry-After` and JSON-RPC `-32000` (`data.code = E_RATE_LIMITED`; token, job-submit agent, and concurrency limits), `500`/`503` for server failures.
+- JSON-RPC notifications return HTTP `202` with an empty body; `DELETE /mcp` returns HTTP `200` with an empty body.
+- JSON-RPC protocol errors: `-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params (schema validation before tool dispatch), `-32603` internal error; transport-level rejections (unsupported method, unacceptable `Accept`, rate limits) use `-32000`.
 
 ## 4. Resource budgets and limits
 
@@ -335,7 +336,9 @@ The same canonicalization produces `provenance.inputs_hash`.
 | Absent or expired | any valid request | Execute/submit; on success store key, `request_hash`, `job_id`/response, `expires_at` |
 | Present, same `request_hash` | job `queued`/`running`/`cancelling` | Return the existing job handle (or wait up to `wait_seconds`); no new job |
 | Present, same `request_hash` | job `succeeded` | Return the stored result with `provenance.idempotency_replayed = true`; no new job or artifact |
-| Present, same `request_hash` | job `interrupted`/`failed`/`cancelled`, `resume` false | Return the existing job handle/status; no new job |
+| Present, same `request_hash` | job `interrupted`, `resume` false | Return the existing job handle (`status: accepted`, `job.state: interrupted`); no new job |
+| Present, same `request_hash` | job `failed`, `resume` false | Return the stored failure error envelope (`details` include `job_id`, `state`, `attempt`, `max_attempts`); no new job |
+| Present, same `request_hash` | job `cancelled`, `resume` false | `E_JOB_NOT_RESUMABLE` with `details` `state`, `attempt`, `max_attempts`, `job_id`; no new job |
 | Present, same `request_hash` | job `interrupted`/`failed`/`cancelled`, `resume` true | Resume the existing job if resumable (see [job-artifact-model.md](job-artifact-model.md) §3.4); otherwise `E_JOB_NOT_RESUMABLE` |
 | Present, different `request_hash` | any | `E_IDEMPOTENCY_CONFLICT` with `details.existing_job_id` and `details.existing_request_hash` |
 
@@ -601,7 +604,7 @@ interface GetSnapshotInput {
   archive_id: string;
   snapshot_id?: string;   // either snapshot_id or url is required
   url?: string;
-  timestamp?: string;     // with url: exact timestamp; omitted → latest capture of url
+  timestamp?: string;     // with url: 17 digits = exact capture; 4–16 digits = prefix range (earliest capture in that period); omitted → latest capture of url
   include_body?: boolean; // default true
   max_body_bytes?: number; // 1–262144, default 131072
   body_encoding?: "auto" | "utf8" | "base64"; // default "auto"
@@ -637,7 +640,7 @@ interface SnapshotDetail {
 Behavior:
 
 1. Authorize `read` scope and archive visibility.
-2. Resolve the snapshot: if `snapshot_id` is given, verify it matches the deterministic ID for the record at `(logical offset, length)` (look up in `snapshots` index; build the index lazily if needed); if `url` is given, find the exact timestamp or the latest capture for that URL. Ambiguous or missing → `E_NOT_FOUND` (with `details.resource = "snapshot"`).
+2. Resolve the snapshot: if `snapshot_id` is given, verify it matches the deterministic ID for the record at `(logical offset, length)` (look up in `snapshots` index; build the index lazily if needed); if `url` is given, find the capture at the requested timestamp (a 17-digit timestamp matches exactly; a shorter 4–16 digit timestamp is expanded to the prefix range `[ts + "0"..., ts + "9"...]` and returns the earliest matching capture in that period) or the latest capture for that URL. Ambiguous or missing → `E_NOT_FOUND` (with `details.resource = "snapshot"`).
 3. Extract the record via the CLI adapter (`snapshot` subcommand, v0.9): parse the WARC/WACZ record at the indexed logical offset/length (decompressed WARC stream coordinates), decode HTTP chunked transfer encoding and `Content-Encoding` (`identity`, `gzip`, `deflate`), and return metadata + full decoded body hash. Unsupported encodings (`br`, `zstd`) return the raw entity with `decoded: false` and `content_encoding` set.
 4. If `include_body` is true, return at most `max_body_bytes` of the body in the requested encoding (`auto`: UTF-8 for textual MIME when valid UTF-8, otherwise base64). The server may return fewer bytes than `max_body_bytes` to keep the serialized result within `MAX_INLINE_BYTES` (especially for base64). `truncated` is true whenever `bytes < total_bytes`; `sha256` and `total_bytes` always describe the full decoded body (up to `MAX_SNAPSHOT_BODY_BYTES`).
 5. If the full decoded body exceeds `MAX_SNAPSHOT_BODY_BYTES` (64 MiB), return `E_LIMIT_EXCEEDED` with `details.limit = "MAX_SNAPSHOT_BODY_BYTES"`.
@@ -703,7 +706,7 @@ Behavior:
 6. `body.equal` is true iff `left_sha256 == right_sha256` (byte equality) — similarity is reported separately.
 7. Return `ComparisonReport`. This method is synchronous only; it does not create a job or artifact.
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: sync budget 60 s; each body ≤ 8 MiB; diff preview ≤ 128 KiB; inline result ≤ 256 KiB.
 
@@ -840,7 +843,7 @@ Behavior:
 5. Commit the corpus artifact (`kind: "corpus_jsonl"`, `media_type: "application/x-ndjson"`, encoding `identity` or `gzip`, retention as requested), verify SHA-256, and return `ExtractContentResult`.
 6. `documents_preview` is capped by `preview_documents` and by `MAX_INLINE_BYTES`; `preview_truncated` is true if either cap applied. The artifact always contains all extracted documents (up to `max_documents`).
 
-Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+Errors: `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INVALID_ARGUMENT`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_CORRUPT`, `E_VALIDATION_FAILED`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 Budgets: job wall clock ≤ 900 s; documents ≤ 100,000; HTML scan ≤ 16 MiB/doc; artifact ≤ 1 GiB; inline result ≤ 256 KiB.
 
@@ -1174,10 +1177,10 @@ The Engine MUST access MoonBit Core only through `ExecutionAdapter`. The phase-1
 | `index()` | `moon-warc index <path> --format cdxj\|jsonl [--archive-id <arc_...>] -o <out>` | v0.8.8 (`cdxj`) + v0.9 (`jsonl`) | `--archive-id <arc_...>` is required for `--format jsonl` (missing → usage error); `cdxj` for human/CI; `jsonl` for `search_snapshots`: one JSON object per record with `snapshot_id`, logical `offset`/`length`, `url`, `surt`, `timestamp`, `mime`, `status`, `digest`, `record_type`, `record_id` (nullable), `filename`; `filename` is used for WACZ member provenance and is not returned in `search_snapshots` results; Engine parses into SQLite `snapshots` |
 | `extract()` | `moon-warc extract <path> -o <out.jsonl> --json` | v0.9 addition | Wraps `CorpusPipeline`/`build_corpus` with the `extract_content` config: `--dedup none\|exact\|simhash\|minhash\|hybrid` (default `none`), `--min-chars`, `--max-chars`, `--max-docs`, `--url-prefix`, `--from`, `--to`, `--mime`, `--status-min`, `--status-max`, `--allowed-languages`, `--max-body-bytes`, `--artifact-format jsonl\|jsonl.gz`; JSON stats match `clean --json` (`records`, `kept_documents`, `dropped.*`, `jsonl_bytes`) |
 | `snapshot()` | `moon-warc snapshot <path> --snapshot-id <id> --archive-id <arc_...> \| --url <url> [--timestamp <ts>] \| --offset <n> [--length <n>] [--max-body-bytes <n>] [--body-encoding auto\|utf8\|base64] [--no-body] --json` | v0.9 addition | `--snapshot-id` requires `--archive-id`; `--length` requires `--offset`; selectors are mutually exclusive. `offset`/`length` use the same logical WARC stream semantics as `index --format jsonl`; the CLI scans the WARC on the fly (no persisted index). Returns snapshot metadata, decoded body (UTF-8 or base64) with `body.sha256`, `decoded`, `content_encoding`; `--no-body` omits the body |
-| `dedup()` | `moon-warc dedup <corpus.jsonl> --method <m> [--simhash-max-hamming <n>] [--minhash-threshold <t>] --keep <k> -o <out.jsonl> --report <report.json> --json` | v0.9 addition | Uses MoonBit Core SimHash/MinHash LSH; writes kept corpus + full report |
-| `quality()` | `moon-warc quality <corpus.jsonl> --json` | v0.9 addition | Aggregates `CorpusDocument` metrics; optional `-o <report.json>` |
+| `dedup()` | `moon-warc dedup <corpus.jsonl> --method <m> --simhash-max-hamming <n> --minhash-threshold <t> --keep <k> --preview-clusters <n> --max-documents <n> -o <out.jsonl> --report <report.json> --json` | v0.9 addition | Uses MoonBit Core SimHash/MinHash LSH; writes kept corpus + full report |
+| `quality()` | `moon-warc quality <corpus.jsonl> --json --preview-examples <n> --max-documents <n> [-o <report.json>]` | v0.9 addition | Aggregates `CorpusDocument` metrics; optional `-o <report.json>` |
 | `export()` | `moon-warc export <corpus.jsonl> --format jsonl\|jsonl.gz --corpus-artifact-id <id> [--fields <csv>] [--include-provenance\|--no-provenance] [--split-bytes <n>] [--name <name>] [--max-documents <n>] [--max-bytes <n>] [--archive-id <id>] [--archive-sha256 <sha>] -o <out> --manifest <manifest.json> --json` | v0.9 addition | Writes dataset part(s) + manifest; `--corpus-artifact-id` is required and recorded in the manifest source/provenance |
-| `replay()` | `moon-warc replay <wacz-url> [--url <u>] [--timestamp <t>] [--tail-bytes <n>] --json` | v0.8.8 | Remote HTTP 206 replay; SSRF guard applied by Engine before invocation |
+| `replay()` | `moon-warc replay <wacz-url> [--url <u>] [--timestamp <t>] [--tail-bytes <n>] --json` | v0.8.8 CLI; adapter method planned for v1.0 | Not part of the v0.9 `ExecutionAdapter` interface; `ReplayService.replayRemote` (internal, no MCP tool) returns `E_NOT_IMPLEMENTED` with `{capability:"replay_remote",adapter:"cli"}` |
 
 `clean` (v0.8.8) remains the human/CI command and keeps its default hybrid dedup; the adapter uses `extract`, whose default `--dedup none` matches the `extract_content` tool default. `compare_snapshots` is Engine orchestration: it calls `snapshot()` twice and computes metadata/text diff in TypeScript. `search_snapshots` is Engine orchestration: it calls `index --format jsonl --archive-id <arc_...>` and parses the JSONL records into SQLite. Neither reimplements WARC parsing.
 
@@ -1187,10 +1190,10 @@ The Engine MUST access MoonBit Core only through `ExecutionAdapter`. The phase-1
 - **No shell:** `spawn(binary, argv, { shell: false, cwd: jobTempDir, env: minimalEnv, stdio: ["ignore", "pipe", "pipe"] })`. Never interpolate user input into a command string. Always pass `--` before positional paths so paths beginning with `-` are not parsed as options.
 - **Minimal environment:** `PATH`, `HOME`, `TMPDIR`, `LANG=C.UTF-8`, and explicit `MOON_WARC_*` variables. Never pass bearer tokens, API keys, or unrelated host environment variables to the child.
 - **Output handling:** large outputs go to files under the job temp directory (`-o`/`--report`/`--manifest`), not stdout. Stdout is capped at 16 MiB and stderr at 1 MiB; exceeding caps kills the child and returns `E_LIMIT_EXCEEDED`/`E_ADAPTER_ERROR`. JSON is parsed strictly; non-JSON stdout is `E_ADAPTER_ERROR` with a sanitized stderr tail.
-- **Exit code mapping:** `0` → success; `1` → domain result if valid JSON report is present (e.g. `valid: false`), else `E_ARCHIVE_CORRUPT`; `2` → `E_PATH_NOT_FOUND` if stderr indicates a missing file, else `E_ADAPTER_ERROR`; signal/timeout → `E_BUDGET_EXCEEDED` or `E_JOB_NOT_CANCELLABLE` context.
+- **Exit code mapping:** `0` → success; `1` → domain result if valid JSON report is present (e.g. `valid: false`), else `E_ARCHIVE_CORRUPT`; `2` → `E_NOT_IMPLEMENTED` when stderr reports an unknown subcommand, `E_PATH_NOT_FOUND` if stderr indicates a missing file, `E_FORBIDDEN` if stderr indicates a permission denial, else `E_ADAPTER_ERROR`; signal/timeout → `E_BUDGET_EXCEEDED` or `E_JOB_NOT_CANCELLABLE` context.
 - **Timeout and cancellation:** per-job wall-clock timer sends `SIGTERM` to the child process group, waits 5 s, then `SIGKILL`. Cancellation follows the same path. Temp files are removed on failure/cancel; checkpointed temp files are retained for resume.
-- **File safety:** temp directories are `0700`, files `0600`, created under `$MOON_WARC_HOME/tenants/<tenant_id>/tmp/<job_id>/`; paths are server-generated; no client-supplied output path ever reaches the CLI.
-- **Contract tests:** each adapter method has JSON fixtures captured from the CLI and asserted against the adapter's TypeScript types; a CLI contract test runs in CI on native and js targets.
+- **File safety:** temp directories are `0700`, files `0600`, created under `$MOON_WARC_HOME/tenants/<tenant_id>/tmp/<job_id>/` for job-scoped work (including synchronous `validate_archive`); synchronous operations without a job (`register_archive`, lazy snapshot index build) use `tmp/<request_id>/`; paths are server-generated; no client-supplied output path ever reaches the CLI.
+- **Contract tests:** `mcp/tests/` exercises the adapter and tools against the native CLI binary built in CI (`moon build cmd/moon-warc --target native --release`), including argument/JSON-shape assertions; there is no separate CLI JSON fixture directory and no JS-target CLI contract test in CI.
 
 ### 8.3 Native adapter (v1.0)
 
