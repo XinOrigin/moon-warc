@@ -1,0 +1,934 @@
+{
+  "gate": "G12",
+  "name": "Error taxonomy",
+  "target": "All 24 codes mapped; >= 20 exercised",
+  "generated_at": "2026-12-25T10:13:12.624Z",
+  "commit": "ae97faa582d139684e53b9e1a2a0da9a2e76feb9",
+  "branch": "feat/mcp-v0.9-acceptance-evidence",
+  "environment": {
+    "node": "v24.24.0",
+    "npm": "11.21.3",
+    "moonc": "v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moon_warc_cli": "moon-warc 0.8.8",
+    "os": "linux 5.4.241-1-tlinux4-0025.20 x64"
+  },
+  "commands": [
+    {
+      "command": "cd mcp && npm run build",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 2942
+    },
+    {
+      "command": "cd mcp && node --test --test-reporter=tap tests/acceptance-gates.test.mjs tests/adapter-security.test.mjs tests/corpus.test.mjs tests/engine-errors.test.mjs tests/http-isolation.test.mjs tests/http-transport.test.mjs tests/jobs.test.mjs tests/permissions.test.mjs tests/process.test.mjs tests/register.test.mjs tests/search-replay.test.mjs tests/store.test.mjs tests/tools.test.mjs tests/unit.test.mjs tests/validate.test.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc/mcp",
+      "exit_code": 0,
+      "duration_ms": 33497
+    },
+    {
+      "command": "node mcp/scripts/acceptance-evidence.mjs",
+      "cwd": "/root/.capy/worktrees/jam_01MAP7BZ9ZJE1BMVKHXGPEKSD9/moon-warc",
+      "exit_code": 0,
+      "duration_ms": 36516
+    }
+  ],
+  "suite": {
+    "tests_total": 158,
+    "tests_passed": 141,
+    "tests_failed": 0,
+    "tests_todo_failed": 17,
+    "tests_todo_passed": 0,
+    "tests_skipped": 0,
+    "exit_code": 0
+  },
+  "missing_mapped_tests": [],
+  "status": "fail",
+  "summary": {
+    "total": 46,
+    "passed": 43,
+    "failed": 0,
+    "todo_failed": 3,
+    "todo_passed": 0,
+    "skipped": 0,
+    "checks_total": 9,
+    "checks_passed": 6,
+    "checks_failed": 3,
+    "codes_mapped": 24,
+    "codes_exercised": 24,
+    "codes_not_exercised": 0,
+    "tool_error_lists": 12,
+    "tools_with_undocumented_exercised_codes": 1,
+    "target_met": true
+  },
+  "checks": [
+    {
+      "gate": "G12",
+      "id": "G12.1",
+      "name": "Error taxonomy matches implementation: 24/24 codes mapped",
+      "status": "pass",
+      "detail": "24 error codes and 12 tool names match contract"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.2",
+      "name": "Tool-level error codes: code, retryable, and details shape",
+      "status": "pass",
+      "detail": "tool-level error codes exercised with retryable and details shapes"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.3",
+      "name": "Job and artifact error codes: E_VALIDATION_FAILED, E_BUDGET_EXCEEDED, E_JOB_NOT_RESUMABLE, E_ARTIFACT_EXPIRED, E_ARTIFACT_CORRUPT, E_CONFLICT, E_RATE_LIMITED",
+      "status": "pass",
+      "detail": "job and artifact error codes exercised"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.4",
+      "name": "Transport, upstream, and adapter error codes: E_UNAUTHENTICATED, E_UPSTREAM_TIMEOUT, E_UPSTREAM_ERROR, E_ADAPTER_ERROR, E_NOT_IMPLEMENTED",
+      "status": "pass",
+      "detail": "transport, upstream, and adapter error codes exercised"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.5",
+      "name": "E_VALIDATION_FAILED details include documented warning_count",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n\nundefined !== 0\n"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.6",
+      "name": "Schema validation errors use the error envelope with code, retryable, and provenance",
+      "status": "fail",
+      "detail": "schema validation error must include structuredContent"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.7",
+      "name": "Every tool's documented error list matches tools.md taxonomy",
+      "status": "pass",
+      "detail": "12 tool error lists are valid subsets of the 24-code taxonomy"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.9",
+      "name": "Job-capable tool error lists include E_RATE_LIMITED",
+      "status": "fail",
+      "detail": "validate_archive error list must include E_RATE_LIMITED"
+    },
+    {
+      "gate": "G12",
+      "id": "G12.8",
+      "name": "Error envelope invariants: bounds, sanitization, and control-char stripping",
+      "status": "pass",
+      "detail": "error envelope bounds and sanitization verified"
+    }
+  ],
+  "tests": [
+    {
+      "name": "[G12] G12.1 Error taxonomy matches implementation: 24/24 codes mapped",
+      "status": "pass"
+    },
+    {
+      "name": "[G12] G12.2 Tool-level error codes: code, retryable, and details shape",
+      "status": "pass"
+    },
+    {
+      "name": "[G12] G12.3 Job and artifact error codes: E_VALIDATION_FAILED, E_BUDGET_EXCEEDED, E_JOB_NOT_RESUMABLE, E_ARTIFACT_EXPIRED, E_ARTIFACT_CORRUPT, E_CONFLICT, E_RATE_LIMITED",
+      "status": "pass"
+    },
+    {
+      "name": "[G12] G12.4 Transport, upstream, and adapter error codes: E_UNAUTHENTICATED, E_UPSTREAM_TIMEOUT, E_UPSTREAM_ERROR, E_ADAPTER_ERROR, E_NOT_IMPLEMENTED",
+      "status": "pass"
+    },
+    {
+      "name": "[G12] G12.5 E_VALIDATION_FAILED details include documented warning_count",
+      "status": "todo_failed",
+      "directive": "TODO D6 open defect"
+    },
+    {
+      "name": "[G12] G12.6 Schema validation errors use the error envelope with code, retryable, and provenance",
+      "status": "todo_failed",
+      "directive": "TODO D1 open defect"
+    },
+    {
+      "name": "[G12] G12.7 Every tool's documented error list matches tools.md taxonomy",
+      "status": "pass"
+    },
+    {
+      "name": "[G12] G12.9 Job-capable tool error lists include E_RATE_LIMITED",
+      "status": "todo_failed",
+      "directive": "TODO D11 open defect"
+    },
+    {
+      "name": "[G12] G12.8 Error envelope invariants: bounds, sanitization, and control-char stripping",
+      "status": "pass"
+    },
+    {
+      "name": "error envelopes carry provenance and E_* codes for every tool",
+      "status": "pass"
+    },
+    {
+      "name": "CliExecutionAdapter sanitizes stderr tails and maps exit codes 0/1/2",
+      "status": "pass"
+    },
+    {
+      "name": "CliExecutionAdapter maps malformed JSONL index output to E_ARCHIVE_CORRUPT",
+      "status": "pass"
+    },
+    {
+      "name": "read-only scopes deny register/validate with E_FORBIDDEN and audit the denial",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive writes success and error audit events",
+      "status": "pass"
+    },
+    {
+      "name": "CliExecutionAdapter maps exit 1 stdout JSON error envelopes",
+      "status": "pass"
+    },
+    {
+      "name": "async extract_content supports poll, cancel, resume, retry, and job guards",
+      "status": "pass"
+    },
+    {
+      "name": "extract_content require_valid fails invalid archives with E_VALIDATION_FAILED",
+      "status": "pass"
+    },
+    {
+      "name": "CLI timeout kills the process group and reports E_BUDGET_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "stdout limit reports E_LIMIT_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "stderr limit reports E_LIMIT_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "non-JSON stdout reports E_ADAPTER_ERROR",
+      "status": "pass"
+    },
+    {
+      "name": "unexpected non-zero exit reports E_ADAPTER_ERROR with sanitized stderr tail",
+      "status": "pass"
+    },
+    {
+      "name": "engine resolution failures report E_ADAPTER_ERROR",
+      "status": "pass"
+    },
+    {
+      "name": "bearer auth matrix rejects missing, malformed, invalid, expired, and revoked tokens",
+      "status": "pass"
+    },
+    {
+      "name": "rate limits return 429 with Retry-After and audit denials",
+      "status": "pass"
+    },
+    {
+      "name": "worker fails jobs that exceed MAX_JOB_SECONDS with E_BUDGET_EXCEEDED",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive idempotency key replays the stored response and rejects hash conflicts",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive enforces the path jail",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive enforces MAX_ARCHIVE_BYTES",
+      "status": "pass"
+    },
+    {
+      "name": "register_archive URL source enforces the SSRF guard without network access",
+      "status": "pass"
+    },
+    {
+      "name": "search_snapshots rejects invalid filters and injection strings safely",
+      "status": "pass"
+    },
+    {
+      "name": "get_snapshot reports selector and lookup errors",
+      "status": "pass"
+    },
+    {
+      "name": "compare_snapshots reports selector errors and enforces MAX_COMPARE_BODY_BYTES",
+      "status": "pass"
+    },
+    {
+      "name": "expired idempotency keys are ignored and replaced",
+      "status": "pass"
+    },
+    {
+      "name": "corrupt WARC: inspect reports E_ARCHIVE_CORRUPT error, validate reports invalid verdict",
+      "status": "pass"
+    },
+    {
+      "name": "non-archive file reports E_UNSUPPORTED_FORMAT on register_archive",
+      "status": "pass"
+    },
+    {
+      "name": "missing file reports E_PATH_NOT_FOUND without spawning the CLI",
+      "status": "pass"
+    },
+    {
+      "name": "directory path reports E_PATH_NOT_FOUND (not a regular file)",
+      "status": "pass"
+    },
+    {
+      "name": "schema validation rejects unknown keys, wrong types, and invalid mode",
+      "status": "pass"
+    },
+    {
+      "name": "makeResultSchema enforces success and error envelope branches",
+      "status": "pass"
+    },
+    {
+      "name": "toCallToolResult upgrades envelope self-validation failures to E_INTERNAL",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive idempotency replays results and rejects conflicting requests",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive marks the job failed and binds the idempotency key to the failed job",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive resume reuses a cancelled job with the same job_id",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive resume retries a retryable failed job with the same job_id",
+      "status": "pass"
+    },
+    {
+      "name": "validate_archive reports E_NOT_FOUND for unknown archives and validates WARC samples",
+      "status": "pass"
+    }
+  ],
+  "contract": {
+    "error_codes": [
+      {
+        "code": "E_INVALID_ARGUMENT",
+        "retryable": "no",
+        "meaning": "Schema or constraint violation (bad enum, out-of-range, mutually exclusive fields, bad cursor)",
+        "details": "field?, reason?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "field": "snapshot_id",
+          "reason": "exactly_one_selector"
+        },
+        "tool": "get_snapshot",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_NOT_FOUND",
+        "retryable": "no",
+        "meaning": "Resource absent or not visible (cross-tenant)",
+        "details": "resource (archive/job/artifact/snapshot), id",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "resource": "archive",
+          "id": "arc_00000000000000000000000000"
+        },
+        "tool": "inspect_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_FORBIDDEN",
+        "retryable": "no",
+        "meaning": "Authenticated but not allowed: missing scope, another agent's private resource, path source on HTTP",
+        "details": "required_scope?, reason?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "required_scope": "write"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_UNAUTHENTICATED",
+        "retryable": "no",
+        "meaning": "Missing, malformed, expired, or revoked bearer token (transport-level)",
+        "details": "reason",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "reason": "missing_token|invalid_token|revoked_token",
+          "transport": "http-401"
+        },
+        "tool": "http",
+        "test": "[G12] G12.4"
+      },
+      {
+        "code": "E_PATH_OUTSIDE_ROOT",
+        "retryable": "no",
+        "meaning": "Local path resolves outside configured roots, symlink escape, NUL, drive letter, UNC",
+        "details": "root_count",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "root_count": 1
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_PATH_NOT_FOUND",
+        "retryable": "no",
+        "meaning": "Local path missing or not a regular file",
+        "details": "basename?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "basename": "does-not-exist.warc"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_UNSUPPORTED_FORMAT",
+        "retryable": "no",
+        "meaning": "Not .warc/.warc.gz/.wacz, or unsupported codec/format",
+        "details": "detected?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "detected": "unknown"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_ARCHIVE_CORRUPT",
+        "retryable": "no",
+        "meaning": "Parse/verify failure: gzip/CRC, WARC framing, WACZ manifest/range, truncated archive",
+        "details": "stage, diagnostic_code?, offset?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "stage": "inspect"
+        },
+        "tool": "inspect_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_VALIDATION_FAILED",
+        "retryable": "no",
+        "meaning": "Operation requires a valid archive and validation failed",
+        "details": "error_count, warning_count, top_codes",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "top_codes": [
+            "TRUNCATED_ARCHIVE"
+          ],
+          "error_count": 1
+        },
+        "tool": "extract_content",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_LIMIT_EXCEEDED",
+        "retryable": "no",
+        "meaning": "Input/output exceeds a configured limit or quota",
+        "details": "limit, max, actual?, quota?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "limit": "MAX_ARCHIVE_BYTES",
+          "max": 100,
+          "actual": 56113
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_BUDGET_EXCEEDED",
+        "retryable": "no",
+        "meaning": "Job or sync call exceeded wall-clock/CPU/memory/output budget",
+        "details": "budget, limit, actual?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "budget": "sync_wall_clock",
+          "limit": 300
+        },
+        "tool": "validate_archive",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_IDEMPOTENCY_CONFLICT",
+        "retryable": "no",
+        "meaning": "Same idempotency key with a different request hash",
+        "details": "existing_job_id?, existing_request_hash",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "existing_request_hash": "sha256:<hex>"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_CONFLICT",
+        "retryable": "no",
+        "meaning": "State conflict (concurrent mutation, duplicate resource with conflicting attributes)",
+        "details": "state?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "state": "running",
+          "job_id": "job_00000000000000000000000099"
+        },
+        "tool": "JobService.startSync",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_JOB_NOT_CANCELLABLE",
+        "retryable": "no",
+        "meaning": "Job is already succeeded or failed",
+        "details": "state",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "state": "succeeded"
+        },
+        "tool": "cancel_job",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_JOB_NOT_RESUMABLE",
+        "retryable": "no",
+        "meaning": "Job state/attempts/checkpoint do not allow resume",
+        "details": "state, attempt, max_attempts",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "state": "failed",
+          "attempt": 3,
+          "max_attempts": 3
+        },
+        "tool": "extract_content",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_ARTIFACT_EXPIRED",
+        "retryable": "no",
+        "meaning": "Artifact passed retention or was deleted",
+        "details": "artifact_id, expired_at?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "artifact_id": "art_06HASC572CS7A95JXFK52JD46G",
+          "expired_at": "2020-01-01T00:00:00.000Z"
+        },
+        "tool": "analyze_corpus_quality",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_ARTIFACT_CORRUPT",
+        "retryable": "no",
+        "meaning": "Artifact SHA-256 mismatch on read",
+        "details": "artifact_id, expected_sha256, actual_sha256",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "artifact_id": "art_06HASC572CS7A95JXFK52JD46G",
+          "expected_sha256": "sha256:d2bd6ced6953aa92d8f9874f5358825f9faa3a331e53c90c81873474d18a8dee",
+          "actual_sha256": "sha256:92e78d0b032962f47792a9fa95fd981ef63e1e3ef074d536d6304c75eddbe29f"
+        },
+        "tool": "analyze_corpus_quality",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_NETWORK_BLOCKED",
+        "retryable": "no",
+        "meaning": "SSRF/egress policy rejection",
+        "details": "reason (scheme/private_ip/loopback/link_local/redirect/dns/port/credentials), host?",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "reason": "loopback",
+          "host": "127.0.0.1"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.2"
+      },
+      {
+        "code": "E_UPSTREAM_TIMEOUT",
+        "retryable": "yes",
+        "meaning": "URL fetch or remote range request timed out",
+        "details": "host, timeout_ms",
+        "status": "pass",
+        "exercised_retryable": true,
+        "exercised_details": {
+          "host": "127.0.0.1",
+          "timeout_ms": 300
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.4"
+      },
+      {
+        "code": "E_UPSTREAM_ERROR",
+        "retryable": "5xx yes, 4xx no",
+        "meaning": "Remote HTTP error or non-206 range response",
+        "details": "status?, host",
+        "status": "pass",
+        "exercised_retryable": "5xx yes, 4xx no",
+        "exercised_details": {
+          "status": 500,
+          "host": "127.0.0.1"
+        },
+        "tool": "register_archive",
+        "test": "[G12] G12.4"
+      },
+      {
+        "code": "E_RATE_LIMITED",
+        "retryable": "yes",
+        "meaning": "Rate limit or concurrency limit exceeded",
+        "details": "retry_after_ms, scope (token/agent/tenant)",
+        "status": "pass",
+        "exercised_retryable": true,
+        "exercised_details": {
+          "scope": "agent",
+          "retry_after_ms": 1000
+        },
+        "tool": "validate_archive",
+        "test": "[G12] G12.3"
+      },
+      {
+        "code": "E_ADAPTER_ERROR",
+        "retryable": "no",
+        "meaning": "CLI adapter failure: missing binary, non-JSON output, unexpected exit, protocol mismatch",
+        "details": "exit_code?, stderr_tail? (sanitized, ≤ 512 chars)",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "exit_code": 0,
+          "stderr_tail": ""
+        },
+        "tool": "inspect_archive",
+        "test": "[G12] G12.4"
+      },
+      {
+        "code": "E_NOT_IMPLEMENTED",
+        "retryable": "no",
+        "meaning": "Capability unavailable in the current adapter/version",
+        "details": "capability, adapter",
+        "status": "pass",
+        "exercised_retryable": false,
+        "exercised_details": {
+          "capability": "snapshot",
+          "adapter": "cli"
+        },
+        "tool": "get_snapshot",
+        "test": "[G12] G12.4"
+      },
+      {
+        "code": "E_INTERNAL",
+        "retryable": "yes",
+        "meaning": "Unexpected server error",
+        "details": "request_id",
+        "status": "pass",
+        "exercised_retryable": true,
+        "exercised_details": {
+          "job_id": "job_06HASC550WRVQH9VCRN8J3A920",
+          "request_id": "req_06HASC550S0NS9P1VQ88T3WVKM"
+        },
+        "tool": "validate_archive",
+        "test": "[G12] G12.2"
+      }
+    ],
+    "tool_error_lists": [
+      {
+        "tool": "register_archive",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_FORBIDDEN",
+          "E_PATH_OUTSIDE_ROOT",
+          "E_PATH_NOT_FOUND",
+          "E_UNSUPPORTED_FORMAT",
+          "E_LIMIT_EXCEEDED",
+          "E_NETWORK_BLOCKED",
+          "E_UPSTREAM_TIMEOUT",
+          "E_UPSTREAM_ERROR",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_RATE_LIMITED",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_PATH_NOT_FOUND",
+          "E_UNSUPPORTED_FORMAT",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_NETWORK_BLOCKED",
+          "E_LIMIT_EXCEEDED",
+          "E_FORBIDDEN",
+          "E_PATH_OUTSIDE_ROOT",
+          "E_UPSTREAM_TIMEOUT",
+          "E_UPSTREAM_ERROR"
+        ],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "inspect_archive",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_UNSUPPORTED_FORMAT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_ADAPTER_ERROR",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_NOT_FOUND",
+          "E_ARCHIVE_CORRUPT",
+          "E_ADAPTER_ERROR"
+        ],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "validate_archive",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_JOB_NOT_RESUMABLE",
+          "E_ADAPTER_ERROR",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_INTERNAL",
+          "E_RATE_LIMITED",
+          "E_BUDGET_EXCEEDED"
+        ],
+        "undocumented_exercised": [
+          "E_RATE_LIMITED"
+        ]
+      },
+      {
+        "tool": "search_snapshots",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_ADAPTER_ERROR",
+          "E_INTERNAL"
+        ],
+        "exercised": [],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "get_snapshot",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_IMPLEMENTED"
+        ],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "compare_snapshots",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_ADAPTER_ERROR",
+          "E_INTERNAL"
+        ],
+        "exercised": [],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "extract_content",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_VALIDATION_FAILED",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_JOB_NOT_RESUMABLE",
+          "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_VALIDATION_FAILED",
+          "E_JOB_NOT_RESUMABLE"
+        ],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "analyze_corpus_quality",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARCHIVE_CORRUPT",
+          "E_ARTIFACT_EXPIRED",
+          "E_ARTIFACT_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_JOB_NOT_RESUMABLE",
+          "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_ARTIFACT_EXPIRED",
+          "E_ARTIFACT_CORRUPT"
+        ],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "deduplicate_corpus",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARTIFACT_EXPIRED",
+          "E_ARTIFACT_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_JOB_NOT_RESUMABLE",
+          "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
+          "E_INTERNAL"
+        ],
+        "exercised": [],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "export_dataset",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_ARTIFACT_EXPIRED",
+          "E_ARTIFACT_CORRUPT",
+          "E_LIMIT_EXCEEDED",
+          "E_BUDGET_EXCEEDED",
+          "E_IDEMPOTENCY_CONFLICT",
+          "E_JOB_NOT_RESUMABLE",
+          "E_ADAPTER_ERROR",
+          "E_NOT_IMPLEMENTED",
+          "E_INTERNAL"
+        ],
+        "exercised": [],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "get_job_status",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_INTERNAL"
+        ],
+        "exercised": [],
+        "undocumented_exercised": []
+      },
+      {
+        "tool": "cancel_job",
+        "documented": [
+          "E_INVALID_ARGUMENT",
+          "E_NOT_FOUND",
+          "E_FORBIDDEN",
+          "E_JOB_NOT_CANCELLABLE",
+          "E_INTERNAL"
+        ],
+        "exercised": [
+          "E_JOB_NOT_CANCELLABLE"
+        ],
+        "undocumented_exercised": []
+      }
+    ]
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "P1",
+      "title": "Schema validation errors bypass the error envelope and provenance",
+      "description": "Input schema failures return a bare MCP error text result (isError: true, no structuredContent) instead of the contract error envelope {ok:false,error,provenance}. application-api.md §1.6 requires provenance on every success and error envelope, and §3 defines E_INVALID_ARGUMENT with retryable/details.",
+      "evidence": "inspect_archive with an unknown key returns content[0].text = 'MCP error -32602: Input validation error: ...' with no structuredContent, no provenance, no error.code/retryable/details.",
+      "affected_gates": [
+        "G8",
+        "G12"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D5",
+      "severity": "P2",
+      "title": "E_LIMIT_EXCEEDED details shape gaps",
+      "description": "application-api.md §4 requires E_LIMIT_EXCEEDED with details.limit and details.max, and §3 documents details {limit, max, actual?, quota?}. Document/export caps surface CLI flag names (--max-documents, --max-bytes) without max/actual; the >64 export parts failure omits limit/max/actual entirely; MAX_ARTIFACT_BYTES reports limit 'MAX_BYTES' instead of 'MAX_ARTIFACT_BYTES'.",
+      "evidence": "analyze_corpus_quality/deduplicate_corpus/export_dataset max_documents=1 -> details.limit='--max-documents'; export_dataset max_bytes=1 -> details.limit='--max-bytes'; export_dataset >64 parts -> details only {job_id,state,attempt,max_attempts}; ArtifactService maxArtifactBytes=100 -> details.limit='MAX_BYTES'.",
+      "affected_gates": [
+        "G11",
+        "G12"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D6",
+      "severity": "P2",
+      "title": "E_VALIDATION_FAILED details omit documented warning_count",
+      "description": "application-api.md §3 documents E_VALIDATION_FAILED details as {error_count, warning_count, top_codes}. extract_content require_valid on an invalid archive returns top_codes, error_count, and job context but no warning_count.",
+      "evidence": "extract_content require_valid:true on a truncated archive -> details {top_codes:['TRUNCATED_ARCHIVE'], error_count:1, job_id, state, attempt, max_attempts}; warning_count is undefined.",
+      "affected_gates": [
+        "G12"
+      ],
+      "status": "open"
+    },
+    {
+      "id": "D11",
+      "severity": "P2",
+      "title": "tools.md per-tool error lists omit E_RATE_LIMITED for job-capable tools",
+      "description": "Job-capable tools (validate_archive, extract_content, analyze_corpus_quality, deduplicate_corpus, export_dataset) return E_RATE_LIMITED when MAX_CONCURRENT_JOBS_PER_AGENT or MAX_CONCURRENT_JOBS_PER_TENANT is exceeded, but their **Errors.** lines in tools.md do not list E_RATE_LIMITED (only register_archive does).",
+      "evidence": "validate_archive with two active async jobs returns E_RATE_LIMITED details {scope:'agent', limit:'MAX_CONCURRENT_JOBS_PER_AGENT', max:2}; tools.md validate_archive error list has 9 codes and omits E_RATE_LIMITED.",
+      "affected_gates": [
+        "G12"
+      ],
+      "status": "open"
+    }
+  ],
+  "notes": []
+}
