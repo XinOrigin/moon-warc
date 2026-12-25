@@ -73,8 +73,23 @@ export interface ValidateOutput {
   [key: string]: unknown;
 }
 
+export interface IndexRecord {
+  snapshot_id: string;
+  record_id: string | null;
+  offset: number;
+  length: number;
+  url: string;
+  surt: string;
+  timestamp: string;
+  mime: string | null;
+  status: number | null;
+  digest: string | null;
+  record_type: string;
+  filename: string;
+}
+
 export interface IndexOutput {
-  lines: string[];
+  records: IndexRecord[];
   raw: string;
 }
 
@@ -121,7 +136,7 @@ export interface ExecutionAdapter {
   cachedVersion(): string | null;
   inspect(path: string, options?: { signal?: AbortSignal }): Promise<InspectOutput>;
   validate(path: string, mode: "strict" | "compat", options?: { signal?: AbortSignal }): Promise<ValidateOutput>;
-  index(path: string, outPath: string, options?: { signal?: AbortSignal }): Promise<IndexOutput>;
+  index(path: string, outPath: string, archiveId: string, options?: { signal?: AbortSignal }): Promise<IndexOutput>;
   snapshot(request: SnapshotRequest, options?: { signal?: AbortSignal }): Promise<SnapshotOutput>;
   killAll(): void;
 }
