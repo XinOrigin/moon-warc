@@ -1,10 +1,10 @@
 # MCP v0.9 Acceptance Summary
 
-- Generated: 2026-12-24T19:53:06.433Z
+- Generated: 2026-12-25T08:04:59.715Z
 - Transport: stdio
-- Server commit: 48c366c
+- Server commit: cc7560d
 - CLI version: 0.8.8
-- Node: v22.12.0
+- Node: v24.24.0
 - Protocol: requested 2026-07-28, negotiated 2025-11-25
 - Tools: 6/12 available; missing: extract_content, analyze_corpus_quality, deduplicate_corpus, export_dataset, get_job_status, cancel_job
 - Tasks: 19 passed, 0 failed, 11 pending (19/30 (63.3%) overall; 19/19 (100%) of runnable)
@@ -21,16 +21,16 @@
 
 | ID | Workflow | Status | Duration (ms) | Note |
 | --- | --- | --- | --- | --- |
-| [A01](tasks/A01.json) | archive-audit | passed | 329 |  |
-| [A02](tasks/A02.json) | archive-audit | passed | 178 |  |
-| [A03](tasks/A03.json) | archive-audit | passed | 92 |  |
-| [A04](tasks/A04.json) | archive-audit | passed | 216 |  |
-| [A05](tasks/A05.json) | archive-audit | passed | 195 |  |
-| [A06](tasks/A06.json) | archive-audit | passed | 61 |  |
-| [A07](tasks/A07.json) | archive-audit | passed | 49 |  |
-| [A08](tasks/A08.json) | archive-audit | passed | 9 |  |
+| [A01](tasks/A01.json) | archive-audit | passed | 23 |  |
+| [A02](tasks/A02.json) | archive-audit | passed | 16 |  |
+| [A03](tasks/A03.json) | archive-audit | passed | 8 |  |
+| [A04](tasks/A04.json) | archive-audit | passed | 20 |  |
+| [A05](tasks/A05.json) | archive-audit | passed | 12 |  |
+| [A06](tasks/A06.json) | archive-audit | passed | 8 |  |
+| [A07](tasks/A07.json) | archive-audit | passed | 13 |  |
+| [A08](tasks/A08.json) | archive-audit | passed | 13 |  |
 | [A09](tasks/A09.json) | archive-audit | pending | 0 | missing_tools: get_job_status |
-| [A10](tasks/A10.json) | archive-audit | passed | 3755 | adapted fixture |
+| [A10](tasks/A10.json) | archive-audit | passed | 1327 | adapted fixture |
 | [C01](tasks/C01.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content |
 | [C02](tasks/C02.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content |
 | [C03](tasks/C03.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content |
@@ -41,16 +41,16 @@
 | [C08](tasks/C08.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content, export_dataset |
 | [C09](tasks/C09.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content, export_dataset |
 | [C10](tasks/C10.json) | archive-to-corpus | pending | 0 | missing_tools: extract_content, get_job_status, cancel_job |
-| [H01](tasks/H01.json) | historical-change-analysis | passed | 93 |  |
-| [H02](tasks/H02.json) | historical-change-analysis | passed | 15 |  |
-| [H03](tasks/H03.json) | historical-change-analysis | passed | 8 |  |
-| [H04](tasks/H04.json) | historical-change-analysis | passed | 165 |  |
-| [H05](tasks/H05.json) | historical-change-analysis | passed | 64 |  |
-| [H06](tasks/H06.json) | historical-change-analysis | passed | 123 |  |
-| [H07](tasks/H07.json) | historical-change-analysis | passed | 122 |  |
-| [H08](tasks/H08.json) | historical-change-analysis | passed | 154 |  |
-| [H09](tasks/H09.json) | historical-change-analysis | passed | 302 |  |
-| [H10](tasks/H10.json) | historical-change-analysis | passed | 612 |  |
+| [H01](tasks/H01.json) | historical-change-analysis | passed | 25 |  |
+| [H02](tasks/H02.json) | historical-change-analysis | passed | 9 |  |
+| [H03](tasks/H03.json) | historical-change-analysis | passed | 7 |  |
+| [H04](tasks/H04.json) | historical-change-analysis | passed | 15 |  |
+| [H05](tasks/H05.json) | historical-change-analysis | passed | 11 |  |
+| [H06](tasks/H06.json) | historical-change-analysis | passed | 13 |  |
+| [H07](tasks/H07.json) | historical-change-analysis | passed | 12 |  |
+| [H08](tasks/H08.json) | historical-change-analysis | passed | 23 |  |
+| [H09](tasks/H09.json) | historical-change-analysis | passed | 20 |  |
+| [H10](tasks/H10.json) | historical-change-analysis | passed | 454 |  |
 
 ## Pending
 
