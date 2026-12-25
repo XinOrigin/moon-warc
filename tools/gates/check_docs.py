@@ -33,6 +33,19 @@ def read_text(root: Path, rel: str) -> str | None:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def package_runs_on_wasm_gc(package_dir: Path) -> bool:
+    path = package_dir / "moon.pkg"
+    if not path.is_file():
+        return True
+    match = re.search(
+        r'supported_targets\s*=\s*"([^"]+)"',
+        path.read_text(encoding="utf-8", errors="replace"),
+    )
+    if match is None:
+        return True
+    return "wasm-gc" in match.group(1).split("+")
+
+
 def check_sizes(root: Path, errors: list[str], notes: list[str]) -> None:
     for rel, limit in SIZE_LIMITS.items():
         path = root / rel
@@ -190,20 +203,22 @@ def check_numbers(root: Path, errors: list[str], notes: list[str], check_actual_
 
     static_total = 0
     static_bench = 0
-    static_cmd = 0
+    static_no_wasm_gc = 0
     for path in root.rglob("*.mbt"):
         if any(part in SKIP_DIRS for part in path.parts):
             continue
-        count = len(re.findall(r'^test\s+"', path.read_text(encoding="utf-8", errors="replace"), re.M))
+        count = len(
+            re.findall(r'^(?:async\s+)?test\s+"', path.read_text(encoding="utf-8", errors="replace"), re.M)
+        )
         static_total += count
         if path.name == "moon_warc_bench_test.mbt":
             static_bench += count
-        elif path.relative_to(root).parts[:2] == ("cmd", "moon-warc"):
-            static_cmd += count
+        elif not package_runs_on_wasm_gc(path.parent):
+            static_no_wasm_gc += count
     readme_mbt_text = read_text(root, "README.mbt.md") or ""
     static_doc = len(re.findall(r"```moonbit check", readme_mbt_text))
     static_main = static_total - static_bench + static_doc
-    static_wasm_gc = static_main - static_cmd
+    static_wasm_gc = static_main - static_no_wasm_gc
     notes.append(f"static test blocks: main={static_main}, wasm-gc={static_wasm_gc}")
     if check_actual_tests and test_values and len(set(test_values)) == 1 and test_values[0] != static_main:
         errors.append(f"test count: docs claim {test_values[0]}, static test blocks = {static_main}")

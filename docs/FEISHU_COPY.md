@@ -5,7 +5,7 @@
 ## 200 字精简版（197 字符，≤200）
 
 ```text
-moon-warc v0.9.0 纯 MoonBit 零依赖归档与语料库。WARC 1.0/1.1+0.17、.warc.gz、5 摘要、WACZ 1.1.1、HTTP 206、CLI v0.9、FineWeb 启发清洗去重；24 互操作夹具、741 项四端、40,649 行、10 基准、MCP-first v0.9（12 工具/stdio+HTTP/30/30）；已发 mooncakes。
+moon-warc v0.9.0 纯 MoonBit 零依赖归档与语料库。WARC 1.0/1.1+0.17、.warc.gz、5 摘要、WACZ 1.1.1、HTTP 206、CLI v0.9、FineWeb 启发清洗去重；24 互操作夹具、753 项四端、40,649 行、10 基准、MCP-first v0.9（12 工具/stdio+HTTP/30/30）；已发 mooncakes。
 ```
 
 ## 500 字技术亮点版（498 字符，≤500）
@@ -14,13 +14,13 @@ moon-warc v0.9.0 纯 MoonBit 零依赖归档与语料库。WARC 1.0/1.1+0.17、.
 moon-warc v0.9.0 纯 MoonBit 零依赖归档与语料库：
 1）问题：MoonBit 缺少 WARC/.warc.gz、摘要、WACZ、HTTP 206 与语料清洗；xiaojing012/moon-warc@0.1.0 不做 HTTP、摘要、.warc.gz、CDXJ、WACZ。
 2）方案：14 包，覆盖 WARC 1.0/1.1+0.17、32 KiB .warc.gz、5 摘要、HTTP Chunked、SURT/CDXJ/CDX-11、WACZ 1.1.1、HTTP 206 .wacz、FineWeb-inspired 清洗去重、CLI（replay/批处理/--compat 等）。
-3）证据：741 项四端（wasm-gc 696）、40,649 行（−50.3%）、10 基准、24 互操作夹具+3 反向、40 诊断码、MCP v0.9 12 工具/stdio+HTTP/30/30。
+3）证据：753 项四端（wasm-gc 694）、40,649 行（−50.3%）、10 基准、24 互操作夹具+3 反向、40 诊断码、MCP v0.9 12 工具/stdio+HTTP/30/30。
 4）生态：四端，已发 mooncakes/演示；MCP-first v0.9 已交付，G2 已通过（3 个独立宿主）；边界见 docs/LIMITATIONS.md/EVIDENCE.md。
 ```
 
 ## 口径说明（评委可能追问）
 
-- **四端测试**：main `a1ed1d3`（v0.9.0 发布准备）：wasm/js/native **741/741/741**、wasm-gc **696/696**（741 项四端测试），0 失败；较 v0.8.7 的 549/521 新增 162/154 项 bug→属性测试（#57 核心包 +60、#62 pipeline/validate/corpus/cmd +102），v0.9 再增 30/21；命令 `moon test --warn-list '@a' --target all`；CI run [51760391318](https://github.com/XinOrigin/moon-warc/actions/runs/51760391318)（5/5：3 OS + interop + mcp）。
+- **四端测试**：main `1eac879`（v0.9.0 发布准备）：wasm/js/native **753/753/753**、wasm-gc **694/694**（753 项四端测试），0 失败；较 v0.8.7 的 549/521 新增 162/154 项 bug→属性测试（#57 核心包 +60、#62 pipeline/validate/corpus/cmd +102），v0.9 再增 42/19；命令 `moon test --warn-list '@a' --target all`；CI run [51760391318](https://github.com/XinOrigin/moon-warc/actions/runs/51760391318)（5/5：3 OS + interop + mcp）。
 - **瘦身 50.3%**：全项目 `.mbt` + `scripts/*`（不含新增 `bug_property` 测试）**40,649** 行（基线 81,801）；zip 3,458、validate 3,167、pipeline 9,742（wacz_remote 4,354 + 其余 5,388）、corpus 5,049、cmd 2,629、gzip 3,436、codec 2,392、root+examples 1,078、scripts 3,357、header/http_payload/surt/cdxj/digest 6,341；公共 API/行为/测试名不变（`moon info` 无 `.mbti` 漂移）。
 - **验证模型**：`verification/formal/`（inflate/ZIP Range/CDXJ/WACZ 可执行模型、穷举/有界检查、z3 SMT 证明、10 个注入缺陷变异自测）、`verification/concurrency/`（远程 206 会话 743 状态/1254 迁移 BFS、分片重组 865 用例、gzip 流 977 次运行）、`verification/invariants/{core,pipeline}/`（核心 8 包与 pipeline/validate/corpus/CLI 隐式不变量模型 + z3 证明）。这些是 Python 可执行模型，不是 MoonBit 实现的机器证明；反例均记录 witness。
 - **自动化门禁**：`tools/gates/`（`check_docs.py` 文档预算/链接/数字一致性、`check_notice.py`、`check_package.py`、`check_bench.py` 10 项回归、`mutation_spot_check.py`、pre-commit）、`.github/CODEOWNERS`、`.github/workflows/nightly.yml`（nightly 工具链 + `docs-actual` + mutation）。
