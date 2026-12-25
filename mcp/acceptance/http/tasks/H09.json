@@ -1,0 +1,555 @@
+{
+  "id": "H09",
+  "workflow": "historical-change-analysis",
+  "title": "Compare binary/non-text snapshots",
+  "tool": "compare_snapshots",
+  "status": "passed",
+  "duration_ms": 33,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "url",
+          "url": "https://127.0.0.1:32783/f/0/mcp/acceptance/fixtures/history.warc"
+        }
+      },
+      "duration_ms": 5,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "tenant_id": "acceptance",
+          "owner_agent_id": "acceptance",
+          "visibility": "private",
+          "sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "size_bytes": 4391,
+          "format": "warc",
+          "source": {
+            "kind": "url",
+            "url": "https://127.0.0.1:32783/f/0/mcp/acceptance/fixtures/history.warc",
+            "final_url": "https://127.0.0.1:32783/f/0/mcp/acceptance/fixtures/history.warc",
+            "fetched_bytes": 4391,
+            "content_type": "application/octet-stream"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T08:25:48.383Z",
+          "deduplicated": true
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKK558WX8HF2GKCD76JQGW",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:ba49b67f41c234eddffd71deddf0567828c7ab5c41a233aec0f5518f2af8e173",
+          "generated_at": "2026-12-25T08:25:48.586Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "bin1",
+      "input": {
+        "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+        "url": "https://history.test/data.bin"
+      },
+      "duration_ms": 3,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "items": [
+            {
+              "snapshot_id": "snap_8FFNQ9KK697TM29FG178QVWNYC",
+              "url": "https://history.test/data.bin",
+              "surt": "test,history)/data.bin",
+              "timestamp": "20260310000000000",
+              "record_type": "resource",
+              "http_status": null,
+              "mime": "application/octet-stream",
+              "digest": null,
+              "offset": 3882,
+              "length": 255,
+              "record_id": null
+            }
+          ],
+          "next_cursor": null,
+          "has_more": false,
+          "total_estimate": 1,
+          "index": {
+            "built_at": "2026-12-25T08:25:48.398Z",
+            "records": 11
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "search_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKK55WW7V36SAWXXKNFY60",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:053cf0e6f57ffae89550db28fd2fa6c048e6909c42c3b80fc97107ddfe1db077",
+          "generated_at": "2026-12-25T08:25:48.591Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "search_snapshots",
+      "save": "bin2",
+      "input": {
+        "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+        "url": "https://history.test/data2.bin"
+      },
+      "duration_ms": 3,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "items": [
+            {
+              "snapshot_id": "snap_JKGA0KP3BYBGG5F02WDDY6M9Z4",
+              "url": "https://history.test/data2.bin",
+              "surt": "test,history)/data2.bin",
+              "timestamp": "20260311000000000",
+              "record_type": "resource",
+              "http_status": null,
+              "mime": "application/octet-stream",
+              "digest": null,
+              "offset": 4137,
+              "length": 254,
+              "record_id": null
+            }
+          ],
+          "next_cursor": null,
+          "has_more": false,
+          "total_estimate": 1,
+          "index": {
+            "built_at": "2026-12-25T08:25:48.398Z",
+            "records": 11
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "search_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKK566A9JM690XZX5HM584",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:458bee9b75b2ca98e9d3248aecf2cdd6015469847278ccded9912c6f5b3076bc",
+          "generated_at": "2026-12-25T08:25:48.594Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "auto",
+      "input": {
+        "left": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "snapshot_id": "snap_8FFNQ9KK697TM29FG178QVWNYC"
+        },
+        "right": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "snapshot_id": "snap_JKGA0KP3BYBGG5F02WDDY6M9Z4"
+        },
+        "mode": "auto"
+      },
+      "duration_ms": 12,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "left": {
+            "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+            "snapshot_id": "snap_8FFNQ9KK697TM29FG178QVWNYC",
+            "url": "https://history.test/data.bin",
+            "timestamp": "20260310000000000",
+            "http_status": null,
+            "mime": "application/octet-stream",
+            "body_bytes": 12,
+            "body_sha256": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3"
+          },
+          "right": {
+            "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+            "snapshot_id": "snap_JKGA0KP3BYBGG5F02WDDY6M9Z4",
+            "url": "https://history.test/data2.bin",
+            "timestamp": "20260311000000000",
+            "http_status": null,
+            "mime": "application/octet-stream",
+            "body_bytes": 10,
+            "body_sha256": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec"
+          },
+          "metadata_diff": {
+            "changed": [
+              {
+                "field": "url",
+                "left": "https://history.test/data.bin",
+                "right": "https://history.test/data2.bin"
+              },
+              {
+                "field": "timestamp",
+                "left": "20260310000000000",
+                "right": "20260311000000000"
+              },
+              {
+                "field": "body_bytes",
+                "left": 12,
+                "right": 10
+              },
+              {
+                "field": "body_sha256",
+                "left": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+                "right": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec"
+              }
+            ],
+            "unchanged": [
+              "http_status",
+              "mime",
+              "content_encoding",
+              "content-type",
+              "content-language",
+              "etag",
+              "last-modified",
+              "location"
+            ]
+          },
+          "body": {
+            "equal": false,
+            "mode": "metadata",
+            "similarity": null,
+            "lines_added": 0,
+            "lines_removed": 0,
+            "diff": null,
+            "diff_truncated": false,
+            "left_sha256": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+            "right_sha256": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec"
+          },
+          "summary": "url changed https://history.test/data.bin → https://history.test/data2.bin; timestamp changed 20260310000000000 → 20260311000000000; body_bytes changed 12 → 10; 1 more metadata field(s) changed; bodies differ"
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "compare_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKK56K3GFFA5GK0D0SZTJR",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:2f94d198bc1be17408ddc128a07bf7f0927e87d54eefcbf18843a54bc0b0938b",
+          "generated_at": "2026-12-25T08:25:48.596Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "archive_sha256": "sha256:b33f36d54a85ec2e948538fb1c5565827cf2721440a30bc7dc4704dda80dedf4",
+          "snapshot_ids": [
+            "snap_8FFNQ9KK697TM29FG178QVWNYC",
+            "snap_JKGA0KP3BYBGG5F02WDDY6M9Z4"
+          ],
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "compare_snapshots",
+      "save": "text",
+      "input": {
+        "left": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "snapshot_id": "snap_8FFNQ9KK697TM29FG178QVWNYC"
+        },
+        "right": {
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "snapshot_id": "snap_JKGA0KP3BYBGG5F02WDDY6M9Z4"
+        },
+        "mode": "text"
+      },
+      "duration_ms": 10,
+      "envelope": {
+        "ok": false,
+        "error": {
+          "code": "E_INVALID_ARGUMENT",
+          "message": "mode=text requires textual MIME types and valid UTF-8 bodies.",
+          "retryable": false,
+          "request_id": "req_06HARKK581QGQ76V0TK7NGDBJG",
+          "details": {
+            "field": "mode",
+            "reason": "non_text_body"
+          }
+        },
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "compare_snapshots",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKK581QGQ76V0TK7NGDBJG",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:d9e17cbae07e123a82620d45e0029f57fc0d0edea2d23a6915d878e6e3d3f8f8",
+          "generated_at": "2026-12-25T08:25:48.608Z",
+          "content_trust": "trusted",
+          "archive_id": "arc_06HARKK4C5PKNRMYD0J42VVMJW",
+          "source_commit": "f933d8b"
+        }
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "step": "auto",
+      "path": "result.body.mode",
+      "op": "eq",
+      "expected": "metadata",
+      "actual": "metadata",
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.body.similarity",
+      "op": "not_exists",
+      "actual": null,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.body.equal",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.body.diff",
+      "op": "not_exists",
+      "actual": null,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.left.body_bytes",
+      "op": "eq",
+      "expected": 12,
+      "actual": 12,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.right.body_bytes",
+      "op": "eq",
+      "expected": 10,
+      "actual": 10,
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.left.body_sha256",
+      "op": "matches",
+      "expected": "^sha256:[0-9a-f]{64}$",
+      "actual": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.right.body_sha256",
+      "op": "matches",
+      "expected": "^sha256:[0-9a-f]{64}$",
+      "actual": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec",
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.left.body_sha256",
+      "op": "ne",
+      "expected": "$auto.result.right.body_sha256",
+      "actual": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "actual": [
+        {
+          "field": "url",
+          "left": "https://history.test/data.bin",
+          "right": "https://history.test/data2.bin"
+        },
+        {
+          "field": "timestamp",
+          "left": "20260310000000000",
+          "right": "20260311000000000"
+        },
+        {
+          "field": "body_bytes",
+          "left": 12,
+          "right": 10
+        },
+        {
+          "field": "body_sha256",
+          "left": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+          "right": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "auto",
+      "path": "result.metadata_diff.changed",
+      "op": "some",
+      "actual": [
+        {
+          "field": "url",
+          "left": "https://history.test/data.bin",
+          "right": "https://history.test/data2.bin"
+        },
+        {
+          "field": "timestamp",
+          "left": "20260310000000000",
+          "right": "20260311000000000"
+        },
+        {
+          "field": "body_bytes",
+          "left": 12,
+          "right": 10
+        },
+        {
+          "field": "body_sha256",
+          "left": "sha256:cd09beaf9925fce70d6943827d7ab043fdd33dd2fbed38940bb92929c9dfb1b3",
+          "right": "sha256:1959a09799845921af3fe113de1463718c32f451d9641b8b92c2bfdd687e59ec"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "text",
+      "path": "ok",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "text",
+      "path": "error.code",
+      "op": "eq",
+      "expected": "E_INVALID_ARGUMENT",
+      "actual": "E_INVALID_ARGUMENT",
+      "ok": true
+    },
+    {
+      "step": "text",
+      "path": "error.retryable",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "text",
+      "path": "error.details.field",
+      "op": "eq",
+      "expected": "mode",
+      "actual": "mode",
+      "ok": true
+    },
+    {
+      "step": "text",
+      "path": "error.details.reason",
+      "op": "eq",
+      "expected": "non_text_body",
+      "actual": "non_text_body",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "adapted": true
+}

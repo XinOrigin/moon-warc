@@ -1,0 +1,208 @@
+{
+  "id": "A08",
+  "workflow": "archive-audit",
+  "title": "Duplicate registration",
+  "tool": "register_archive",
+  "status": "passed",
+  "duration_ms": 13,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "first",
+      "input": {
+        "source": {
+          "kind": "url",
+          "url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc"
+        }
+      },
+      "duration_ms": 6,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+          "tenant_id": "acceptance",
+          "owner_agent_id": "acceptance",
+          "visibility": "private",
+          "sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "size_bytes": 2419,
+          "format": "warc",
+          "source": {
+            "kind": "url",
+            "url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc",
+            "final_url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc",
+            "fetched_bytes": 2419,
+            "content_type": "application/octet-stream"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T08:25:46.981Z",
+          "deduplicated": false
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKJYWMDXHXT407GTCW0FEC",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:503613023ca5ee7bd6f1dc189638412e32439689b1ab2329b37acf7f368961b5",
+          "generated_at": "2026-12-25T08:25:46.981Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+          "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "register_archive",
+      "save": "second",
+      "input": {
+        "source": {
+          "kind": "url",
+          "url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc"
+        }
+      },
+      "duration_ms": 7,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+          "tenant_id": "acceptance",
+          "owner_agent_id": "acceptance",
+          "visibility": "private",
+          "sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "size_bytes": 2419,
+          "format": "warc",
+          "source": {
+            "kind": "url",
+            "url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc",
+            "final_url": "https://127.0.0.1:32783/f/0/docs/sample-cli.warc",
+            "fetched_bytes": 2419,
+            "content_type": "application/octet-stream"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T08:25:46.981Z",
+          "deduplicated": true
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARKJYXFP1B6DA8Q18YR9MAC",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:503613023ca5ee7bd6f1dc189638412e32439689b1ab2329b37acf7f368961b5",
+          "generated_at": "2026-12-25T08:25:46.987Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+          "archive_sha256": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+          "source_commit": "f933d8b"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "step": "first",
+      "path": "result.format",
+      "op": "eq",
+      "expected": "warc",
+      "actual": "warc",
+      "ok": true
+    },
+    {
+      "step": "first",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "expected": 2419,
+      "actual": 2419,
+      "ok": true
+    },
+    {
+      "step": "first",
+      "path": "result.sha256",
+      "op": "eq",
+      "expected": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "actual": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "ok": true
+    },
+    {
+      "step": "first",
+      "path": "result.deduplicated",
+      "op": "eq",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "step": "second",
+      "path": "result.archive_id",
+      "op": "eq",
+      "expected": "$first.result.archive_id",
+      "actual": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+      "ok": true
+    },
+    {
+      "step": "second",
+      "path": "result.deduplicated",
+      "op": "eq",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "step": "second",
+      "path": "result.sha256",
+      "op": "eq",
+      "expected": "$first.result.sha256",
+      "actual": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "ok": true
+    },
+    {
+      "step": "second",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "expected": "$first.result.archive_id",
+      "actual": "arc_06HARKJYWW76K2JNSX1XJJ7H6W",
+      "ok": true
+    },
+    {
+      "step": "second",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "expected": "$first.result.sha256",
+      "actual": "sha256:37706231a806b9e6c5ccb57f8db9f6eef7ae1f5a57fed0f3eafb4c6778c9e928",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "adapted": true
+}

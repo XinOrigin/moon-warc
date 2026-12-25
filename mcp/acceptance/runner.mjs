@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import https from "node:https";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,10 +92,10 @@ function parseArgs(argv) {
     bin: null,
     only: null,
     workflow: null,
-    out: path.join(ACCEPTANCE_DIR, "tasks"),
-    summary: path.join(ACCEPTANCE_DIR, "summary.json"),
-    summaryMd: path.join(ACCEPTANCE_DIR, "summary.md"),
-    workflowsOut: path.join(ACCEPTANCE_DIR, "workflows.json"),
+    out: null,
+    summary: null,
+    summaryMd: null,
+    workflowsOut: null,
     timeoutMs: 120000,
     keepHome: false,
     verbose: false,
@@ -122,11 +124,24 @@ function parseArgs(argv) {
     else if (arg === "--url") opts.url = next();
     else if (arg === "--token") opts.token = next();
     else if (arg === "--help" || arg === "-h") {
-      console.log("Usage: node mcp/acceptance/runner.mjs [--transport stdio|http] [--server-dir DIR] [--bin PATH] [--only A01,H01] [--workflow ID] [--out DIR] [--summary FILE] [--summary-md FILE] [--workflows-out FILE] [--timeout MS] [--keep-home] [--verbose]");
+      console.log("Usage: node mcp/acceptance/runner.mjs [--transport stdio|http] [--server-dir DIR] [--bin PATH] [--only A01,H01] [--workflow ID] [--out DIR] [--summary FILE] [--summary-md FILE] [--workflows-out FILE] [--url URL] [--token TOKEN] [--timeout MS] [--keep-home] [--verbose]");
       process.exit(0);
     } else throw new Error(`unknown argument: ${arg}`);
   }
   if (!Number.isFinite(opts.timeoutMs) || opts.timeoutMs < 1000) throw new Error("--timeout must be >= 1000 ms");
+  if (opts.transport !== "stdio" && opts.transport !== "http") throw new Error(`unsupported transport: ${opts.transport}`);
+  if (opts.transport === "http") {
+    const httpDir = path.join(ACCEPTANCE_DIR, "http");
+    if (!opts.out) opts.out = path.join(httpDir, "tasks");
+    if (!opts.summary) opts.summary = path.join(httpDir, "summary.json");
+    if (!opts.summaryMd) opts.summaryMd = path.join(httpDir, "summary.md");
+    if (!opts.workflowsOut) opts.workflowsOut = path.join(httpDir, "workflows.json");
+  } else {
+    if (!opts.out) opts.out = path.join(ACCEPTANCE_DIR, "tasks");
+    if (!opts.summary) opts.summary = path.join(ACCEPTANCE_DIR, "summary.json");
+    if (!opts.summaryMd) opts.summaryMd = path.join(ACCEPTANCE_DIR, "summary.md");
+    if (!opts.workflowsOut) opts.workflowsOut = path.join(ACCEPTANCE_DIR, "workflows.json");
+  }
   return opts;
 }
 
@@ -460,17 +475,232 @@ function createStdioTransport({ serverDir, env, timeoutMs }) {
   return { request, notify, stderrTail, close, isClosed: () => closed };
 }
 
-function createHttpTransport() {
-  return {
-    stub: true,
-    request: async () => {
-      throw new Error("HTTP transport is reserved for Week 5");
-    },
-    notify: () => {},
-    stderrTail: () => "",
-    close: async () => {},
-    isClosed: () => false,
+function parseSseForId(text, id) {
+  const events = text.split(/\r?\n\r?\n/);
+  for (const event of events) {
+    const dataLines = [];
+    for (const line of event.split(/\r?\n/)) {
+      if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) continue;
+    let message;
+    try {
+      message = JSON.parse(dataLines.join("\n"));
+    } catch {
+      continue;
+    }
+    const messages = Array.isArray(message) ? message : [message];
+    const match = messages.find((item) => item && item.id === id);
+    if (match) return match;
+  }
+  throw new Error(`SSE response did not contain a message for id ${id}`);
+}
+
+function createHttpTransport({ url, token, timeoutMs }) {
+  const endpoint = url.endsWith("/mcp") ? url : `${url.replace(/\/+$/, "")}/mcp`;
+  let nextId = 0;
+  let protocolVersion = null;
+  let closed = false;
+  const baseHeaders = () => {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${token}`,
+    };
+    if (protocolVersion) headers["MCP-Protocol-Version"] = protocolVersion;
+    return headers;
   };
+  const request = async (method, params, ms = timeoutMs) => {
+    const id = ++nextId;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: baseHeaders(),
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} for ${method}: ${text.slice(0, 500)}`);
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      const message = contentType.includes("text/event-stream") ? parseSseForId(text, id) : JSON.parse(text);
+      if (message.error) {
+        throw new Error(`JSON-RPC error ${message.error.code}: ${message.error.message}`);
+      }
+      if (method === "initialize" && typeof message.result?.protocolVersion === "string") {
+        protocolVersion = message.result.protocolVersion;
+      }
+      return message.result;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const notify = async (method, params) => {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: baseHeaders(),
+      body: JSON.stringify({ jsonrpc: "2.0", method, params }),
+    });
+    const text = await response.text();
+    if (!response.ok && response.status !== 202) {
+      throw new Error(`HTTP ${response.status} for notification ${method}: ${text.slice(0, 500)}`);
+    }
+  };
+  return {
+    request,
+    notify,
+    stderrTail: () => "",
+    close: async () => {
+      closed = true;
+    },
+    isClosed: () => closed,
+  };
+}
+
+function isInsideRoot(filePath, root) {
+  const relative = path.relative(root, filePath);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+function generateTestCert(dir) {
+  const keyPath = path.join(dir, "key.pem");
+  const certPath = path.join(dir, "cert.pem");
+  const result = spawnSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      keyPath,
+      "-out",
+      certPath,
+      "-days",
+      "2",
+      "-subj",
+      "/CN=127.0.0.1",
+      "-addext",
+      "subjectAltName=IP:127.0.0.1,DNS:localhost",
+      "-addext",
+      "basicConstraints=critical,CA:TRUE",
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0) {
+    throw new Error(`openssl failed to generate the test certificate: ${(result.stderr || result.stdout || "").trim()}`);
+  }
+  return { keyPath, certPath };
+}
+
+async function startHttpsFixtureServer(roots) {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "moon-warc-fixture-tls-"));
+  const { keyPath, certPath } = generateTestCert(tmpDir);
+  const resolvedRoots = roots.map((root) => path.resolve(root));
+  const server = https.createServer(
+    { key: readFileSync(keyPath), cert: readFileSync(certPath) },
+    (req, res) => {
+      try {
+        const url = new URL(req.url ?? "/", "https://127.0.0.1");
+        if (req.method !== "GET" || !url.pathname.startsWith("/f/")) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        const match = /^\/f\/(\d+)\/(.+)$/.exec(url.pathname);
+        if (!match) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        const root = resolvedRoots[Number(match[1])];
+        if (!root) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        const resolved = path.resolve(root, decodeURIComponent(match[2]));
+        if (!isInsideRoot(resolved, root)) {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
+        const info = statSync(resolved);
+        if (!info.isFile()) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": info.size });
+        createReadStream(resolved).pipe(res);
+      } catch {
+        res.writeHead(404);
+        res.end();
+      }
+    },
+  );
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const port = server.address().port;
+  const origin = `https://127.0.0.1:${port}`;
+  return {
+    port,
+    origin,
+    certPath,
+    tmpDir,
+    urlFor(absPath) {
+      const resolved = path.resolve(absPath);
+      const index = resolvedRoots.findIndex((root) => isInsideRoot(resolved, root));
+      if (index < 0) {
+        throw new Error(`fixture path is outside the served roots: ${resolved}`);
+      }
+      const relative = path.relative(resolvedRoots[index], resolved).split(path.sep).map(encodeURIComponent).join("/");
+      return `${origin}/f/${index}/${relative}`;
+    },
+    async close() {
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(tmpDir, { recursive: true, force: true });
+    },
+  };
+}
+
+async function findFreePort() {
+  return await new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const port = probe.address().port;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForPort(port, timeoutMs, describeFailure) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const connected = await new Promise((resolve) => {
+      const socket = net.connect({ host: "127.0.0.1", port }, () => {
+        socket.end();
+        resolve(true);
+      });
+      socket.once("error", () => resolve(false));
+      socket.setTimeout(500, () => {
+        socket.destroy();
+        resolve(false);
+      });
+    });
+    if (connected) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`HTTP server did not start listening on port ${port}${describeFailure ? `: ${describeFailure()}` : ""}`);
 }
 
 async function connectMcp(transport) {
@@ -479,7 +709,7 @@ async function connectMcp(transport) {
     capabilities: {},
     clientInfo: { name: "moon-warc-acceptance", version: "0.1.0" },
   });
-  transport.notify("notifications/initialized", {});
+  await transport.notify("notifications/initialized", {});
   const list = await transport.request("tools/list", {});
   const tools = Array.isArray(list?.tools) ? list.tools : [];
   return { init, tools };
@@ -1492,12 +1722,6 @@ async function runTask(task, ctx) {
   };
   if (task.adapted) result.adapted = true;
   if (task.fixture_note) result.fixture_note = task.fixture_note;
-  if (ctx.transportStub) {
-    result.pending_reason = "http_transport_not_implemented_until_week5";
-    result.missing_tools = [];
-    result.duration_ms = Date.now() - started;
-    return result;
-  }
   const missing = (task.tools ?? []).filter((tool) => !ctx.availableTools.includes(tool));
   if (missing.length > 0) {
     result.pending_reason = `missing_tools: ${missing.join(", ")}`;
@@ -1519,6 +1743,21 @@ async function runTask(task, ctx) {
     let input;
     try {
       input = resolveInput(step.input ?? {}, { ...ctx, steps });
+      if (
+        ctx.transportName === "http" &&
+        step.tool === "register_archive" &&
+        isObj(input.source) &&
+        input.source.kind === "path"
+      ) {
+        const url = ctx.fixtureServer.urlFor(input.source.path);
+        input = { ...input, source: { kind: "url", url } };
+        result.adapted = true;
+        if (ctx.adaptations && !ctx.adaptations.some((note) => note.includes("path sources adapted"))) {
+          ctx.adaptations.push(
+            `register_archive path sources adapted to HTTPS fixture server (${ctx.fixtureServer.origin}) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS`,
+          );
+        }
+      }
     } catch (err) {
       result.failures.push(`step ${save}: ${err.message}`);
       result.steps.push({ tool: step.tool, save, error: err.message, duration_ms: Date.now() - stepStarted });
@@ -1622,6 +1861,7 @@ function buildSummary(results, ctx, workflows) {
     node_version: process.version,
     protocol_version_requested: "2026-07-28",
     protocol_version_negotiated: ctx.protocolVersion,
+    ...(ctx.adaptations && ctx.adaptations.length > 0 ? { adaptations: ctx.adaptations } : {}),
     tools_expected: EXPECTED_TOOLS.length,
     tools_available: ctx.availableTools,
     tools_missing: EXPECTED_TOOLS.filter((tool) => !ctx.availableTools.includes(tool)),
@@ -1660,6 +1900,9 @@ function renderSummaryMd(summary) {
   lines.push(`- Protocol: requested ${summary.protocol_version_requested}, negotiated ${summary.protocol_version_negotiated ?? "unknown"}`);
   lines.push(`- Tools: ${summary.tools_available.length}/${summary.tools_expected} available; missing: ${summary.tools_missing.join(", ") || "none"}`);
   lines.push(`- Tasks: ${summary.passed} passed, ${summary.failed} failed, ${summary.pending.length} pending (${summary.success_rate} overall; ${summary.runnable_success_rate} of runnable)`);
+  if (summary.adaptations && summary.adaptations.length > 0) {
+    lines.push(`- Adaptations: ${summary.adaptations.join("; ")}`);
+  }
   lines.push("");
   lines.push("## Workflows", "");
   lines.push("| Workflow | Status | Passed | Failed | Pending | Total |");
@@ -1686,7 +1929,13 @@ function renderSummaryMd(summary) {
     for (const pending of summary.pending) lines.push(`- ${pending.id}: ${pending.reason}`);
     lines.push("");
   }
-  lines.push("## Commands", "", "```bash", "cd mcp && npm ci && npm run build", "cd .. && moon build cmd/moon-warc --target native --release", "node mcp/acceptance/runner.mjs --transport stdio --server-dir <server-checkout>", "```", "");
+  lines.push("## Commands", "", "```bash", "cd mcp && npm ci && npm run build", "cd .. && moon build cmd/moon-warc --target native --release");
+  if (summary.transport === "http") {
+    lines.push("node mcp/acceptance/runner.mjs --transport http --server-dir <server-checkout>");
+  } else {
+    lines.push("node mcp/acceptance/runner.mjs --transport stdio --server-dir <server-checkout>");
+  }
+  lines.push("```", "");
   return lines.join("\n");
 }
 
@@ -1699,9 +1948,99 @@ async function startServer(opts, ctx, bin) {
   return transport;
 }
 
+async function startHttpServerProcess(opts, ctx, bin) {
+  if (opts.url) {
+    const token = opts.token ?? process.env.MOON_WARC_HTTP_TOKEN;
+    if (!token) throw new Error("--token (or MOON_WARC_HTTP_TOKEN) is required with --url");
+    const transport = createHttpTransport({ url: opts.url, token, timeoutMs: opts.timeoutMs });
+    const { init, tools } = await connectMcp(transport);
+    ctx.protocolVersion = init?.protocolVersion ?? ctx.protocolVersion;
+    ctx.availableTools = tools.map((tool) => tool.name).sort();
+    return transport;
+  }
+  const entry = path.join(opts.serverDir, "mcp", "dist", "index.js");
+  if (!existsSync(entry)) throw new Error(`MCP server not built: ${entry} (run cd mcp && npm ci && npm run build)`);
+  const port = await findFreePort();
+  const token = `mwc_${randomBytes(32).toString("base64url")}`;
+  const env = buildServerEnv(opts, ctx, bin);
+  env.MOON_WARC_HTTP_TOKEN = token;
+  env.MOON_WARC_TENANT_ID = "acceptance";
+  env.MOON_WARC_AGENT_ID = "acceptance";
+  env.MOON_WARC_SCOPES = "read,write,run,cancel";
+  env.MOON_WARC_HTTP_RATE_LIMIT_RPM = "600";
+  env.MOON_WARC_HTTP_JOB_SUBMIT_RPM = "120";
+  env.MOON_WARC_TEST_ALLOW_ORIGIN = ctx.fixtureServer.origin;
+  env.NODE_EXTRA_CA_CERTS = ctx.fixtureServer.certPath;
+  const args = [
+    ...(needsSqliteFlag() ? ["--experimental-sqlite"] : []),
+    entry,
+    "--transport",
+    "http",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(port),
+  ];
+  const child = spawn(process.execPath, args, { cwd: opts.serverDir, env, stdio: ["ignore", "pipe", "pipe"] });
+  const stderrChunks = [];
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    stderrChunks.push(chunk);
+    while (stderrChunks.join("").length > 65536) stderrChunks.shift();
+  });
+  let closed = false;
+  let exitInfo = null;
+  child.on("error", () => {
+    closed = true;
+  });
+  child.on("exit", (code, signal) => {
+    closed = true;
+    exitInfo = { code, signal };
+  });
+  const stderrTail = () => stderrChunks.join("").slice(-4000);
+  try {
+    await waitForPort(port, 15000, () =>
+      closed ? `server exited (${JSON.stringify(exitInfo)}): ${stderrTail()}` : stderrTail(),
+    );
+  } catch (err) {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // Ignore kill errors.
+    }
+    throw err;
+  }
+  const transport = createHttpTransport({ url: `http://127.0.0.1:${port}/mcp`, token, timeoutMs: opts.timeoutMs });
+  const baseClose = transport.close;
+  transport.stderrTail = stderrTail;
+  transport.isClosed = () => closed;
+  transport.close = async () => {
+    await baseClose();
+    if (closed) return;
+    child.kill("SIGTERM");
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // Ignore kill errors.
+        }
+        resolve();
+      }, 2000);
+      child.once("close", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  };
+  const { init, tools } = await connectMcp(transport);
+  ctx.protocolVersion = init?.protocolVersion ?? ctx.protocolVersion;
+  ctx.availableTools = tools.map((tool) => tool.name).sort();
+  return transport;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (opts.transport !== "stdio" && opts.transport !== "http") throw new Error(`unsupported transport: ${opts.transport}`);
   const allTasks = loadTasks();
   const recipes = loadRecipes();
   let selected = allTasks;
@@ -1731,38 +2070,35 @@ async function main() {
     protocolVersion: null,
     serverCommit: null,
     transport: null,
-    transportStub: false,
+    fixtureServer: null,
+    adaptations: [],
   };
   const results = [];
   try {
+    const bin = resolveBin(opts);
+    ctx.cliVersion = probeCliVersion(bin);
+    ctx.serverCommit = gitCommit(opts.serverDir);
+    prepareFixtures(generatedDir, selected);
     if (opts.transport === "http") {
-      ctx.transport = createHttpTransport();
-      ctx.transportStub = true;
+      ctx.fixtureServer = await startHttpsFixtureServer([REPO_ROOT, FIXTURES_DIR, generatedDir]);
+    }
+    const start = () =>
+      opts.transport === "http" ? startHttpServerProcess(opts, ctx, bin) : startServer(opts, ctx, bin);
+    ctx.transport = await start();
+    try {
       for (const task of selected) {
+        if (ctx.transport.isClosed()) {
+          await ctx.transport.close();
+          ctx.transport = await start();
+        }
         const result = await runTask(task, ctx);
         results.push(result);
         writeFileSync(path.join(opts.out, `${task.id}.json`), `${JSON.stringify(sanitize(result, ctx), null, 2)}\n`);
+        if (opts.verbose) console.error(`${task.id} ${result.status} ${result.duration_ms}ms`);
       }
-    } else {
-      const bin = resolveBin(opts);
-      ctx.cliVersion = probeCliVersion(bin);
-      ctx.serverCommit = gitCommit(opts.serverDir);
-      prepareFixtures(generatedDir, selected);
-      ctx.transport = await startServer(opts, ctx, bin);
-      try {
-        for (const task of selected) {
-          if (ctx.transport.isClosed()) {
-            await ctx.transport.close();
-            ctx.transport = await startServer(opts, ctx, bin);
-          }
-          const result = await runTask(task, ctx);
-          results.push(result);
-          writeFileSync(path.join(opts.out, `${task.id}.json`), `${JSON.stringify(sanitize(result, ctx), null, 2)}\n`);
-          if (opts.verbose) console.error(`${task.id} ${result.status} ${result.duration_ms}ms`);
-        }
-      } finally {
-        await ctx.transport.close();
-      }
+    } finally {
+      await ctx.transport.close();
+      if (ctx.fixtureServer) await ctx.fixtureServer.close();
     }
     const workflows = computeWorkflows(recipes, results);
     const summary = buildSummary(results, ctx, workflows);
