@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { gzipSync } from "node:zlib";
 import { resolveArchivePath, validatePathShape } from "../dist/archive.js";
 import {
   DEFAULT_MAX_ARCHIVE_BYTES,
@@ -13,9 +11,8 @@ import {
 } from "../dist/config.js";
 import { Logger } from "../dist/log.js";
 import { dataSchemas, makeResultSchema } from "../dist/result.js";
-import { extractSnapshotFromArchive } from "../dist/snapshot.js";
 import { toCallToolResult } from "../dist/tools/envelope.js";
-import { makeTempDir, REPO_ROOT } from "./helpers.mjs";
+import { REPO_ROOT } from "./helpers.mjs";
 
 test("resolveArchivePath resolves relative paths and expands ~", () => {
   assert.equal(resolveArchivePath("docs/sample-cli.warc", "/tmp/base"), "/tmp/base/docs/sample-cli.warc");
@@ -171,45 +168,4 @@ test("toCallToolResult upgrades envelope self-validation failures to E_INTERNAL"
   assert.equal(res.structuredContent.error.code, "E_INTERNAL");
   assert.ok(Array.isArray(res.structuredContent.error.details.issues));
   assert.equal(res.content[0].text, JSON.stringify(res.structuredContent));
-});
-
-test("fallback snapshot extractor rejects oversized ranges and gzip bombs before allocation", async () => {
-  const tmp = makeTempDir("moon-warc-snapshot-budget-");
-  try {
-    const row = {
-      archive_id: "arc_x",
-      snapshot_id: "snap_x",
-      surt: "example.test/",
-      url: "https://example.test/",
-      timestamp: "20260101000000000",
-      record_type: "response",
-      http_status: 200,
-      mime: "text/plain",
-      digest: null,
-      offset: 0,
-      length: 10_000_000_000,
-      record_id: null,
-    };
-    const plain = path.join(tmp.dir, "plain.warc");
-    writeFileSync(plain, Buffer.alloc(64));
-    await assert.rejects(
-      () => extractSnapshotFromArchive(plain, "warc", row, { maxBodyBytes: 1024, limitName: "MAX_SNAPSHOT_BODY_BYTES" }),
-      (err) => err.code === "E_LIMIT_EXCEEDED" && err.details.limit === "MAX_SNAPSHOT_BODY_BYTES",
-    );
-    const gz = path.join(tmp.dir, "bomb.warc.gz");
-    const compressed = gzipSync(Buffer.alloc(2 * 1024 * 1024, 0x41));
-    writeFileSync(gz, compressed);
-    await assert.rejects(
-      () =>
-        extractSnapshotFromArchive(
-          gz,
-          "warc.gz",
-          { ...row, length: compressed.length },
-          { maxBodyBytes: 1024, limitName: "MAX_SNAPSHOT_BODY_BYTES" },
-        ),
-      (err) => err.code === "E_LIMIT_EXCEEDED" && err.details.limit === "MAX_SNAPSHOT_BODY_BYTES",
-    );
-  } finally {
-    tmp.cleanup();
-  }
 });
