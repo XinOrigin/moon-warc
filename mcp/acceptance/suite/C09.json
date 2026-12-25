@@ -21,7 +21,7 @@
       "input": {
         "source": {
           "kind": "path",
-          "path": "$FIXTURE/corpus.warc"
+          "path": "$FIXTURE/split.warc"
         }
       }
     },
@@ -49,7 +49,8 @@
     "parts_le_split_bytes": true,
     "total_documents_match": true,
     "parts_le_64": true,
-    "manifest_lists_parts": true
+    "manifest_lists_parts": true,
+    "parts_ge_2": true
   },
   "assertions": [
     {
@@ -62,7 +63,7 @@
       "step": "export",
       "path": "result.dataset.parts",
       "op": "length_gte",
-      "value": 1
+      "value": 2
     },
     {
       "step": "export",
@@ -112,6 +113,12 @@
     },
     {
       "step": "export",
+      "path": "result.dataset.parts.1.filename",
+      "op": "matches",
+      "value": "^part-00002\\.jsonl$"
+    },
+    {
+      "step": "export",
       "path": "result.dataset.parts",
       "op": "every",
       "where": {
@@ -153,6 +160,30 @@
       "path": "result.dataset.manifest.parts.0.documents",
       "op": "eq",
       "value": "$export.result.dataset.parts.0.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.sha256",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.filename",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.filename"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.size_bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.size_bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.documents"
     },
     {
       "step": "export",

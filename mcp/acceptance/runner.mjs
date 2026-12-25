@@ -218,6 +218,42 @@ function writeBigWarc(filePath) {
   writeFileSync(filePath, record);
 }
 
+function writeSplitWarc(filePath) {
+  let seed = 987654321;
+  const next = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return seed >>> 0;
+  };
+  const word = (n) => {
+    let out = "";
+    for (let i = 0; i < 3; i += 1) {
+      out += String.fromCharCode(97 + (n % 26));
+      n = Math.floor(n / 26);
+    }
+    return out;
+  };
+  const words = Array.from({ length: 128 }, (_, i) => word(i));
+  const chunks = [];
+  for (let i = 1; i <= 50; i += 1) {
+    const parts = [];
+    for (let j = 0; j < 6000; j += 1) parts.push(words[next() % words.length]);
+    const body = `<!doctype html><html><head><title>Split ${i}</title></head><body><article><h1>Split ${i}</h1><p>${parts.join(" ")}</p></article></body></html>`;
+    chunks.push(
+      warcRecord({
+        type: "response",
+        url: `https://split.test/page/${i}`,
+        date: `2026-02-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`,
+        body,
+        contentType: "text/html; charset=utf-8",
+        recordId: `<urn:uuid:00000000-0000-4000-8000-${String(0x1000 + i).padStart(12, "0")}>`,
+      }),
+    );
+  }
+  writeFileSync(filePath, Buffer.concat(chunks));
+}
+
 function writeLargeWarcGz(filePath) {
   let seed = 123456789;
   const next = () => {
@@ -262,6 +298,7 @@ function prepareFixtures(generatedDir, tasks) {
   const text = JSON.stringify(tasks);
   if (text.includes("$FIXTURE/big.warc")) writeBigWarc(path.join(generatedDir, "big.warc"));
   if (text.includes("$FIXTURE/large.warc.gz")) writeLargeWarcGz(path.join(generatedDir, "large.warc.gz"));
+  if (text.includes("$FIXTURE/split.warc")) writeSplitWarc(path.join(generatedDir, "split.warc"));
 }
 
 function needsSqliteFlag() {
@@ -842,8 +879,13 @@ function validateSidecarProvenance(sidecar, tool, envelope, label, errors) {
   if (!isObj(sidecar)) return;
   const p = envelope?.provenance;
   if (!isObj(p)) return;
-  for (const key of ["schema", "tool", "contract_version", "tenant_id", "agent_id", "content_trust", "archive_id", "archive_sha256", "job_id", "source_commit"]) {
+  for (const key of ["schema", "tool", "contract_version", "tenant_id", "agent_id", "content_trust", "archive_id", "archive_sha256", "job_id", "source_commit", "request_id", "inputs_hash"]) {
     if (p[key] !== undefined || sidecar[key] !== undefined) check(isDeepStrictEqual(sidecar[key], p[key]), `${label}.${key} mismatch`, errors);
+  }
+  if (sidecar.generated_at !== undefined || p.generated_at !== undefined) {
+    const sidecarTime = Date.parse(sidecar.generated_at);
+    const envelopeTime = Date.parse(p.generated_at);
+    check(Number.isFinite(sidecarTime) && Number.isFinite(envelopeTime) && Math.abs(sidecarTime - envelopeTime) <= 5000, `${label}.generated_at mismatch`, errors);
   }
 }
 
@@ -1336,6 +1378,11 @@ function applyOp(op, actual, expected, assertion, steps) {
       return typeof actual === "number" && typeof expected === "number" && actual > expected;
     case "gte":
       return typeof actual === "number" && typeof expected === "number" && actual >= expected;
+    case "sum_gte": {
+      if (!isObj(actual) || !Array.isArray(assertion.keys)) return false;
+      const values = assertion.keys.map((key) => actual[key]);
+      return values.every((value) => typeof value === "number") && values.reduce((sum, value) => sum + value, 0) >= expected;
+    }
     case "lt":
       return typeof actual === "number" && typeof expected === "number" && actual < expected;
     case "lte":

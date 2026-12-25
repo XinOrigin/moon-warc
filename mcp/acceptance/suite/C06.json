@@ -120,9 +120,13 @@
     },
     {
       "step": "dedup",
-      "path": "result.dropped.minhash",
-      "op": "gte",
-      "value": 1
+      "path": "result.dropped",
+      "op": "sum_gte",
+      "value": 1,
+      "keys": [
+        "simhash",
+        "minhash"
+      ]
     },
     {
       "step": "dedup",
