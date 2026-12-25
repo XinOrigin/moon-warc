@@ -31,7 +31,7 @@ fn print_help(cmd : String) -> Unit {
     "export" =>
       "Usage: moon-warc export <corpus.jsonl> --format jsonl|jsonl.gz --corpus-artifact-id <id> [--fields <csv>] [--include-provenance|--no-provenance] [--split-bytes <n>] [--name <name>] [--max-documents <n>] [--max-bytes <n>] [--archive-id <id>] [--archive-sha256 <sha>] -o <out> --manifest <manifest.json> [--json]\n\nExport a corpus JSONL as a dataset with a moon-warc.dataset/1\nmanifest. --corpus-artifact-id is required and recorded in the\nmanifest source and provenance. --fields selects a comma-separated\nsubset of the 17 standard corpus fields (default all). Per-record\n_provenance is included by default (disable with --no-provenance).\nTimestamps derive from the input file mtime so repeated exports are\nbyte-stable. With --split-bytes, -o is an output directory and parts\nare written as part-00001.<ext> (max 64 parts). Exit codes: 0\nsuccess, 1 data error, 2 usage or I/O error."
     _ =>
-      "moon-warc \{@warc.library_version()}\n\nUsage:\n  moon-warc <command> [options]\n\nCommands:\n  inspect <file-or-dir>... [--json]\n      Detect .warc / .warc.gz / .wacz and print record count, type\n      distribution, and offset summary. Multiple files or a directory\n      (recursive .warc/.warc.gz/.wacz scan) produce a batch summary.\n  validate <file-or-dir>... [--strict|--compat] [--json]\n      Validate ISO 28500 conformance. Exit 0 valid, 1 invalid,\n      2 usage or I/O error. Batch mode exits 2 on any I/O error,\n      else 1 if any file is invalid or failed.\n  index <file> [--format cdxj|cdx11|jsonl] [--archive-id <id>] [-o <out>]\n      Build a CDXJ (default), CDX-11, or JSONL snapshot index.\n  pack <file> -o <out.wacz> [--title <title>] [--url <url>] [--date <date>] [--json]\n      Package a .warc or .warc.gz archive as WACZ 1.1.1.\n  verify <file.wacz> [--json]\n      Verify a WACZ 1.1.1 container, manifests, CDXJ, and WARC ranges.\n  clean <file-or-dir>... -o <out.jsonl> [--json]\n      Clean and deduplicate HTML captures into LLM corpus JSONL.\n      Multiple files or a directory are cleaned into one combined\n      JSONL with cross-file deduplication.\n  replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n      Replay a capture from a remote .wacz over HTTP 206 Range requests.\n  snapshot <file> --url <url> [--timestamp <ts>] | --offset <n> [--json]\n      Fetch snapshot metadata and a bounded body preview.\n  dedup <corpus.jsonl> --method <m> -o <out.jsonl> --report <report.json> [--json]\n      Deduplicate a corpus with exact/SimHash/MinHash LSH matching.\n  quality <corpus.jsonl> [--json]\n      Analyze corpus quality metrics.\n  export <corpus.jsonl> --format jsonl|jsonl.gz --corpus-artifact-id <id> -o <out> --manifest <manifest.json> [--json]\n      Export a dataset with a provenance manifest.\n  --help, -h\n      Show this help.\n  --version, -V\n      Show the moon-warc version.\n\nExit codes:\n  0  success / valid\n  1  validation, verification, or archive data error\n  2  usage or I/O error"
+      "moon-warc \{@warc.library_version()}\n\nUsage:\n  moon-warc <command> [options]\n\nCommands:\n  inspect <file-or-dir>... [--json]\n      Detect .warc / .warc.gz / .wacz and print record count, type\n      distribution, and offset summary. Multiple files or a directory\n      (recursive .warc/.warc.gz/.wacz scan) produce a batch summary.\n  validate <file-or-dir>... [--strict|--compat] [--json]\n      Validate ISO 28500 conformance. Exit 0 valid, 1 invalid,\n      2 usage or I/O error. Batch mode exits 2 on any I/O error,\n      else 1 if any file is invalid or failed.\n  index <file> [--format cdxj|cdx11|jsonl] [--archive-id <id>] [-o <out>]\n      Build a CDXJ (default), CDX-11, or JSONL snapshot index.\n  pack <file> -o <out.wacz> [--title <title>] [--url <url>] [--date <date>] [--json]\n      Package a .warc or .warc.gz archive as WACZ 1.1.1.\n  verify <file.wacz> [--json]\n      Verify a WACZ 1.1.1 container, manifests, CDXJ, and WARC ranges.\n  clean <file-or-dir>... -o <out.jsonl> [--json]\n      Clean and deduplicate HTML captures into LLM corpus JSONL.\n      Multiple files or a directory are cleaned into one combined\n      JSONL with cross-file deduplication.\n  replay <wacz-url> [--url <target-url>] [--timestamp <ts>] [--tail-bytes <n>] [-o <out>] [--json]\n      Replay a capture from a remote .wacz over HTTP 206 Range requests.\n  snapshot <file> --url <url> [--timestamp <ts>] | --offset <n> [--json]\n      Fetch snapshot metadata and a bounded body preview.\n  extract <file> -o <out.jsonl> [--dedup <m>] [--json]\n      Extract clean text documents from HTML captures into corpus JSONL.\n  dedup <corpus.jsonl> --method <m> -o <out.jsonl> --report <report.json> [--json]\n      Deduplicate a corpus with exact/SimHash/MinHash LSH matching.\n  quality <corpus.jsonl> [--json]\n      Analyze corpus quality metrics.\n  export <corpus.jsonl> --format jsonl|jsonl.gz --corpus-artifact-id <id> -o <out> --manifest <manifest.json> [--json]\n      Export a dataset with a provenance manifest.\n  --help, -h\n      Show this help.\n  --version, -V\n      Show the moon-warc version.\n\nExit codes:\n  0  success / valid\n  1  validation, verification, or archive data error\n  2  usage or I/O error"
   }
   println(text)
 }
@@ -136,6 +136,15 @@ fn reject(
   }
   if o.artifact_format is Some(_) {
     used.push("artifact-format")
+  }
+  if o.mime is Some(_) {
+    used.push("mime")
+  }
+  if o.status_min is Some(_) {
+    used.push("status-min")
+  }
+  if o.status_max is Some(_) {
+    used.push("status-max")
   }
   if o.simhash_max_hamming is Some(_) {
     used.push("simhash-max-hamming")
@@ -248,7 +257,8 @@ async fn dispatch(cmd : String, args : Array[String]) -> Int32 raise CliError {
       (
         [
           "json", "output", "dedup", "min-chars", "max-chars", "max-docs", "max-documents",
-          "url-prefix", "from", "to", "allowed-languages", "max-body-bytes", "artifact-format",
+          "url-prefix", "from", "to", "mime", "status-min", "status-max", "allowed-languages",
+          "max-body-bytes", "artifact-format",
         ],
         1,
         "extract requires exactly one <file>",
