@@ -21,6 +21,7 @@ pub(all) struct CorpusConfig {
   keep_http_status_max : Int32
   max_html_scan_bytes : Int32
   quality_profile : QualityFilterProfile
+  html_cleaning : HtmlCleaning
 }
 
 ///|
@@ -37,6 +38,7 @@ pub fn CorpusConfig::default() -> CorpusConfig {
     keep_http_status_max: 299,
     max_html_scan_bytes: 1048576,
     quality_profile: Basic,
+    html_cleaning: Off,
   }
 }
 
@@ -740,7 +742,12 @@ pub fn CorpusPipeline::feed_record(
     Err(DecodeFailed(m)) => return low(m)
   }
   let cs = extract_content_type_charset(resp.headers)
-  let ex = extract_html_text_with_charset(hb, cs, max_scan_bytes=ms)
+  let ex = extract_html_text_with_charset(
+    hb,
+    cs,
+    max_scan_bytes=ms,
+    cleaning=self.config.html_cleaning,
+  )
   let mut text = ex.text
   let mut cc = ex.text_length
   if cc < self.config.min_chars {
