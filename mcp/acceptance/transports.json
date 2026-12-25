@@ -1,0 +1,178 @@
+{
+  "schema": "moon-warc.transports/1",
+  "gate": "G1",
+  "generated_at": "2026-12-25T09:14:13.744Z",
+  "server_commit": "a1ed1d35a38613dc429efd8bc555367884a62453",
+  "server_commit_short": "a1ed1d3",
+  "cli_version": "0.8.8",
+  "node_version": "v24.24.0",
+  "moonc_version": "moonc v1.0.0-rc3+59b6157b9 (2026-12-22) ~/.moon/bin/moonc",
+  "sdk_version": "1.32.3",
+  "inspector_version": "2.20.0",
+  "protocol_version_requested": "2026-07-28",
+  "protocol_version_negotiated": "2025-11-25",
+  "protocol_version_expected": "2025-11-25",
+  "tool_count": 12,
+  "tools": [
+    "register_archive",
+    "inspect_archive",
+    "validate_archive",
+    "search_snapshots",
+    "get_snapshot",
+    "compare_snapshots",
+    "extract_content",
+    "analyze_corpus_quality",
+    "deduplicate_corpus",
+    "export_dataset",
+    "get_job_status",
+    "cancel_job"
+  ],
+  "transports": {
+    "stdio": {
+      "transport": "stdio",
+      "status": "passed",
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "pending": 0,
+      "pending_tasks": [],
+      "success_rate": "30/30 (100%)",
+      "runnable_success_rate": "30/30 (100%)",
+      "protocol_version_requested": "2026-07-28",
+      "protocol_version_negotiated": "2025-11-25",
+      "tools_available": 12,
+      "tools_missing": [],
+      "command": "node mcp/acceptance/runner.mjs --transport stdio",
+      "generated_at": "2026-12-25T08:59:32.669Z",
+      "server_commit": "c89a029",
+      "evidence": {
+        "summary": "mcp/acceptance/summary.json",
+        "summary_md": "mcp/acceptance/summary.md",
+        "tasks": "mcp/acceptance/tasks/",
+        "workflows": "mcp/acceptance/workflows.json"
+      },
+      "checks": {
+        "inspector_tools_list": {
+          "status": "passed",
+          "command": "cd mcp && npm run test:inspector",
+          "detail": "tools/list + 6 tool calls + 1 error case"
+        },
+        "tools_list_schemas": {
+          "status": "passed",
+          "detail": "12/12 tools with input/output schemas and annotations; identical across stdio and HTTP; evidence mcp/acceptance/tools.json"
+        },
+        "initialize_protocol": {
+          "status": "passed",
+          "requested": "2026-07-28",
+          "negotiated": "2025-11-25",
+          "expected": "2025-11-25"
+        },
+        "tool_call_round_trip": {
+          "status": "passed",
+          "detail": "12/12 tools have passing calls in the 30-task suite; 30/30 tasks passed"
+        },
+        "error_envelope": {
+          "status": "passed",
+          "detail": "isError:true envelopes verified by acceptance assertions and mcp/tests (adapter-security, http-transport)"
+        }
+      },
+      "evidence_commit_note": "Committed stdio summary was recorded at c89a029 (same code as a1ed1d3; 99a7812 only refreshed acceptance evidence). Re-run at a1ed1d3 passed 30/30 with committed stdio evidence left untouched."
+    },
+    "http": {
+      "transport": "http",
+      "status": "passed",
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "pending": 0,
+      "pending_tasks": [],
+      "success_rate": "30/30 (100%)",
+      "runnable_success_rate": "30/30 (100%)",
+      "protocol_version_requested": "2026-07-28",
+      "protocol_version_negotiated": "2025-11-25",
+      "tools_available": 12,
+      "tools_missing": [],
+      "command": "node mcp/acceptance/runner.mjs --transport http",
+      "generated_at": "2026-12-25T09:10:05.123Z",
+      "server_commit": "a1ed1d3",
+      "evidence": {
+        "summary": "mcp/acceptance/http/summary.json",
+        "summary_md": "mcp/acceptance/http/summary.md",
+        "tasks": "mcp/acceptance/http/tasks/",
+        "workflows": "mcp/acceptance/http/workflows.json"
+      },
+      "checks": {
+        "inspector_tools_list": {
+          "status": "passed",
+          "command": "npx --yes @modelcontextprotocol/inspector@2.20.0 --cli --transport http --server-url http://127.0.0.1:<port>/mcp --header 'Authorization: Bearer <token>' --method tools/list --strict",
+          "detail": "12 tools, 0 errors, 46 warnings"
+        },
+        "tools_list_schemas": {
+          "status": "passed",
+          "detail": "12/12 tools with input/output schemas and annotations; identical across stdio and HTTP; evidence mcp/acceptance/tools.json"
+        },
+        "initialize_protocol": {
+          "status": "passed",
+          "requested": "2026-07-28",
+          "negotiated": "2025-11-25",
+          "expected": "2025-11-25"
+        },
+        "tool_call_round_trip": {
+          "status": "passed",
+          "detail": "12/12 tools have passing calls in the 30-task suite; 30/30 tasks passed"
+        },
+        "error_envelope": {
+          "status": "passed",
+          "detail": "isError:true envelopes verified by acceptance assertions and mcp/tests (adapter-security, http-transport)"
+        },
+        "auth_missing_invalid_token_401": {
+          "status": "passed",
+          "detail": "missing token -> 401, invalid token -> 401 (live curl check); full matrix in mcp/tests/http-transport.test.mjs:169"
+        },
+        "host_origin_checks": {
+          "status": "passed",
+          "detail": "bad Host -> 421, bad Origin -> 403, preflight and X-Forwarded-Host checks in mcp/tests/http-transport.test.mjs:323"
+        },
+        "stateless_mode": {
+          "status": "passed",
+          "detail": "no Mcp-Session-Id issued; foreign session id accepted without session affinity (mcp/tests/http-transport.test.mjs:142)"
+        },
+        "mcp_session_id_not_auth": {
+          "status": "passed",
+          "detail": "foreign Mcp-Session-Id without bearer token -> 401 (mcp/tests/http-transport.test.mjs:157)"
+        }
+      },
+      "adaptations": [
+        "register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:35645) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS"
+      ]
+    }
+  },
+  "verification": {
+    "npm_test": {
+      "command": "cd mcp && npm test",
+      "tests": 111,
+      "pass": 111,
+      "fail": 0
+    },
+    "inspector_stdio": {
+      "command": "cd mcp && npm run test:inspector",
+      "status": "passed",
+      "detail": "tools/list + 6 tool calls + 1 error case"
+    },
+    "inspector_http": {
+      "command": "npx --yes @modelcontextprotocol/inspector@2.20.0 --cli --transport http --server-url http://127.0.0.1:<port>/mcp --header 'Authorization: Bearer <token>' --method tools/list --strict",
+      "status": "passed",
+      "tools": 12,
+      "errors": 0,
+      "warnings": 46
+    },
+    "stdio_acceptance_rerun": {
+      "command": "node mcp/acceptance/runner.mjs --transport stdio --out <tmp>/tasks --summary <tmp>/summary.json --summary-md <tmp>/summary.md --workflows-out <tmp>/workflows.json",
+      "passed": 30,
+      "failed": 0,
+      "pending": 0,
+      "note": "committed stdio evidence under mcp/acceptance/ left untouched"
+    }
+  },
+  "gate_status": "passed"
+}

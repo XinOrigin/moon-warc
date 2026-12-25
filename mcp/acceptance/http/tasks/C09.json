@@ -3,14 +3,1020 @@
   "workflow": "archive-to-corpus",
   "title": "Split export",
   "tool": "export_dataset",
-  "status": "pending",
-  "duration_ms": 0,
-  "steps": [],
-  "assertions": [],
+  "status": "passed",
+  "duration_ms": 527,
+  "steps": [
+    {
+      "tool": "register_archive",
+      "save": "archive",
+      "input": {
+        "source": {
+          "kind": "url",
+          "url": "https://127.0.0.1:35645/f/2/split.warc"
+        }
+      },
+      "duration_ms": 9,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+          "tenant_id": "acceptance",
+          "owner_agent_id": "acceptance",
+          "visibility": "private",
+          "sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+          "size_bytes": 1221523,
+          "format": "warc",
+          "source": {
+            "kind": "url",
+            "url": "https://127.0.0.1:35645/f/2/split.warc",
+            "final_url": "https://127.0.0.1:35645/f/2/split.warc",
+            "fetched_bytes": 1221523,
+            "content_type": "application/octet-stream"
+          },
+          "title": null,
+          "metadata": {},
+          "created_at": "2026-12-25T09:10:02.633Z",
+          "deduplicated": false
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "register_archive",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARXQ4H6YRPZGHY6VKF1Q2QG",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:afd0bdbd98452d0deb0982a4f80eb5e6e74e5249557fcd1f70dc26df8fb7c6b8",
+          "generated_at": "2026-12-25T09:10:02.633Z",
+          "content_trust": "mixed",
+          "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+          "archive_sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+          "source_commit": "a1ed1d3"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      }
+    },
+    {
+      "tool": "extract_content",
+      "save": "extract",
+      "input": {
+        "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+        "dedup": "none",
+        "min_chars": 80
+      },
+      "duration_ms": 305,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+          "summary": {
+            "records_scanned": 50,
+            "html_candidates": 50,
+            "documents_extracted": 50,
+            "documents_dropped": 0,
+            "dropped": {
+              "non_html": 0,
+              "http_status": 0,
+              "too_short": 0,
+              "low_quality": 0,
+              "language": 0,
+              "exact_dup": 0,
+              "near_dup": 0,
+              "unsupported_encoding": 0
+            },
+            "total_input_bytes": 1221523,
+            "total_output_chars": 1200391,
+            "languages": {
+              "en": 50
+            }
+          },
+          "documents_preview": [
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004097>",
+              "url": "https://split.test/page/1",
+              "surt": "test,split)/page/1",
+              "date": "2026-02-02T00:00:00Z",
+              "title": "Split 1",
+              "language": "en",
+              "text": "Split 1\nnea tba cca laa hea pea pea oea gaa qea gaa eca vea wea pea gda rba uaa dea uca vba zba aca qba cca kca jaa vea qba pea lca sea kea pba vea rca raa mca uaa kea eea zca iaa qda eca cca cca dea kba oca jaa fda gea cea wba aca fda vca saa pea yca kea faa eaa cea kea sea oba baa zaa iaa jaa oaa waa tba uea hda naa cba gea wda uca eaa vca oda faa gba hba gca lba eba jea tba hba mda lca mda aea bca rca pea eea hca yaa dba qda haa sda zca mda qaa fba haa oca aaa fca fba tea vaa wda faa wca gca oba daa eca nca zda vba nba hba eaa ida kca aca nea pda uca pca xea yba eda aba vda uaa tba iaa caa eda jda rca uda cca uda uda rda yba naa eda tba iaa sba aba bda bea aba dea sea tba nba eba uca gaa fca vca rca sca rca aea rba bea rea paa yca xaa iba gda ida eda aaa tea pca qda xaa eaa haa caa tea pca waa qaa sea sea mba wda eea dca yaa kca rea xca mea sea uaa tca qea aaa aaa yda mda nea lba haa jea sda xca cda sea aaa jca vaa qda naa gca yca faa xea vea vaa vba fda mea cca tda eda daa qda uaa oea sba oea maa xba bba eaa laa haa vea faa qaa nea qea gba ica mda vaa naa nda qda paa dba rda xca iba dca bda baa wba yca xaa baa qda yda qca kca yba eda rba bba pda uca lba hca saa sea tca ada xaa zda uba oea baa haa eba fca pda faa sda ada hca nba wba aba naa nca faa dda zca sca kca iba fea ada wda daa gda eaa tda ida eca uca dca oea dea kca eda tea vca daa tea dca oda hea aea oaa waa vba raa baa xba hba uaa oba raa kaa caa bba hba faa xda kca gba qca pda qba bea mea gca uaa faa vea taa wea bda iba qea kba vea xca yda faa vda lda xaa zaa vda aaa lca uaa tba oba eaa jba pba gda hba uda paa sca gca sda waa hea kca uda pba kea aba daa taa jda dba kda eda fca vaa aea baa bea tba bda fca tea yba uca cba hba rda rea qba maa zaa eba hea kaa cea haa fda dda xba pca aca rda cca eca yca fba gda nca iea dda mda sda bda sda iba uda xea rba iba xea aca gba aaa wda cda rea uca paa aca kba qea fda taa qaa vea paa sca taa zda kba zba kaa tca yda gaa jea mca rea aba haa zda sea pca jba oaa fca nba ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5103298900366544,
+              "quality_score": 0.9020437631900478,
+              "content_sha256": "1497e05b7bdf17004f34d41d542cacffac411061acac9473af9ce57b003743e4",
+              "simhash": "1ab2e4dc42c08bc7",
+              "warc_offset": 0,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004098>",
+              "url": "https://split.test/page/2",
+              "surt": "test,split)/page/2",
+              "date": "2026-02-03T00:00:00Z",
+              "title": "Split 2",
+              "language": "en",
+              "text": "Split 2\nwaa zda qba nba pea nba naa tba caa nba jba fca rba dda rda wea rea cca lea xca xea lea qca oaa uba aaa xea bba paa tea mba yda fba eba fda gaa qba gea qaa pea xba ica qaa kba nea kda aea aaa kea lca uda bba qba yaa nba kda gda caa kaa aca tea tea uda xaa vba zda pda laa qba wba zda jea lba oaa gea vda pea xca taa tda jaa wea zca jea aaa ica gaa kaa qea kca oba qda hda xca vba raa wca waa tba jaa rca fda pea eea saa xaa uba tda lda qea gea uea rba oca zba kca kaa xba kea ica jba uea ica sba zda rca lca oba yca tca uea sda kca rca aba gda kca wca vea qaa saa fba rca jca saa nda uda vaa qaa hca laa tda lca zda baa faa dba gea nda nba vda waa bda xea iba mba jba oba mda zda oba dda oba rda lba dea gba aea pda vda rda mba lda faa qaa ida uca zda gda qaa hca iaa sca pca wca wba jda ica nea vaa oea uaa jca vca mda qba yca qda ada paa uaa vaa pca iba fea ida yaa lca pea oea vba baa xaa nba mda oea tea nba xea eaa sda dca eba oba pba jaa iea eea gba vea vea uaa pda gca maa fda lca paa gca ida mea oca oba ida wba lea vda hea cda vda eda zba zda eca eaa rca vea fea dda cba raa fba cea wca mea nca wba lea eea gea iba faa bba gea bea aca dba eea lea rca zaa qba cda aaa ida cea iea jda zba ida cda aea tea yba gda vaa uca fea dca eda raa fea yca yca oca gca nea oaa vca oda gea rba kaa lba aaa vca qca yaa tba sca qda sea eea baa eea baa dda qba xca zca qba fea mba jba vea kaa yaa kda faa kba mca caa cea mda pba dda sca eda sea xba faa lea oaa tda oda eea oaa tea jaa hea cda dea baa dda dba aaa aaa qca jea nea gea jea hba dea saa tda naa maa xaa xea zca cca mba uda iaa vea raa bca jaa fba saa pca vca yaa mca pba pea jea iaa cea wda vca bba eda hca ada cda dba iea saa cca fda uaa bba wda saa vaa cba cca mca qaa ada sda nda jca kaa kca taa jba vea yca qca wda tba uaa mba iba bba vca eaa wca hea raa lda vea qda ada jaa dda bba daa gea saa eea jda aaa vaa xba wda jda dca eca zda wba naa kba kaa qaa fba zda gda qaa rca rba faa cda zda lea cda daa mba mea qca lca zaa uea daa mda ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5031656114628457,
+              "quality_score": 0.900610907475286,
+              "content_sha256": "e4368c49927a288a7cfdc222f3b8c913ead977e69d8f9da4bd5ba308ca25cdbb",
+              "simhash": "96e9565d4ba5df27",
+              "warc_offset": 24428,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004099>",
+              "url": "https://split.test/page/3",
+              "surt": "test,split)/page/3",
+              "date": "2026-02-04T00:00:00Z",
+              "title": "Split 3",
+              "language": "en",
+              "text": "Split 3\nlda bca lda naa cba dba qea ida vba qba yda xaa kda vba daa lca dea haa caa aaa tba fda uea nba raa nea uba tda pba wda qea uca yca dda oba ada hca bca fea lca haa nda nea jda paa eba pea hba dea paa vea wea gca qca eda mba caa bea sda jaa gca cda rba ada qda wea aea sda iaa uba zaa wda tda laa naa gca wca sba zda ica xda gea fea baa hca uaa fca iaa iea uea zba hba dca wda sea waa gca aca nba yca eea tca ida pba wda zaa tea lba nba tca mea bda eca hea qba bea oca waa fca pca yda wca sca qea iba gca eaa cda cca lca oea xea fda tba hca vca bea tea yba wea oca yda jca eda jda mca ada tba sea uaa iba rca ica zaa oba nca rba mea cba nca gda gea eda vea yba fda yca pba oda aca uba jba uda cca jaa bca raa gca iea tea jda lba xda vea sca vba iba wea gaa vda sca gaa fda dda xaa zca nea gaa hba vea tda bca oea bca wca faa yaa qda vda eca oba mda oca nda uea dca aca cca gda lea yca rca oea xaa eda iea qaa qca yda uba kca hda saa yaa ida xaa yaa bda faa saa kba ica qba jea uca xca jea vda jda xda fba bda lea vaa pca cea haa eea fea uaa bda gca cca vaa cea tda xba dda wea oda wba faa rea xaa bba mda pba faa vda aea qea hea nca eda pca kda raa cda fba gca rca kda sea nea naa raa hba oea naa eaa bda hda caa lea cba gea rda hca taa iba wba sca qba nda kca eba sba aba faa ida uba sba gea jca vda uda xaa dca oea lba gba jda lda fda yda ida mda rba nea lda nea aca kda sea tea fca taa aca rca kaa cda rda cea caa eaa haa aea maa sca kea uca lca vaa jaa eda mca saa mca dda ida faa hca gba bea lca bea sba qca mca xda qca mca hba cda sda ica yda kaa gda kea fca ica lca lca haa gea oea uba lca aaa tba ica fca vea hca jea kda dba gca xea jba xea fca uea qca uda dea uea gda lea uca sca baa cca fba uea oaa jca vba oba oaa laa rea jba hba bca dda rba dea yba vea mda zda oca hea uda qea caa qda zba gca uea vba iaa hea wca zaa vca cda nda nea oea vca pca sda kba naa saa hea zda wba tca eda iea tca uba gea cba gaa yaa nca tba dda qca kba nea pda uba aea paa oca kaa yaa dca kea xba jda wda ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.503998667110963,
+              "quality_score": 0.9007775186049095,
+              "content_sha256": "259f76a11f487613cb66eede35f1cda679dde7097ae19de9e4d6b05fcbfdfbd4",
+              "simhash": "a3aa93ef9ed54d8e",
+              "warc_offset": 48856,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004100>",
+              "url": "https://split.test/page/4",
+              "surt": "test,split)/page/4",
+              "date": "2026-02-05T00:00:00Z",
+              "title": "Split 4",
+              "language": "en",
+              "text": "Split 4\ntea fda aea xda uea naa pba maa baa mea lba baa eea dea kea mda qaa rda uaa pda eca laa zca ida zca oca jea cca eaa uea yca zca rba haa eda fda wda wea yba vea wca eda oba haa xda cca eaa xda caa dca rca dda dba fca gda fba zda saa kba fba xda gea oca pea tba dda uaa eba bea rba tca paa qaa qea vba iaa faa uaa maa iaa aea lda hda rea ida cba qca sea kea gda uda naa oda mda gba fba pba zba wba bea sea sea zba kca sca wda sba hba oda fea sea lba tba dba gda fca uda hba waa zba aca rca bda bda zaa sca tba laa saa raa eca wca jba tda xca hba eba sda xea lca wca jaa oaa jaa rea daa ada sea eea nca lda fca baa qca saa rda mea baa rba dda kba xea gda tda faa jea uaa bca paa maa bea tba oba mea raa iaa gba iaa xea hca zaa aba sea waa sda kea ica lba cda lca jba lca cea cca kaa jca eca tba qba mda wea kda cca dea rba kaa lba jca gba xea kca kca ida rea hba uaa hba gca fba oda zda raa caa wca cda vca wda aca fda gca rda xaa eba lda dda jaa hea bba saa eea daa iaa bda jea jca eba fea mca jda jba lca tca paa mba dea hea jca qaa haa cba sda laa zba xea nda jda jca wba vca tda fba kca pba yda vca cca mea zba yaa rba saa hda rba vea baa jda eda faa mba xda tda xca eaa fca fca maa qca xca zaa tea mba sca sea pea nca dea mba qba hba iea mca raa lda baa rda uda mda rea dea pca hea nda qda yba uba xda zca eaa bba nba pca laa oba ida kea gca gda vda zaa fea tea fda uda lea xba tca daa raa aaa pca sca hba kea yca tba bda tea gea sda fda naa dda fca baa cea ica qca sea tba jda gea sda kda yda tda oca dca lca laa laa daa tba cca waa aba gba mba zda jca zba eaa ada sba oba rea uba hda jaa dba oea ica lda xca yba oca cca zda qca uca tea dea yca sca iea lea pca jaa dca kba xaa saa laa daa qea hba tea oaa qba jea uea vda uaa naa vaa eaa rda mca jba vea gca lba paa xea dea qda gda pca nea rba dba yca naa nea bda baa dca baa pba hba yaa waa nba raa haa vba mea vea eda tea yca wca maa eea zaa ada daa oaa yda pca caa rea jea tba mba jba saa taa paa eba hda daa qaa rca ida paa iba oea wda ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5019993335554815,
+              "quality_score": 0.9003776518938132,
+              "content_sha256": "a89f360db905e19d64d134b367d05f1a439721f546070e3acccb76f3934e4adb",
+              "simhash": "67990c0e9ccf8f34",
+              "warc_offset": 73284,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004101>",
+              "url": "https://split.test/page/5",
+              "surt": "test,split)/page/5",
+              "date": "2026-02-06T00:00:00Z",
+              "title": "Split 5",
+              "language": "en",
+              "text": "Split 5\nrea pda tda wda rba dda lba nca wca aaa sea nca uda cca gaa vca waa qda xba xca rca gda hda rea cea qba eea oca gca iea cba vea mba haa gda kca lba yaa iaa aca iea taa oaa raa zaa qca sca nea kda bda haa rea mea mca zda mda cba pca aea xca jaa fea yca kaa laa jca eda bea zba uca oea sea mca sba zaa oba sda gca laa cca tca wca qea dea uda wda eca lca mba nca pba cda oba kea pea bda zba caa pda wba haa rba haa fea wda vba sda fca wea rca fba qba rca yda vca xea qda bca maa kca mea nba ida dda gda pda zaa raa vaa xba faa vda mca bba eda gda gaa raa lda wda mea aba lba tba cea xda oea vda fca waa eea tda yaa xaa bca wda cea naa gda qaa baa tba pba vba caa dca bba cea cea dda yaa eca gba mda gba eda xca iaa zca aca sea lda eda sea bba gda qaa nca lca pda uba pea dea ada haa laa haa waa uba dda naa yba eda qda qca fca cba zca tca zca jda nea fea oba bea daa tca vaa jca daa mca gea sda maa maa vca eaa paa qda vca naa oca zba cba lea yaa oca xca eba ica caa uda baa gaa cba jaa aca jba rda qaa iba eda hea nea uba kda bda sda xca hea wba vba sea yda iba zaa gaa pea waa ida aea kaa laa bca bda lea zda laa wba qaa lba eba eea aca iea saa wba oaa rba tda fba lea yca fda rea taa tea vda tba gba eea gca hda eea jaa yda saa fea gda hea jda sea mba bea vda xba pda qaa rca naa qba pba cda eca pba eba lba kda taa bba yba dca yaa pea cda yba jaa iba mea rea kba zca xda gea sca rca pca cba oba fba bda lba wba rea qca vca kba hea gda sea tca eda aaa mda oca eca yca jaa uea iaa xca laa hba uca waa pea sba nea wca cda cda sda ida eea eda vca uba kca sba hba oca lea jca dca mea uaa aba qba zca uea jea gda uba uca baa taa kca ida xda wda fca gaa baa oba gaa hda cca jaa qaa oea gea tda qda gca kca sca wba cda oda nba lca taa yaa hea hea tda laa nba tca zba fda baa gaa kda eea eca pca sda bda fea wba zda oea qca caa faa raa taa aca laa lea eaa sca fba nea saa uaa nea jba cba nca yca hba xca jaa lca dba paa qda eda xca pba kaa saa oda xba nca aea nba paa xea tba sba oea taa hda vba sea ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5108297234255248,
+              "quality_score": 0.9021437298678219,
+              "content_sha256": "2bc3d00a9b29a6aa0d58199356f42dc24492dd551a8777238c4efd9fbf5e8f61",
+              "simhash": "34815a804dd65172",
+              "warc_offset": 97712,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004102>",
+              "url": "https://split.test/page/6",
+              "surt": "test,split)/page/6",
+              "date": "2026-02-07T00:00:00Z",
+              "title": "Split 6",
+              "language": "en",
+              "text": "Split 6\nbba rba xaa hda zaa uca tea mca kba aca cda qea kca rca rea uea iaa iaa aaa gaa waa rca dda sda rca tba waa jda vba wca pda bda maa xca vba iea waa waa jba fba fea uaa waa mba lba qaa jca xda kea nca zaa xba sca sea zda xea wea haa kda xaa pda aea fba qca cca mba oca pca jba pca waa laa mea maa hda mba qba faa wda kba oaa vda qda gaa dda iba eba hda kaa sca cba qba haa oca jaa oea kba zda pca cea oaa zca qca nca naa fda baa cda eba bda fca jba kba ida raa oba wba lca uda rba yba gaa xaa wea xea nda xea hca vca mea caa uaa hca ida aaa hda sda wca nba oaa tea xea waa aba laa vda yca xea pca vca dba xaa laa xba yda rda zaa saa gda uea hda zba tea baa pba kba xea hea cba yda vaa paa bba gea pba rba xca zba uda eba daa vaa sea iea nea daa wba kaa uca sda uca eaa xaa fca saa qca tca fda xda hba dba iea kda xea gda eca oaa oda faa tca nba zba xea lba vca vba tea eea bda zda gaa pda uca hda lda eba jca tca zda cda nba vca tba wda kda tea rea qca fea zca gea nca uda oaa sda hda oaa bda fca taa wea dda daa eda hda iba iba tea kca aca pba jca eea kca tba waa xda zba dba gaa uda oda tda caa hba wba saa mca aea eba eba zba rca aca naa kda pea cca nba cca jda mba mca cda jca gba sba eca fca yda faa sda fea naa sba uaa xba ada nba hda oba oca mca jaa zba cea fea vca eca nba nda rba lea yda qaa iba vaa eea xca pca pca paa eba dba gea cba eba rba sca kea bba pca qea jca mba nda qea kca qba qba mda nba eca saa fea fea baa cea vca rca ida eba raa lda gba fca rca iba fca fda wea zca zda eba nda sba tba waa oca xda dda eaa uea lda raa yca xca pda uca eda caa zca fda zca xca kda bba oba vca cea raa tea vda laa aca iaa jaa xea lca lea kda yda gca yba iba paa eda eea dea yda jea eba oca jca eda qaa qda xca hea oaa cca paa uca hba kea haa iea eca fca tea cea gca jca lba eaa qaa cba xaa lba yca waa qba wea hca lda cca xba eea tea nba bda xda dea sea nea nea gda qea aea cba kda uda bda hba lea ada baa ada oba jda sba oaa cca pba eaa mca pba wba sca bca yda mea pba tda qca oea mba fea ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5079973342219261,
+              "quality_score": 0.9015772520271021,
+              "content_sha256": "dffab1f87a52eb4be3c885de1fd9656feb229e95f98fefd12dbba3c478a4b5f3",
+              "simhash": "a75cdc90ba46bf27",
+              "warc_offset": 122140,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004103>",
+              "url": "https://split.test/page/7",
+              "surt": "test,split)/page/7",
+              "date": "2026-02-08T00:00:00Z",
+              "title": "Split 7",
+              "language": "en",
+              "text": "Split 7\ntda wba tda nca faa waa daa jda xea laa eea paa nca wba kea hda gea gaa oba rda cba lba pea ica dda rea nea tba vea eca bba nba gaa jaa gda gaa aea kca uda ida kba dba hba yda fba vba fea dca dda iaa lca mca wba dda fda lca dba uda mca xca uea zaa eaa bea bca hda caa jba nda waa sda iba hba pda maa nca gea eaa vba uea aca nba lba nba sda gda yaa gca mea caa eda zaa tda qaa sea eaa wca dba mca iea dda fca nca caa zba kaa xea taa fea qba zda aaa vaa yaa qca baa dda taa oca gba jea hca uda vaa aca jea mba mda rea wba yca aba sea jda lea xda nba laa naa pca jaa xba waa cda nda jea uca gea rea pea gaa zda maa paa qaa uea ica oea pda qea eba vea daa oca nea zda sba tba iaa daa oba lba cea oda yaa jda lda fba kaa eca zba pca tea oba vaa kea bba xea aaa gda qaa uaa jba bda lea iaa qca wea wca taa eba pca baa taa tea tea gda waa mda qaa zda laa vea xda jaa rda oca qda ica uba eea raa pea aaa maa eea jea xca vea fca gea ica jca dca aea aba fea pda dda iea aea hea cca paa laa gca xda aaa wea jca sea zaa tba fda uca jca taa zca kaa uda fea qba uda nda sca mda qda hba sea iba vba mea nba oea taa sda rca fba kaa raa lca fba bca zaa mda raa iea hca vba eca dba lda sca paa rba dba uea eaa gba xaa xaa wca kda gba yca sda eaa daa wda haa iea fda vba cea jaa qba tda zba vea vaa uea vea zaa nca wca uca wca dea uea cda gca cca fea caa jea hda zaa pca uda zba pca eea zca fda jca vda xda lba mca xea fea aba xea fda laa dda paa mda qaa paa yca bba jba haa haa vca yba hea cba paa zca ada raa raa kca fea fea bea iaa ada yba jca oda oea lba xba ada xba gba hea jda faa caa sba eba qea eba bca oda fca sda qda ida nea uca iea qea bba zba tca eaa pca bba wba oea nba wea qaa kba vda bda xda sda iea uca jea sca pba iea tea qba mda lea vaa raa hea pea gaa uca oea cda yba kea jba kda fea aaa aca faa uca daa rea ida cda wea pda fba qea aba paa iba pda dba aaa jaa iba lea mea gaa gda naa sda pba wba eaa aca nea caa kda raa bea qda lea wda cca mca tca maa gca pda mea uca vca aea jca xba oca yaa ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5068310563145618,
+              "quality_score": 0.9013439964456292,
+              "content_sha256": "c85df8a3801cb34b335bb0611ff5815eed9c41e5df498f485061c34287decbc6",
+              "simhash": "39d563716c8b3463",
+              "warc_offset": 146568,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004104>",
+              "url": "https://split.test/page/8",
+              "surt": "test,split)/page/8",
+              "date": "2026-02-09T00:00:00Z",
+              "title": "Split 8",
+              "language": "en",
+              "text": "Split 8\ntba kba hda xaa oca uea tda wda sda hca kca taa hca vea jda uea lba jca pca baa dda iea rca uda hba xca jea qda bda wca dca lea caa baa fca ada wea gda gba daa yca mda hea gaa qba ida yda mda zba iba qea qea uea lea vba laa tea jca fea zda wba pda vea cca bea kba xba aca ida lca yaa sca oea saa jba tca iea tda caa eea iba hea qba hba yca saa gaa aea bba vea eea rea yaa bda ida waa dca oda oda eca faa lea nca sea wca zba oba hda fca cda aea oea jda zaa ida pca gca cea aaa fba naa tea eca bba wca oda fea oea haa cea baa lca dea yda uaa iaa cea lda oda lca maa bca wea yaa gea aea daa uda pba hca bea cea vaa wca fda uba bba nba uca xea dca eda hba faa eaa vda mda eca mea aca qba nda ica qea lca cba dea aaa pda xba eca gda vda ada eea eda dba cea yaa kaa rba qaa sea gda vaa vea vea aaa raa zca dda zaa naa xea pda kda naa kca gba jca pba wca fda maa tda uca hba xba bba nca jaa pca qda fca mca jda aba sea wea vca vba bba bea pba bba ida raa dda saa haa xaa hea nba hda ida qea iea xba eca xea uda yaa rba bba oea gaa sda dea zda pda eca cea bba pca sda ica sca eda gda nda kea jba dea pba nda zda tea xba eaa nba mda gda paa eaa sea taa rda gba vca gda zaa mea faa mea eaa fca uba eaa ida eaa qca jca xaa jea maa iea gba yda bea mda gea xba pca sca daa uaa uda zaa dda daa qba pda rca xca oba xba hba yca ica aba eaa nda vaa jba ada jea ica pda lca saa haa zba jba wea dda jda waa wca aca oda kca oba cea uda eca eba wca uea hda tba raa jea yaa gda haa wca lda vaa sba yba uea mea paa taa iaa wca faa jba jda mba kba cea xaa bda kba kea vca vea zda fca sca jba kba xea ida vba vea lea xea tea tca aea bda jda baa cda ica kba naa qba iea jda nea zda raa aea eca ada lea cba bca iea bca oaa aca sca pda bda tba sca fca uea yca lea baa xea mca rba kaa lea ida xca tca hda kda jda uea eda aea yba mda nca fba aba lea kea dda xea haa fca cca qaa waa mea paa qaa dba dda wea mea zda daa wea gea jca xca xca kaa qaa yba cda dba saa vaa qca fda qda fda cea yca tda dca yca nda eda cea pba caa ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5093302232589138,
+              "quality_score": 0.9018438298344996,
+              "content_sha256": "24d5360c4066e573156754863c73016a3912e704a2d26d0010bee31832c66c28",
+              "simhash": "b2d935eeb249519c",
+              "warc_offset": 170996,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004105>",
+              "url": "https://split.test/page/9",
+              "surt": "test,split)/page/9",
+              "date": "2026-02-10T00:00:00Z",
+              "title": "Split 9",
+              "language": "en",
+              "text": "Split 9\nqca sea eaa paa hea sea nba jda rca jba uaa uea naa iba zba rca vda daa sca mea caa aaa vea dba ida hba laa kaa qba aba rca rba faa eda xca cda uea rda gaa dca faa fba gba maa bea rea tea uea hca faa paa jea uea aea qda eaa fda aca rda dca eda fba iba bda mea cca pca xba oaa tca maa eba wba ica aba wca ida rda xba qca xba eda pca jaa xaa sca uca uba wba wea gba wda bda dea ida aea qea uaa wda zca hea qba dea hca rba taa saa zba uba daa baa lba nca xca jba oea dca sba iaa xca jca hea xaa ida naa pda hda daa hba fba kda vea waa rda jba pca oda nba nba qaa hda waa bca xba daa sea iba mba cba qea mca eda qca cea zda bba ida zaa paa oca hca bea jca xda zda bba jba cea kda eba bca oca nea fba uea oea pba xba xea jba uba gda lea maa aea sca pda pea kaa faa mda iaa bba ica zaa tba uaa kba eda nea jaa maa hca aaa eaa qda wca saa oea lba vea gda qca lda kaa qda qca aaa eea cba lda iaa jaa paa maa oba qda iea raa caa zba vda taa dda waa ida sea fca eaa vaa hea aba yba rba eba pba uba taa zda mba ida rda yaa xba nca dda xca nba bda eba kea bda wba uda cca vda nea cda lba uca yca wda ica zaa xaa kba sda pba uca pca qea aea pca xda qea iea ada mda fda mda cea eea ada bda zca fca uba xca eaa zca cda ada yba wca hda mda aba rda laa bca wea eba eaa qba yba naa tba hba nba gaa maa vea haa fea gca yaa yda hda lca vaa aaa lba xba yaa cca oda vaa eda eba maa lea dda tba lea mea tea fba jaa iba naa aea pba pea uea qba naa wba gca pca fba tca baa jea rea vba kea cba aaa fda oaa zba saa yda yda vea raa aea bea bba nba jaa zda yda gba gaa dba dca aba zaa pda mca raa caa xea kca zca uea lda taa gba nea laa aea bda sca cca paa fba dea oba hba baa eaa pba yba qba ida lca pba jea ica qea qaa vda vba uea lea cea mda qca uea dea bea rca tba fea ada bba yca yaa gea cba cca fea zba gea mea zda vea mea sba cda oea pda rca daa kda kca mba qea pca naa xda haa jaa vda aba vba xaa iba iaa aea gaa rea pba eda zaa eda xaa oca haa jda cba haa hda ada kda wba pea cea zba rca jda qea kda qea sea lca ",
+              "char_count": 24007,
+              "word_count": 6002,
+              "alpha_ratio": 0.9999444629567922,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5094968343885371,
+              "quality_score": 0.9018771520604243,
+              "content_sha256": "0934ecbc98d36f1eb4e9d3727d72f740ebfe14a43fa96190aaf58bb191c912de",
+              "simhash": "cec2cc78f999232a",
+              "warc_offset": 195424,
+              "warc_length": 24428
+            },
+            {
+              "record_id": "<urn:uuid:00000000-0000-4000-8000-000000004106>",
+              "url": "https://split.test/page/10",
+              "surt": "test,split)/page/10",
+              "date": "2026-02-11T00:00:00Z",
+              "title": "Split 10",
+              "language": "en",
+              "text": "Split 10\ngaa qca dca lda jba aba oea vaa uaa hea mda cba zca eaa yca wda xca eaa eda naa uda pca wda baa wea pea cda kca paa tca bba ica zca kca fca xaa naa zaa yaa vaa aea bba qca xea hba xba gaa hda tea gaa hea daa ica sca eba vda yda iba rca cea laa jda jda jda naa vca jda lba dea jba eba zda qca aaa ada lea aca qda wda oba aca qda zba nca oca sca uaa vca ida yba uea uaa gca kca baa cda pea eba saa lea oea kea pca bea vea bea eba daa vba paa zba rea eca cea rca waa tba oea aba xaa dca cea faa lda cda xea sca bda nea gca wea tea saa sba kda vda wba mca saa qea rea yba jba lda mca hba aba pda bca lda oca kaa raa kaa yba eda nca oda daa dda dba hca uba yca xea wea xda wba naa yda jaa gaa kea wda uaa nea caa fda zda mda rea maa haa sca daa rca rea maa wca ida pca tca wda gca aba nda kba xba uda kba nba bba daa eea sda lca hea gda qba rea kca baa oda rca aea uaa xaa qca kea qca lda bca kba xba rea tba yda vaa zca yba kca gba fda maa sca xea lda eea pda vea yba xda zca xda bba sea fca dea aaa xba rba vca vba caa wea faa tca mea xca nda ida mba pca nca tca yda lca kaa sca hda mba oaa hda qca eba jea nba oda cca zaa uca rea nba oda bba jea kaa ada aba lea yba jca raa xda jba sea uda ica kda daa jba wca mda waa ida oea lea dba cba rea aea saa yda nea qea pba xba cda cda laa aca kea jea qda vea sba jba eaa jea zca taa cea bca xca jda dba cba wea eda pda sba rba oca jaa pba qba iea cda oea iaa nba laa yda uba zaa hea vca kda mba hea zda nda fda ida aaa paa fca tca raa rba gda jaa paa oda qea gba eca daa uda rda rea haa uba cea mca yba qaa qea pea wba uaa qba fea jca vaa bea eaa wea yaa zda zba qea mca rca oda lda qba dea hba gba yda eaa hea kea gba pca gea lea qda cba aaa wea sea yaa taa paa yaa bba lea mda uba saa vaa eba qea oba kaa haa xea fba bca yba gaa sda hba zba kda laa wda ida yaa qda kea iaa aea hea faa vda daa eba eca bca ida zca tda ica ica naa qaa jea hca dea bda naa eda fda rda lda bea zaa yaa vea uda tea waa dba gda fea bca kda iaa daa eca qea ada pba uca oca",
+              "char_count": 24008,
+              "word_count": 6002,
+              "alpha_ratio": 0.9998889320819682,
+              "duplicate_line_ratio": 0,
+              "unique_token_ratio": 0.5068310563145618,
+              "quality_score": 0.9013217840956996,
+              "content_sha256": "828fc74763adda527ea73154ed9aa69d1a57598c05919b60866b3b5c0c1f00a2",
+              "simhash": "5c750f94d339b5b8",
+              "warc_offset": 219852,
+              "warc_length": 24431
+            }
+          ],
+          "preview_truncated": true,
+          "artifact": {
+            "artifact_id": "art_06HARXQ5PC88GBJ3J11G0AM1A8",
+            "kind": "corpus_jsonl",
+            "media_type": "application/x-ndjson",
+            "encoding": "identity",
+            "size_bytes": 1226752,
+            "sha256": "sha256:7b92be56bb9a5788d000424672c5f04c6a0a1d206c0a7c8a22013115b7be0edf",
+            "retention_class": "standard",
+            "expires_at": "2027-01-24T09:10:02.931Z",
+            "partial": false
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "extract_content",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARXQ4J7CF4815B4WYZX9C30",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:a416c019ede842b22d0238ba80f2f3315701f6e53ce8a45947c2989d73447a64",
+          "generated_at": "2026-12-25T09:10:02.641Z",
+          "content_trust": "untrusted",
+          "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+          "archive_sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+          "job_id": "job_06HARXQ4J6XDD023MN5Q4CAPR0",
+          "artifact_ids": [
+            "art_06HARXQ5PC88GBJ3J11G0AM1A8"
+          ],
+          "source_commit": "a1ed1d3"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      },
+      "artifact_checks": [
+        {
+          "label": "result.artifact",
+          "artifact_id": "art_06HARXQ5PC88GBJ3J11G0AM1A8",
+          "kind": "corpus_jsonl",
+          "filename": "corpus.jsonl",
+          "size_bytes": 1226752,
+          "sha256": "sha256:7b92be56bb9a5788d000424672c5f04c6a0a1d206c0a7c8a22013115b7be0edf",
+          "file_sha256": "sha256:7b92be56bb9a5788d000424672c5f04c6a0a1d206c0a7c8a22013115b7be0edf",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "extract_content",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARXQ4J7CF4815B4WYZX9C30",
+            "tenant_id": "acceptance",
+            "agent_id": "acceptance",
+            "inputs_hash": "sha256:a416c019ede842b22d0238ba80f2f3315701f6e53ce8a45947c2989d73447a64",
+            "generated_at": "2026-12-25T09:10:02.641Z",
+            "content_trust": "untrusted",
+            "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+            "archive_sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+            "job_id": "job_06HARXQ4J6XDD023MN5Q4CAPR0",
+            "source_commit": "a1ed1d3"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/acceptance/artifacts/art_06HARXQ5PC88GBJ3J11G0AM1A8",
+            "filename": "corpus.jsonl",
+            "filePath": "$HOME/tenants/acceptance/artifacts/art_06HARXQ5PC88GBJ3J11G0AM1A8/corpus.jsonl"
+          }
+        }
+      ]
+    },
+    {
+      "tool": "export_dataset",
+      "save": "export",
+      "input": {
+        "corpus_artifact_id": "art_06HARXQ5PC88GBJ3J11G0AM1A8",
+        "format": "jsonl",
+        "split_bytes": 1048576,
+        "name": "acceptance-split"
+      },
+      "duration_ms": 207,
+      "envelope": {
+        "ok": true,
+        "status": "completed",
+        "result": {
+          "dataset": {
+            "name": "acceptance-split",
+            "format": "jsonl",
+            "documents": 50,
+            "bytes": 1248693,
+            "parts": [
+              {
+                "part": 1,
+                "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+                "filename": "part-00001.jsonl",
+                "documents": 41,
+                "size_bytes": 1023900,
+                "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+              },
+              {
+                "part": 2,
+                "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+                "filename": "part-00002.jsonl",
+                "documents": 9,
+                "size_bytes": 224793,
+                "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+              }
+            ],
+            "manifest_artifact_id": "art_06HARXQ6DSKY11GB0N12B62HTM",
+            "manifest": {
+              "schema": "moon-warc.dataset/1",
+              "created_at": "2026-12-25T09:10:02.932Z",
+              "name": "acceptance-split",
+              "format": "jsonl",
+              "documents": 50,
+              "bytes": 1248693,
+              "parts": [
+                {
+                  "part": 1,
+                  "filename": "part-00001.jsonl",
+                  "documents": 41,
+                  "size_bytes": 1023900,
+                  "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+                },
+                {
+                  "part": 2,
+                  "filename": "part-00002.jsonl",
+                  "documents": 9,
+                  "size_bytes": 224793,
+                  "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+                }
+              ],
+              "source": {
+                "corpus_artifact_id": "art_06HARXQ5PC88GBJ3J11G0AM1A8",
+                "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+                "archive_sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02"
+              },
+              "fields": [
+                "record_id",
+                "url",
+                "surt",
+                "date",
+                "title",
+                "language",
+                "text",
+                "char_count",
+                "word_count",
+                "alpha_ratio",
+                "duplicate_line_ratio",
+                "unique_token_ratio",
+                "quality_score",
+                "content_sha256",
+                "simhash",
+                "warc_offset",
+                "warc_length"
+              ],
+              "include_provenance": true,
+              "provenance": {
+                "schema": "moon-warc.provenance/1",
+                "tool": "export_dataset",
+                "tool_version": "0.9.0",
+                "contract_version": "moon-warc.mcp/1",
+                "engine_version": "0.9.0",
+                "moon_warc_version": "0.8.8",
+                "adapter": "cli",
+                "request_id": "req_06HARXQ5RM3BRQQFSKADPBFQDC",
+                "tenant_id": "acceptance",
+                "agent_id": "acceptance",
+                "inputs_hash": "sha256:300b512668b4eb55c08113f6cf3dbdb69277a743b12dd6dc58ffcdf868c2ce4d",
+                "generated_at": "2026-12-25T09:10:02.951Z",
+                "content_trust": "untrusted",
+                "archive_id": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+                "archive_sha256": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+                "job_id": "job_06HARXQ5RWPTPZ1YZPMEBVW8WW",
+                "artifact_ids": [
+                  "art_06HARXQ6C964BQ8D6KEP9NQF44",
+                  "art_06HARXQ6D7SD3D9Z8WXVYRA00R"
+                ],
+                "source_commit": "a1ed1d3"
+              },
+              "license_note": "Dataset provenance is recorded; verify the source archive's license before redistribution."
+            }
+          }
+        },
+        "job": null,
+        "provenance": {
+          "schema": "moon-warc.provenance/1",
+          "tool": "export_dataset",
+          "tool_version": "0.9.0",
+          "contract_version": "moon-warc.mcp/1",
+          "engine_version": "0.9.0",
+          "moon_warc_version": "0.8.8",
+          "adapter": "cli",
+          "request_id": "req_06HARXQ5RM3BRQQFSKADPBFQDC",
+          "tenant_id": "acceptance",
+          "agent_id": "acceptance",
+          "inputs_hash": "sha256:300b512668b4eb55c08113f6cf3dbdb69277a743b12dd6dc58ffcdf868c2ce4d",
+          "generated_at": "2026-12-25T09:10:02.951Z",
+          "content_trust": "untrusted",
+          "job_id": "job_06HARXQ5RWPTPZ1YZPMEBVW8WW",
+          "artifact_ids": [
+            "art_06HARXQ6C964BQ8D6KEP9NQF44",
+            "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+            "art_06HARXQ6DSKY11GB0N12B62HTM"
+          ],
+          "source_commit": "a1ed1d3"
+        },
+        "warnings": []
+      },
+      "validation": {
+        "envelope_ok": true,
+        "provenance_ok": true,
+        "result_ok": true,
+        "errors": []
+      },
+      "artifact_checks": [
+        {
+          "label": "result.dataset.parts[0]",
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "kind": null,
+          "filename": "part-00001.jsonl",
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d",
+          "file_sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "export_dataset",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARXQ5RM3BRQQFSKADPBFQDC",
+            "tenant_id": "acceptance",
+            "agent_id": "acceptance",
+            "inputs_hash": "sha256:300b512668b4eb55c08113f6cf3dbdb69277a743b12dd6dc58ffcdf868c2ce4d",
+            "generated_at": "2026-12-25T09:10:02.951Z",
+            "content_trust": "untrusted",
+            "job_id": "job_06HARXQ5RWPTPZ1YZPMEBVW8WW",
+            "source_commit": "a1ed1d3"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6C964BQ8D6KEP9NQF44",
+            "filename": "part-00001.jsonl",
+            "filePath": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6C964BQ8D6KEP9NQF44/part-00001.jsonl"
+          }
+        },
+        {
+          "label": "result.dataset.parts[1]",
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "kind": null,
+          "filename": "part-00002.jsonl",
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5",
+          "file_sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "export_dataset",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARXQ5RM3BRQQFSKADPBFQDC",
+            "tenant_id": "acceptance",
+            "agent_id": "acceptance",
+            "inputs_hash": "sha256:300b512668b4eb55c08113f6cf3dbdb69277a743b12dd6dc58ffcdf868c2ce4d",
+            "generated_at": "2026-12-25T09:10:02.951Z",
+            "content_trust": "untrusted",
+            "job_id": "job_06HARXQ5RWPTPZ1YZPMEBVW8WW",
+            "source_commit": "a1ed1d3"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+            "filename": "part-00002.jsonl",
+            "filePath": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6D7SD3D9Z8WXVYRA00R/part-00002.jsonl"
+          }
+        },
+        {
+          "label": "result.dataset.manifest_artifact",
+          "artifact_id": "art_06HARXQ6DSKY11GB0N12B62HTM",
+          "kind": null,
+          "filename": "manifest.json",
+          "size_bytes": null,
+          "sha256": null,
+          "file_sha256": "sha256:2642af79fe360ff909b10c4a110e8dc29eb6f6ce5dd033cf94875e1723270ff1",
+          "sidecar": true,
+          "ok": true,
+          "errors": [],
+          "sidecar_provenance": {
+            "schema": "moon-warc.provenance/1",
+            "tool": "export_dataset",
+            "tool_version": "0.9.0",
+            "contract_version": "moon-warc.mcp/1",
+            "engine_version": "0.9.0",
+            "moon_warc_version": "0.8.8",
+            "adapter": "cli",
+            "request_id": "req_06HARXQ5RM3BRQQFSKADPBFQDC",
+            "tenant_id": "acceptance",
+            "agent_id": "acceptance",
+            "inputs_hash": "sha256:300b512668b4eb55c08113f6cf3dbdb69277a743b12dd6dc58ffcdf868c2ce4d",
+            "generated_at": "2026-12-25T09:10:02.951Z",
+            "content_trust": "untrusted",
+            "job_id": "job_06HARXQ5RWPTPZ1YZPMEBVW8WW",
+            "source_commit": "a1ed1d3"
+          },
+          "payload": {
+            "dir": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6DSKY11GB0N12B62HTM",
+            "filename": "manifest.json",
+            "filePath": "$HOME/tenants/acceptance/artifacts/art_06HARXQ6DSKY11GB0N12B62HTM/manifest.json"
+          }
+        }
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "expected": "jsonl",
+      "actual": "jsonl",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_gte",
+      "expected": 2,
+      "actual": [
+        {
+          "part": 1,
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_lte",
+      "expected": 64,
+      "actual": [
+        {
+          "part": 1,
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "every",
+      "actual": [
+        {
+          "part": 1,
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "expected": "$extract.result.summary.documents_extracted",
+      "actual": 50,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.length",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.length",
+      "actual": 2,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.documents",
+      "op": "eq",
+      "expected": "$export.result.dataset.documents",
+      "actual": 50,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "expected": 2,
+      "actual": [
+        "art_06HARXQ6C964BQ8D6KEP9NQF44",
+        "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+        "art_06HARXQ6DSKY11GB0N12B62HTM"
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.filename",
+      "op": "matches",
+      "expected": "^part-00001\\.jsonl$",
+      "actual": "part-00001.jsonl",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.1.filename",
+      "op": "matches",
+      "expected": "^part-00002\\.jsonl$",
+      "actual": "part-00002.jsonl",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "every",
+      "actual": [
+        {
+          "part": 1,
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "every",
+      "actual": [
+        {
+          "part": 1,
+          "artifact_id": "art_06HARXQ6C964BQ8D6KEP9NQF44",
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "artifact_id": "art_06HARXQ6D7SD3D9Z8WXVYRA00R",
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.sha256",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.0.sha256",
+      "actual": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.filename",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.0.filename",
+      "actual": "part-00001.jsonl",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.size_bytes",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.0.size_bytes",
+      "actual": 1023900,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.documents",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.0.documents",
+      "actual": 41,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.sha256",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.1.sha256",
+      "actual": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.filename",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.1.filename",
+      "actual": "part-00002.jsonl",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.size_bytes",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.1.size_bytes",
+      "actual": 224793,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.documents",
+      "op": "eq",
+      "expected": "$export.result.dataset.parts.1.documents",
+      "actual": 9,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts",
+      "op": "every",
+      "actual": [
+        {
+          "part": 1,
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts",
+      "op": "every",
+      "actual": [
+        {
+          "part": 1,
+          "filename": "part-00001.jsonl",
+          "documents": 41,
+          "size_bytes": 1023900,
+          "sha256": "sha256:8104013b95c02b284c4799599e877ce3631745b5948ad2aeffa8b36c9545f86d"
+        },
+        {
+          "part": 2,
+          "filename": "part-00002.jsonl",
+          "documents": 9,
+          "size_bytes": 224793,
+          "sha256": "sha256:58d6797e6e80283a552fddb9e40080dc64027f86c38fe438dc121bb477bf40f5"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.include_provenance",
+      "op": "eq",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.fields",
+      "op": "length_eq",
+      "expected": 17,
+      "actual": [
+        "record_id",
+        "url",
+        "surt",
+        "date",
+        "title",
+        "language",
+        "text",
+        "char_count",
+        "word_count",
+        "alpha_ratio",
+        "duplicate_line_ratio",
+        "unique_token_ratio",
+        "quality_score",
+        "content_sha256",
+        "simhash",
+        "warc_offset",
+        "warc_length"
+      ],
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.name",
+      "op": "eq",
+      "expected": "acceptance-split",
+      "actual": "acceptance-split",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.bytes",
+      "op": "eq",
+      "expected": "$export.result.dataset.bytes",
+      "actual": 1248693,
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.schema",
+      "op": "eq",
+      "expected": "moon-warc.provenance/1",
+      "actual": "moon-warc.provenance/1",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.tool",
+      "op": "eq",
+      "expected": "export_dataset",
+      "actual": "export_dataset",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.content_trust",
+      "op": "eq",
+      "expected": "untrusted",
+      "actual": "untrusted",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.corpus_artifact_id",
+      "op": "eq",
+      "expected": "$extract.result.artifact.artifact_id",
+      "actual": "art_06HARXQ5PC88GBJ3J11G0AM1A8",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_id",
+      "op": "eq",
+      "expected": "$archive.result.archive_id",
+      "actual": "arc_06HARXQ4HS3P2MTT6QK2ZR425W",
+      "ok": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_sha256",
+      "op": "eq",
+      "expected": "$archive.result.sha256",
+      "actual": "sha256:0456156d208c17fc7368d4813eb077f4f164decf690ca8d2c7361b6efe2b2e02",
+      "ok": true
+    }
+  ],
   "failures": [],
-  "pending_reason": "missing_tools: extract_content, export_dataset",
-  "missing_tools": [
-    "extract_content",
-    "export_dataset"
-  ]
+  "adapted": true
 }
