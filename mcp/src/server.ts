@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import path from "node:path";
 import type { ExecutionAdapter } from "./adapter/types.js";
 import { loadConfig, type ServerConfig } from "./config.js";
 import { Engine } from "./engine.js";
@@ -30,7 +31,7 @@ const SERVER_INSTRUCTIONS =
 
 export async function createEngineAndRegistry(options: CreateServerOptions = {}): Promise<EngineAndRegistry> {
   const config = options.config ?? loadConfig();
-  const logger = options.logger ?? new Logger(config.logLevel);
+  const logger = options.logger ?? new Logger(config.logLevel, { logsDir: path.join(config.homeDir, "logs") });
   const engine = await Engine.create({
     config,
     logger,

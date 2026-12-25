@@ -613,7 +613,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_INTERNAL`.
 
 **Pagination.** None; diagnostics are capped by `max_diagnostics` (default 200, max 1,000) with `diagnostics_truncated: true`. Counts always reflect the full report.
 
@@ -1170,7 +1170,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED` (`require_valid: true` and archive invalid), `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_VALIDATION_FAILED` (`require_valid: true` and archive invalid), `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** `documents_preview` is capped by `preview_documents` (0–50, default 10) and inline size; full documents are in the `corpus_jsonl` artifact. `preview_truncated` is true if either cap applied.
 
@@ -1379,7 +1379,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT` (both or neither source, filter with artifact source), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT` (both or neither source, filter with artifact source), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARCHIVE_CORRUPT`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** `examples` capped by `preview_examples` (0–20, default 5) and inline size; full report in the artifact when `store_report: true`.
 
@@ -1528,7 +1528,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED`, `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** `clusters` preview capped by `preview_clusters` (0–100, default 20) and inline size; full clusters in the `dedup_report` artifact. `clusters_truncated` is true if capped.
 
@@ -1706,7 +1706,7 @@ Archive-derived strings (URLs, titles, headers, extracted text, diagnostics mess
 }
 ```
 
-**Errors.** `E_INVALID_ARGUMENT` (unknown field, bad name, split_bytes out of range), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED` (documents/bytes/parts/artifact size), `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
+**Errors.** `E_INVALID_ARGUMENT` (unknown field, bad name, split_bytes out of range), `E_NOT_FOUND`, `E_FORBIDDEN`, `E_ARTIFACT_EXPIRED`, `E_ARTIFACT_CORRUPT`, `E_LIMIT_EXCEEDED` (documents/bytes/parts/artifact size), `E_BUDGET_EXCEEDED`, `E_IDEMPOTENCY_CONFLICT`, `E_JOB_NOT_RESUMABLE`, `E_RATE_LIMITED`, `E_ADAPTER_ERROR`, `E_NOT_IMPLEMENTED`, `E_INTERNAL`.
 
 **Pagination.** None; `parts` lists all parts (≤ 64). The manifest is returned inline and stored as a `dataset_manifest` artifact.
 
