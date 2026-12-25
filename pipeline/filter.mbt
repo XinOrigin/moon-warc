@@ -157,6 +157,6 @@ pub fn extract_subset(
 ) -> Bytes {
   @codec.encode_all(
     filter_records(records, filter, include_warcinfo~),
-    auto_digest=true,
+    auto_digest=false,
   )
 }
