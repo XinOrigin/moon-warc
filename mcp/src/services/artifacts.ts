@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { hashFile, isInsideRoot, noFollowOpenFlags } from "../archive.js";
-import { requestHash } from "../canonical.js";
+import { canonicalJson, requestHash } from "../canonical.js";
 import type { ServerConfig } from "../config.js";
 import { AppError } from "../errors.js";
 import { newArtifactId } from "../ids.js";
@@ -148,8 +148,12 @@ export class ArtifactServiceImpl implements ArtifactService {
     }
     const now = nowIso(this.clock);
     if (row.deleted_at !== null || (row.expires_at !== null && row.expires_at <= now)) {
+      const expiredAt =
+        row.deleted_at !== null && (row.expires_at === null || row.deleted_at <= row.expires_at)
+          ? row.deleted_at
+          : row.expires_at ?? undefined;
       throw new AppError("E_ARTIFACT_EXPIRED", "Artifact has expired or was deleted.", {
-        details: { artifact_id: artifactId, expired_at: row.expires_at ?? row.deleted_at ?? undefined },
+        details: { artifact_id: artifactId, expired_at: expiredAt },
       });
     }
     return row;
@@ -181,7 +185,19 @@ export class ArtifactServiceImpl implements ArtifactService {
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
         return { present: true, valid: false };
       }
-      return { present: true, valid: true };
+      if ((parsed as Record<string, unknown>).schema !== "moon-warc.provenance/1") {
+        return { present: true, valid: false };
+      }
+      let stored: unknown;
+      try {
+        stored = JSON.parse(row.provenance_json);
+      } catch {
+        return { present: true, valid: false };
+      }
+      if (stored === null || typeof stored !== "object" || Array.isArray(stored)) {
+        return { present: true, valid: false };
+      }
+      return { present: true, valid: canonicalJson(parsed) === canonicalJson(stored) };
     } catch {
       return { present: true, valid: false };
     }
@@ -243,6 +259,12 @@ export class ArtifactServiceImpl implements ArtifactService {
       await chmod(target, 0o600);
       await fsyncDir(dir);
       await writeFileAtomic(path.join(dir, "provenance.json"), JSON.stringify(input.provenance, null, 2));
+      assertQuota(
+        this.store,
+        ctx,
+        { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
+        { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
+      );
     } catch (err) {
       await unlink(target).catch(() => undefined);
       await unlink(`${target}.tmp`).catch(() => undefined);
@@ -250,12 +272,6 @@ export class ArtifactServiceImpl implements ArtifactService {
       throw err;
     }
     const sha256 = sourceHash.sha256;
-    assertQuota(
-      this.store,
-      ctx,
-      { tenantBytes: sourceHash.sizeBytes, agentBytes: sourceHash.sizeBytes },
-      { tenantQuotaBytes: this.config.tenantQuotaBytes, agentQuotaBytes: this.config.agentQuotaBytes },
-    );
     const row: ArtifactRow = {
       artifact_id: artifactId,
       tenant_id: input.tenant_id,
@@ -436,6 +452,9 @@ export class ArtifactServiceImpl implements ArtifactService {
       throw new AppError("E_FORBIDDEN", "Only the owning agent may delete an artifact.", {
         details: { reason: "artifact_owner" },
       });
+    }
+    if (row.deleted_at !== null) {
+      return { artifact_id: row.artifact_id, deleted_at: row.deleted_at };
     }
     const deletedAt = nowIso(this.clock);
     this.store.transaction(() => {
