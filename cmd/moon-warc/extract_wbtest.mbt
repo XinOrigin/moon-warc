@@ -494,12 +494,26 @@ async test "extract params: defaults, aliases, and valid boundaries" {
   assert_eq(full.mime, "text/*")
   let alias_opts = ext_params(["in.warc", "--max-documents", "7"])
   assert_eq(alias_opts.max_docs, 7)
+  let alias_inline = ext_params(["in.warc", "--max-documents=9"])
+  assert_eq(alias_inline.max_docs, 9)
+  let alias_override = ext_params([
+    "in.warc", "--max-docs", "3", "--max-documents", "4",
+  ])
+  assert_eq(alias_override.max_docs, 4)
   let empty_langs = ext_params(["in.warc", "--allowed-languages", " , , "])
   assert_eq(empty_langs.allowed_languages, None)
+  let empty_langs_str = ext_params(["in.warc", "--allowed-languages", ""])
+  assert_eq(empty_langs_str.allowed_languages, None)
   let from17 = ext_params(["in.warc", "--from", "20260101000000000"])
   assert_eq(from17.from_ts, Some("20260101000000000"))
+  let from5 = ext_params(["in.warc", "--from", "20261"])
+  assert_eq(from5.from_ts, Some("20261000000000000"))
   let to11 = ext_params(["in.warc", "--to", "20260101999"])
   assert_eq(to11.to_ts, Some("20260101999999999"))
+  let to9 = ext_params(["in.warc", "--to", "202601019"])
+  assert_eq(to9.to_ts, Some("20260101999999999"))
+  let to4 = ext_params(["in.warc", "--to", "2026"])
+  assert_eq(to4.to_ts, Some("20269999999999999"))
   let modes = ["none", "exact", "simhash", "minhash", "hybrid"]
   for m in modes {
     assert_eq(ext_params(["in.warc", "--dedup", m]).dedup, m)
@@ -699,6 +713,7 @@ async test "extract timestamp validation and WARC date normalization" {
     "20260101000000123",
   )
   assert_eq(normalize_warc_date("20260101000000"), "20260101000000000")
+  assert_eq(normalize_warc_date("202601010000000001234"), "20260101000000000")
   assert_eq(normalize_warc_date("2026-13-45T99:99:99Z"), "20261345999999000")
   assert_eq(normalize_warc_date("not-a-date"), "")
   assert_eq(normalize_warc_date(""), "")
@@ -793,8 +808,14 @@ async test "extract filters: url prefix, date range, mime matching" {
     ],
     ext_http_payload("200 OK", [], b"<html></html>"),
   )
+  let r12 = ext_response(
+    "r12",
+    "https://example.org/l",
+    "202601010000000001234",
+    ext_html(ext_base_text()),
+  )
   let default = ext_params([])
-  for r in [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] {
+  for r in [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12] {
     assert_true(extract_record_matches_filter(r, default))
   }
   let prefix = ext_params(["--url-prefix", "https://example.org/"])
@@ -826,6 +847,9 @@ async test "extract filters: url prefix, date range, mime matching" {
   assert_false(extract_record_matches_filter(r4, year))
   assert_true(extract_record_matches_filter(r5, year))
   assert_true(extract_record_matches_filter(r6, year))
+  let to_exact = ext_params(["--to", "20260101000000000"])
+  assert_true(extract_record_matches_filter(r12, to_exact))
+  assert_false(extract_record_matches_filter(r2, to_exact))
   assert_true(extract_mime_matches("text/html", "text/html"))
   assert_true(extract_mime_matches("TEXT/HTML", "text/html"))
   assert_true(extract_mime_matches(" text/html ", " text/html "))
@@ -833,6 +857,9 @@ async test "extract filters: url prefix, date range, mime matching" {
   assert_true(extract_mime_matches("text/*", "text/plain"))
   assert_false(extract_mime_matches("text/*", "application/xhtml+xml"))
   assert_true(extract_mime_matches("*", "anything/here"))
+  assert_true(extract_mime_matches("*/*", "text/html"))
+  assert_true(extract_mime_matches("*/*", "application/xhtml+xml"))
+  assert_true(extract_mime_matches(" */* ", "text/plain"))
   assert_true(
     extract_mime_matches("application/xhtml+xml", "application/xhtml+xml"),
   )
@@ -859,6 +886,12 @@ async test "extract filters: url prefix, date range, mime matching" {
   assert_true(extract_record_matches_mime(r5, any_mime))
   assert_true(extract_record_matches_mime(r6, any_mime))
   assert_false(extract_record_matches_mime(r7, any_mime))
+  let star_slash_star = ext_params(["--mime", "*/*"])
+  assert_true(extract_record_matches_mime(r1, star_slash_star))
+  assert_true(extract_record_matches_mime(r5, star_slash_star))
+  assert_true(extract_record_matches_mime(r6, star_slash_star))
+  assert_false(extract_record_matches_mime(r7, star_slash_star))
+  assert_false(extract_record_matches_mime(r10, star_slash_star))
 }
 
 ///|
@@ -1027,6 +1060,29 @@ async test "extract end-to-end: default jsonl and jsonl.gz output" {
     Err(_) => abort("empty gzip decompress failed")
   }
   assert_eq(empty_raw.length(), 0)
+  let filtered_gz_out = dir + "/filtered.jsonl.gz"
+  let filtered_gz_opts = ext_opts([
+    warc, "-o", filtered_gz_out, "--mime", "text/*", "--dedup", "exact", "--artifact-format",
+    "jsonl.gz",
+  ])
+  assert_eq(ext_run(warc, filtered_gz_opts), 0)
+  let filtered_gz_bytes = read_file_bytes(filtered_gz_out) catch {
+    e => abort("read filtered gz failed: " + error_message(e))
+  }
+  let filtered_gz_raw = match @gzip.decompress(filtered_gz_bytes[:]) {
+    Ok(b) => b
+    Err(_) => abort("filtered gzip decompress failed")
+  }
+  let filtered_plain_out = dir + "/filtered.jsonl"
+  let filtered_plain_opts = ext_opts([
+    warc, "-o", filtered_plain_out, "--mime", "text/*", "--dedup", "exact",
+  ])
+  assert_eq(ext_run(warc, filtered_plain_opts), 0)
+  let filtered_plain_text = ext_read_text(filtered_plain_out)
+  assert_eq(@utf8.decode(filtered_gz_raw), filtered_plain_text)
+  assert_eq(ext_record_ids(ext_parse_jsonl(filtered_plain_text)), [
+    "<urn:uuid:d1>", "<urn:uuid:d3>", "<urn:uuid:d4>", "<urn:uuid:zh1>", "<urn:uuid:gz1>",
+  ])
 }
 
 ///|
@@ -1045,6 +1101,12 @@ async test "extract end-to-end: filters and limits" {
     "--from", "20260102", "--to", "20260103",
   ])
   assert_eq(ext_record_ids(date_docs), ["<urn:uuid:d3>", "<urn:uuid:d4>"])
+  let year_docs = ext_run_docs(warc, out, ["--from", "2026", "--to", "2026"])
+  assert_eq(year_docs.length(), 6)
+  let to_day_docs = ext_run_docs(warc, out, ["--to", "20260102"])
+  assert_eq(ext_record_ids(to_day_docs), [
+    "<urn:uuid:d1>", "<urn:uuid:d2>", "<urn:uuid:d3>",
+  ])
   let frac_docs = ext_run_docs(warc, out, ["--from", "20260102000000001"])
   assert_eq(ext_record_ids(frac_docs), [
     "<urn:uuid:d3>", "<urn:uuid:d4>", "<urn:uuid:zh1>", "<urn:uuid:gz1>",
@@ -1052,10 +1114,22 @@ async test "extract end-to-end: filters and limits" {
   let zh_docs = ext_run_docs(warc, out, ["--allowed-languages", "zh"])
   assert_eq(ext_record_ids(zh_docs), ["<urn:uuid:zh1>"])
   assert_eq(ext_str(ext_obj(zh_docs[0]), "language"), "zh")
+  let multi_lang_docs = ext_run_docs(warc, out, [
+    "--allowed-languages", "en, zh",
+  ])
+  assert_eq(ext_record_ids(multi_lang_docs), [
+    "<urn:uuid:d1>", "<urn:uuid:d2>", "<urn:uuid:d3>", "<urn:uuid:d4>", "<urn:uuid:zh1>",
+    "<urn:uuid:gz1>",
+  ])
   let xhtml_docs = ext_run_docs(warc, out, ["--mime", "application/xhtml+xml"])
   assert_eq(ext_record_ids(xhtml_docs), ["<urn:uuid:xhtml1>"])
   let text_star_docs = ext_run_docs(warc, out, ["--mime", "text/*"])
   assert_eq(text_star_docs.length(), 6)
+  let any_mime_docs = ext_run_docs(warc, out, ["--mime", "*/*"])
+  assert_eq(ext_record_ids(any_mime_docs), [
+    "<urn:uuid:d1>", "<urn:uuid:d2>", "<urn:uuid:d3>", "<urn:uuid:d4>", "<urn:uuid:zh1>",
+    "<urn:uuid:gz1>", "<urn:uuid:xhtml1>",
+  ])
   let status_docs = ext_run_docs(warc, out, [
     "--status-min", "400", "--status-max", "499",
   ])
@@ -1064,8 +1138,12 @@ async test "extract end-to-end: filters and limits" {
   assert_eq(min_docs.length(), 0)
   let max_docs = ext_run_docs(warc, out, ["--max-docs", "2"])
   assert_eq(ext_record_ids(max_docs), ["<urn:uuid:d1>", "<urn:uuid:d2>"])
+  let max_docs_alias = ext_run_docs(warc, out, ["--max-documents", "2"])
+  assert_eq(ext_record_ids(max_docs_alias), ["<urn:uuid:d1>", "<urn:uuid:d2>"])
   let body_docs = ext_run_docs(warc, out, ["--max-body-bytes", "100"])
   assert_eq(body_docs.length(), 0)
+  let body_max_docs = ext_run_docs(warc, out, ["--max-body-bytes", "16777216"])
+  assert_eq(body_max_docs.length(), 6)
   let long_warc = ext_write_warc(dir, "long.warc", ext_long_records())
   let long_out = dir + "/long.jsonl"
   let long_default = ext_opts([long_warc, "-o", long_out])
@@ -1121,6 +1199,54 @@ async test "extract end-to-end: dedup modes and max-docs interaction" {
     "--dedup", "hybrid", "--max-docs", "4",
   ])
   assert_eq(ext_record_ids(capped_hybrid), ["<urn:uuid:d1>", "<urn:uuid:d4>"])
+}
+
+///|
+async test "extract end-to-end: dedup mode counts" {
+  let dir = ext_tmpdir()
+  defer @async.protect_from_cancel(() => ext_cleanup(dir))
+  let warc = ext_write_warc(dir, "fixture.warc", ext_fixture_records())
+  let out = dir + "/out.jsonl"
+  let none = ext_run_docs(warc, out, ["--dedup", "none"])
+  assert_eq(none.length(), 6)
+  let docs = load_corpus_docs(out) catch {
+    e => abort("load_corpus_docs failed: " + error_message(e))
+  }
+  assert_eq(docs.length(), 6)
+  let params_for = fn(mode : String) -> DedupParams {
+    {
+      dedup_method: mode,
+      simhash_max_hamming: 3,
+      minhash_threshold: 0.8,
+      keep: "first",
+      preview_clusters: 0,
+      max_documents: 1000,
+    }
+  }
+  let exact = dedup_corpus_docs(docs, params_for("exact"))
+  assert_eq(exact.documents_kept, 5)
+  assert_eq(exact.documents_dropped, 1)
+  assert_eq(exact.dropped_exact, 1)
+  assert_eq(exact.dropped_simhash, 0)
+  assert_eq(exact.dropped_minhash, 0)
+  let simhash = dedup_corpus_docs(docs, params_for("simhash"))
+  assert_eq(simhash.documents_kept, 5)
+  assert_eq(simhash.documents_dropped, 1)
+  assert_eq(simhash.dropped_exact, 0)
+  assert_eq(simhash.dropped_simhash, 1)
+  assert_eq(simhash.dropped_minhash, 0)
+  let minhash = dedup_corpus_docs(docs, params_for("minhash"))
+  assert_eq(minhash.documents_kept, 4)
+  assert_eq(minhash.documents_dropped, 2)
+  assert_eq(minhash.dropped_exact, 0)
+  assert_eq(minhash.dropped_simhash, 0)
+  assert_eq(minhash.dropped_minhash, 2)
+  let hybrid = dedup_corpus_docs(docs, params_for("hybrid"))
+  assert_eq(hybrid.documents_kept, 4)
+  assert_eq(hybrid.documents_dropped, 2)
+  assert_eq(hybrid.dropped_exact, 1)
+  assert_eq(hybrid.dropped_simhash, 0)
+  assert_eq(hybrid.dropped_minhash, 1)
 }
 
 ///|

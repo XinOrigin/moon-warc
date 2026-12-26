@@ -159,6 +159,8 @@ fn normalize_warc_date(raw : String) -> String {
       let digits = sb.to_string()
       if digits.is_empty() {
         ""
+      } else if digits.length() > 17 {
+        digits[:17].to_owned()
       } else {
         digits.pad_end(17, '0')
       }
@@ -199,7 +201,9 @@ fn extract_record_matches_filter(
 fn extract_mime_matches(filter : String, mime : String) -> Bool {
   let f = filter.trim().to_lower()
   let m = mime.trim().to_lower()
-  if f.has_suffix("*") {
+  if f == "*/*" {
+    true
+  } else if f.has_suffix("*") {
     let prefix = f[:f.length() - 1]
     m.has_prefix(prefix)
   } else {
