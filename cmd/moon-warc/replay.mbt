@@ -45,11 +45,38 @@ fn resolve_redirect_url(base : String, location : String) -> String {
   let q = base.find("?").unwrap_or(base.length())
   let h = base.find("#").unwrap_or(base.length())
   let clean = base[:q.min(h)].to_owned()
+  let path_start = clean.find("://").map(i => i + 3).unwrap_or(0)
   let dir = match clean.rev_find("/") {
-    Some(i) => clean[:i + 1].to_owned()
+    Some(i) =>
+      if i >= path_start {
+        clean[:i + 1].to_owned()
+      } else {
+        clean + "/"
+      }
     None => clean + "/"
   }
   dir + loc
+}
+
+///|
+let max_redirect_hops : Int32 = 6
+
+///|
+fn redirect_next_url(
+  current : String,
+  status : Int32,
+  location : String?,
+) -> String? raise CliError {
+  if ![301, 302, 303, 307, 308].contains(status) {
+    return None
+  }
+  match location {
+    Some(loc) => Some(resolve_redirect_url(current, loc))
+    None =>
+      raise Io(
+        "HTTP \{status} redirect without Location header for '\{current}'",
+      )
+  }
 }
 
 ///|
@@ -61,14 +88,29 @@ struct HttpRangeResult {
 }
 
 ///|
+async fn follow_redirects(
+  url : String,
+  fetch : async (String) -> (Int32, String?, HttpRangeResult) raise CliError,
+) -> HttpRangeResult raise CliError {
+  let mut current = url
+  let mut hops = 0
+  while hops < max_redirect_hops {
+    hops = hops + 1
+    let (status, location, result) = fetch(current)
+    match redirect_next_url(current, status, location) {
+      Some(next) => current = next
+      None => return result
+    }
+  }
+  raise Io("too many HTTP redirects for '\{url}'")
+}
+
+///|
 async fn http_range_get(
   a : (String, Int64, Int64),
 ) -> HttpRangeResult raise CliError {
   let (url, start, end_inclusive) = a
-  let mut current = url
-  let mut hops = 0
-  while hops < 6 {
-    hops = hops + 1
+  follow_redirects(url, async fn(current) raise CliError {
     let headers : Map[@http.CaseInsensitiveString, String] = {
       "Range": "bytes=\{start}-\{end_inclusive}",
       "Accept-Encoding": "identity",
@@ -78,33 +120,56 @@ async fn http_range_get(
       err =>
         raise Io("HTTP request failed for '\{current}': \{err.to_string()}")
     }
-    let status = resp.code
-    if [301, 302, 303, 307, 308].contains(status) {
-      match resp.headers.get("Location") {
-        Some(loc) => current = resolve_redirect_url(current, loc)
-        None =>
-          raise Io(
-            "HTTP \{status} redirect without Location header for '\{current}'",
-          )
-      }
-      continue
-    }
-    return {
-      status,
+    let result : HttpRangeResult = {
+      status: resp.code,
       content_range: resp.headers.get("Content-Range"),
       content_encoding: resp.headers.get("Content-Encoding"),
       body: body.binary(),
     }
-  }
-  raise Io("too many HTTP redirects for '\{url}'")
+    (resp.code, resp.headers.get("Location"), result)
+  })
 }
 
 ///|
-async fn fetch_range_slice(
-  a : (String, @zip.ByteRange),
-) -> Bytes raise CliError {
-  let (wacz_url, range) = a
-  let res = http_range_get((wacz_url, range.start, range.end_inclusive))
+fn content_range_total(
+  wacz_url : String,
+  content_range : String?,
+) -> Int64 raise CliError {
+  match content_range {
+    None =>
+      raise Io(
+        "missing Content-Range header from '\{wacz_url}' (server must return 206 with Content-Range)",
+      )
+    Some(cr) =>
+      match parse_content_range_total(cr) {
+        Some(n) => n
+        None =>
+          raise Io("invalid Content-Range header from '\{wacz_url}': '\{cr}'")
+      }
+  }
+}
+
+///|
+fn validate_probe_response(
+  wacz_url : String,
+  probe : HttpRangeResult,
+) -> Unit raise CliError {
+  if probe.status != 206 {
+    let msg = if probe.status == 200 {
+      "server does not support HTTP Range requests for '\{wacz_url}' (returned HTTP 200 instead of 206 Partial Content)"
+    } else {
+      "HTTP \{probe.status} for '\{wacz_url}' (expected 206 Partial Content)"
+    }
+    raise Io(msg)
+  }
+}
+
+///|
+fn validate_range_response(
+  wacz_url : String,
+  range : @zip.ByteRange,
+  res : HttpRangeResult,
+) -> Unit raise CliError {
   if res.status != 206 {
     raise Io(
       "expected HTTP 206 Partial Content for range \{range.start}-\{range.end_inclusive}, got HTTP \{res.status} from '\{wacz_url}'",
@@ -121,6 +186,15 @@ async fn fetch_range_slice(
       "range response length mismatch from '\{wacz_url}': expected \{expected} bytes, got \{res.body.length()}",
     )
   }
+}
+
+///|
+async fn fetch_range_slice(
+  a : (String, @zip.ByteRange),
+) -> Bytes raise CliError {
+  let (wacz_url, range) = a
+  let res = http_range_get((wacz_url, range.start, range.end_inclusive))
+  validate_range_response(wacz_url, range, res)
   res.body
 }
 
@@ -157,25 +231,8 @@ async fn fetch_remote_wacz_replay(
 ) -> ReplayOutcome raise CliError {
   let (wacz_url, target_url, timestamp, tail_bytes) = a
   let probe = http_range_get((wacz_url, 0L, 0L))
-  if probe.status != 206 {
-    let msg = if probe.status == 200 {
-      "server does not support HTTP Range requests for '\{wacz_url}' (returned HTTP 200 instead of 206 Partial Content)"
-    } else {
-      "HTTP \{probe.status} for '\{wacz_url}' (expected 206 Partial Content)"
-    }
-    raise Io(msg)
-  }
-  let cr = match probe.content_range {
-    Some(cr) => cr
-    None =>
-      raise Io(
-        "missing Content-Range header from '\{wacz_url}' (server must return 206 with Content-Range)",
-      )
-  }
-  let total_size = match parse_content_range_total(cr) {
-    Some(n) => n
-    None => raise Io("invalid Content-Range header from '\{wacz_url}': '\{cr}'")
-  }
+  validate_probe_response(wacz_url, probe)
+  let total_size = content_range_total(wacz_url, probe.content_range)
   let tail = tail_bytes.unwrap_or(65664L)
   let session = od(
     @pipeline.WaczRemoteSession::new(total_size, tail_bytes=tail),
@@ -299,8 +356,13 @@ fn print_replay_text(a : (String, ReplayOutcome, String?)) -> Unit {
 }
 
 ///|
+fn replay_timestamp(opts : Options) -> String? {
+  opts.timestamp.map_or(opts.date, t => Some(t))
+}
+
+///|
 async fn cmd_replay(wacz_url : String, opts : Options) -> Int32 raise CliError {
-  let timestamp = opts.timestamp.map_or(opts.date, t => Some(t))
+  let timestamp = replay_timestamp(opts)
   let outcome = fetch_remote_wacz_replay(
     (wacz_url, opts.url, timestamp, opts.tail_bytes),
   )
