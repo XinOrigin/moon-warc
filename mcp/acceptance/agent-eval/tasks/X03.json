@@ -1,0 +1,199 @@
+{
+  "id": "X03",
+  "category": "batch-extract",
+  "title": "Explicit dedup control",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus twice with at least 80 characters: once with no deduplication and once with hybrid deduplication. Report the extracted counts and dropped counts for both runs, and whether the two runs produced different artifacts.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "extract_content"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "none",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "hybrid",
+      "tool": "extract_content",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "none_keeps_all": true,
+    "hybrid_drops_exact_and_near": true,
+    "distinct_artifacts": true,
+    "none_documents_extracted": 4,
+    "none_documents_dropped": 0,
+    "hybrid_documents_extracted": 2,
+    "hybrid_documents_dropped": 2,
+    "hybrid_dropped_exact": 1,
+    "hybrid_dropped_near": 1
+  },
+  "assertions": [
+    {
+      "step": "none",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "none",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.summary.dropped.near_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "none",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": "$none.result.summary.html_candidates"
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.dropped.near_dup",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_extracted",
+      "op": "lt",
+      "value": "$none.result.summary.documents_extracted"
+    },
+    {
+      "step": "hybrid",
+      "path": "result.summary.documents_dropped",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "hybrid",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "hybrid",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "none",
+      "path": "result.artifact.artifact_id",
+      "op": "ne",
+      "value": "$hybrid.result.artifact.artifact_id"
+    },
+    {
+      "step": "none",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "hybrid",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "none_count",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "hybrid_count",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "dropped",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "distinct_artifacts",
+      "op": "regex",
+      "pattern": "different[^\\n]{0,30}artifact|distinct[^\\n]{0,30}artifact|artifact[^\\n]{0,30}different",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 30000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

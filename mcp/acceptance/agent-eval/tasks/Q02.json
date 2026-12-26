@@ -1,0 +1,175 @@
+{
+  "id": "Q02",
+  "category": "quality-analysis",
+  "title": "Quality analysis on archive source",
+  "difficulty": "S",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, run a quality analysis directly on the archive (without extracting a separate corpus first), filtering to HTML documents with HTTP status 200-299, 5 preview examples, and store the report. Report the source kind, the extraction block values, and the report artifact kind.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "analyze_corpus_quality"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "analyze_corpus_quality"
+  ],
+  "forbidden_tools": [
+    "extract_content",
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "quality",
+      "tool": "analyze_corpus_quality",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "source_kind": "archive",
+    "extraction_populated": true,
+    "extraction": {
+      "records_scanned": 6,
+      "html_candidates": 4,
+      "kept": 4
+    },
+    "documents": 4,
+    "report_artifact": "corpus_quality_report"
+  },
+  "assertions": [
+    {
+      "step": "quality",
+      "path": "result.source.kind",
+      "op": "eq",
+      "value": "archive"
+    },
+    {
+      "step": "quality",
+      "path": "result.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction",
+      "op": "exists"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction.records_scanned",
+      "op": "gte",
+      "value": "$quality.result.extraction.html_candidates"
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction.kept",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.extraction.kept",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": "$quality.result.extraction.kept"
+    },
+    {
+      "step": "quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "quality",
+      "path": "result.quality_histogram",
+      "op": "length_eq",
+      "value": 5
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_quality_report"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "quality",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$quality.result.artifact.artifact_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "source_kind",
+      "op": "contains",
+      "value": "archive"
+    },
+    {
+      "name": "report_kind",
+      "op": "contains",
+      "value": "corpus_quality_report"
+    },
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "extraction",
+      "op": "regex",
+      "pattern": "extraction[^\\n]{0,40}(kept|records_scanned)|kept[^\\n]{0,20}4",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 2,
+    "calls_max": 3,
+    "tokens_max": 25000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

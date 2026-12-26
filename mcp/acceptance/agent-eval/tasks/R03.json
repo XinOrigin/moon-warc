@@ -1,0 +1,183 @@
+{
+  "id": "R03",
+  "category": "error-recovery",
+  "title": "Not found snapshot then recover",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, first try to fetch a snapshot using a clearly nonexistent snapshot ID (for example snap_00000000000000000000000000) and record the error code. Then search for https://history.test/page, find the latest capture, and fetch it successfully. Report the error code, the recovered snapshot's timestamp, and its snapshot ID.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "get_snapshot",
+    "search_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "get_snapshot",
+    "search_snapshots",
+    "get_snapshot"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "bad",
+      "tool": "get_snapshot",
+      "occurrence": 1
+    },
+    {
+      "name": "search",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "get",
+      "tool": "get_snapshot",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "error_code": "E_NOT_FOUND",
+    "recovered": true,
+    "timestamp": "20260301000000000",
+    "snapshot_id_matches_latest": true
+  },
+  "assertions": [
+    {
+      "step": "bad",
+      "path": "ok",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "bad",
+      "path": "error.code",
+      "op": "eq",
+      "value": "E_NOT_FOUND"
+    },
+    {
+      "step": "bad",
+      "path": "error.retryable",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 3
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.timestamp",
+      "op": "eq",
+      "value": "20260301000000000"
+    },
+    {
+      "step": "get",
+      "path": "result.timestamp",
+      "op": "eq",
+      "value": "20260301000000000"
+    },
+    {
+      "step": "get",
+      "path": "result.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.2.snapshot_id"
+    },
+    {
+      "step": "get",
+      "path": "result.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "get",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "get",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$get.result.snapshot_id"
+    },
+    {
+      "step": "get",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "error_code",
+      "op": "contains",
+      "value": "E_NOT_FOUND"
+    },
+    {
+      "name": "timestamp",
+      "op": "contains",
+      "value": "20260301000000000"
+    },
+    {
+      "name": "snapshot_id",
+      "op": "regex",
+      "pattern": "snap_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "recovered",
+      "op": "regex",
+      "pattern": "recover|success|succeed",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 4,
+    "calls_max": 6,
+    "tokens_max": 30000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "recovery": {
+    "required": true,
+    "expected_errors": [
+      {
+        "step": "bad",
+        "tool": "get_snapshot",
+        "code": "E_NOT_FOUND"
+      }
+    ],
+    "recovered": true,
+    "recovery_goal": "search then fetch the latest snapshot successfully"
+  }
+}

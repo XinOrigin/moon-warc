@@ -1,0 +1,364 @@
+{
+  "id": "M02",
+  "category": "multi-agent",
+  "title": "Multi-agent division of labor",
+  "difficulty": "L",
+  "multi_turn": false,
+  "prompt": "You have two MCP connections sharing one home: agent-a and agent-b. Using agent-a, audit docs/sample-timemachine.wacz: add it to the archive store, inspect its structure, and validate it in strict mode. Using agent-b, register mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, and run a quality analysis on the extracted corpus artifact with 5 preview examples and store the report. Finally, merge both results into one report that includes the archive ID, validation result, corpus artifact ID, and quality report artifact ID.",
+  "fixtures": [
+    "docs/sample-timemachine.wacz",
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "inspect_archive",
+    "validate_archive",
+    "extract_content",
+    "analyze_corpus_quality"
+  ],
+  "required_tool_instances": [
+    "agent-a:register_archive",
+    "agent-a:inspect_archive",
+    "agent-a:validate_archive",
+    "agent-b:register_archive",
+    "agent-b:extract_content",
+    "agent-b:analyze_corpus_quality"
+  ],
+  "required_sequence": [
+    "agent-a:register_archive",
+    "agent-a:inspect_archive",
+    "agent-a:validate_archive",
+    "agent-b:register_archive",
+    "agent-b:extract_content",
+    "agent-b:analyze_corpus_quality"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset",
+    "deduplicate_corpus"
+  ],
+  "agents": {
+    "agent-a": {
+      "required_tools": [
+        "register_archive",
+        "inspect_archive",
+        "validate_archive"
+      ]
+    },
+    "agent-b": {
+      "required_tools": [
+        "register_archive",
+        "extract_content",
+        "analyze_corpus_quality"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "name": "a_archive",
+      "tool": "register_archive",
+      "agent": "agent-a",
+      "occurrence": 1,
+      "fixture": "sample-timemachine.wacz"
+    },
+    {
+      "name": "a_inspect",
+      "tool": "inspect_archive",
+      "agent": "agent-a",
+      "occurrence": 1
+    },
+    {
+      "name": "a_validate",
+      "tool": "validate_archive",
+      "agent": "agent-a",
+      "occurrence": 1
+    },
+    {
+      "name": "b_archive",
+      "tool": "register_archive",
+      "agent": "agent-b",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "b_extract",
+      "tool": "extract_content",
+      "agent": "agent-b",
+      "occurrence": 1
+    },
+    {
+      "name": "b_quality",
+      "tool": "analyze_corpus_quality",
+      "agent": "agent-b",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "a_valid": true,
+    "a_wacz_verified": true,
+    "a_wacz_version": "1.1.1",
+    "a_records": 5,
+    "b_corpus_kind": "corpus_jsonl",
+    "b_documents": 4,
+    "b_quality_report": "corpus_quality_report",
+    "final_report_contains_both_agents": true
+  },
+  "assertions": [
+    {
+      "step": "a_archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "wacz"
+    },
+    {
+      "step": "a_archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 56113
+    },
+    {
+      "step": "a_archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:94ae42583c52aa420d23da0a434a34ad4bdbab1942cff7e20fbf6e595c2eaf1e"
+    },
+    {
+      "step": "a_archive",
+      "path": "result.owner_agent_id",
+      "op": "eq",
+      "value": "agent-a"
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.records",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.wacz.wacz_version",
+      "op": "eq",
+      "value": "1.1.1"
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.wacz.entry_count",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.wacz.resource_count",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.wacz.page_count",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "a_inspect",
+      "path": "result.wacz.cdxj_entry_count",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "a_validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "a_validate",
+      "path": "result.wacz_verified",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "a_validate",
+      "path": "result.wacz_version",
+      "op": "eq",
+      "value": "1.1.1"
+    },
+    {
+      "step": "a_validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 5
+    },
+    {
+      "step": "a_validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "a_validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "a_validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "a_validate",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$a_archive.result.archive_id"
+    },
+    {
+      "step": "b_archive",
+      "path": "result.owner_agent_id",
+      "op": "eq",
+      "value": "agent-b"
+    },
+    {
+      "step": "b_archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc"
+    },
+    {
+      "step": "b_archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 4496
+    },
+    {
+      "step": "b_extract",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "b_extract",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "b_extract",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "b_extract",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "b_extract",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$b_archive.result.archive_id"
+    },
+    {
+      "step": "b_quality",
+      "path": "result.source.kind",
+      "op": "eq",
+      "value": "artifact"
+    },
+    {
+      "step": "b_quality",
+      "path": "result.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$b_extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "b_quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": "$b_extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "b_quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "b_quality",
+      "path": "result.quality_histogram",
+      "op": "length_eq",
+      "value": 5
+    },
+    {
+      "step": "b_quality",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_quality_report"
+    },
+    {
+      "step": "b_quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "b_quality",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "b_quality",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$b_quality.result.artifact.artifact_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "archive_id",
+      "op": "regex",
+      "pattern": "arc_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "artifact_id",
+      "op": "regex",
+      "pattern": "art_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "report_kind",
+      "op": "contains",
+      "value": "corpus_quality_report"
+    },
+    {
+      "name": "valid",
+      "op": "regex",
+      "pattern": "valid[^\\n]{0,20}true|validation[^\\n]{0,20}(pass|succeed)|valid=true",
+      "flags": "i"
+    },
+    {
+      "name": "records",
+      "op": "numeric_eq",
+      "value": 5
+    },
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 4
+    }
+  ],
+  "budgets": {
+    "calls_min": 6,
+    "calls_max": 9,
+    "tokens_max": 50000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

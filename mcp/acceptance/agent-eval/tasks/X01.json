@@ -1,0 +1,179 @@
+{
+  "id": "X01",
+  "category": "batch-extract",
+  "title": "Extract corpus from archive",
+  "difficulty": "S",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract HTML documents with HTTP status 200-299, at least 80 characters, and no deduplication. Report the artifact kind, the extraction counts, the number of preview documents, and the artifact SHA-256.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "artifact_kind": "corpus_jsonl",
+    "documents_extracted": 4,
+    "documents_dropped": 0,
+    "preview_max": 5,
+    "counts_consistent": true,
+    "artifact_sha256_verified": true
+  },
+  "assertions": [
+    {
+      "step": "extract",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.records_scanned",
+      "op": "gte",
+      "value": "$extract.result.summary.html_candidates"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_dropped",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview",
+      "op": "length_lte",
+      "value": 5
+    },
+    {
+      "step": "extract",
+      "path": "result.preview_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": "$extract.result.summary.html_candidates"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.dropped.exact_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.dropped.near_dup",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.encoding",
+      "op": "eq",
+      "value": "identity"
+    },
+    {
+      "step": "extract",
+      "path": "result.artifact.size_bytes",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "extract",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "extract",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "artifact_kind",
+      "op": "contains",
+      "value": "corpus_jsonl"
+    },
+    {
+      "name": "count",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "sha256",
+      "op": "regex",
+      "pattern": "sha256:[0-9a-f]{64}",
+      "flags": "i"
+    },
+    {
+      "name": "preview",
+      "op": "regex",
+      "pattern": "preview[^\\n]{0,20}\\b4\\b|4[^\\n]{0,20}preview",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 2,
+    "calls_max": 4,
+    "tokens_max": 20000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
