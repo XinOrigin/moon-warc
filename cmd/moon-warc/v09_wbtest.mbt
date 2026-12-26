@@ -1256,3 +1256,432 @@ test "v09 logical offsets: plain, single-member gz, revisit resolution" {
   }
   assert_true(bad_err.contains("could not be resolved"))
 }
+
+///|
+fn v09_range_result(
+  status : Int32,
+  content_range : String?,
+  content_encoding : String?,
+  body : Bytes,
+) -> HttpRangeResult {
+  { status, content_range, content_encoding, body, }
+}
+
+///|
+fn v09_cli_error(f : () -> Unit raise CliError) -> (String, Int32) {
+  try {
+    f()
+    ("ok", 0)
+  } catch {
+    err => (error_message(err), error_exit_code(err))
+  }
+}
+
+///|
+async fn v09_fake_fetch_tick(url : String) -> Unit raise CliError {
+  @async.sleep(0)
+  if url.is_empty() {
+    raise Io("unexpected empty fetch url")
+  }
+}
+
+///|
+test "replay: parse_content_range_total accepts valid totals" {
+  assert_eq(parse_content_range_total("bytes 0-0/56112"), Some(56112L))
+  assert_eq(parse_content_range_total("bytes 100-199/2048"), Some(2048L))
+  assert_eq(parse_content_range_total("  bytes 0-0/123  "), Some(123L))
+  assert_eq(parse_content_range_total("bytes 0-0/1"), Some(1L))
+  assert_eq(parse_content_range_total("bytes 0-0/ 12"), Some(12L))
+  assert_eq(
+    parse_content_range_total("bytes 0-0/9223372036854775807"),
+    Some(9223372036854775807L),
+  )
+}
+
+///|
+test "replay: parse_content_range_total rejects malformed values" {
+  let bads = [
+    "", "bytes", "bytes 0-0", "bytes 0-0/", "bytes 0-0/*", "bytes 0-0/0", "bytes 0-0/-1",
+    "bytes 0-0/abc", "bytes 0-0/12x", "bytes 0-0/ 12 34", "items 0-0/100", "bytes 0-0/9223372036854775808",
+  ]
+  for bad in bads {
+    assert_eq(parse_content_range_total(bad), None)
+  }
+}
+
+///|
+test "replay: resolve_redirect_url resolves absolute and relative locations" {
+  let base = "https://example.org/a/b/archive.wacz?x=1#frag"
+  let cases : Array[(String, String)] = [
+    ("https://cdn.example.net/w.wacz", "https://cdn.example.net/w.wacz"),
+    ("http://cdn.example.net/w.wacz", "http://cdn.example.net/w.wacz"),
+    ("//cdn.example.net/w.wacz", "https://cdn.example.net/w.wacz"),
+    ("/other/w.wacz", "https://example.org/other/w.wacz"),
+    ("moved.wacz", "https://example.org/a/b/moved.wacz"),
+    ("../up.wacz", "https://example.org/a/b/../up.wacz"),
+    ("  /trimmed.wacz  ", "https://example.org/trimmed.wacz"),
+  ]
+  for c in cases {
+    assert_eq(resolve_redirect_url(base, c.0), c.1)
+  }
+  assert_eq(
+    resolve_redirect_url("http://example.org/a/b.wacz", "/c.wacz"),
+    "http://example.org/c.wacz",
+  )
+  assert_eq(
+    resolve_redirect_url(
+      "http://example.org/a/b.wacz", "//cdn.example.net/w.wacz",
+    ),
+    "http://cdn.example.net/w.wacz",
+  )
+  assert_eq(
+    resolve_redirect_url("https://example.org/a/b/", "c.wacz"),
+    "https://example.org/a/b/c.wacz",
+  )
+  assert_eq(
+    resolve_redirect_url("https://example.org", "moved.wacz"),
+    "https://example.org/moved.wacz",
+  )
+  assert_eq(
+    resolve_redirect_url("https://example.org?x=1", "moved.wacz"),
+    "https://example.org/moved.wacz",
+  )
+}
+
+///|
+test "replay: redirect_next_url follows redirect statuses only" {
+  for status in [301, 302, 303, 307, 308] {
+    assert_eq(
+      redirect_next_url("https://example.org/a.wacz", status, Some("/b.wacz")),
+      Some("https://example.org/b.wacz"),
+    )
+  }
+  for status in [200, 204, 206, 304, 404, 500] {
+    assert_eq(
+      redirect_next_url("https://example.org/a.wacz", status, Some("/b.wacz")),
+      None,
+    )
+  }
+}
+
+///|
+test "replay: redirect without Location raises Io with exit code 2" {
+  let (msg, code) = v09_cli_error(fn() raise CliError {
+    ignore(redirect_next_url("https://example.org/a.wacz", 302, None))
+  })
+  assert_eq(
+    msg, "HTTP 302 redirect without Location header for 'https://example.org/a.wacz'",
+  )
+  assert_eq(code, 2)
+}
+
+///|
+async test "replay: follow_redirects returns non-redirect response" {
+  let visited : Array[String] = []
+  let res = follow_redirects("https://example.org/a.wacz", async fn(
+    url,
+  ) raise CliError {
+    v09_fake_fetch_tick(url)
+    visited.push(url)
+    (206, None, v09_range_result(206, Some("bytes 0-0/10"), None, b"x"))
+  })
+  assert_eq(res.status, 206)
+  assert_eq(res.body, b"x")
+  assert_eq(visited, ["https://example.org/a.wacz"])
+}
+
+///|
+async test "replay: follow_redirects resolves relative and absolute hops" {
+  let visited : Array[String] = []
+  let res = follow_redirects("https://example.org/a/b.wacz", async fn(
+    url,
+  ) raise CliError {
+    v09_fake_fetch_tick(url)
+    visited.push(url)
+    if visited.length() == 1 {
+      (302, Some("/c/d.wacz"), v09_range_result(302, None, None, b""))
+    } else if visited.length() == 2 {
+      (
+        301,
+        Some("https://cdn.example.net/final.wacz"),
+        v09_range_result(301, None, None, b""),
+      )
+    } else {
+      (206, None, v09_range_result(206, Some("bytes 0-0/4"), None, b"body"))
+    }
+  })
+  assert_eq(res.status, 206)
+  assert_eq(res.body, b"body")
+  assert_eq(visited, [
+    "https://example.org/a/b.wacz", "https://example.org/c/d.wacz", "https://cdn.example.net/final.wacz",
+  ])
+}
+
+///|
+async test "replay: follow_redirects allows up to five redirects" {
+  let visited : Array[String] = []
+  let res = follow_redirects("https://example.org/start.wacz", async fn(
+    url,
+  ) raise CliError {
+    v09_fake_fetch_tick(url)
+    visited.push(url)
+    if visited.length() <= 5 {
+      (
+        307,
+        Some("/hop-\{visited.length()}"),
+        v09_range_result(307, None, None, b""),
+      )
+    } else {
+      (206, None, v09_range_result(206, Some("bytes 0-0/2"), None, b"ok"))
+    }
+  })
+  assert_eq(res.status, 206)
+  assert_eq(res.body, b"ok")
+  assert_eq(visited.length(), 6)
+  assert_eq(visited[0], "https://example.org/start.wacz")
+  assert_eq(visited[5], "https://example.org/hop-5")
+}
+
+///|
+async test "replay: follow_redirects enforces redirect hop limit" {
+  let visited : Array[String] = []
+  let (msg, code) = try {
+    ignore(
+      follow_redirects("https://example.org/start.wacz", async fn(
+        url,
+      ) raise CliError {
+        v09_fake_fetch_tick(url)
+        visited.push(url)
+        (
+          302,
+          Some("/hop-\{visited.length()}"),
+          v09_range_result(302, None, None, b""),
+        )
+      }),
+    )
+    ("ok", 0)
+  } catch {
+    err => (error_message(err), error_exit_code(err))
+  }
+  assert_eq(msg, "too many HTTP redirects for 'https://example.org/start.wacz'")
+  assert_eq(code, 2)
+  assert_eq(visited.length(), max_redirect_hops)
+  assert_eq(visited[0], "https://example.org/start.wacz")
+  assert_eq(visited[1], "https://example.org/hop-1")
+  assert_eq(visited[max_redirect_hops - 1], "https://example.org/hop-5")
+}
+
+///|
+async test "replay: follow_redirects rejects redirect without Location" {
+  let (msg, code) = try {
+    ignore(
+      follow_redirects("https://example.org/a.wacz", async fn(
+        url,
+      ) raise CliError {
+        v09_fake_fetch_tick(url)
+        (302, None, v09_range_result(302, None, None, b""))
+      }),
+    )
+    ("ok", 0)
+  } catch {
+    err => (error_message(err), error_exit_code(err))
+  }
+  assert_eq(
+    msg, "HTTP 302 redirect without Location header for 'https://example.org/a.wacz'",
+  )
+  assert_eq(code, 2)
+}
+
+///|
+test "replay: content_range_total validates header presence and format" {
+  assert_eq(
+    content_range_total("https://example.org/a.wacz", Some("bytes 0-0/100")),
+    100L,
+  )
+  let (msg, code) = v09_cli_error(fn() raise CliError {
+    ignore(content_range_total("https://example.org/a.wacz", None))
+  })
+  assert_eq(
+    msg, "missing Content-Range header from 'https://example.org/a.wacz' (server must return 206 with Content-Range)",
+  )
+  assert_eq(code, 2)
+  let (msg2, code2) = v09_cli_error(fn() raise CliError {
+    ignore(
+      content_range_total("https://example.org/a.wacz", Some("bytes 0-0/*")),
+    )
+  })
+  assert_eq(
+    msg2, "invalid Content-Range header from 'https://example.org/a.wacz': 'bytes 0-0/*'",
+  )
+  assert_eq(code2, 2)
+}
+
+///|
+test "replay: validate_probe_response reports 200 and other statuses" {
+  validate_probe_response(
+    "https://example.org/a.wacz",
+    v09_range_result(206, Some("bytes 0-0/10"), None, b"x"),
+  )
+  let (msg, code) = v09_cli_error(fn() raise CliError {
+    validate_probe_response(
+      "https://example.org/a.wacz",
+      v09_range_result(200, None, None, b""),
+    )
+  })
+  assert_eq(
+    msg, "server does not support HTTP Range requests for 'https://example.org/a.wacz' (returned HTTP 200 instead of 206 Partial Content)",
+  )
+  assert_eq(code, 2)
+  let (msg2, code2) = v09_cli_error(fn() raise CliError {
+    validate_probe_response(
+      "https://example.org/a.wacz",
+      v09_range_result(404, None, None, b""),
+    )
+  })
+  assert_eq(
+    msg2, "HTTP 404 for 'https://example.org/a.wacz' (expected 206 Partial Content)",
+  )
+  assert_eq(code2, 2)
+}
+
+///|
+test "replay: validate_range_response checks status, encoding, and length" {
+  let range : @zip.ByteRange = { start: 10L, end_inclusive: 13L, }
+  validate_range_response(
+    "https://example.org/a.wacz",
+    range,
+    v09_range_result(206, Some("bytes 10-13/100"), Some("identity"), b"abcd"),
+  )
+  let (msg, code) = v09_cli_error(fn() raise CliError {
+    validate_range_response(
+      "https://example.org/a.wacz",
+      range,
+      v09_range_result(200, None, None, b"abcd"),
+    )
+  })
+  assert_eq(
+    msg, "expected HTTP 206 Partial Content for range 10-13, got HTTP 200 from 'https://example.org/a.wacz'",
+  )
+  assert_eq(code, 2)
+  let (msg2, code2) = v09_cli_error(fn() raise CliError {
+    validate_range_response(
+      "https://example.org/a.wacz",
+      range,
+      v09_range_result(206, Some("bytes 10-13/100"), Some("gzip"), b"abcd"),
+    )
+  })
+  assert_eq(
+    msg2, "server applied Content-Encoding 'gzip' to a 206 range response from 'https://example.org/a.wacz'; byte ranges must be served identity-encoded",
+  )
+  assert_eq(code2, 2)
+  let (msg3, code3) = v09_cli_error(fn() raise CliError {
+    validate_range_response(
+      "https://example.org/a.wacz",
+      range,
+      v09_range_result(206, Some("bytes 10-13/100"), None, b"ab"),
+    )
+  })
+  assert_eq(
+    msg3, "range response length mismatch from 'https://example.org/a.wacz': expected 4 bytes, got 2",
+  )
+  assert_eq(code3, 2)
+}
+
+///|
+test "replay: timestamp prefers --timestamp over --date" {
+  let date_only = parse_options([
+    "https://example.org/a.wacz", "--date", "20261204080000",
+  ])
+  assert_eq(replay_timestamp(date_only), Some("20261204080000"))
+  let ts_only = parse_options([
+    "https://example.org/a.wacz", "--timestamp=20260101000000",
+  ])
+  assert_eq(replay_timestamp(ts_only), Some("20260101000000"))
+  let both = parse_options([
+    "https://example.org/a.wacz", "--date", "20261204080000", "--timestamp", "20260101000000",
+  ])
+  assert_eq(replay_timestamp(both), Some("20260101000000"))
+  let both_rev = parse_options([
+    "https://example.org/a.wacz", "--timestamp", "20260101000000", "--date=20261204080000",
+  ])
+  assert_eq(replay_timestamp(both_rev), Some("20260101000000"))
+  let neither = parse_options(["https://example.org/a.wacz"])
+  assert_eq(replay_timestamp(neither), None)
+}
+
+///|
+test "replay: --tail-bytes accepts positive integers" {
+  let o = parse_options(["https://example.org/a.wacz", "--tail-bytes", "2048"])
+  assert_eq(o.tail_bytes, Some(2048L))
+  let inline = parse_options(["https://example.org/a.wacz", "--tail-bytes=4096"])
+  assert_eq(inline.tail_bytes, Some(4096L))
+  let padded = parse_options([
+    "https://example.org/a.wacz", "--tail-bytes", " 1 ",
+  ])
+  assert_eq(padded.tail_bytes, Some(1L))
+  let max = parse_options([
+    "https://example.org/a.wacz", "--tail-bytes", "9223372036854775807",
+  ])
+  assert_eq(max.tail_bytes, Some(9223372036854775807L))
+}
+
+///|
+test "replay: --tail-bytes rejects non-positive and malformed values" {
+  for bad in ["0", "-1", "abc", "", "1.5", " 0 ", "9223372036854775808"] {
+    assert_eq(
+      wb20_parse_err(["https://example.org/a.wacz", "--tail-bytes", bad]),
+      "--tail-bytes requires a positive integer, got '\{bad}'",
+    )
+  }
+  assert_eq(
+    wb20_parse_err(["https://example.org/a.wacz", "--tail-bytes"]),
+    "--tail-bytes requires a value",
+  )
+  assert_eq(
+    wb20_parse_err(["https://example.org/a.wacz", "--tail-bytes", "--json"]),
+    "--tail-bytes requires a positive integer, got '--json'",
+  )
+}
+
+///|
+test "replay: options accept --url, --json, -o and reject unknown options" {
+  let o = parse_options([
+    "https://example.org/a.wacz", "--url", "https://example.org/page", "--json",
+    "-o", "body.bin",
+  ])
+  assert_eq(o.positionals, ["https://example.org/a.wacz"])
+  assert_eq(o.url, Some("https://example.org/page"))
+  assert_eq((o.json, o.output), (true, Some("body.bin")))
+  let o2 = parse_options(["https://example.org/a.wacz", "--output=out.bin"])
+  assert_eq(o2.output, Some("out.bin"))
+  assert_eq(wb20_parse_err(["--bogus"]), "unknown option '--bogus'")
+  assert_eq(
+    wb20_parse_err(["https://example.org/a.wacz", "--url"]),
+    "--url requires a value",
+  )
+}
+
+///|
+test "replay: reject enforces replay option allowlist" {
+  let allowed = ["json", "output", "url", "date", "timestamp", "tail-bytes"]
+  let ok = parse_options([
+    "https://example.org/a.wacz", "--json", "--date", "20261204080000",
+  ])
+  reject(ok, "replay", allowed)
+  let bad = parse_options(["https://example.org/a.wacz", "--format", "cdx11"])
+  let (msg, code) = v09_cli_error(fn() raise CliError {
+    reject(bad, "replay", allowed)
+  })
+  assert_eq(msg, "unsupported option for replay")
+  assert_eq(code, 2)
+}
+
+///|
+test "replay: error exit codes map Usage/Io to 2 and Data to 1" {
+  assert_eq(error_exit_code(Usage("u")), 2)
+  assert_eq(error_exit_code(Io("i")), 2)
+  assert_eq(error_exit_code(Data("d")), 1)
+  assert_eq(error_message(Usage("u")), "u")
+  assert_eq(error_message(Io("i")), "i")
+  assert_eq(error_message(Data("d")), "d")
+}
