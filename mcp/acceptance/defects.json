@@ -18,13 +18,13 @@
     "p0_total": 3,
     "p1_total": 33,
     "p2_total": 100,
-    "fixed_total": 131,
+    "fixed_total": 133,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 5,
+    "open_p2": 3,
     "open_p2_in_review": 0,
     "open_p2_accepted": 0,
-    "open_p2_unresolved": 5,
+    "open_p2_unresolved": 3,
     "gate_pass": true,
     "gate_status": "passed"
   },
@@ -347,20 +347,20 @@
     {
       "id": "D-036",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "docs/mcp",
       "title": "tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex",
       "source": "MOON-98 P2-3",
-      "resolution": "Not changed (contract example); flagged for docs follow-up"
+      "resolution": "Fixed: docs/mcp/tools.md DeduplicateResult and extract_content examples now show bare lowercase hex content_sha256, matching CLI/MCP output (corpus/corpus.mbt emits bare hex; cmd/moon-warc/dedup.mbt emits normalized content_sha256; mcp/src/services/corpus.ts passes CLI clusters through unchanged; job-artifact-model.md §4.2.1 already specifies bare lowercase hex)"
     },
     {
       "id": "D-037",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "docs/mcp",
       "title": "Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2",
       "source": "MOON-99 P2-1",
-      "resolution": "Implementation concatenates in datapackage resource order; contract clarification pending"
+      "resolution": "Fixed: docs/mcp/job-artifact-model.md §2 now documents multi-member WACZ logical coordinates as the virtual concatenation of decompressed archive/ member streams in datapackage.json resources order, matching cmd/moon-warc/archive.mbt load_wacz and pipeline/wacz.mbt verify_wacz"
     },
     {
       "id": "D-038",
