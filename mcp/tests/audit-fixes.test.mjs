@@ -3,13 +3,14 @@ import fs, { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { gzipSync } from "node:zlib";
+import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
 import { classifyIp } from "../dist/archive.js";
 import { loadConfig } from "../dist/config.js";
 import { Engine } from "../dist/engine.js";
 import { Logger } from "../dist/log.js";
 import { ArtifactServiceImpl } from "../dist/services/artifacts.js";
+import { DecompressionBudget } from "../dist/services/decompression.js";
 import { tmpDirFor } from "../dist/services/helpers.js";
 import { JobServiceImpl } from "../dist/services/jobs.js";
 import { SqliteMetadataStore } from "../dist/store/sqlite.js";
@@ -495,5 +496,532 @@ test("AUD-09 SSRF IP classifier blocks IPv6 transition, site-local, and 192.88.9
   }
   for (const ip of ["8.8.8.8", "1.1.1.1", "2001:4860:4860::8888", "2606:4700:4700::1111"]) {
     assert.equal(classifyIp(ip), null, ip);
+  }
+});
+
+function buildZip(entries, options = {}) {
+  const {
+    comment = Buffer.alloc(0),
+    zip64Eocd = false,
+    zip64Entries = false,
+    corruptCentral = null,
+    localOffsetOverride = null,
+    compressedSizeOverride = null,
+  } = options;
+  const localChunks = [];
+  const centralChunks = [];
+  const records = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, "utf8");
+    const method = entry.method ?? 0;
+    const raw = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data ?? "", "utf8");
+    const data = method === 8 ? deflateRawSync(raw) : raw;
+    const crc = crc32(raw) >>> 0;
+    const localOffset = offset;
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0, 6);
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(data.length, 18);
+    localHeader.writeUInt32LE(raw.length, 22);
+    localHeader.writeUInt16LE(name.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    localChunks.push(localHeader, name, data);
+    offset += 30 + name.length + data.length;
+    records.push({ name, method, crc, compressedSize: data.length, uncompressedSize: raw.length, localOffset });
+  }
+  const centralStart = offset;
+  let centralSize = 0;
+  records.forEach((record, index) => {
+    let extra = Buffer.alloc(0);
+    let compressedField = record.compressedSize;
+    let uncompressedField = record.uncompressedSize;
+    let offsetField = record.localOffset;
+    if (zip64Entries) {
+      compressedField = 0xffffffff;
+      uncompressedField = 0xffffffff;
+      offsetField = 0xffffffff;
+      extra = Buffer.alloc(28);
+      extra.writeUInt16LE(0x0001, 0);
+      extra.writeUInt16LE(24, 2);
+      extra.writeBigUInt64LE(BigInt(record.uncompressedSize), 4);
+      extra.writeBigUInt64LE(BigInt(record.compressedSize), 12);
+      extra.writeBigUInt64LE(BigInt(record.localOffset), 20);
+    }
+    if (typeof localOffsetOverride === "function") {
+      offsetField = localOffsetOverride(record, index);
+    } else if (localOffsetOverride !== null) {
+      offsetField = localOffsetOverride;
+    }
+    if (typeof compressedSizeOverride === "function") {
+      compressedField = compressedSizeOverride(record, index);
+    } else if (compressedSizeOverride !== null) {
+      compressedField = compressedSizeOverride;
+    }
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(record.method, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(record.crc, 16);
+    central.writeUInt32LE(compressedField >>> 0, 20);
+    central.writeUInt32LE(uncompressedField >>> 0, 24);
+    central.writeUInt16LE(record.name.length, 28);
+    central.writeUInt16LE(extra.length, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offsetField >>> 0, 42);
+    centralChunks.push(central, record.name, extra);
+    centralSize += 46 + record.name.length + extra.length;
+  });
+  let central = Buffer.concat(centralChunks);
+  if (corruptCentral === "signature" && central.length >= 4) {
+    central.writeUInt32LE(0xdeadbeef, 0);
+  } else if (corruptCentral === "truncate" && central.length > 46) {
+    central = central.subarray(0, central.length - 10);
+    centralSize = central.length;
+  } else if (corruptCentral === "trailing") {
+    central = Buffer.concat([central, Buffer.from([0, 0, 0, 0])]);
+    centralSize = central.length;
+  }
+  const chunks = [...localChunks, central];
+  let cdOffset = centralStart;
+  let cdSize = centralSize;
+  let entryCount = records.length;
+  if (zip64Eocd) {
+    const zip64EocdOffset = centralStart + centralSize;
+    const zip64Record = Buffer.alloc(56);
+    zip64Record.writeUInt32LE(0x06064b50, 0);
+    zip64Record.writeBigUInt64LE(44n, 4);
+    zip64Record.writeUInt16LE(45, 12);
+    zip64Record.writeUInt16LE(45, 14);
+    zip64Record.writeUInt32LE(0, 16);
+    zip64Record.writeUInt32LE(0, 20);
+    zip64Record.writeBigUInt64LE(BigInt(entryCount), 24);
+    zip64Record.writeBigUInt64LE(BigInt(entryCount), 32);
+    zip64Record.writeBigUInt64LE(BigInt(centralSize), 40);
+    zip64Record.writeBigUInt64LE(BigInt(centralStart), 48);
+    const locator = Buffer.alloc(20);
+    locator.writeUInt32LE(0x07064b50, 0);
+    locator.writeUInt32LE(0, 4);
+    locator.writeBigUInt64LE(BigInt(zip64EocdOffset), 8);
+    locator.writeUInt32LE(1, 16);
+    chunks.push(zip64Record, locator);
+    cdOffset = 0xffffffff;
+    cdSize = 0xffffffff;
+    entryCount = 0xffff;
+  }
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entryCount === 0xffff ? 0xffff : entryCount, 8);
+  eocd.writeUInt16LE(entryCount === 0xffff ? 0xffff : entryCount, 10);
+  eocd.writeUInt32LE(cdSize, 12);
+  eocd.writeUInt32LE(cdOffset, 16);
+  eocd.writeUInt16LE(comment.length, 20);
+  chunks.push(eocd, comment);
+  return Buffer.concat(chunks);
+}
+
+async function assertLimitExceeded(fn, max, minActual = max + 1) {
+  await assert.rejects(fn, (err) => {
+    assert.equal(err.code, "E_LIMIT_EXCEEDED");
+    assert.equal(err.details?.limit, "MAX_DECOMPRESSED_BYTES");
+    assert.equal(err.details?.max, max);
+    assert.ok(err.details?.actual >= minActual, `actual ${err.details?.actual} < ${minActual}`);
+    return true;
+  });
+}
+
+async function assertCancelled(fn) {
+  await assert.rejects(fn, (err) => {
+    assert.equal(err.code, "E_BUDGET_EXCEEDED");
+    assert.equal(err.details?.budget, "cancellation");
+    return true;
+  });
+}
+
+test("T29-01 multi-member gzip counts every member and enforces the budget", async () => {
+  const tmp = makeTempDir("moon-warc-t29-multigz-");
+  try {
+    const member = Buffer.alloc(1024, 0x61);
+    const multiPath = path.join(tmp.dir, "multi.warc.gz");
+    writeFileSync(multiPath, Buffer.concat([gzipSync(member), gzipSync(member), gzipSync(member)]));
+    const okBudget = new DecompressionBudget(3072);
+    assert.equal(await okBudget.consume("scope", "arc", multiPath, "gzip"), 3072);
+    const tightBudget = new DecompressionBudget(3071);
+    await assertLimitExceeded(() => tightBudget.consume("scope", "arc", multiPath, "gzip"), 3071, 3072);
+
+    const bombMember = gzipSync(Buffer.alloc(64 * 1024));
+    const bombPath = path.join(tmp.dir, "multi-bomb.warc.gz");
+    writeFileSync(bombPath, Buffer.concat(Array.from({ length: 64 }, () => bombMember)));
+    const bombBudget = new DecompressionBudget(1024 * 1024);
+    await assertLimitExceeded(
+      () => bombBudget.consume("scope", "bomb", bombPath, "gzip"),
+      1024 * 1024,
+      1024 * 1024 + 1,
+    );
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-02 truncated gzip is measured partially and never cached as complete", async () => {
+  const tmp = makeTempDir("moon-warc-t29-truncgz-");
+  try {
+    const payload = Buffer.from("x".repeat(200_000));
+    const gz = gzipSync(payload);
+    const missingTrailer = path.join(tmp.dir, "missing-trailer.warc.gz");
+    writeFileSync(missingTrailer, gz.subarray(0, gz.length - 8));
+    const budget = new DecompressionBudget(payload.length);
+    assert.equal(await budget.consume("scope", "arc", missingTrailer, "gzip"), payload.length);
+    await assertLimitExceeded(
+      () => budget.consume("scope", "arc", missingTrailer, "gzip"),
+      payload.length,
+      payload.length + 1,
+    );
+
+    const midTruncated = path.join(tmp.dir, "mid-truncated.warc.gz");
+    writeFileSync(midTruncated, gz.subarray(0, gz.length - 100));
+    const partialBudget = new DecompressionBudget(payload.length);
+    const partial = await partialBudget.consume("scope", "arc2", midTruncated, "gzip");
+    assert.ok(partial > 0 && partial < payload.length, `partial=${partial}`);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-03 gzip bomb over budget fails with E_LIMIT_EXCEEDED", async () => {
+  const tmp = makeTempDir("moon-warc-t29-bomb-");
+  try {
+    const bombPath = path.join(tmp.dir, "bomb.warc.gz");
+    writeFileSync(bombPath, gzipSync(Buffer.alloc(8 * 1024 * 1024)));
+    const budget = new DecompressionBudget(1024 * 1024);
+    await assertLimitExceeded(
+      () => budget.consume("scope", "arc", bombPath, "gzip"),
+      1024 * 1024,
+      1024 * 1024 + 1,
+    );
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-04 WACZ entries are measured cumulatively and enforce the budget", async () => {
+  const tmp = makeTempDir("moon-warc-t29-wacz-");
+  try {
+    const datapackage = Buffer.from('{"wacz_version":"1.1.1","resources":[]}');
+    const first = Buffer.alloc(2048, 0x62);
+    const second = Buffer.alloc(1024, 0x63);
+    const cdx = Buffer.from("com,example)/ 20260101000000 {}");
+    const waczPath = path.join(tmp.dir, "multi.wacz");
+    writeFileSync(
+      waczPath,
+      buildZip([
+        { name: "datapackage.json", data: datapackage },
+        { name: "archive/part-00001.warc.gz", data: gzipSync(first) },
+        { name: "archive/part-00002.warc.gz", data: gzipSync(second) },
+        { name: "index/index.cdx", data: cdx },
+      ]),
+    );
+    const expected = datapackage.length + first.length + second.length + cdx.length;
+    const okBudget = new DecompressionBudget(expected);
+    assert.equal(await okBudget.consume("scope", "arc", waczPath, "wacz"), expected);
+    const tightBudget = new DecompressionBudget(expected - 1);
+    await assertLimitExceeded(() => tightBudget.consume("scope", "arc", waczPath, "wacz"), expected - 1, expected);
+
+    const bigEntry = Buffer.alloc(2 * 1024 * 1024, 0x64);
+    const bigPath = path.join(tmp.dir, "big-entry.wacz");
+    writeFileSync(bigPath, buildZip([{ name: "archive/big.warc.gz", data: gzipSync(bigEntry) }]));
+    const bigBudget = new DecompressionBudget(1024 * 1024);
+    await assertLimitExceeded(
+      () => bigBudget.consume("scope", "big", bigPath, "wacz"),
+      1024 * 1024,
+      1024 * 1024 + 1,
+    );
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-05 ZIP64 WACZ EOCD and entry sentinels are measured correctly", async () => {
+  const tmp = makeTempDir("moon-warc-t29-zip64-");
+  try {
+    const payload = Buffer.alloc(4096, 0x65);
+    const entry = { name: "archive/zip64.warc.gz", data: gzipSync(payload) };
+    const variants = [
+      ["zip64-eocd", { zip64Eocd: true }],
+      ["zip64-entries", { zip64Entries: true }],
+      ["zip64-both", { zip64Eocd: true, zip64Entries: true }],
+    ];
+    for (const [label, options] of variants) {
+      const filePath = path.join(tmp.dir, `${label}.wacz`);
+      writeFileSync(filePath, buildZip([entry], options));
+      const okBudget = new DecompressionBudget(payload.length);
+      assert.equal(await okBudget.consume("scope", label, filePath, "wacz"), payload.length, label);
+      const tightBudget = new DecompressionBudget(payload.length - 1);
+      await assertLimitExceeded(
+        () => tightBudget.consume("scope", label, filePath, "wacz"),
+        payload.length - 1,
+        payload.length,
+      );
+    }
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-06 WACZ with an EOCD comment (including fake signature bytes) is measured correctly", async () => {
+  const tmp = makeTempDir("moon-warc-t29-comment-");
+  try {
+    const payload = Buffer.alloc(4096, 0x66);
+    const entry = { name: "archive/comment.warc.gz", data: gzipSync(payload) };
+    const comments = [
+      ["plain", Buffer.from("a normal archive comment")],
+      [
+        "fake-signature",
+        Buffer.concat([Buffer.from("note:"), Buffer.from([0x50, 0x4b, 0x05, 0x06]), Buffer.alloc(64, 0x41)]),
+      ],
+    ];
+    for (const [label, comment] of comments) {
+      const filePath = path.join(tmp.dir, `${label}.wacz`);
+      writeFileSync(filePath, buildZip([entry], { comment }));
+      const okBudget = new DecompressionBudget(payload.length);
+      assert.equal(await okBudget.consume("scope", label, filePath, "wacz"), payload.length, label);
+      const tightBudget = new DecompressionBudget(payload.length - 1);
+      await assertLimitExceeded(
+        () => tightBudget.consume("scope", label, filePath, "wacz"),
+        payload.length - 1,
+        payload.length,
+      );
+    }
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-07 non-STORE compression methods are inflated or treated as incomplete", async () => {
+  const tmp = makeTempDir("moon-warc-t29-method-");
+  try {
+    const payload = Buffer.alloc(4096, 0x67);
+    const gz = gzipSync(payload);
+    const deflatedPath = path.join(tmp.dir, "deflated.wacz");
+    writeFileSync(
+      deflatedPath,
+      buildZip([
+        { name: "archive/deflated.warc.gz", method: 8, data: gz },
+        { name: "index/index.cdx", method: 8, data: Buffer.from("c".repeat(1000)) },
+      ]),
+    );
+    const expected = payload.length + 1000;
+    const okBudget = new DecompressionBudget(expected);
+    assert.equal(await okBudget.consume("scope", "deflated", deflatedPath, "wacz"), expected);
+    const tightBudget = new DecompressionBudget(expected - 1);
+    await assertLimitExceeded(
+      () => tightBudget.consume("scope", "deflated", deflatedPath, "wacz"),
+      expected - 1,
+      expected,
+    );
+
+    const unsupportedBytes = buildZip([{ name: "archive/unsupported.warc.gz", method: 12, data: gz }]);
+    const unsupportedPath = path.join(tmp.dir, "unsupported.wacz");
+    writeFileSync(unsupportedPath, unsupportedBytes);
+    const fileSize = unsupportedBytes.length;
+    const fallbackBudget = new DecompressionBudget(fileSize);
+    assert.equal(await fallbackBudget.consume("scope", "unsupported", unsupportedPath, "wacz"), fileSize);
+    await assertLimitExceeded(
+      () => fallbackBudget.consume("scope", "unsupported", unsupportedPath, "wacz"),
+      fileSize,
+      fileSize + 1,
+    );
+    const tinyBudget = new DecompressionBudget(fileSize - 1);
+    await assertLimitExceeded(
+      () => tinyBudget.consume("scope", "unsupported2", unsupportedPath, "wacz"),
+      fileSize - 1,
+      fileSize,
+    );
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-08 corrupted central directory falls back to file size and is not cached", async () => {
+  const tmp = makeTempDir("moon-warc-t29-cd-");
+  try {
+    const payload = Buffer.alloc(4096, 0x68);
+    const entry = { name: "archive/part-00001.warc.gz", data: gzipSync(payload) };
+    for (const corruptCentral of ["signature", "truncate", "trailing"]) {
+      const bytes = buildZip([entry], { corruptCentral });
+      const filePath = path.join(tmp.dir, `${corruptCentral}.wacz`);
+      writeFileSync(filePath, bytes);
+      const fileSize = bytes.length;
+      const budget = new DecompressionBudget(fileSize);
+      assert.equal(await budget.consume("scope", corruptCentral, filePath, "wacz"), fileSize, corruptCentral);
+      await assertLimitExceeded(
+        () => budget.consume("scope", corruptCentral, filePath, "wacz"),
+        fileSize,
+        fileSize + 1,
+      );
+      const tinyBudget = new DecompressionBudget(fileSize - 1);
+      await assertLimitExceeded(
+        () => tinyBudget.consume("scope", corruptCentral, filePath, "wacz"),
+        fileSize - 1,
+        fileSize,
+      );
+    }
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-09 corrupted local headers and out-of-bounds entries fall back to file size", async () => {
+  const tmp = makeTempDir("moon-warc-t29-local-");
+  try {
+    const payload = Buffer.alloc(4096, 0x69);
+    const entry = { name: "archive/part-00001.warc.gz", data: gzipSync(payload) };
+    const base = buildZip([entry]);
+    const storeEntry = { name: "index/index.cdx", data: Buffer.from("x".repeat(500)) };
+    const badSignature = Buffer.from(base);
+    badSignature.writeUInt32LE(0xdeadbeef, 0);
+    const cases = [
+      ["offset-beyond-eof", buildZip([entry], { localOffsetOverride: base.length + 1024 })],
+      ["size-beyond-eof", buildZip([entry], { compressedSizeOverride: 0x7fffffff })],
+      ["store-size-beyond-eof", buildZip([storeEntry], { compressedSizeOverride: 0x7fffffff })],
+      ["bad-local-signature", badSignature],
+    ];
+    for (const [label, bytes] of cases) {
+      const filePath = path.join(tmp.dir, `${label}.wacz`);
+      writeFileSync(filePath, bytes);
+      const size = bytes.length;
+      const budget = new DecompressionBudget(size);
+      assert.equal(await budget.consume("scope", label, filePath, "wacz"), size, label);
+      const tinyBudget = new DecompressionBudget(size - 1);
+      await assertLimitExceeded(
+        () => tinyBudget.consume("scope", label, filePath, "wacz"),
+        size - 1,
+        size,
+      );
+    }
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-10 decompression budget accumulates across calls, resources, and scopes", async () => {
+  const tmp = makeTempDir("moon-warc-t29-cumulative-");
+  try {
+    const a = Buffer.alloc(1000, 0x6a);
+    const b = Buffer.alloc(1500, 0x6b);
+    const pathA = path.join(tmp.dir, "a.warc.gz");
+    const pathB = path.join(tmp.dir, "b.warc.gz");
+    writeFileSync(pathA, gzipSync(a));
+    writeFileSync(pathB, gzipSync(b));
+
+    const sameBudget = new DecompressionBudget(2000);
+    assert.equal(await sameBudget.consume("scope", "res", pathA, "gzip"), 1000);
+    assert.equal(await sameBudget.consume("scope", "res", pathA, "gzip"), 1000);
+    await assertLimitExceeded(() => sameBudget.consume("scope", "res", pathA, "gzip"), 2000, 2001);
+
+    const crossFileBudget = new DecompressionBudget(2500);
+    assert.equal(await crossFileBudget.consume("scope", "res", pathA, "gzip"), 1000);
+    assert.equal(await crossFileBudget.consume("scope", "res", pathB, "gzip"), 1500);
+    await assertLimitExceeded(() => crossFileBudget.consume("scope", "res", pathA, "gzip"), 2500, 2501);
+
+    const partialBudget = new DecompressionBudget(1500);
+    assert.equal(await partialBudget.consume("scope", "res", pathA, "gzip"), 1000);
+    await assertLimitExceeded(() => partialBudget.consume("scope", "res", pathB, "gzip"), 1500, 1501);
+
+    const resourceBudget = new DecompressionBudget(1000);
+    assert.equal(await resourceBudget.consume("scope", "res1", pathA, "gzip"), 1000);
+    assert.equal(await resourceBudget.consume("scope", "res2", pathA, "gzip"), 1000);
+    await assertLimitExceeded(() => resourceBudget.consume("scope", "res2", pathA, "gzip"), 1000, 1001);
+
+    const scopeBudget = new DecompressionBudget(1000);
+    assert.equal(await scopeBudget.consume("scope1", "res", pathA, "gzip"), 1000);
+    assert.equal(await scopeBudget.consume("scope2", "res", pathA, "gzip"), 1000);
+
+    const warcPath = path.join(tmp.dir, "plain.warc");
+    writeFileSync(warcPath, Buffer.alloc(1000, 0x6c));
+    const warcBudget = new DecompressionBudget(1000);
+    assert.equal(await warcBudget.consume("scope", "warc", warcPath, "warc"), 1000);
+    await assertLimitExceeded(() => warcBudget.consume("scope", "warc", warcPath, "warc"), 1000, 1001);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-11 AbortSignal cancellation returns E_BUDGET_EXCEEDED without charging the budget", async () => {
+  const tmp = makeTempDir("moon-warc-t29-abort-");
+  try {
+    const payload = Buffer.alloc(1024, 0x6d);
+    const gzPath = path.join(tmp.dir, "abort.warc.gz");
+    writeFileSync(gzPath, gzipSync(payload));
+    const warcPath = path.join(tmp.dir, "abort.warc");
+    writeFileSync(warcPath, payload);
+    const waczPath = path.join(tmp.dir, "abort.wacz");
+    writeFileSync(waczPath, buildZip([{ name: "archive/abort.warc.gz", data: gzipSync(payload) }]));
+
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const preBudget = new DecompressionBudget(payload.length);
+    await assertCancelled(() => preBudget.consume("scope", "gz", gzPath, "gzip", { signal: preAborted.signal }));
+    await assertCancelled(() => preBudget.consume("scope", "warc", warcPath, "warc", { signal: preAborted.signal }));
+    await assertCancelled(() => preBudget.consume("scope", "wacz", waczPath, "wacz", { signal: preAborted.signal }));
+    assert.equal(await preBudget.consume("scope", "gz", gzPath, "gzip"), payload.length);
+
+    const cachedBudget = new DecompressionBudget(payload.length);
+    assert.equal(await cachedBudget.consume("scope", "gz", gzPath, "gzip"), payload.length);
+    await assertCancelled(() =>
+      cachedBudget.consume("scope", "gz", gzPath, "gzip", { signal: preAborted.signal }),
+    );
+
+    const largePayload = Buffer.alloc(16 * 1024 * 1024, 0x6e);
+    const largePath = path.join(tmp.dir, "large.warc.gz");
+    writeFileSync(largePath, gzipSync(largePayload));
+    const midController = new AbortController();
+    const midBudget = new DecompressionBudget(largePayload.length);
+    const pending = midBudget.consume("scope", "large", largePath, "gzip", { signal: midController.signal });
+    midController.abort();
+    await assertCancelled(() => pending);
+    assert.equal(await midBudget.consume("scope", "large", largePath, "gzip"), largePayload.length);
+
+    const waczController = new AbortController();
+    const waczBudget = new DecompressionBudget(payload.length);
+    const waczPending = waczBudget.consume("scope", "wacz", waczPath, "wacz", { signal: waczController.signal });
+    waczController.abort();
+    await assertCancelled(() => waczPending);
+    assert.equal(await waczBudget.consume("scope", "wacz", waczPath, "wacz"), payload.length);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("T29-12 WACZ with a corrupt gzip entry falls back to file size", async () => {
+  const tmp = makeTempDir("moon-warc-t29-corrupt-entry-");
+  try {
+    const bytes = buildZip([{ name: "archive/corrupt.warc.gz", data: Buffer.from("not a gzip stream") }]);
+    const filePath = path.join(tmp.dir, "corrupt-entry.wacz");
+    writeFileSync(filePath, bytes);
+    const fileSize = bytes.length;
+    const budget = new DecompressionBudget(fileSize);
+    assert.equal(await budget.consume("scope", "arc", filePath, "wacz"), fileSize);
+    await assertLimitExceeded(
+      () => budget.consume("scope", "arc", filePath, "wacz"),
+      fileSize,
+      fileSize + 1,
+    );
+  } finally {
+    tmp.cleanup();
   }
 });
