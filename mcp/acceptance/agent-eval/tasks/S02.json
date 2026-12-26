@@ -1,0 +1,191 @@
+{
+  "id": "S02",
+  "category": "search-history",
+  "title": "Prefix + time range pagination",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, search for captures whose URL starts with https://history.test/page within 20260101-20260331, with 2 results per page, sorted by surt_time. Page through all results. Report the total number of matching captures, the item count on each page, confirm there are no duplicates, and confirm the last page has no next cursor.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "search_snapshots",
+    "search_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "page1",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "page2",
+      "tool": "search_snapshots",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "total": 4,
+    "page1_items": 2,
+    "page2_items": 2,
+    "no_duplicates": true,
+    "last_has_more": false,
+    "last_next_cursor": null,
+    "page1_urls": [
+      "https://history.test/page",
+      "https://history.test/page"
+    ],
+    "page2_urls": [
+      "https://history.test/page",
+      "https://history.test/page?x=1"
+    ]
+  },
+  "assertions": [
+    {
+      "step": "page1",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "page1",
+      "path": "result.has_more",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "page1",
+      "path": "result.next_cursor",
+      "op": "exists"
+    },
+    {
+      "step": "page1",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "page2",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "page2",
+      "path": "result.has_more",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "page2",
+      "path": "result.next_cursor",
+      "op": "not_exists"
+    },
+    {
+      "step": "page2",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "page2",
+      "path": "result.items.0.snapshot_id",
+      "op": "ne",
+      "value": "$page1.result.items.0.snapshot_id"
+    },
+    {
+      "step": "page2",
+      "path": "result.items.0.snapshot_id",
+      "op": "ne",
+      "value": "$page1.result.items.1.snapshot_id"
+    },
+    {
+      "step": "page2",
+      "path": "result.items.1.snapshot_id",
+      "op": "ne",
+      "value": "$page1.result.items.0.snapshot_id"
+    },
+    {
+      "step": "page2",
+      "path": "result.items.1.snapshot_id",
+      "op": "ne",
+      "value": "$page1.result.items.1.snapshot_id"
+    },
+    {
+      "step": "page1",
+      "path": "result.items.0.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "page1",
+      "path": "result.items.1.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "page2",
+      "path": "result.items.0.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "page2",
+      "path": "result.items.1.url",
+      "op": "eq",
+      "value": "https://history.test/page?x=1"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "total",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "page_size",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "no_duplicates",
+      "op": "regex",
+      "pattern": "no duplicates|without duplicates|unique|无重复",
+      "flags": "i"
+    },
+    {
+      "name": "last_page",
+      "op": "regex",
+      "pattern": "next[_ ]?cursor[^\\n]{0,30}(null|none)|no next cursor|last page",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 4,
+    "tokens_max": 25000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

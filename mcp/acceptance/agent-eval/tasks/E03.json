@@ -1,0 +1,183 @@
+{
+  "id": "E03",
+  "category": "export-dataset",
+  "title": "Extract, dedup, export",
+  "difficulty": "L",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, deduplicate the corpus artifact using hybrid with keep=first, then export the deduplicated corpus as a jsonl.gz dataset named acceptance-dedup with include_provenance=true. Report the exported document count, the deduplicated corpus artifact ID, and the dataset manifest schema.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus",
+    "export_dataset"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus",
+    "export_dataset"
+  ],
+  "forbidden_tools": [
+    "cancel_job"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "dedup",
+      "tool": "deduplicate_corpus",
+      "occurrence": 1
+    },
+    {
+      "name": "export",
+      "tool": "export_dataset",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "exported_documents": 2,
+    "dedup_kept": 2,
+    "manifest_schema": "moon-warc.dataset/1",
+    "source_corpus_artifact_id_matches_dedup": true,
+    "include_provenance": true
+  },
+  "assertions": [
+    {
+      "step": "dedup",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "value": "jsonl.gz"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.name",
+      "op": "eq",
+      "value": "acceptance-dedup"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": "$dedup.result.documents_kept"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.schema",
+      "op": "eq",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$dedup.result.artifacts.deduplicated_corpus.artifact_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.include_provenance",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.schema",
+      "op": "eq",
+      "value": "moon-warc.provenance/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "value": 2
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "manifest_schema",
+      "op": "contains",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "name": "artifact_id",
+      "op": "regex",
+      "pattern": "art_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "corpus_kind",
+      "op": "contains",
+      "value": "corpus_jsonl"
+    }
+  ],
+  "budgets": {
+    "calls_min": 4,
+    "calls_max": 5,
+    "tokens_max": 40000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

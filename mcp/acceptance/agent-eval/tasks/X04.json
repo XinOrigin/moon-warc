@@ -1,0 +1,268 @@
+{
+  "id": "X04",
+  "category": "batch-extract",
+  "title": "Split export",
+  "difficulty": "L",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/split.warc, extract all documents with at least 80 characters and no deduplication, then export them as a JSONL dataset named acceptance-split split at 1 MiB per part. Report the number of parts, the total document count, and confirm each part is at most 1 MiB and the manifest lists all parts.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/split.warc"
+  ],
+  "fixture_generated": true,
+  "fixture_generator": "writeSplitWarc",
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "export_dataset"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "export_dataset"
+  ],
+  "forbidden_tools": [
+    "cancel_job"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "split.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "export",
+      "tool": "export_dataset",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "parts_ge_2": true,
+    "parts_le_64": true,
+    "parts_le_split_bytes": true,
+    "total_documents_match": true,
+    "manifest_lists_parts": true,
+    "split_bytes": 1048576,
+    "documents": 50,
+    "parts": 2
+  },
+  "assertions": [
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "value": "jsonl"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.name",
+      "op": "eq",
+      "value": "acceptance-split"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_lte",
+      "value": 64
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.size_bytes",
+      "op": "lte",
+      "value": 1048576
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.1.size_bytes",
+      "op": "lte",
+      "value": 1048576
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.filename",
+      "op": "matches",
+      "value": "^part-00001\\.jsonl$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.1.filename",
+      "op": "matches",
+      "value": "^part-00002\\.jsonl$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.1.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.documents",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.1.documents",
+      "op": "gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": 50
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.length",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.length"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.sha256",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.filename",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.filename"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.size_bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.size_bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.sha256",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.filename",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.filename"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.size_bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.size_bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.1.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.1.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.include_provenance",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "value": 2
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "parts",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 50
+    },
+    {
+      "name": "split_limit",
+      "op": "regex",
+      "pattern": "1\\s*MiB|1048576",
+      "flags": "i"
+    },
+    {
+      "name": "manifest_parts",
+      "op": "regex",
+      "pattern": "manifest[^\\n]{0,40}(lists?|contains?)[^\\n]{0,20}parts?|parts?[^\\n]{0,20}(listed|in manifest)",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 4,
+    "tokens_max": 40000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "notes": "split.warc is generated deterministically at runtime by the same writeSplitWarc generator used by mcp/acceptance/runner.mjs; it is not committed to the repository."
+}

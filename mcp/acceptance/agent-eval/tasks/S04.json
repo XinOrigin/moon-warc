@@ -1,0 +1,240 @@
+{
+  "id": "S04",
+  "category": "search-history",
+  "title": "Snapshot by ID with body preview",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, locate the captures of https://history.test/page and take the second capture in chronological order. Fetch that snapshot twice: once with a 100-byte body limit and once with a 262144-byte limit. Report whether each body was truncated, the body SHA-256, and confirm the headers count is at most 64 and the metadata matches the search result.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots",
+    "get_snapshot"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "search_snapshots",
+    "get_snapshot",
+    "get_snapshot"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "search",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "get1",
+      "tool": "get_snapshot",
+      "occurrence": 1
+    },
+    {
+      "name": "get2",
+      "tool": "get_snapshot",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "truncated_at_100": true,
+    "full_at_262144": false,
+    "headers_max": 64,
+    "metadata_matches_search": true,
+    "body_sha256_matches": "^sha256:[0-9a-f]{64}$"
+  },
+  "assertions": [
+    {
+      "step": "get1",
+      "path": "result.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "get1",
+      "path": "result.url",
+      "op": "eq",
+      "value": "$search.result.items.1.url"
+    },
+    {
+      "step": "get1",
+      "path": "result.timestamp",
+      "op": "eq",
+      "value": "$search.result.items.1.timestamp"
+    },
+    {
+      "step": "get1",
+      "path": "result.offset",
+      "op": "eq",
+      "value": "$search.result.items.1.offset"
+    },
+    {
+      "step": "get1",
+      "path": "result.length",
+      "op": "eq",
+      "value": "$search.result.items.1.length"
+    },
+    {
+      "step": "get1",
+      "path": "result.record_type",
+      "op": "eq",
+      "value": "$search.result.items.1.record_type"
+    },
+    {
+      "step": "get1",
+      "path": "result.http_status",
+      "op": "eq",
+      "value": "$search.result.items.1.http_status"
+    },
+    {
+      "step": "get1",
+      "path": "result.mime",
+      "op": "eq",
+      "value": "$search.result.items.1.mime"
+    },
+    {
+      "step": "get1",
+      "path": "result.digest",
+      "op": "eq",
+      "value": "$search.result.items.1.digest"
+    },
+    {
+      "step": "get1",
+      "path": "result.headers",
+      "op": "length_lte",
+      "value": 64
+    },
+    {
+      "step": "get1",
+      "path": "result.body.encoding",
+      "op": "eq",
+      "value": "utf8"
+    },
+    {
+      "step": "get1",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get1",
+      "path": "result.body.bytes",
+      "op": "lte",
+      "value": 100
+    },
+    {
+      "step": "get1",
+      "path": "result.body.total_bytes",
+      "op": "gt",
+      "value": 100
+    },
+    {
+      "step": "get1",
+      "path": "result.body.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "get1",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get1",
+      "path": "result.body.content_encoding",
+      "op": "not_exists"
+    },
+    {
+      "step": "get1",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "get1",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$get1.result.snapshot_id"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "get2",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": "$get2.result.body.total_bytes"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.sha256",
+      "op": "eq",
+      "value": "$get1.result.body.sha256"
+    },
+    {
+      "step": "get2",
+      "path": "result.body.data.length",
+      "op": "gt",
+      "value": 100
+    },
+    {
+      "step": "get2",
+      "path": "result.body.encoding",
+      "op": "eq",
+      "value": "utf8"
+    },
+    {
+      "step": "get2",
+      "path": "result.headers",
+      "op": "length_lte",
+      "value": 64
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "truncated_true",
+      "op": "regex",
+      "pattern": "truncated[^\\n]{0,20}(true|yes)|truncated at 100|100[^\\n]{0,30}truncat",
+      "flags": "i"
+    },
+    {
+      "name": "truncated_false",
+      "op": "regex",
+      "pattern": "truncated[^\\n]{0,20}(false|no)|not truncated|no truncation|full body",
+      "flags": "i"
+    },
+    {
+      "name": "sha256",
+      "op": "regex",
+      "pattern": "sha256:[0-9a-f]{64}",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 4,
+    "calls_max": 6,
+    "tokens_max": 30000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

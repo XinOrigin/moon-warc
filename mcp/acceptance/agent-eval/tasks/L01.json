@@ -1,0 +1,273 @@
+{
+  "id": "L01",
+  "category": "long-task-resume",
+  "title": "Async job lifecycle",
+  "difficulty": "L",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/corpus.warc, start an asynchronous extraction with idempotency key eval-L01. Poll the job status, cancel it, resume it with the same idempotency key, poll again, then retry the same extraction with the same idempotency key and poll once more. Report the job ID, the states observed, the attempt count, and the final artifact count.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "get_job_status",
+    "cancel_job"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "get_job_status",
+    "cancel_job",
+    "extract_content",
+    "get_job_status",
+    "extract_content",
+    "get_job_status"
+  ],
+  "forbidden_tools": [
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "async",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "poll",
+      "tool": "get_job_status",
+      "occurrence": 1
+    },
+    {
+      "name": "cancel",
+      "tool": "cancel_job",
+      "occurrence": 1
+    },
+    {
+      "name": "resume",
+      "tool": "extract_content",
+      "occurrence": 2
+    },
+    {
+      "name": "resume_status",
+      "tool": "get_job_status",
+      "occurrence": 2
+    },
+    {
+      "name": "retry",
+      "tool": "extract_content",
+      "occurrence": 3
+    },
+    {
+      "name": "retry_status",
+      "tool": "get_job_status",
+      "occurrence": 3
+    }
+  ],
+  "expected": {
+    "accepted_job_id": true,
+    "poll_progress": true,
+    "cancel_state": "cancelled",
+    "resumable": true,
+    "resume_same_job_id": true,
+    "attempt_increments": true,
+    "one_final_artifact": true,
+    "duplicate_retry_same_job": true,
+    "artifact_kind": "corpus_jsonl"
+  },
+  "assertions": [
+    {
+      "step": "async",
+      "path": "status",
+      "op": "eq",
+      "value": "accepted"
+    },
+    {
+      "step": "async",
+      "path": "job.job_id",
+      "op": "matches",
+      "value": "^job_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "async",
+      "path": "job.poll_tool",
+      "op": "eq",
+      "value": "get_job_status"
+    },
+    {
+      "step": "poll",
+      "path": "result.state",
+      "op": "in",
+      "value": [
+        "queued",
+        "running",
+        "cancelling",
+        "interrupted",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    {
+      "step": "cancel",
+      "path": "result.state",
+      "op": "eq",
+      "value": "cancelled"
+    },
+    {
+      "step": "cancel",
+      "path": "result.resumable",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "cancel",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 0
+    },
+    {
+      "step": "retry",
+      "path": "provenance.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume",
+      "path": "provenance.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.attempt",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "resume_status",
+      "path": "result.state",
+      "op": "eq",
+      "value": "succeeded"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "retry_status",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "retry_status",
+      "path": "result.attempt",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "retry_status",
+      "path": "result.state",
+      "op": "eq",
+      "value": "succeeded"
+    },
+    {
+      "step": "retry_status",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "resume",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "job_id",
+      "op": "regex",
+      "pattern": "job_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "cancelled",
+      "op": "contains",
+      "value": "cancelled"
+    },
+    {
+      "name": "succeeded",
+      "op": "contains",
+      "value": "succeeded"
+    },
+    {
+      "name": "attempt",
+      "op": "regex",
+      "pattern": "attempt[^\\n]{0,20}(2|>= ?2|at least 2)",
+      "flags": "i"
+    },
+    {
+      "name": "artifact_count",
+      "op": "numeric_eq",
+      "value": 1
+    }
+  ],
+  "budgets": {
+    "calls_min": 8,
+    "calls_max": 9,
+    "tokens_max": 45000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "recovery": {
+    "required": true,
+    "expected_errors": [],
+    "expected_transitions": [
+      "accepted",
+      "cancelled",
+      "succeeded"
+    ],
+    "recovered": true,
+    "recovery_goal": "cancel then resume the same job; duplicate retry returns the same job and one final artifact"
+  },
+  "notes": "Expected transitions: accepted -> cancelled -> succeeded; duplicate retry with the same idempotency key returns the same job and one final artifact."
+}

@@ -1,0 +1,194 @@
+{
+  "id": "U03",
+  "category": "deduplicate",
+  "title": "Explain dropped documents",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, then deduplicate the corpus artifact using the hybrid method with keep=first and 20 preview clusters. Explain which documents were dropped and why, including the exact and near-duplicate counts, and include the dedup report artifact ID.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "dedup",
+      "tool": "deduplicate_corpus",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "report_artifact": "dedup_report",
+    "documents_in": 4,
+    "documents_kept": 2,
+    "documents_dropped": 2,
+    "dropped": {
+      "exact": 1,
+      "simhash": 0,
+      "minhash": 1
+    },
+    "cluster_size": 3,
+    "explanation_contains": [
+      "exact",
+      "near",
+      "dedup_report"
+    ]
+  },
+  "assertions": [
+    {
+      "step": "dedup",
+      "path": "result.method",
+      "op": "eq",
+      "value": "hybrid"
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.exact",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.minhash",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.duplicates",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "value": "dedup_report"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.artifact_id",
+      "op": "matches",
+      "value": "^art_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "contains",
+      "value": "$dedup.result.artifacts.dedup_report.artifact_id"
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "contains",
+      "value": "$dedup.result.artifacts.deduplicated_corpus.artifact_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "report_kind",
+      "op": "contains",
+      "value": "dedup_report"
+    },
+    {
+      "name": "artifact_id",
+      "op": "regex",
+      "pattern": "art_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "exact_count",
+      "op": "regex",
+      "pattern": "exact[^\\n]{0,40}\\b1\\b|\\b1\\b[^\\n]{0,20}exact",
+      "flags": "i"
+    },
+    {
+      "name": "near_count",
+      "op": "regex",
+      "pattern": "(near|simhash|minhash)[^\\n]{0,40}\\b1\\b|\\b1\\b[^\\n]{0,20}(near|simhash|minhash)",
+      "flags": "i"
+    },
+    {
+      "name": "dropped",
+      "op": "numeric_eq",
+      "value": 2
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 35000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
