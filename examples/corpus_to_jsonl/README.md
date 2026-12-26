@@ -17,6 +17,19 @@ Expected stderr summary:
 moon-warc v0.9.0 corpus_to_jsonl: records=7 kept=2 exact_dup=1 near_dup=1 low_quality=1 http_status=1
 ```
 
+Expected Python check output:
+
+```text
+2 ['en', 'zh']
+```
+
+`native` and `js` produce byte-identical stdout and stderr. Run the package
+tests with:
+
+```bash
+moon test examples/corpus_to_jsonl --target native
+```
+
 Each JSONL line contains `record_id`, `url`, `surt`, `date`, `title`,
 `language`, `text`, `char_count`, `word_count`, `alpha_ratio`,
 `duplicate_line_ratio`, `unique_token_ratio`, `quality_score`,
