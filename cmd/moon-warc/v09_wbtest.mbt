@@ -183,6 +183,203 @@ fn bytes16(v : Int32) -> Bytes {
 }
 
 ///|
+test "v09 snapshot_id: known vectors match MCP snapshotIdFor" {
+  let vectors : Array[(String, Int64, Int64, String)] = [
+    ("arc_TEST", 0L, 454L, "snap_95X1KF613W0F3GYF0G5JPT14P0"),
+    ("arc_TEST", 100L, 120L, "snap_FX7V34NXJ5J4NEC43BYGV7GDSR"),
+    ("arc_TEST", 0L, 0L, "snap_V10EGQR59EWC88PHKTHSYASM44"),
+    (
+      "arc_01J0000000000000000000000", 123456789L, 987654321L, "snap_ZRKJ8W7MQ7FN37AWYRD8HTX3MG",
+    ),
+    ("sample", 765L, 1046L, "snap_FN6KEPSQ2NM06KZ8N421MZ4M5G"),
+  ]
+  for v in vectors {
+    assert_eq(snapshot_id_for(v.0, v.1, v.2), v.3)
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn v09_wacz_resource_entry(
+  name : String,
+  path : String,
+  data : Bytes,
+) -> String {
+  let hash = "sha256:" + @digest.hex_encode(@digest.sha256(data))
+  "{\"name\":" +
+  q(name) +
+  ",\"path\":" +
+  q(path) +
+  ",\"hash\":" +
+  q(hash) +
+  ",\"bytes\":" +
+  data.length().to_string() +
+  "}"
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn v09_multi_member_wacz(
+  members : Array[(String, Array[@codec.WarcRecord])],
+) -> Bytes {
+  let resources : Array[String] = []
+  let entries : Array[(String, Bytes)] = []
+  let cdx_parts : Array[String] = []
+  for item in members {
+    let name = item.0
+    let gz = @warc.encode_archive_gz(item.1)
+    let parsed = @warc.parse_archive_gz(gz).unwrap()
+    let cdx = @warc.build_cdxj_index(parsed, filename=name).format_all()
+    if !cdx.is_empty() {
+      cdx_parts.push(cdx)
+    }
+    let path = "archive/" + name
+    resources.push(v09_wacz_resource_entry(name, path, gz))
+    entries.push((path, gz))
+  }
+  let cdxj_text = if cdx_parts.is_empty() {
+    ""
+  } else {
+    cdx_parts.join("\n") + "\n"
+  }
+  let cdxj_bytes = @utf8.encode(cdxj_text)
+  let pages_bytes = @utf8.encode(
+    "{\"format\":\"json-pages-1.0\",\"id\":\"pages\",\"title\":\"All Pages\"}\n",
+  )
+  resources.push(
+    v09_wacz_resource_entry("index.cdxj", "indexes/index.cdxj", cdxj_bytes),
+  )
+  resources.push(
+    v09_wacz_resource_entry("pages.jsonl", "pages/pages.jsonl", pages_bytes),
+  )
+  entries.push(("indexes/index.cdxj", cdxj_bytes))
+  entries.push(("pages/pages.jsonl", pages_bytes))
+  let dp = "{\"profile\":\"data-package\",\"wacz_version\":\"1.1.1\",\"title\":\"Multi Member\"," +
+    "\"resources\":[" +
+    resources.join(",") +
+    "]}"
+  let dp_bytes = @utf8.encode(dp)
+  let dd = "{\"path\":\"datapackage.json\",\"hash\":" +
+    q("sha256:" + @digest.hex_encode(@digest.sha256(dp_bytes))) +
+    "}"
+  entries.push(("datapackage.json", dp_bytes))
+  entries.push(("datapackage-digest.json", @utf8.encode(dd)))
+  let inputs : Array[@zip.ZipInputEntry] = []
+  for e in entries {
+    inputs.push(@zip.ZipInputEntry::new(e.0, e.1))
+  }
+  @zip.encode_store_zip(inputs).unwrap()
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+async test "index --format jsonl requires non-empty archive-id" {
+  let dir = @fs.tmpdir(prefix="moon-warc-index")
+  defer @fs.remove(dir, recursive=true)
+  let warc = dir + "/in.warc"
+  write_file_bytes(warc, @warc.sample_archive_bytes())
+  let missing = try {
+    ignore(run_cli(["index", warc, "--format", "jsonl"]))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_eq(missing, "index --format jsonl requires --archive-id <id>")
+  for aid in ["", "   "] {
+    let empty = try {
+      ignore(run_cli(["index", warc, "--format", "jsonl", "--archive-id", aid]))
+      "ok"
+    } catch {
+      Usage(m) => m
+      _ => "other"
+    }
+    assert_eq(empty, "index --format jsonl requires a non-empty --archive-id")
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+async test "index --format jsonl concatenates multi-member WACZ logical offsets" {
+  let dir = @fs.tmpdir(prefix="moon-warc-index")
+  defer @fs.remove(dir, recursive=true)
+  let rec_a1 = @codec.build_response(
+    record_id="<urn:uuid:a1>",
+    date="2026-12-24T00:00:01Z",
+    target_uri="https://example.org/a1",
+    v09_http_payload(
+      "200 OK",
+      [("Content-Type", "text/html")],
+      b"<html>a1</html>",
+    ),
+  )
+  let rec_a2 = @codec.build_response(
+    record_id="<urn:uuid:a2>",
+    date="2026-12-24T00:00:02Z",
+    target_uri="https://example.org/a2",
+    v09_http_payload(
+      "200 OK",
+      [("Content-Type", "text/html")],
+      b"<html>a2</html>",
+    ),
+  )
+  let rec_b1 = @codec.build_response(
+    record_id="<urn:uuid:b1>",
+    date="2026-12-24T00:00:03Z",
+    target_uri="https://example.org/b1",
+    v09_http_payload(
+      "200 OK",
+      [("Content-Type", "text/html")],
+      b"<html>b1</html>",
+    ),
+  )
+  let wacz = dir + "/multi.wacz"
+  write_file_bytes(
+    wacz,
+    v09_multi_member_wacz([
+      ("part-a.warc.gz", [rec_a1, rec_a2]),
+      ("part-b.warc.gz", [rec_b1]),
+    ]),
+  )
+  let out = dir + "/index.jsonl"
+  let code = run_cli([
+    "index", wacz, "--format", "jsonl", "--archive-id", "arc_TEST", "-o", out,
+  ])
+  assert_eq(code, 0)
+  let text = @utf8.decode(read_file_bytes(out))
+  assert_true(text.has_suffix("\n"))
+  assert_false(text.has_suffix("\n\n"))
+  let lines = text.split("\n").filter(fn(l) { !l.is_empty() }).collect()
+  assert_eq(lines.length(), 3)
+  let expected_files = ["part-a.warc.gz", "part-a.warc.gz", "part-b.warc.gz"]
+  let offsets : Array[Int64] = []
+  let lengths : Array[Int64] = []
+  let mut expected_offset = 0L
+  for i, line in lines {
+    let parsed = @json.parse(line) catch { _ => fail("invalid jsonl line") }
+    let fields = match parsed {
+      Json::Object(m) => m
+      _ => fail("jsonl line is not an object")
+    }
+    let offset = jint64_opt(fields, "offset").unwrap()
+    let length = jint64_opt(fields, "length").unwrap()
+    assert_eq(offset, expected_offset)
+    assert_eq(
+      jstr_opt(fields, "snapshot_id"),
+      Some(snapshot_id_for("arc_TEST", offset, length)),
+    )
+    assert_eq(jstr_opt(fields, "filename"), Some(expected_files[i]))
+    offsets.push(offset)
+    lengths.push(length)
+    expected_offset += length
+  }
+  assert_eq(offsets[0], 0L)
+  assert_eq(offsets[1], lengths[0])
+  assert_eq(offsets[2], lengths[0] + lengths[1])
+  assert_true(offsets[2] > offsets[1])
+}
+
+///|
 test "v09 snapshot: selection by url, timestamp, offset, snapshot-id" {
   let p = v09_http_payload(
     "200 OK",
