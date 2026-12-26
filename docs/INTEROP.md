@@ -16,6 +16,10 @@ Everything in this document is reproducible with one command:
 python3 scripts/verify_interop.py
 ```
 
+Without the reference tools installed, run
+`python3 scripts/verify_interop.py --offline` (see
+[Offline mode](#offline-mode-no-reference-tools)).
+
 The fixtures live in [`fixtures/interop/`](../fixtures/interop/); their
 provenance, licenses, SHA-256 hashes, and expected outcomes are recorded in
 [`fixtures/interop/MANIFEST.json`](../fixtures/interop/MANIFEST.json) and
@@ -42,6 +46,39 @@ python3 scripts/verify_interop.py --verbose
 The script checks the installed versions against the pins and prints install
 instructions if a dependency is missing. `--allow-version-drift` downgrades a
 version mismatch to a warning.
+
+### Offline mode (no reference tools)
+
+When `warcio`, `wacz`, and `cdxj-indexer` are not installed, run the verifier
+in offline mode:
+
+```bash
+python3 scripts/verify_interop.py --offline
+python3 scripts/verify_interop.py --no-reference --json /tmp/interop-offline.json
+```
+
+`--offline` (alias `--no-reference`) never imports or checks the reference
+Python packages, installs nothing, and makes no network requests. It still
+requires the `moon` toolchain because the probe is built with `moon run`.
+Offline mode verifies:
+
+- every fixture's byte size and SHA-256 against `MANIFEST.json`;
+- moon-warc parse, strict, compat, and lenient results, CDXJ entry counts, and
+  re-encoding for every WARC/WARC.GZ fixture against the expected outcomes;
+- `verify_wacz` results for every WACZ fixture, plus moon-warc inspection of
+  embedded WARC archives in valid WACZ files;
+- committed CDXJ line counts and semantic comparison of moon-warc's CDXJ
+  output against the committed `cdxj-indexer` outputs for CDXJ fixtures.
+
+The text summary and `--json` report keep the same fixture matrix, `SUMMARY`,
+and `RESULT` fields as full mode (with `"mode": "offline"` and empty
+`tool_versions` in JSON); any mismatch exits non-zero.
+
+Offline mode cannot verify reference-tool behavior: `warcio check`,
+`wacz validate`, fresh `cdxj-indexer` reproducibility, embedded `warcio`
+checks, and the reverse-direction tests (reference tools generate archives
+that moon-warc must read) are skipped. Run the full mode with the pinned
+packages above to compare against the reference tools.
 
 ### CI
 
