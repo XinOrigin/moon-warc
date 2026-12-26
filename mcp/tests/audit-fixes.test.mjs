@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs, { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { test } from "node:test";
-import { classifyIp } from "../dist/archive.js";
+import {
+  classifyIp,
+  classifyIpv4,
+  isInsideRoot,
+  resolveArchivePath,
+  resolveJailedPath,
+  validatePathShape,
+} from "../dist/archive.js";
 import { loadConfig } from "../dist/config.js";
 import { Engine } from "../dist/engine.js";
 import { Logger } from "../dist/log.js";
@@ -495,5 +504,276 @@ test("AUD-09 SSRF IP classifier blocks IPv6 transition, site-local, and 192.88.9
   }
   for (const ip of ["8.8.8.8", "1.1.1.1", "2001:4860:4860::8888", "2606:4700:4700::1111"]) {
     assert.equal(classifyIp(ip), null, ip);
+  }
+});
+
+test("AUD-09 SSRF IPv4 classifier covers special-purpose ranges and malformed literals", () => {
+  const blocked = [
+    ["127.0.0.1", "loopback"],
+    ["127.255.255.254", "loopback"],
+    ["169.254.169.254", "link_local"],
+    ["169.254.0.1", "link_local"],
+    ["0.0.0.0", "private_ip"],
+    ["10.0.0.1", "private_ip"],
+    ["172.16.0.1", "private_ip"],
+    ["172.31.255.255", "private_ip"],
+    ["192.168.1.1", "private_ip"],
+    ["100.64.0.1", "private_ip"],
+    ["100.127.255.255", "private_ip"],
+    ["224.0.0.1", "private_ip"],
+    ["239.255.255.255", "private_ip"],
+    ["240.0.0.1", "private_ip"],
+    ["255.255.255.255", "private_ip"],
+    ["192.0.0.1", "private_ip"],
+    ["192.0.2.1", "private_ip"],
+    ["192.31.196.1", "private_ip"],
+    ["192.52.193.1", "private_ip"],
+    ["192.88.99.1", "private_ip"],
+    ["192.175.48.1", "private_ip"],
+    ["198.18.0.1", "private_ip"],
+    ["198.19.255.255", "private_ip"],
+    ["198.51.100.1", "private_ip"],
+    ["203.0.113.1", "private_ip"],
+  ];
+  for (const [ip, reason] of blocked) {
+    assert.equal(classifyIp(ip), reason, ip);
+  }
+  for (const ip of [
+    "8.8.8.8",
+    "1.1.1.1",
+    "93.184.216.34",
+    "172.15.255.255",
+    "172.32.0.1",
+    "100.63.255.255",
+    "100.128.0.1",
+    "192.0.1.1",
+    "192.0.3.1",
+    "198.20.0.1",
+    "198.51.99.1",
+    "203.0.112.1",
+    "223.255.255.255",
+  ]) {
+    assert.equal(classifyIp(ip), null, ip);
+  }
+  for (const malformed of [
+    "",
+    "not-an-ip",
+    "1..2.3",
+    "8.8.8.8 ",
+    " 8.8.8.8",
+    "010.0.0.1",
+    "08.8.8.8",
+    "0x7f.0.0.1",
+    "8.8.8",
+    "8.8.8.8.8",
+    "256.0.0.1",
+    "8.8.8.-1",
+    "8.8.8.a",
+  ]) {
+    assert.equal(classifyIp(malformed), "private_ip", JSON.stringify(malformed));
+  }
+  for (const malformed of ["1..2.3", "8.8.8.8 ", "010.0.0.1", "08.8.8.8", "0x7f.0.0.1", "256.0.0.1"]) {
+    assert.equal(classifyIpv4(malformed), "private_ip", JSON.stringify(malformed));
+  }
+});
+
+test("AUD-09 SSRF IPv6 classifier covers special-purpose, transition, and mapped boundaries", () => {
+  const blocked = [
+    ["::1", "loopback"],
+    ["0:0:0:0:0:0:0:1", "loopback"],
+    ["fe80::1", "link_local"],
+    ["febf::1", "link_local"],
+    ["fe80::1%eth0", "link_local"],
+    ["::", "private_ip"],
+    ["::0.0.0.0", "private_ip"],
+    ["::127.0.0.1", "private_ip"],
+    ["::7f00:1", "private_ip"],
+    ["::ffff:127.0.0.1", "private_ip"],
+    ["::ffff:10.0.0.1", "private_ip"],
+    ["::ffff:169.254.169.254", "private_ip"],
+    ["::ffff:192.168.1.1", "private_ip"],
+    ["::ffff:0.0.0.0", "private_ip"],
+    ["::ffff:255.255.255.255", "private_ip"],
+    ["::ffff:0:127.0.0.1", "private_ip"],
+    ["::ffff:0:8.8.8.8", "private_ip"],
+    ["64:ff9b::7f00:1", "private_ip"],
+    ["64:ff9b::a9fe:a9fe", "private_ip"],
+    ["64:ff9b::8.8.8.8", "private_ip"],
+    ["64:ff9b:1::1", "private_ip"],
+    ["100::1", "private_ip"],
+    ["2001::1", "private_ip"],
+    ["2001:0:4136:e378:8000:63bf:3fff:fdd2", "private_ip"],
+    ["2001:1::1", "private_ip"],
+    ["2001:2::1", "private_ip"],
+    ["2001:3::1", "private_ip"],
+    ["2001:4:112::1", "private_ip"],
+    ["2001:10::1", "private_ip"],
+    ["2001:20::1", "private_ip"],
+    ["2001:30::1", "private_ip"],
+    ["2001:db8::1", "private_ip"],
+    ["2002:7f00:1::", "private_ip"],
+    ["2002:808:808::", "private_ip"],
+    ["3fff::1", "private_ip"],
+    ["5f00::1", "private_ip"],
+    ["fc00::1", "private_ip"],
+    ["fd12::1", "private_ip"],
+    ["fec0::1", "private_ip"],
+    ["ff02::1", "private_ip"],
+    ["ff00::1", "private_ip"],
+  ];
+  for (const [ip, reason] of blocked) {
+    assert.equal(classifyIp(ip), reason, ip);
+  }
+  for (const ip of [
+    "2001:4860:4860::8888",
+    "2606:4700:4700::1111",
+    "::ffff:8.8.8.8",
+    "::ffff:1.1.1.1",
+    "2001:200::1",
+    "2001:db9::1",
+    "3fff:1000::1",
+    "5f01::1",
+    "fe7f::1",
+  ]) {
+    assert.equal(classifyIp(ip), null, ip);
+  }
+  for (const malformed of ["", "not-an-ip", "1:2:3:4:5:6:7:8:9", "::1::2", "1:2:3:4:5:6:7:8::", "::gg", "1.2.3"]) {
+    assert.equal(classifyIp(malformed), "private_ip", JSON.stringify(malformed));
+  }
+});
+
+test("AUD-09 path jail helpers enforce root boundaries, path shape, and file type", async () => {
+  assert.equal(isInsideRoot("/root/a/x.warc", "/root/a"), true);
+  assert.equal(isInsideRoot("/root/a", "/root/a"), true);
+  assert.equal(isInsideRoot("/root/a/..hidden.warc", "/root/a"), true);
+  assert.equal(isInsideRoot("/root/a/sub/..x", "/root/a"), true);
+  assert.equal(isInsideRoot("/root/a/x.warc", "/root/a/"), true);
+  assert.equal(isInsideRoot("/root/ab/x.warc", "/root/a"), false);
+  assert.equal(isInsideRoot("/root/a/../b/x.warc", "/root/a"), false);
+  assert.equal(isInsideRoot("/root/a/..", "/root/a"), false);
+  assert.equal(isInsideRoot("/root/b/x.warc", "/root/a"), false);
+
+  for (const valid of [
+    "inside.warc",
+    "sub/dir/inside.warc",
+    "..hidden.warc",
+    "a..b/c.warc",
+    "-leading-dash.warc",
+    "~",
+    "~/x.warc",
+    "a".repeat(4096),
+  ]) {
+    assert.doesNotThrow(() => validatePathShape(valid, 1), valid.slice(0, 32));
+  }
+  for (const invalid of ["", "a".repeat(4097), "bad\0path", "bad\npath", "bad\tpath", "bad\u001fpath", "bad\u007fpath"]) {
+    assert.throws(
+      () => validatePathShape(invalid, 1),
+      (err) => err.code === "E_INVALID_ARGUMENT",
+      JSON.stringify(invalid.slice(0, 16)),
+    );
+  }
+  for (const outside of [
+    "../escape.warc",
+    "a/../b.warc",
+    "a/..",
+    "..",
+    "a\\..\\b.warc",
+    "C:\\x.warc",
+    "c:x.warc",
+    "\\\\server\\share\\x.warc",
+    "//server/share/x.warc",
+    "\\\\?\\C:\\x.warc",
+  ]) {
+    assert.throws(
+      () => validatePathShape(outside, 2),
+      (err) => err.code === "E_PATH_OUTSIDE_ROOT" && err.details?.root_count === 2,
+      outside,
+    );
+  }
+
+  assert.equal(resolveArchivePath("~/archive.wacz", "/tmp/base"), path.join(os.homedir(), "archive.wacz"));
+  assert.equal(resolveArchivePath("~", "/tmp/base"), os.homedir());
+  assert.equal(resolveArchivePath("~user/x.warc", "/tmp/base"), path.resolve("/tmp/base", "~user/x.warc"));
+  assert.equal(resolveArchivePath("foo/~/bar.warc", "/tmp/base"), path.resolve("/tmp/base", "foo/~/bar.warc"));
+  assert.throws(() => resolveArchivePath("bad\npath.warc", "/tmp/base"), (err) => err.code === "E_INVALID_ARGUMENT");
+
+  const tmp = makeTempDir("moon-warc-t28-jail-");
+  try {
+    const root = path.join(tmp.dir, "root");
+    const sibling = path.join(tmp.dir, "root-other");
+    const outsideDir = path.join(tmp.dir, "outside");
+    mkdirSync(root, { recursive: true });
+    mkdirSync(sibling, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    const warcBytes = "WARC/1.1\r\n";
+    const inside = path.join(root, "inside.warc");
+    const hidden = path.join(root, "..hidden.warc");
+    const outside = path.join(outsideDir, "outside.warc");
+    const siblingFile = path.join(sibling, "sibling.warc");
+    writeFileSync(inside, warcBytes);
+    writeFileSync(hidden, warcBytes);
+    writeFileSync(outside, warcBytes);
+    writeFileSync(siblingFile, warcBytes);
+    const linkInside = path.join(root, "link-inside.warc");
+    fs.symlinkSync(inside, linkInside);
+    const linkEscape = path.join(root, "escape.warc");
+    fs.symlinkSync(outside, linkEscape);
+    const linkChain1 = path.join(root, "chain1.warc");
+    const linkChain2 = path.join(root, "chain2.warc");
+    fs.symlinkSync(linkChain2, linkChain1);
+    fs.symlinkSync(outside, linkChain2);
+    const linkDir = path.join(root, "dir-link");
+    fs.symlinkSync(outsideDir, linkDir);
+    const loopA = path.join(root, "loop-a.warc");
+    const loopB = path.join(root, "loop-b.warc");
+    fs.symlinkSync(loopB, loopA);
+    fs.symlinkSync(loopA, loopB);
+
+    const ok = await resolveJailedPath(inside, { roots: [root], cwd: tmp.dir });
+    assert.equal(ok.resolvedPath, fs.realpathSync(inside));
+    assert.equal(ok.sizeBytes, Buffer.byteLength(warcBytes));
+    const rel = await resolveJailedPath("inside.warc", { roots: [root], cwd: root });
+    assert.equal(rel.resolvedPath, fs.realpathSync(inside));
+    const hiddenRes = await resolveJailedPath(hidden, { roots: [root], cwd: tmp.dir });
+    assert.equal(hiddenRes.resolvedPath, fs.realpathSync(hidden));
+    const linkRes = await resolveJailedPath(linkInside, { roots: [root], cwd: tmp.dir });
+    assert.equal(linkRes.resolvedPath, fs.realpathSync(inside));
+    const multi = await resolveJailedPath(siblingFile, { roots: [root, sibling], cwd: tmp.dir });
+    assert.equal(multi.resolvedPath, fs.realpathSync(siblingFile));
+
+    const expectError = async (input, code, details = {}) => {
+      await assert.rejects(resolveJailedPath(input, { roots: [root], cwd: tmp.dir }), (err) => {
+        assert.equal(err.code, code, `${input}: ${err.code} ${err.message}`);
+        for (const [key, value] of Object.entries(details)) {
+          assert.equal(err.details?.[key], value, `${input}: details.${key}`);
+        }
+        return true;
+      });
+    };
+    await expectError(outside, "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError(siblingFile, "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError(linkEscape, "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError(linkChain1, "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError(`${root}/../outside/outside.warc`, "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError("sub/../inside.warc", "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError("C:\\Windows\\win.ini", "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError("\\\\server\\share\\x.warc", "E_PATH_OUTSIDE_ROOT", { root_count: 1 });
+    await expectError(`${inside}\0.warc`, "E_INVALID_ARGUMENT");
+    await expectError(`${inside}\n.warc`, "E_INVALID_ARGUMENT");
+    await expectError("a".repeat(4097), "E_INVALID_ARGUMENT");
+    await expectError(root, "E_PATH_NOT_FOUND", { reason: "not_regular_file" });
+    await expectError(linkDir, "E_PATH_NOT_FOUND", { reason: "not_regular_file" });
+    await expectError(path.join(root, "missing.warc"), "E_PATH_NOT_FOUND", { basename: "missing.warc" });
+    await expectError(loopA, "E_INVALID_ARGUMENT", { reason: "invalid_path" });
+    const fifo = path.join(root, "pipe.warc");
+    if (spawnSync("mkfifo", [fifo]).status === 0) {
+      await expectError(fifo, "E_PATH_NOT_FOUND", { reason: "not_regular_file" });
+    }
+    await assert.rejects(
+      resolveJailedPath("~", { roots: [os.homedir()], cwd: tmp.dir }),
+      (err) => err.code === "E_PATH_NOT_FOUND" && err.details?.reason === "not_regular_file",
+    );
+  } finally {
+    tmp.cleanup();
   }
 });
