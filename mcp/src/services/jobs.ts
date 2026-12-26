@@ -6,7 +6,7 @@ import {
   MAX_CONCURRENT_JOBS_PER_TENANT,
   type ServerConfig,
 } from "../config.js";
-import { AppError, isAppError, sanitizeMessage } from "../errors.js";
+import { AppError, ERROR_CODES, isAppError, sanitizeHostPaths, sanitizeMessage, type ErrorCode } from "../errors.js";
 import { newJobId, newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import type { JobHandle, Progress } from "../result.js";
@@ -47,6 +47,56 @@ const MAX_CONCURRENT_PER_TENANT = 4;
 const LEASE_MS = 90_000;
 const HEARTBEAT_MS = 15_000;
 const WORKER_POLL_MS = 250;
+const ERROR_CODE_SET = new Set<string>(ERROR_CODES);
+const MAX_ERROR_DETAILS_CHARS = 4096;
+
+function boundedErrorDetails(value: unknown): Record<string, unknown> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (entry !== undefined) {
+      cleaned[key] = entry;
+    }
+  }
+  if (Object.keys(cleaned).length === 0) {
+    return undefined;
+  }
+  let serialized: string | undefined;
+  try {
+    serialized = JSON.stringify(cleaned);
+  } catch {
+    return { truncated: true };
+  }
+  if (serialized === undefined || serialized.length > MAX_ERROR_DETAILS_CHARS) {
+    return { truncated: true };
+  }
+  return cleaned;
+}
+
+interface StoredJobError {
+  code: ErrorCode;
+  message: string;
+  retryable: boolean;
+  details?: Record<string, unknown>;
+  source: "mcp" | "cli";
+}
+
+function parseStoredJobError(raw: string | null): StoredJobError | null {
+  if (raw === null) {
+    return null;
+  }
+  const parsed = parseJsonObject<Record<string, unknown>>(raw, {});
+  const validCode = typeof parsed.code === "string" && ERROR_CODE_SET.has(parsed.code);
+  const code: ErrorCode = validCode ? (parsed.code as ErrorCode) : "E_INTERNAL";
+  const rawMessage = typeof parsed.message === "string" ? parsed.message : "Job failed.";
+  const message = sanitizeMessage(sanitizeHostPaths(rawMessage), 1024);
+  const retryable = validCode ? parsed.retryable === true : true;
+  const details = boundedErrorDetails(parsed.details);
+  const source = parsed.source === "cli" ? "cli" : "mcp";
+  return { code, message, retryable, ...(details !== undefined ? { details } : {}), source };
+}
 
 class JobCancelledError extends Error {
   constructor() {
@@ -98,46 +148,37 @@ function initialCheckpoint(input: {
 }
 
 function publicErrorFromJson(raw: string | null): JobStatus["error"] {
-  if (raw === null) {
+  const stored = parseStoredJobError(raw);
+  if (!stored) {
     return null;
   }
-  const parsed = parseJsonObject<Record<string, unknown>>(raw, {});
-  const code = typeof parsed.code === "string" ? parsed.code : "E_INTERNAL";
-  const message = typeof parsed.message === "string" ? sanitizeMessage(parsed.message, 1024) : "Job failed.";
-  const retryable = parsed.retryable === true;
-  const details =
-    parsed.details !== null && typeof parsed.details === "object" && !Array.isArray(parsed.details)
-      ? (parsed.details as Record<string, unknown>)
-      : undefined;
-  return { code, message, retryable, ...(details !== undefined ? { details } : {}) };
+  return {
+    code: stored.code,
+    message: stored.message,
+    retryable: stored.retryable,
+    ...(stored.details !== undefined ? { details: stored.details } : {}),
+  };
 }
 
 export function jobErrorFromRow(row: JobRow): AppError | null {
-  if (row.error_json === null) {
+  const stored = parseStoredJobError(row.error_json);
+  if (!stored) {
     return null;
   }
-  const parsed = parseJsonObject<Record<string, unknown>>(row.error_json, {});
-  const code = typeof parsed.code === "string" ? parsed.code : "E_INTERNAL";
-  const message = typeof parsed.message === "string" ? parsed.message : "Job failed.";
-  const retryable = parsed.retryable === true;
-  const details =
-    parsed.details !== null && typeof parsed.details === "object" && !Array.isArray(parsed.details)
-      ? (parsed.details as Record<string, unknown>)
-      : undefined;
-  const source = parsed.source === "cli" ? "cli" : "mcp";
-  return new AppError(code as AppError["code"], message, {
-    retryable,
-    details,
-    source,
+  return new AppError(stored.code, stored.message, {
+    retryable: stored.retryable,
+    details: stored.details,
+    source: stored.source,
   });
 }
 
 function errorToJson(err: AppError): string {
+  const details = boundedErrorDetails(err.details);
   return JSON.stringify({
     code: err.code,
-    message: sanitizeMessage(err.message, 1024),
+    message: sanitizeMessage(sanitizeHostPaths(err.message), 1024),
     retryable: err.retryable,
-    details: err.details,
+    ...(details !== undefined ? { details } : {}),
     source: err.source,
   });
 }
@@ -920,7 +961,9 @@ export class JobServiceImpl implements JobService {
     ctx: ServiceContext,
   ): Promise<JobStatus> {
     requireScope(ctx, "read");
-    const waitSeconds = Math.min(Math.max(input.wait_seconds, 0), 60);
+    const waitSeconds = Number.isFinite(input.wait_seconds)
+      ? Math.min(Math.max(input.wait_seconds, 0), 60)
+      : 0;
     if (waitSeconds > 0) {
       const row = this.loadVisibleJob(input.job_id, ctx);
       if (row.state === "queued") {
@@ -1035,7 +1078,8 @@ export class JobServiceImpl implements JobService {
       active.cancelRequested = true;
       active.abort.abort();
     }
-    const graceSeconds = Math.min(Math.max(input.grace_seconds ?? 5, 0), 30);
+    const requestedGrace = input.grace_seconds ?? 5;
+    const graceSeconds = Number.isFinite(requestedGrace) ? Math.min(Math.max(requestedGrace, 0), 30) : 5;
     const deadline = this.clock().getTime() + graceSeconds * 1000;
     for (;;) {
       const current = this.loadVisibleJob(row.job_id, ctx);

@@ -25,6 +25,38 @@ const EXPECTED_TABLES = [
   "tokens",
 ];
 
+function makeJobRow(overrides = {}) {
+  const now = "2026-01-01T00:00:00.000Z";
+  return {
+    job_id: "job_00000000000000000000000001",
+    tenant_id: "local",
+    agent_id: "local",
+    tool_name: "extract_content",
+    archive_id: null,
+    state: "queued",
+    attempt: 0,
+    max_attempts: 3,
+    priority: 0,
+    progress_json: JSON.stringify({ phase: "queued", done: 0, total: null, unit: "records", pct: null }),
+    request_json: "{}",
+    request_hash: "sha256:" + "0".repeat(64),
+    idempotency_key: null,
+    checkpoint_json: null,
+    result_json: null,
+    error_json: null,
+    cancel_requested_at: null,
+    cancel_reason: null,
+    lease_owner: null,
+    lease_expires_at: null,
+    heartbeat_at: null,
+    created_at: now,
+    started_at: null,
+    updated_at: now,
+    finished_at: null,
+    ...overrides,
+  };
+}
+
 test("SQLite migrations create the full metadata schema with WAL and foreign keys", async () => {
   const host = await connectSdkHost();
   try {
@@ -281,5 +313,135 @@ test("JobService supports queued cancel idempotency, resume, and terminal guards
     store.close();
   } finally {
     tmp.cleanup();
+  }
+});
+
+test("claimJob enforces per-agent and per-tenant running caps and priority order", async () => {
+  const store = await SqliteMetadataStore.open(":memory:");
+  try {
+    const now = "2026-01-01T00:00:00.000Z";
+    const lease = "2026-01-01T00:01:30.000Z";
+    store.ensureAgent("local", "agent-a", now);
+    store.ensureAgent("local", "agent-b", now);
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000001",
+        agent_id: "agent-a",
+        created_at: "2026-01-01T00:00:01.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000002",
+        agent_id: "agent-a",
+        created_at: "2026-01-01T00:00:02.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000003",
+        agent_id: "agent-a",
+        created_at: "2026-01-01T00:00:03.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000004",
+        agent_id: "agent-b",
+        created_at: "2026-01-01T00:00:04.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000005",
+        agent_id: "agent-b",
+        created_at: "2026-01-01T00:00:05.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000006",
+        agent_id: "agent-b",
+        created_at: "2026-01-01T00:00:06.000Z",
+      }),
+    );
+    store.insertJob(
+      makeJobRow({
+        job_id: "job_00000000000000000000000007",
+        agent_id: "agent-b",
+        priority: 10,
+        created_at: "2026-01-01T00:00:07.000Z",
+      }),
+    );
+
+    const claimed = [];
+    for (let i = 0; i < 4; i += 1) {
+      const job = store.claimJob("w1", now, lease, 2, 4, ["extract_content"]);
+      assert.ok(job);
+      claimed.push(job.job_id);
+    }
+    assert.deepEqual(claimed, [
+      "job_00000000000000000000000007",
+      "job_00000000000000000000000001",
+      "job_00000000000000000000000002",
+      "job_00000000000000000000000004",
+    ]);
+    assert.equal(store.claimJob("w1", now, lease, 2, 4, ["extract_content"]), null);
+    assert.equal(store.listJobsByStates(["running"]).length, 4);
+    assert.equal(store.countActiveJobs("local"), 7);
+    assert.equal(store.countActiveJobs("local", "agent-a"), 3);
+    assert.equal(store.countActiveJobs("local", "agent-b"), 4);
+
+    assert.equal(store.completeJobLease(claimed[1], "w1", "{}", "{}", now), true);
+    const next = store.claimJob("w1", now, lease, 2, 4, ["extract_content"]);
+    assert.ok(next);
+    assert.equal(next.job_id, "job_00000000000000000000000003");
+    assert.equal(next.attempt, 1);
+    assert.equal(store.claimJob("w1", now, lease, 2, 4, ["extract_content"]), null);
+  } finally {
+    store.close();
+  }
+});
+
+test("lease-checked job updates reject stale workers and terminal jobs", async () => {
+  const store = await SqliteMetadataStore.open(":memory:");
+  try {
+    const now = "2026-01-01T00:00:00.000Z";
+    const lease = "2026-01-01T00:01:30.000Z";
+    store.ensureAgent("local", "local", now);
+    store.insertJob(makeJobRow({ job_id: "job_00000000000000000000000001" }));
+    store.insertJob(makeJobRow({ job_id: "job_00000000000000000000000002" }));
+    const first = store.claimJob("w1", now, lease, 2, 4, ["extract_content"]);
+    const second = store.claimJob("w1", now, lease, 2, 4, ["extract_content"]);
+    assert.ok(first);
+    assert.ok(second);
+
+    assert.equal(store.heartbeatJob(first.job_id, "w2", now, lease), false);
+    assert.equal(store.updateJobProgressLease(first.job_id, "w2", "{}", now), false);
+    assert.equal(store.updateJobCheckpointLease(first.job_id, "w2", "{}", now), false);
+    assert.equal(store.completeJobLease(first.job_id, "w2", "{}", "{}", now), false);
+    assert.equal(store.failJobLease(first.job_id, "w2", "{}", now), false);
+    assert.equal(store.cancelJobLease(first.job_id, "w2", now), false);
+
+    assert.equal(store.heartbeatJob(first.job_id, "w1", now, lease), true);
+    assert.equal(store.updateJobProgressLease(first.job_id, "w1", "{}", now), true);
+    assert.equal(store.updateJobCheckpointLease(first.job_id, "w1", "{}", now), true);
+    assert.equal(store.completeJobLease(first.job_id, "w1", "{}", "{}", now), true);
+    assert.equal(store.failJobLease(first.job_id, "w1", "{}", now), false);
+    assert.equal(store.cancelJobLease(first.job_id, "w1", now), false);
+    assert.equal(store.getJob(first.job_id).state, "succeeded");
+
+    assert.equal(store.cancelJobLease(second.job_id, "w1", now), false);
+    assert.equal(
+      store.updateJobIfState(second.job_id, ["running"], { state: "cancelling", cancel_requested_at: now }),
+      true,
+    );
+    assert.equal(store.cancelJobLease(second.job_id, "w2", now), false);
+    assert.equal(store.cancelJobLease(second.job_id, "w1", now), true);
+    assert.equal(store.getJob(second.job_id).state, "cancelled");
+    assert.equal(store.failJobLease(second.job_id, "w1", "{}", now), false);
+    assert.equal(store.listJobAttempts(second.job_id)[0].state, "cancelled");
+  } finally {
+    store.close();
   }
 });
