@@ -24,6 +24,9 @@ export function resolveArchivePath(input: string, cwd: string): string {
   if (input.includes("\0")) {
     throw new AppError("E_INVALID_ARGUMENT", "Archive path must not contain NUL bytes.");
   }
+  if (/[\u0000-\u001f\u007f]/.test(input)) {
+    throw new AppError("E_INVALID_ARGUMENT", "Archive path must not contain control characters.");
+  }
   let expanded = input;
   if (expanded === "~") {
     expanded = homedir();
@@ -61,7 +64,7 @@ export function validatePathShape(input: string, rootCount: number): void {
 
 export function isInsideRoot(resolvedPath: string, root: string): boolean {
   const relative = path.relative(root, resolvedPath);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
 export async function resolveJailedPath(
@@ -279,11 +282,15 @@ export function computeSurt(rawUrl: string): string | null {
 }
 
 export function classifyIpv4(ip: string): string | null {
-  const parts = ip.split(".").map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+  const rawParts = ip.split(".");
+  if (rawParts.length !== 4 || rawParts.some((part) => !/^(0|[1-9]\d{0,2})$/.test(part))) {
     return "private_ip";
   }
-  const [a, b] = parts as [number, number, number, number];
+  const parts = rawParts.map((part) => Number(part));
+  if (parts.some((part) => part > 255)) {
+    return "private_ip";
+  }
+  const [a, b, c] = parts as [number, number, number, number];
   if (a === 127) return "loopback";
   if (a === 0) return "private_ip";
   if (a === 10) return "private_ip";
@@ -292,10 +299,14 @@ export function classifyIpv4(ip: string): string | null {
   if (a === 169 && b === 254) return "link_local";
   if (a === 100 && b >= 64 && b <= 127) return "private_ip";
   if (a >= 224) return "private_ip";
-  if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return "private_ip";
-  if (a === 192 && b === 88 && parts[2] === 99) return "private_ip";
-  if (a === 198 && (b === 18 || b === 19 || b === 51)) return "private_ip";
-  if (a === 203 && b === 0 && parts[2] === 113) return "private_ip";
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return "private_ip";
+  if (a === 192 && b === 31 && c === 196) return "private_ip";
+  if (a === 192 && b === 52 && c === 193) return "private_ip";
+  if (a === 192 && b === 88 && c === 99) return "private_ip";
+  if (a === 192 && b === 175 && c === 48) return "private_ip";
+  if (a === 198 && (b === 18 || b === 19)) return "private_ip";
+  if (a === 198 && b === 51 && c === 100) return "private_ip";
+  if (a === 203 && b === 0 && c === 113) return "private_ip";
   return null;
 }
 
@@ -354,7 +365,10 @@ function classifyIpv6(groups: number[]): string | null {
     return embeddedClassification() ?? "private_ip";
   }
   if (zeroPrefix(5) && g[5] === 0xffff) {
-    return embeddedClassification() ?? "private_ip";
+    return embeddedClassification();
+  }
+  if (zeroPrefix(4) && g[4] === 0xffff && g[5] === 0) {
+    return "private_ip";
   }
   if (g[0] === 0x0064 && g[1] === 0xff9b) {
     if (g.slice(2, 6).every((value) => value === 0)) {
@@ -366,10 +380,7 @@ function classifyIpv6(groups: number[]): string | null {
   }
   if (g[0] === 0x0100 && g.slice(1, 4).every((value) => value === 0)) return "private_ip";
   if (g[0] === 0x2001) {
-    if (g[1] === 0x0000) return "private_ip";
-    if (g[1] === 0x0002 && g[2] === 0x0000) return "private_ip";
-    if (((g[1] as number) & 0xfff0) === 0x0010) return "private_ip";
-    if (((g[1] as number) & 0xfff0) === 0x0020) return "private_ip";
+    if ((g[1] as number) <= 0x01ff) return "private_ip";
     if (g[1] === 0x0db8) return "private_ip";
   }
   if (g[0] === 0x2002) return "private_ip";
