@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -19,10 +20,10 @@ import {
   sanitizeMessage,
   sanitizeStderrTail,
 } from "../dist/errors.js";
-import { Logger } from "../dist/log.js";
+import { DEFAULT_LOG_RETENTION_DAYS, LOG_LEVELS, Logger, isLogLevel } from "../dist/log.js";
 import { dataSchemas, makeResultSchema } from "../dist/result.js";
 import { toCallToolResult } from "../dist/tools/envelope.js";
-import { MCP_DIR, REPO_ROOT } from "./helpers.mjs";
+import { MCP_DIR, REPO_ROOT, makeTempDir } from "./helpers.mjs";
 
 test("resolveArchivePath resolves relative paths and expands ~", () => {
   assert.equal(resolveArchivePath("docs/sample-cli.warc", "/tmp/base"), "/tmp/base/docs/sample-cli.warc");
@@ -348,4 +349,270 @@ test("toCallToolResult upgrades envelope self-validation failures to E_INTERNAL"
   assert.equal(res.structuredContent.error.code, "E_INTERNAL");
   assert.ok(Array.isArray(res.structuredContent.error.details.issues));
   assert.equal(res.content[0].text, JSON.stringify(res.structuredContent));
+});
+
+function captureStderr(fn) {
+  const chunks = [];
+  const original = process.stderr.write;
+  process.stderr.write = (chunk) => {
+    chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return true;
+  };
+  try {
+    fn();
+  } finally {
+    process.stderr.write = original;
+  }
+  return chunks.join("");
+}
+
+function utcDay(offsetDays = 0) {
+  return new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+function readJsonl(filePath) {
+  return readFileSync(filePath, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+test("Logger filters messages by level threshold", () => {
+  assert.deepEqual([...LOG_LEVELS], ["debug", "info", "warn", "error", "silent"]);
+  assert.equal(DEFAULT_LOG_RETENTION_DAYS, 14);
+  assert.equal(isLogLevel("warn"), true);
+  assert.equal(isLogLevel("loud"), false);
+  assert.equal(isLogLevel(undefined), false);
+
+  const expected = {
+    debug: ["DEBUG", "INFO", "WARN", "ERROR"],
+    info: ["INFO", "WARN", "ERROR"],
+    warn: ["WARN", "ERROR"],
+    error: ["ERROR"],
+    silent: [],
+  };
+  for (const [level, levels] of Object.entries(expected)) {
+    const stderr = captureStderr(() => {
+      const logger = new Logger(level);
+      logger.debug("d");
+      logger.info("i");
+      logger.warn("w");
+      logger.error("e");
+    });
+    const lines = stderr.split("\n").filter(Boolean);
+    assert.deepEqual(lines.map((line) => line.split(" ")[1]), levels, level);
+    for (const line of lines) {
+      assert.ok(line.startsWith("[moon-warc-mcp] "), line);
+    }
+  }
+
+  const defaultStderr = captureStderr(() => {
+    const logger = new Logger();
+    logger.debug("d");
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e");
+  });
+  assert.deepEqual(
+    defaultStderr.split("\n").filter(Boolean).map((line) => line.split(" ")[1]),
+    ["INFO", "WARN", "ERROR"],
+  );
+});
+
+test("Logger formats stderr fields safely", () => {
+  const circular = { name: "loop" };
+  circular.self = circular;
+  const circularArray = [];
+  circularArray.push(circularArray);
+  const stderr = captureStderr(() => {
+    const logger = new Logger("info");
+    logger.info("formatted", {
+      plain: "abc-123",
+      spaced: "two words",
+      num: 42,
+      bool: false,
+      big: 9007199254740993n,
+      nil: null,
+      undef: undefined,
+      err: new Error("boom"),
+      nested: { a: 1, b: [true, "x y"], big: 7n },
+      circular,
+      circularArray,
+    });
+  });
+  const line = stderr.trimEnd();
+  assert.ok(line.startsWith("[moon-warc-mcp] INFO formatted "), line);
+  assert.ok(line.includes("plain=abc-123"), line);
+  assert.ok(line.includes('spaced="two words"'), line);
+  assert.ok(line.includes("num=42"), line);
+  assert.ok(line.includes("bool=false"), line);
+  assert.ok(line.includes("big=9007199254740993"), line);
+  assert.ok(line.includes("nil=null"), line);
+  assert.ok(!line.includes("undef="), line);
+  assert.ok(line.includes("err=boom"), line);
+  assert.ok(line.includes('nested={"a":1,"b":[true,"x y"],"big":"7"}'), line);
+  assert.ok(line.includes('circular={"name":"loop","self":'), line);
+  assert.ok(line.includes("circularArray=["), line);
+});
+
+test("Logger writes parseable JSONL entries with timestamp, level, message, and fields", () => {
+  const tmp = makeTempDir("moon-warc-log-jsonl-");
+  try {
+    const logsDir = path.join(tmp.dir, "logs");
+    const circular = { name: "loop" };
+    circular.self = circular;
+    const circularArray = [];
+    circularArray.push(circularArray);
+    const logger = new Logger("debug", { logsDir });
+    logger.debug("debug message", {
+      big: 42n,
+      err: new Error("boom"),
+      nested: { a: 1, b: [true, "x y"] },
+      circular,
+      circularArray,
+      undef: undefined,
+    });
+    logger.info("no fields");
+    logger.warn("only undefined", { undef: undefined });
+    logger.error("error message", { code: "E_INTERNAL" });
+
+    const files = readdirSync(logsDir);
+    assert.deepEqual(files, [`mcp-${utcDay()}.jsonl`]);
+    const filePath = path.join(logsDir, files[0]);
+    assert.equal(statSync(logsDir).mode & 0o777, 0o700);
+    assert.equal(statSync(filePath).mode & 0o777, 0o600);
+    const entries = readJsonl(filePath);
+    assert.equal(entries.length, 4);
+    for (const entry of entries) {
+      assert.equal(typeof entry.timestamp, "string");
+      assert.ok(!Number.isNaN(Date.parse(entry.timestamp)), entry.timestamp);
+      assert.ok(entry.timestamp.startsWith(`${utcDay()}T`), entry.timestamp);
+      assert.ok(["debug", "info", "warn", "error"].includes(entry.level));
+      assert.equal(typeof entry.message, "string");
+    }
+    assert.equal(entries[0].level, "debug");
+    assert.equal(entries[0].message, "debug message");
+    assert.equal(entries[0].fields.big, "42");
+    assert.equal(entries[0].fields.err, "boom");
+    assert.deepEqual(entries[0].fields.nested, { a: 1, b: [true, "x y"] });
+    assert.equal(entries[0].fields.circular.name, "loop");
+    assert.ok(Array.isArray(entries[0].fields.circularArray));
+    assert.equal("undef" in entries[0].fields, false);
+    assert.equal(entries[1].level, "info");
+    assert.equal("fields" in entries[1], false);
+    assert.equal(entries[2].level, "warn");
+    assert.equal("fields" in entries[2], false);
+    assert.equal(entries[3].level, "error");
+    assert.deepEqual(entries[3].fields, { code: "E_INTERNAL" });
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("Logger skips JSONL output when logsDir is empty or omitted", () => {
+  const tmp = makeTempDir("moon-warc-log-nodir-");
+  const previous = process.cwd();
+  try {
+    process.chdir(tmp.dir);
+    const stderr = captureStderr(() => {
+      new Logger("debug").info("omitted", { key: "value" });
+      new Logger("debug", { logsDir: "" }).info("empty", { key: "value" });
+    });
+    assert.match(stderr, /\[moon-warc-mcp\] INFO omitted key=value/);
+    assert.match(stderr, /\[moon-warc-mcp\] INFO empty key=value/);
+    assert.deepEqual(readdirSync(tmp.dir), []);
+  } finally {
+    process.chdir(previous);
+    tmp.cleanup();
+  }
+});
+
+test("Logger prunes expired daily logs and preserves unrelated files", () => {
+  const tmp = makeTempDir("moon-warc-log-retention-");
+  try {
+    const logsDir = path.join(tmp.dir, "logs");
+    mkdirSync(logsDir, { recursive: true });
+    const oldName = `mcp-${utcDay(-20)}.jsonl`;
+    const recentName = `mcp-${utcDay(-2)}.jsonl`;
+    const todayName = `mcp-${utcDay()}.jsonl`;
+    for (const name of [oldName, recentName, todayName]) {
+      writeFileSync(path.join(logsDir, name), '{"level":"info","message":"seed"}\n');
+    }
+    const unrelated = ["notes.jsonl", "mcp-2020-01-01.log", "README.txt", "mcp-2020-01-01.jsonl.bak", "mcp-2026-99-99.jsonl"];
+    const oldTime = new Date("2020-01-01T00:00:00.000Z");
+    for (const name of unrelated) {
+      const filePath = path.join(logsDir, name);
+      writeFileSync(filePath, "keep\n");
+      utimesSync(filePath, oldTime, oldTime);
+    }
+
+    const logger = new Logger("info", { logsDir });
+    logger.info("cleanup");
+
+    const remaining = readdirSync(logsDir).sort();
+    assert.equal(remaining.includes(oldName), false, "expired daily log should be pruned");
+    assert.equal(remaining.includes(recentName), true, "recent daily log should be kept");
+    assert.equal(remaining.includes(todayName), true, "today's log should be kept");
+    for (const name of unrelated) {
+      assert.equal(remaining.includes(name), true, `unrelated file ${name} should be preserved`);
+    }
+    const entries = readJsonl(path.join(logsDir, todayName));
+    assert.equal(entries.length, 2);
+    assert.equal(entries[1].message, "cleanup");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("Logger honors custom retentionDays and clamps non-positive values", () => {
+  const tmp = makeTempDir("moon-warc-log-retention-custom-");
+  try {
+    const logsDir = path.join(tmp.dir, "logs");
+    mkdirSync(logsDir, { recursive: true });
+    const expired = `mcp-${utcDay(-5)}.jsonl`;
+    const kept = `mcp-${utcDay(-1)}.jsonl`;
+    writeFileSync(path.join(logsDir, expired), "");
+    writeFileSync(path.join(logsDir, kept), "");
+    new Logger("info", { logsDir, retentionDays: 2 }).info("custom");
+    assert.equal(existsSync(path.join(logsDir, expired)), false);
+    assert.equal(existsSync(path.join(logsDir, kept)), true);
+
+    const tmp2 = makeTempDir("moon-warc-log-retention-clamp-");
+    try {
+      const logsDir2 = path.join(tmp2.dir, "logs");
+      mkdirSync(logsDir2, { recursive: true });
+      const twoDays = `mcp-${utcDay(-2)}.jsonl`;
+      const today = `mcp-${utcDay()}.jsonl`;
+      writeFileSync(path.join(logsDir2, twoDays), "");
+      writeFileSync(path.join(logsDir2, today), "");
+      new Logger("info", { logsDir: logsDir2, retentionDays: 0 }).info("clamped");
+      assert.equal(existsSync(path.join(logsDir2, twoDays)), false);
+      assert.equal(existsSync(path.join(logsDir2, today)), true);
+    } finally {
+      tmp2.cleanup();
+    }
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("Logger never throws when logsDir cannot be written", () => {
+  const tmp = makeTempDir("moon-warc-log-unwritable-");
+  try {
+    const blocker = path.join(tmp.dir, "blocker");
+    writeFileSync(blocker, "not a directory");
+    const stderr = captureStderr(() => {
+      const nested = new Logger("debug", { logsDir: path.join(blocker, "logs") });
+      nested.debug("still logs to stderr", { attempt: 1 });
+      nested.error("second attempt");
+      const direct = new Logger("info", { logsDir: blocker });
+      direct.warn("file as logs dir");
+    });
+    assert.match(stderr, /\[moon-warc-mcp\] DEBUG still logs to stderr attempt=1/);
+    assert.match(stderr, /\[moon-warc-mcp\] ERROR second attempt/);
+    assert.match(stderr, /\[moon-warc-mcp\] WARN file as logs dir/);
+    assert.equal(statSync(blocker).isFile(), true);
+  } finally {
+    tmp.cleanup();
+  }
 });
