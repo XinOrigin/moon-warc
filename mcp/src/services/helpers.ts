@@ -100,6 +100,18 @@ export function authorizeArtifact(row: ArtifactRow | null, artifactId: string, c
   return row;
 }
 
+const WARC_TIMESTAMP_PATTERN = /^[0-9]{4,17}$/;
+
+export function normalizeWarcTimestamp(value: string | undefined, fallback = "00000000000000000"): string {
+  if (value !== undefined && WARC_TIMESTAMP_PATTERN.test(value)) {
+    return value.padEnd(17, "0");
+  }
+  if (WARC_TIMESTAMP_PATTERN.test(fallback)) {
+    return fallback.padEnd(17, "0");
+  }
+  return "00000000000000000";
+}
+
 export function nowIso(clock: () => Date): string {
   return clock().toISOString();
 }

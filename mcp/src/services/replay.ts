@@ -5,7 +5,7 @@ import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { sha256Prefixed } from "../ids.js";
 import type { ArchiveRow, SnapshotRow, SqliteMetadataStore } from "../store/sqlite.js";
 import type { DecompressionBudget } from "./decompression.js";
-import { authorizeArchive, ensureBlob, requireScope } from "./helpers.js";
+import { authorizeArchive, ensureBlob, normalizeWarcTimestamp, requireScope } from "./helpers.js";
 import type { SearchServiceImpl } from "./search.js";
 import type {
   CompareSnapshotsInput,
@@ -112,7 +112,7 @@ function mapCliSnapshot(output: SnapshotOutput, row: SnapshotRow): SnapshotConte
   return {
     url: output.url ?? row.url,
     surt: output.surt ?? row.surt,
-    timestamp: (output.timestamp ?? row.timestamp).padEnd(17, "0"),
+    timestamp: normalizeWarcTimestamp(output.timestamp, row.timestamp),
     record_type: output.record_type ?? row.record_type,
     http_status: output.http_status ?? row.http_status,
     mime: output.mime ?? row.mime,
@@ -643,11 +643,14 @@ export class ReplayServiceImpl implements ReplayService {
     let linesRemoved = 0;
     let diff: string | null = null;
     let diffTruncated = false;
+    let diffMode: "myers" | "linear" | null = null;
     if (mode === "text" && leftText !== null && rightText !== null) {
       const ignoreWhitespace = input.ignore_whitespace === true;
       const leftLines = normalizeTextLines(leftText, ignoreWhitespace);
       const rightLines = normalizeTextLines(rightText, ignoreWhitespace);
-      const ops = myersDiff(leftLines, rightLines) ?? linearDiff(leftLines, rightLines);
+      const myers = myersDiff(leftLines, rightLines);
+      const ops = myers ?? linearDiff(leftLines, rightLines);
+      diffMode = myers !== null ? "myers" : "linear";
       for (const op of ops) {
         if (op.type === "insert") linesAdded += 1;
         if (op.type === "delete") linesRemoved += 1;
@@ -689,6 +692,7 @@ export class ReplayServiceImpl implements ReplayService {
       body: {
         equal,
         mode,
+        diff_mode: diffMode,
         similarity,
         lines_added: linesAdded,
         lines_removed: linesRemoved,

@@ -496,8 +496,8 @@ PY
   check 1 'd["ok"] is False and "error" in d' snapshot "$TMPDIR/revisit-unresolved.warc" --url https://example.org/revisit --json
   [ -n "$ERR" ] || { echo "ERROR: exit 1 JSON error missing stderr message" >&2; exit 1; }
   check 0 'len(d["headers"]["x-long"]) == 1024' snapshot "$TMPDIR/long-header.warc" --url https://example.org/longhdr --json
-  check 0 'd["timestamp"] == "2026-02-30T00:00:00Z" and d["offset"] == 0 and d["body"]["data"] == "undated capture"' snapshot "$TMPDIR/bad-date.warc" --url https://example.org/bad-date --json
-  check 0 'd["timestamp"] == "2026-02-30T00:00:00Z" and d["url"] == "https://example.org/bad-date" and d["body"]["encoding"] == "utf8"' snapshot "$TMPDIR/bad-date.warc" --offset 0 --body-encoding utf8 --json
+  check 0 'd["timestamp"] == "" and d["offset"] == 0 and d["body"]["data"] == "undated capture"' snapshot "$TMPDIR/bad-date.warc" --url https://example.org/bad-date --json
+  check 0 'd["timestamp"] == "" and d["url"] == "https://example.org/bad-date" and d["body"]["encoding"] == "utf8"' snapshot "$TMPDIR/bad-date.warc" --offset 0 --body-encoding utf8 --json
   check 1 'd["ok"] is False and "not found" in d["error"]' snapshot "$TMPDIR/bad-date.warc" --url https://example.org/bad-date --timestamp 2026 --json
   check 1 'd["ok"] is False and "snapshot_id" in d["error"]' snapshot docs/sample-cli.warc --archive-id other-archive --snapshot-id "$SNAP_ID" --json
   check 1 'd["ok"] is False and "error" in d' snapshot docs/sample-cli.warc --url https://example.org/nope --json

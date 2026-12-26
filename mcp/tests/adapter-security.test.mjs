@@ -737,6 +737,48 @@ test("read-only tools audit E_FORBIDDEN denials", async () => {
   }
 });
 
+test("compare_snapshots denial audit records both selectors and request info", async () => {
+  const host = await connectSdkHost({ env: { MOON_WARC_SCOPES: "write,run" } });
+  try {
+    const left = await registerArchive(host, SAMPLE_WACZ);
+    const right = await registerArchive(host, SAMPLE_WARC);
+    const res = await host.call("compare_snapshots", {
+      left: { archive_id: left.archive_id, url: "https://example.test/left", timestamp: "20260101" },
+      right: { archive_id: right.archive_id, url: "https://example.test/right", timestamp: "20260202" },
+      mode: "metadata",
+    });
+    assert.equal(res.isError, true);
+    assert.equal(res.structuredContent.error.code, "E_FORBIDDEN");
+    const db = new DatabaseSync(path.join(host.home, "metadata.sqlite3"));
+    try {
+      const row = db
+        .prepare(
+          "SELECT target_id, detail_json FROM audit_events WHERE tool_name = 'compare_snapshots' AND outcome = 'denied'",
+        )
+        .get();
+      assert.equal(row.target_id, left.archive_id);
+      const detail = JSON.parse(row.detail_json);
+      assert.deepEqual(detail.left, {
+        archive_id: left.archive_id,
+        snapshot_id: null,
+        url: "https://example.test/left",
+        timestamp: "20260101",
+      });
+      assert.deepEqual(detail.right, {
+        archive_id: right.archive_id,
+        snapshot_id: null,
+        url: "https://example.test/right",
+        timestamp: "20260202",
+      });
+      assert.equal(detail.mode, "metadata");
+    } finally {
+      db.close();
+    }
+  } finally {
+    await host.close();
+  }
+});
+
 test("private archive access denial is audited for read tools", async () => {
   const home = makeTempDir("moon-warc-private-audit-");
   try {

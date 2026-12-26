@@ -164,6 +164,12 @@ jobs:
       - name: Test
         working-directory: mcp
         run: npm test
+      - name: Error matrix probe
+        working-directory: mcp
+        run: node scripts/error-matrix.mjs
+      - name: Exit probe
+        working-directory: mcp
+        run: node scripts/exit-probe.mjs
       - name: MCP Inspector smoke
         working-directory: mcp
         run: npm run test:inspector

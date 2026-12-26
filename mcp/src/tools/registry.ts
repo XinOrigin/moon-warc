@@ -1,10 +1,16 @@
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
+import {
+  CallToolRequestParamsSchema,
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  type CallToolResult,
+} from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
 import { requestHash, stripControlFields } from "../canonical.js";
 import type { Engine } from "../engine.js";
-import { AppError, isAppError } from "../errors.js";
+import { AppError, isAppError, sanitizeMessage } from "../errors.js";
 import { newRequestId } from "../ids.js";
 import type { Logger } from "../log.js";
 import {
@@ -143,6 +149,7 @@ function auditReadDenial(
   err: AppError,
   now: string,
   targetType: "archive" | "artifact" | "job" = "archive",
+  detail?: Record<string, unknown>,
 ): void {
   if (err.code !== "E_FORBIDDEN" && err.code !== "E_NOT_FOUND") {
     return;
@@ -155,6 +162,7 @@ function auditReadDenial(
       targetId,
       outcome: "denied",
       errorCode: err.code,
+      ...(detail !== undefined ? { detail } : {}),
       now,
     });
   } catch {
@@ -190,6 +198,23 @@ function schemaValidationDetails(error: z.ZodError): Record<string, unknown> | u
     details.field = issue.path.join(".");
   }
   return details;
+}
+
+function compareSelectorAudit(selector: CompareInput["left"] | undefined): Record<string, unknown> {
+  return {
+    archive_id: selector?.archive_id ?? null,
+    snapshot_id: selector?.snapshot_id ?? null,
+    url: selector?.url !== undefined ? sanitizeMessage(selector.url, 512) : null,
+    timestamp: selector?.timestamp ?? null,
+  };
+}
+
+function compareAuditDetail(args: CompareInput): Record<string, unknown> {
+  return {
+    left: compareSelectorAudit(args.left),
+    right: compareSelectorAudit(args.right),
+    mode: args.mode ?? "auto",
+  };
 }
 
 function unknownIdentityField(value: unknown): "tenant_id" | "agent_id" | undefined {
@@ -814,7 +839,22 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
       return fitEnvelopeToInlineLimit(engine, "compare_snapshots", envelope);
     } catch (err) {
       const appErr = normalizeError(err);
-      auditReadDenial(engine, ctx, "compare_snapshots", args.left?.archive_id, appErr, generatedAt);
+      const leftArchiveId = args.left?.archive_id;
+      const rightArchiveId = args.right?.archive_id;
+      const sameArchive = leftArchiveId !== undefined && leftArchiveId === rightArchiveId;
+      const snapshotIds = [args.left?.snapshot_id, args.right?.snapshot_id].filter(
+        (id): id is string => typeof id === "string",
+      );
+      auditReadDenial(
+        engine,
+        ctx,
+        "compare_snapshots",
+        leftArchiveId ?? rightArchiveId,
+        appErr,
+        generatedAt,
+        "archive",
+        compareAuditDetail(args),
+      );
       return makeErrorEnvelope({
         engine,
         tool: "compare_snapshots",
@@ -822,7 +862,10 @@ function makeRegistry(engine: Engine): ToolDefinition[] {
         inputsHash,
         error: appErr,
         contentTrust: errorContentTrust(appErr),
-        extras: archiveExtras(args.left?.archive_id),
+        extras: {
+          ...(sameArchive ? archiveExtras(leftArchiveId) : {}),
+          ...(snapshotIds.length > 0 ? { snapshotIds } : {}),
+        },
         generatedAt,
       });
     }
@@ -991,115 +1034,107 @@ function normalizePropertyNames(node: unknown): void {
   }
 }
 
+const looseCallToolRequestSchema = CallToolRequestSchema.extend({
+  params: CallToolRequestParamsSchema.passthrough(),
+});
+
+function zodSchemaToJson(schema: z.ZodTypeAny, pipeStrategy: "input" | "output"): Record<string, unknown> {
+  return toJsonSchemaCompat(schema as unknown as Parameters<typeof toJsonSchemaCompat>[0], {
+    strictUnions: true,
+    pipeStrategy,
+  });
+}
+
 export function registerToolsOnServer(
   server: McpServer,
   registry: ToolDefinition[],
   runtime: ToolRuntimeInfo,
 ): void {
-  for (const definition of registry) {
-    server.registerTool(
-      definition.name,
-      {
+  server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: registry.map((definition) => {
+      const inputSchema = transformInputSchema(
+        definition.name,
+        zodSchemaToJson(definition.inputSchema, "input"),
+      );
+      normalizePropertyNames(inputSchema);
+      const outputSchema = buildEnvelopeOutputSchema(
+        definition.name,
+        zodSchemaToJson(definition.outputSchema, "output"),
+      );
+      normalizePropertyNames(outputSchema);
+      return {
+        name: definition.name,
         title: definition.title,
         description: definition.description,
-        inputSchema: definition.inputSchema,
-        outputSchema: definition.outputSchema,
+        inputSchema,
+        outputSchema,
         annotations: { title: definition.title, ...definition.annotations },
-      },
-      async (
-        args: unknown,
-        extra: { requestId?: string | number; signal?: AbortSignal; authInfo?: AuthInfo },
-      ): Promise<CallToolResult> => {
-        const envelope = await definition.handler(args, {
-          requestId: extra.requestId,
-          signal: extra.signal,
-          authInfo: extra.authInfo,
-        });
-        return toCallToolResult(definition.name, envelope, runtime.logger);
-      },
-    );
-  }
-  const lowLevel = server.server as unknown as {
-    _requestHandlers?: Map<string, (request: unknown, extra: unknown) => Promise<unknown>>;
-  };
-  const callHandler = lowLevel._requestHandlers?.get("tools/call");
-  if (callHandler) {
-    lowLevel._requestHandlers?.set("tools/call", async (request, extra) => {
-      const params = (request as {
-        params?: { name?: unknown; arguments?: unknown; tenant_id?: unknown; agent_id?: unknown };
-      }).params;
-      const name = typeof params?.name === "string" ? params.name : undefined;
-      const definition = name !== undefined ? registry.find((entry) => entry.name === name) : undefined;
-      if (definition) {
-        const rawArgs = params?.arguments;
-        const identityField = unknownIdentityField(params) ?? unknownIdentityField(rawArgs);
-        if (identityField !== undefined) {
-          const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
-          const inputsHash = inputsHashFor(rawArgs);
-          const generatedAt = runtime.engine.clock().toISOString();
-          const error = new AppError(
-            "E_INVALID_ARGUMENT",
-            `Input validation error: Invalid arguments for tool ${definition.name}: Unrecognized key(s) in object: '${identityField}'`,
-            { details: { field: identityField, reason: "unrecognized_key" } },
-          );
-          const envelope = makeErrorEnvelope({
-            engine: runtime.engine,
-            tool: definition.name,
-            ctx,
-            inputsHash,
-            error,
-            contentTrust: "trusted",
-            generatedAt,
-          });
-          return toCallToolResult(definition.name, envelope, runtime.logger);
-        }
-        const parsed = definition.inputSchema.safeParse(rawArgs ?? {});
-        if (!parsed.success) {
-          const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
-          const inputsHash = inputsHashFor(rawArgs);
-          const generatedAt = runtime.engine.clock().toISOString();
-          const error = new AppError("E_INVALID_ARGUMENT", schemaValidationMessage(definition.name, parsed.error), {
-            details: schemaValidationDetails(parsed.error),
-          });
-          const envelope = makeErrorEnvelope({
-            engine: runtime.engine,
-            tool: definition.name,
-            ctx,
-            inputsHash,
-            error,
-            contentTrust: "trusted",
-            generatedAt,
-          });
-          return toCallToolResult(definition.name, envelope, runtime.logger);
-        }
-      }
-      return callHandler(request, extra);
-    });
-  }
-  const listHandler = lowLevel._requestHandlers?.get("tools/list");
-  if (listHandler) {
-    lowLevel._requestHandlers?.set("tools/list", async (request, extra) => {
-      const result = (await listHandler(request, extra)) as {
-        tools?: Array<{
-          name?: string;
-          inputSchema?: Record<string, unknown>;
-          outputSchema?: Record<string, unknown>;
-        }>;
+        execution: { taskSupport: "forbidden" as const },
       };
-      for (const tool of result.tools ?? []) {
-        const name = typeof tool.name === "string" ? (tool.name as ToolName) : undefined;
-        if (tool.inputSchema && typeof tool.inputSchema === "object") {
-          if (name !== undefined) {
-            tool.inputSchema = transformInputSchema(name, tool.inputSchema);
-          }
-          normalizePropertyNames(tool.inputSchema);
-        }
-        if (tool.outputSchema && typeof tool.outputSchema === "object" && name !== undefined) {
-          tool.outputSchema = buildEnvelopeOutputSchema(name, tool.outputSchema);
-          normalizePropertyNames(tool.outputSchema);
-        }
-      }
-      return result;
+    }),
+  }));
+
+  server.server.setRequestHandler(looseCallToolRequestSchema, async (request, extra): Promise<CallToolResult> => {
+    const params = request.params as {
+      name?: unknown;
+      arguments?: unknown;
+      tenant_id?: unknown;
+      agent_id?: unknown;
+    };
+    const name = typeof params?.name === "string" ? params.name : undefined;
+    const definition = name !== undefined ? registry.find((entry) => entry.name === name) : undefined;
+    if (!definition) {
+      return {
+        content: [{ type: "text", text: `Tool ${name ?? ""} not found` }],
+        isError: true,
+      };
+    }
+    const rawArgs = params?.arguments;
+    const identityField = unknownIdentityField(params) ?? unknownIdentityField(rawArgs);
+    if (identityField !== undefined) {
+      const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
+      const inputsHash = inputsHashFor(rawArgs);
+      const generatedAt = runtime.engine.clock().toISOString();
+      const error = new AppError(
+        "E_INVALID_ARGUMENT",
+        `Input validation error: Invalid arguments for tool ${definition.name}: Unrecognized key(s) in object: '${identityField}'`,
+        { details: { field: identityField, reason: "unrecognized_key" } },
+      );
+      const envelope = makeErrorEnvelope({
+        engine: runtime.engine,
+        tool: definition.name,
+        ctx,
+        inputsHash,
+        error,
+        contentTrust: "trusted",
+        generatedAt,
+      });
+      return toCallToolResult(definition.name, envelope, runtime.logger);
+    }
+    const parsed = definition.inputSchema.safeParse(rawArgs ?? {});
+    if (!parsed.success) {
+      const ctx = buildContext(runtime.engine, extra as ToolCallExtra);
+      const inputsHash = inputsHashFor(rawArgs);
+      const generatedAt = runtime.engine.clock().toISOString();
+      const error = new AppError("E_INVALID_ARGUMENT", schemaValidationMessage(definition.name, parsed.error), {
+        details: schemaValidationDetails(parsed.error),
+      });
+      const envelope = makeErrorEnvelope({
+        engine: runtime.engine,
+        tool: definition.name,
+        ctx,
+        inputsHash,
+        error,
+        contentTrust: "trusted",
+        generatedAt,
+      });
+      return toCallToolResult(definition.name, envelope, runtime.logger);
+    }
+    const envelope = await definition.handler(parsed.data, {
+      requestId: extra.requestId,
+      signal: extra.signal,
+      authInfo: extra.authInfo,
     });
-  }
+    return toCallToolResult(definition.name, envelope, runtime.logger);
+  });
 }

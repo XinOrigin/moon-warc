@@ -548,7 +548,7 @@ interface SnapshotSummary {
   snapshot_id: string;
   url: string;
   surt: string;
-  timestamp: string;
+  timestamp: string;      // 4–17 digit WARC timestamp, normalized to 17 digits in results
   record_type: string;
   http_status: number | null;
   mime: string | null;
@@ -616,7 +616,7 @@ interface SnapshotDetail {
   snapshot_id: string;
   url: string;
   surt: string;
-  timestamp: string;
+  timestamp: string;      // 4–17 digit WARC timestamp, normalized to 17 digits in results
   record_type: string;
   http_status: number | null;
   mime: string | null;
@@ -674,6 +674,7 @@ interface ComparisonReport {
   body: {
     equal: boolean;
     mode: "text" | "metadata";
+    diff_mode: "myers" | "linear" | null; // null in metadata mode; "linear" when the bounded Myers diff falls back
     similarity: number | null; // token Jaccard in [0,1] for text; null for metadata/binary
     lines_added: number;
     lines_removed: number;
@@ -689,7 +690,7 @@ interface SnapshotDetailSummary {
   archive_id: string;
   snapshot_id: string;
   url: string;
-  timestamp: string;
+  timestamp: string;      // 4–17 digit WARC timestamp, normalized to 17 digits in results
   http_status: number | null;
   mime: string | null;
   body_bytes: number;
@@ -703,7 +704,7 @@ Behavior:
 2. Resolve both snapshots with the same rules as `getSnapshot`; extract full decoded bodies (each ≤ `MAX_COMPARE_BODY_BYTES` = 8 MiB, else `E_LIMIT_EXCEEDED`).
 3. Compare metadata fields: `url`, `timestamp`, `http_status`, `mime`, `content_encoding`, selected headers (`content-type`, `content-language`, `etag`, `last-modified`, `location`), `body_bytes`, `body_sha256`.
 4. Choose mode: `auto` → `text` if both MIME types are textual (`text/*`, `application/json`, `application/xml`, `application/javascript`, `application/xhtml+xml`) and both bodies are valid UTF-8; otherwise `metadata`. Explicit `text` on non-text/binary returns `E_INVALID_ARGUMENT`.
-5. In `text` mode, normalize line endings, optionally ignore whitespace, compute a unified diff with `context_lines`, count added/removed lines, compute token Jaccard similarity over whitespace-separated tokens (case-sensitive, after optional whitespace normalization), and truncate the diff preview to `max_diff_bytes` with `diff_truncated: true`.
+5. In `text` mode, normalize line endings, optionally ignore whitespace, compute a unified diff with `context_lines` (bounded Myers diff, labeled `diff_mode: "myers"`; when the edit distance exceeds the bound, a linear prefix/suffix diff labeled `diff_mode: "linear"`), count added/removed lines, compute token Jaccard similarity over whitespace-separated tokens (case-sensitive, after optional whitespace normalization), and truncate the diff preview to `max_diff_bytes` with `diff_truncated: true`.
 6. `body.equal` is true iff `left_sha256 == right_sha256` (byte equality) — similarity is reported separately.
 7. Return `ComparisonReport`. This method is synchronous only; it does not create a job or artifact.
 

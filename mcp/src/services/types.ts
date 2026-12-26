@@ -284,6 +284,7 @@ export interface ComparisonReport {
   body: {
     equal: boolean;
     mode: "text" | "metadata";
+    diff_mode: "myers" | "linear" | null;
     similarity: number | null;
     lines_added: number;
     lines_removed: number;
