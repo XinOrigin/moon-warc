@@ -37,6 +37,8 @@ ULID rules:
 
 **Logical WARC stream coordinates.** In snapshot IDs, `snapshots` rows, `SnapshotSummary`, and `SnapshotDetail`, `offset` is the byte offset of the record's first byte in the **logical (decompressed) WARC stream**, and `length` is the record's `record_length` (header + payload + trailing CRLF) in that stream. For plain `.warc`, the logical offset equals the file offset; for `.warc.gz` and `.wacz`, it is the offset in the decompressed WARC stream (not the compressed gzip member offset). `snapshot_id` is derived from `(archive_id, logical offset, length)`.
 
+**Multi-member WACZ.** For a `.wacz` container with multiple `archive/` resources, the logical WARC stream is the virtual concatenation of the decompressed WARC streams of all `archive/` resources in the order they appear in `datapackage.json` `resources` (the order reported by `WaczInspection.archive_paths`), with no separator or padding between members. Records are ordered member by member; a record's logical `offset` is the sum of the `record_length` values of all preceding records across all members plus its offset within its own member's decompressed stream, and `length` is its `record_length` within that member. `snapshot_id` derivation uses this cross-member logical offset. `index --format jsonl` records carry the member basename in `filename` (e.g. `part-00001.warc.gz`), and `get_snapshot`/`compare_snapshots` resolve records by the same cross-member coordinates.
+
 ## 3. Job model
 
 ### 3.1 Job record

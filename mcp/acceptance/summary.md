@@ -1,8 +1,8 @@
 # MCP v0.9 Acceptance Report (G18)
 
-- Generated: 2026-12-26T00:04:49.846Z
+- Generated: 2026-12-26T01:00:00.667Z
 - Generator: [mcp/scripts/acceptance-report.mjs](../scripts/acceptance-report.mjs)
-- Repository commit at generation: `a004bf5cfb80454caebf8f29e4f710191f8b0807` (`a004bf5`)
+- Repository commit at generation: `b85a7211484b5a02aa4437e844266509795b0472` (`b85a721`)
 - Contract: [docs/mcp/acceptance-metrics.md](../../docs/mcp/acceptance-metrics.md) §1 (G1–G18)
 - Layout: `summary.md` (this G18 report); runner stdio task summary [stdio-summary.md](stdio-summary.md); stdio raw summary [summary.json](summary.json); HTTP runner summary [http/summary.md](http/summary.md) / [http/summary.json](http/summary.json)
 - **Release verdict: READY** — 16/16 blocking gates passed; failed: none; blocked_external: none; target gates 2/2 met
@@ -17,7 +17,7 @@
 | G4 | Workflows | 3/3 workflows end-to-end | Blocking | passed | [workflows.json](workflows.json), [summary.json](summary.json), [http/summary.json](http/summary.json) | 3/3 workflows passed (Archive Audit 10/10, Archive-to-Corpus 10/10, Historical Change Analysis 10/10) |
 | G5 | Task success | ≥ 27/30 (≥ 90%) per transport | Blocking | passed | [summary.json](summary.json), [stdio-summary.md](stdio-summary.md), [http/summary.json](http/summary.json), [http/summary.md](http/summary.md), [tasks/](tasks), [http/tasks/](http/tasks) | stdio 30/30 (100%), HTTP 30/30 (100%); threshold ≥ 27/30 per transport |
 | G6 | Multi-agent isolation | 3 agents isolated (local + HTTP) | Blocking | passed | [security.json](security.json) | 2/2 3-agent isolation tests pass (HTTP + local shared/separate home); scope/tenant tests pass |
-| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 136 triaged; fixed 134; open P0 0, open P1 0, open P2 2 (0 accepted, 2 unresolved) |
+| G7 | P0/P1 defects | 0 open P0/P1 | Blocking | passed | [defects.json](defects.json) | 136 triaged; fixed 136; open P0 0, open P1 0, open P2 0 (0 accepted, 0 unresolved) |
 | G8 | Provenance | 100% of tool results and artifacts | Blocking | passed | [provenance.json](provenance.json) | status pass; checks 5/5 (0 failed); tests 25/25 (0 todo_failed); artifact_archive_link_mismatches 0 |
 | G9 | Security tests | 100% pass | Blocking | passed | [security.json](security.json) | status pass; checks 11/11 (0 failed); threat rows 12/12; tests 51/51 (0 todo_failed) |
 | G10 | Idempotency / duplicate execution | 100% pass | Blocking | passed | [idempotency.json](idempotency.json) | status pass; tests 19/19; checks 4/4; scenarios 10/10 |
@@ -213,15 +213,8 @@ Related scope/tenant enforcement tests:
 ### G7 — P0/P1 defects
 
 - Requirement: 0 open P0/P1
-- Triaged: 136 total (P0 3, P1 33, P2 100); fixed 134; open P0 0, open P1 0, open P2 2 (0 accepted, 2 unresolved)
+- Triaged: 136 total (P0 3, P1 33, P2 100); fixed 136; open P0 0, open P1 0, open P2 0 (0 accepted, 0 unresolved)
 - Gate status: `passed`; gate pass: `true`
-
-Open / accepted defects in `defects.json`:
-
-| ID | Severity | Status | Component | Title |
-| --- | --- | --- | --- | --- |
-| D-036 | P2 | open | docs/mcp | tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex |
-| D-037 | P2 | open | docs/mcp | Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2 |
 
 ### G8 — Provenance
 
@@ -422,23 +415,16 @@ Recorded notes in `ci.json`:
 | --- | --- |
 | Total triaged | 136 |
 | P0 / P1 / P2 totals | 3 / 33 / 100 |
-| Fixed | 134 |
+| Fixed | 136 |
 | Open P0 | 0 |
 | Open P1 | 0 |
-| Open P2 | 2 (0 accepted, 2 unresolved) |
+| Open P2 | 0 (0 accepted, 0 unresolved) |
 | G7 gate status | passed (gate_pass true) |
-
-Open / accepted defects in `defects.json`:
-
-| ID | Severity | Status | Component | Title |
-| --- | --- | --- | --- | --- |
-| D-036 | P2 | open | docs/mcp | tools.md DeduplicateResult examples use sha256: prefix for content_sha256 while CLI emits bare lowercase hex |
-| D-037 | P2 | open | docs/mcp | Multi-member WACZ logical coordinate domain (virtual concatenation across members) is not explicitly documented in job-artifact-model.md §2 |
 
 ## Known gaps and discrepancies
 
 - **G2 host runs (local stub model backend):** 3/2 independent hosts verified (Claude Code, Codex CLI, Continue) completed the Archive Audit workflow over stdio; gate status `passed`. Host runs used the deterministic local LLM API stub (`mcp/acceptance/hosts/mock-llm.mjs`) as the model backend — no external LLM account or API key was used; each host's own MCP client stack loaded its config, spawned the stdio server, discovered tools, and executed the tool calls. Raw JSON-RPC and official SDK client runs complete the workflow as protocol validators only and do not count toward G2.
-- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, a004bf5, a1ed1d3, cf6be0f, d448da3, d73316b) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. `defects.json` and this report are regenerated at the release-closure baseline `a004bf5`; the other evidence JSONs keep their capture commits and were not re-run by this report. Regenerate all evidence on the release commit before tagging.
+- **Evidence drift:** evidence JSONs were captured at different commits (1a3662e, 39539c0, a004bf5, a1ed1d3, cf6be0f, d448da3, d73316b) and timestamps; CLI version is recorded as 0.8.8 in earlier evidence and 0.9.0 in the acceptance summaries. Regenerate all evidence on the release commit before tagging.
 - **G14 CI evidence scope:** `ci.json` records run 51764532846 for PR #79 head `d448da3` (5/5 jobs success). The current report PR's CI run is separate and not captured in `ci.json`.
 - **G6 evidence source:** there is no standalone `isolation.json`; G6 is derived from the two 3-agent isolation tests recorded in `security.json` (both pass).
 - **HTTP adaptation:** register_archive path sources adapted to HTTPS fixture server (https://127.0.0.1:42083) via MOON_WARC_TEST_ALLOW_ORIGIN and NODE_EXTRA_CA_CERTS.
