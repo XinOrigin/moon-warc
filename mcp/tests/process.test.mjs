@@ -207,6 +207,27 @@ test("independent raw JSON-RPC host completes initialize, tools/list, register, 
   }
 });
 
+test("raw JSON-RPC tools/call rejects top-level identity fields with the error envelope", async () => {
+  const host = createRawHost();
+  try {
+    await initialize(host);
+    const res = await host.request("tools/call", {
+      name: "inspect_archive",
+      arguments: { archive_id: `arc_${"0".repeat(26)}` },
+      tenant_id: "ignored-tenant",
+    });
+    assert.equal(res.result.isError, true);
+    const sc = res.result.structuredContent;
+    assert.equal(sc.ok, false);
+    assert.equal(sc.error.code, "E_INVALID_ARGUMENT");
+    assert.equal(sc.error.details.field, "tenant_id");
+    assert.equal(sc.provenance.tool, "inspect_archive");
+  } finally {
+    host.child.kill("SIGKILL");
+    host.cleanup();
+  }
+});
+
 test("server writes nothing to stdout before a request and stays alive while stdin is open", async () => {
   const host = createRawHost();
   try {

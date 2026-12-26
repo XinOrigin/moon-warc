@@ -276,7 +276,12 @@ test "v09 snapshot: malformed dates only qualify for URL fallback" {
   let q = v09_query(Some(url))
   let (_, fallback) = select_snapshot_record([request, invalid], [0L, 100L], q)
   let info = snapshot_info_from_record(fallback, "bad-date.warc", q)
-  assert_eq(info.timestamp, "2026-02-30T00:00:00Z")
+  assert_eq(info.timestamp, "")
+  let undated = v09_resp_record(
+    "undated", url, "not-a-date", payload, 200L, 100L,
+  )
+  let undated_info = snapshot_info_from_record(undated, "bad-date.warc", q)
+  assert_eq(undated_info.timestamp, "")
   for records in [[valid, invalid], [invalid, valid]] {
     let (_, latest) = select_snapshot_record(
       records,

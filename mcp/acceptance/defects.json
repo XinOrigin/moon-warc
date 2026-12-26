@@ -1,8 +1,8 @@
 {
   "schema": "moon-warc.defects/1",
   "gate": "G7",
-  "generated_at": "2026-12-25T17:45:47.118Z",
-  "source_commit": "48446d2",
+  "generated_at": "2026-12-26T00:04:49.809Z",
+  "source_commit": "a004bf5",
   "requirement": {
     "open_p0_allowed": 0,
     "open_p1_allowed": 0,
@@ -18,13 +18,13 @@
     "p0_total": 3,
     "p1_total": 33,
     "p2_total": 100,
-    "fixed_total": 131,
+    "fixed_total": 134,
     "open_p0": 0,
     "open_p1": 0,
-    "open_p2": 5,
+    "open_p2": 2,
     "open_p2_in_review": 0,
     "open_p2_accepted": 0,
-    "open_p2_unresolved": 5,
+    "open_p2_unresolved": 2,
     "gate_pass": true,
     "gate_status": "passed"
   },
@@ -338,11 +338,11 @@
     {
       "id": "D-035",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "mcp/scripts",
       "title": "error-matrix.mjs and exit-probe.mjs still target the old two-tool contract and are not in CI",
       "source": "PR #65 known gap",
-      "resolution": "Not addressed in this PR; legacy scripts remain"
+      "resolution": "Fixed: error-matrix.mjs and exit-probe.mjs updated to the v0.9 12-tool contract (register_archive -> inspect/validate with archive_id) with self-checking assertions and wired into the CI mcp job (.github/workflows/ci.yml); mcp/README.md updated"
     },
     {
       "id": "D-036",
@@ -410,20 +410,20 @@
     {
       "id": "D-043",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "mcp/schema",
       "title": "Timestamp result schema is z.string() rather than 4-17 digit regex; malformed WARC raw_date fallback",
       "source": "MOON-97 P2",
-      "resolution": "Not addressed in this PR (non-blocking)"
+      "resolution": "Fixed: snapshot result schemas use /^[0-9]{4,17}$/; CLI snapshot returns an empty timestamp for malformed WARC-Date and MCP normalizes to 17 digits; tests in search-replay.test.mjs, tools.test.mjs, and cmd/moon-warc/v09_wbtest.mbt"
     },
     {
       "id": "D-044",
       "severity": "P2",
-      "status": "open",
+      "status": "fixed",
       "component": "mcp",
       "title": "MOON-91 P2-C nits: compare_snapshots denial audit records only left.archive_id; registerToolsOnServer monkey-patches SDK private _requestHandlers; myersDiff fallback lacks diff_mode label",
       "source": "MOON-91 P2-C",
-      "resolution": "Not addressed in this PR (non-blocking)"
+      "resolution": "Fixed: compare_snapshots denial audit records left/right selectors and mode in detail_json; registerToolsOnServer uses public Server.setRequestHandler with a loose CallToolRequest schema instead of private _requestHandlers; compare body includes diff_mode (myers|linear|null); tests in adapter-security.test.mjs, search-replay.test.mjs, and process.test.mjs"
     },
     {
       "id": "D-045",

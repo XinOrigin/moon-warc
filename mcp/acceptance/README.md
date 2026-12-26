@@ -16,7 +16,7 @@
 - `latency.json` — G16 sync latency p95 over 20 runs per tool (inspect/validate/search/get/compare/job submit).
 - `throughput.json` — G17 job throughput and 34 MB synthetic WARC.GZ index timing.
 - `core-regression.json` — G13 MoonBit check/test/fmt, `.mbti` diff, interop 24/24, docs/bench/notice/package gates.
-- `defects.json` — G7 defect triage (136 triaged: 131 fixed, 0 open P0/P1, 5 open P2; metadata regenerated at baseline `48446d2`).
+- `defects.json` — G7 defect triage (136 triaged: 134 fixed, 0 open P0/P1, 2 open P2; metadata regenerated at baseline `a004bf5`).
 - `hosts.json` — G2 passed with 3 independent hosts (minimum 2). Raw JSON-RPC and official SDK clients count only as protocol validators.
 - `ci.json` — G14 release PR CI run URLs (filled after the PR opens).
 
@@ -53,5 +53,7 @@ node mcp/scripts/latency.mjs               # G16 -> latency.json
 node mcp/scripts/throughput.mjs            # G17 -> throughput.json
 node mcp/scripts/core-regression.mjs       # G13 -> core-regression.json
 node mcp/scripts/hosts.mjs                 # G2  -> hosts.json
+node mcp/scripts/error-matrix.mjs          # error matrix probe (12-tool contract; CI mcp job)
+node mcp/scripts/exit-probe.mjs            # stdio exit probe (CI mcp job)
 node mcp/scripts/acceptance-report.mjs     # G18 -> mcp/acceptance/summary.md
 ```

@@ -11,6 +11,7 @@ import type { DecompressionBudget } from "./decompression.js";
 import {
   authorizeArchive,
   ensureBlob,
+  normalizeWarcTimestamp,
   nowIso,
   requireScope,
   tmpDirFor,
@@ -79,7 +80,7 @@ function toSnapshotRow(record: IndexRecord, archiveId: string): SnapshotRow {
     snapshot_id: record.snapshot_id,
     surt: record.surt,
     url: record.url,
-    timestamp: record.timestamp.padEnd(17, "0"),
+    timestamp: normalizeWarcTimestamp(record.timestamp),
     record_type: record.record_type.toLowerCase(),
     http_status: record.status,
     mime: record.mime,

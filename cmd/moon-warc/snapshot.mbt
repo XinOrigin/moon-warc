@@ -596,7 +596,7 @@ fn snapshot_info_from_record(
   let raw_date = rec.header.warc_date().unwrap_or("")
   let timestamp = match @header.WarcDate::parse(raw_date) {
     Ok(d) => d.to_cdxj_timestamp()
-    Err(_) => raw_date
+    Err(_) => ""
   }
   let record_type = rec.header
     .warc_type()

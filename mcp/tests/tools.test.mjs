@@ -85,6 +85,8 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
     "left",
     "right",
   ]);
+  assert.equal(compareResult.properties.left.properties.timestamp.pattern, "^[0-9]{4,17}$");
+  assert.equal(compareResult.properties.right.properties.timestamp.pattern, "^[0-9]{4,17}$");
 
   const exportTool = tools.find((tool) => tool.name === "export_dataset");
   assert.ok(exportTool);
@@ -103,6 +105,7 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.equal(snapshotResult.properties.offset.minimum, 0);
   assert.equal(snapshotResult.properties.length.minimum, 0);
   assert.equal(snapshotResult.properties.headers.maxProperties, 64);
+  assert.equal(snapshotResult.properties.timestamp.pattern, "^[0-9]{4,17}$");
 
   const register = tools.find((tool) => tool.name === "register_archive");
   assert.ok(register);
@@ -148,6 +151,8 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.equal(search.inputSchema.additionalProperties, false);
   assert.deepEqual(search.inputSchema.properties.sort.enum, ["surt_time", "time_asc", "time_desc"]);
   assert.equal(search.annotations.readOnlyHint, true);
+  const searchResult = search.outputSchema.oneOf[0].properties.result.anyOf[0];
+  assert.equal(searchResult.properties.items.items.properties.timestamp.pattern, "^[0-9]{4,17}$");
 
   const get = tools.find((tool) => tool.name === "get_snapshot");
   assert.ok(get);

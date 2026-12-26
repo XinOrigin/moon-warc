@@ -17,6 +17,10 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
+const warcTimestampSchema = z
+  .string()
+  .regex(/^[0-9]{4,17}$/, "timestamp must be 4-17 digits (YYYY...YYYYMMDDhhmmssSSS)");
+
 export const warningSchema = z
   .object({
     code: z.string(),
@@ -208,7 +212,7 @@ export const snapshotSummarySchema = z
     snapshot_id: z.string().regex(/^snap_[0-9A-HJKMNP-TV-Z]{26}$/),
     url: z.string(),
     surt: z.string(),
-    timestamp: z.string(),
+    timestamp: warcTimestampSchema,
     record_type: z.string(),
     http_status: z.number().int().nullable(),
     mime: z.string().nullable(),
@@ -254,7 +258,7 @@ export const snapshotDetailSchema = z
     snapshot_id: z.string(),
     url: z.string(),
     surt: z.string(),
-    timestamp: z.string(),
+    timestamp: warcTimestampSchema,
     record_type: z.string(),
     http_status: z.number().int().nullable(),
     mime: z.string().nullable(),
@@ -272,7 +276,7 @@ export const snapshotDetailSummarySchema = z
     archive_id: z.string(),
     snapshot_id: z.string(),
     url: z.string(),
-    timestamp: z.string(),
+    timestamp: warcTimestampSchema,
     http_status: z.number().int().nullable(),
     mime: z.string().nullable(),
     body_bytes: z.number().int(),
@@ -302,6 +306,7 @@ export const comparisonReportSchema = z
       .object({
         equal: z.boolean(),
         mode: z.enum(["text", "metadata"]),
+        diff_mode: z.enum(["myers", "linear"]).nullable(),
         similarity: z.number().min(0).max(1).nullable(),
         lines_added: z.number().int().nonnegative(),
         lines_removed: z.number().int().nonnegative(),

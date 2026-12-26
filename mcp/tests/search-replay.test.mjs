@@ -597,6 +597,7 @@ test("compare_snapshots computes text diff, similarity, and metadata changes", a
   assert.equal(report.left.timestamp, "20260101000000000");
   assert.equal(report.right.timestamp, "20260601000000000");
   assert.equal(report.body.mode, "text");
+  assert.equal(report.body.diff_mode, "myers");
   assert.equal(report.body.equal, false);
   assert.ok(report.body.similarity > 0 && report.body.similarity < 1);
   assert.equal(report.body.lines_added, 1);
@@ -630,6 +631,7 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
   const same = identical.structuredContent.result;
   assert.equal(same.body.equal, true);
   assert.equal(same.body.mode, "text");
+  assert.equal(same.body.diff_mode, "myers");
   assert.equal(same.body.similarity, 1);
   assert.equal(same.body.lines_added, 0);
   assert.equal(same.body.lines_removed, 0);
@@ -644,6 +646,7 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
   });
   assert.equal(metadata.isError, false);
   assert.equal(metadata.structuredContent.result.body.mode, "metadata");
+  assert.equal(metadata.structuredContent.result.body.diff_mode, null);
   assert.equal(metadata.structuredContent.result.body.similarity, null);
   assert.equal(metadata.structuredContent.result.body.diff, null);
   assert.equal(metadata.structuredContent.result.body.equal, false);
@@ -654,6 +657,7 @@ test("compare_snapshots handles identical captures, metadata mode, whitespace, a
   });
   assert.equal(binary.isError, false);
   assert.equal(binary.structuredContent.result.body.mode, "metadata");
+  assert.equal(binary.structuredContent.result.body.diff_mode, null);
   assert.equal(binary.structuredContent.result.body.similarity, null);
   assert.equal(binary.structuredContent.result.body.equal, false);
 
@@ -729,6 +733,89 @@ test("compare_snapshots supports cross-archive comparison and whitespace-insensi
     assert.equal(ignored.structuredContent.result.body.similarity, 1);
   } finally {
     await wsHost.close();
+  }
+});
+
+test("compare_snapshots labels the linear diff fallback with diff_mode", async () => {
+  const linesA = Array.from({ length: 1001 }, (_, index) => `left line ${index}`);
+  const linesB = Array.from({ length: 1001 }, (_, index) => `right line ${index}`);
+  const file = path.join(tmp.dir, "linear-diff.warc");
+  writeFileSync(
+    file,
+    buildWarc([
+      {
+        type: "response",
+        url: "https://example.test/linear",
+        date: "2026-01-01T00:00:00Z",
+        body: linesA.join("\n"),
+        contentType: "text/plain",
+      },
+      {
+        type: "response",
+        url: "https://example.test/linear",
+        date: "2026-02-01T00:00:00Z",
+        body: linesB.join("\n"),
+        contentType: "text/plain",
+      },
+    ]),
+  );
+  const linearHost = await connectSdkHost();
+  try {
+    const record = await registerArchive(linearHost, file);
+    const res = await linearHost.call("compare_snapshots", {
+      left: { archive_id: record.archive_id, url: "https://example.test/linear", timestamp: "20260101" },
+      right: { archive_id: record.archive_id, url: "https://example.test/linear", timestamp: "20260201" },
+    });
+    assert.equal(res.isError, false, JSON.stringify(res.structuredContent));
+    const body = res.structuredContent.result.body;
+    assert.equal(body.mode, "text");
+    assert.equal(body.diff_mode, "linear");
+    assert.equal(body.lines_added, 1001);
+    assert.equal(body.lines_removed, 1001);
+    assert.ok(body.diff.includes("-left line 0"));
+    assert.ok(body.diff.includes("+right line 0"));
+  } finally {
+    await linearHost.close();
+  }
+});
+
+test("malformed WARC dates normalize to a 4-17 digit timestamp in search and snapshot results", async () => {
+  const file = path.join(tmp.dir, "malformed-date.warc");
+  writeFileSync(
+    file,
+    buildWarc([
+      {
+        type: "response",
+        url: "https://example.test/bad-date",
+        date: "2026-02-30T00:00:00Z",
+        body: "<p>bad date</p>",
+      },
+      {
+        type: "response",
+        url: "https://example.test/undated",
+        date: "not-a-date",
+        body: "<p>undated</p>",
+      },
+    ]),
+  );
+  const malformedHost = await connectSdkHost();
+  try {
+    const record = await registerArchive(malformedHost, file);
+    const search = await malformedHost.call("search_snapshots", { archive_id: record.archive_id });
+    assert.equal(search.isError, false, JSON.stringify(search.structuredContent));
+    assert.equal(search.structuredContent.result.items.length, 2);
+    for (const item of search.structuredContent.result.items) {
+      assert.match(item.timestamp, /^[0-9]{4,17}$/);
+      assert.equal(item.timestamp, "00000000000000000");
+    }
+    for (const url of ["https://example.test/bad-date", "https://example.test/undated"]) {
+      const detail = await malformedHost.call("get_snapshot", { archive_id: record.archive_id, url });
+      assert.equal(detail.isError, false, JSON.stringify(detail.structuredContent));
+      assert.match(detail.structuredContent.result.timestamp, /^[0-9]{4,17}$/);
+      assert.equal(detail.structuredContent.result.timestamp, "00000000000000000");
+    }
+  } finally {
+    await malformedHost.close();
   }
 });
 
