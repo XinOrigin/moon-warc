@@ -5,7 +5,7 @@ All notable changes to `XinOrigin/moon_warc` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> **Versioning note (21 tags vs 23 versions)**: this changelog records **23 versions** (`0.1.0`–`0.9.0`). Git tags exist for **21** of them (`v0.2.0`–`v0.8.8`); `v0.1.0` was the initial prototype before tagging/releases, and `v0.9.0` is prepared in the release PR and will be tagged/released after merge (before `v0.8.8` the repository had 20 tags vs 21 versions). GitHub Releases cover 19 tags (`v0.2.0`, `v0.2.1`, `v0.4.0`–`v0.8.8`).
+> **Versioning note (21 tags vs 23 versions)**: this changelog records **23 versions** (`0.1.0`–`0.9.0`). Git tags exist for **21** of them (`v0.2.0`–`v0.8.8`); `v0.1.0` was the initial prototype before tagging/releases, and `v0.9.0` is prepared in the release PR, has not been published to `mooncakes.io`, and will be tagged/released after merge (before `v0.8.8` the repository had 20 tags vs 21 versions). GitHub Releases cover 19 tags (`v0.2.0`, `v0.2.1`, `v0.4.0`–`v0.8.8`).
 
 ## [0.9.0] - 2026-12-25
 

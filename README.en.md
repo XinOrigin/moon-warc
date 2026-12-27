@@ -9,7 +9,7 @@
 
 > 中文主文档：[README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md).
 
-> Current release `v0.9.0`: MCP-first 12 tools (stdio + Streamable HTTP), 30/30 stdio acceptance, CLI v0.9, 24 interop fixtures; **771** four-target tests (wasm-gc 694), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
+> Current release `v0.9.0` (pre-release, not published to mooncakes.io): MCP-first 12 tools (stdio + Streamable HTTP), 30/30 stdio acceptance, CLI v0.9, 24 interop fixtures; **771** four-target tests (wasm-gc 694), **40,649** source lines (−50.3% vs 81,801), executable verification models, automated quality gates. Toolchain: `moonc v1.0.0-rc3+59b6157b9`.
 
 ## Why MoonBit needs it
 
