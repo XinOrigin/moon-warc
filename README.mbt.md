@@ -9,7 +9,7 @@
 
 > English: see [README.en.md].
 
-> 当前发布 `v0.9.0`：MCP-first 12 工具（stdio + Streamable HTTP）、30/30 stdio 验收、CLI v0.9、24 互操作夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（−50.3%）、验证/门禁。工具链：`moonc v1.0.0-rc3+59b6157b9`。
+> 当前发布 `v0.9.0`（预发布，未发布到 mooncakes.io）：MCP-first 12 工具（stdio + Streamable HTTP）、30/30 验收、CLI v0.9、24 夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（−50.3%）、门禁。工具链：`moonc v1.0.0-rc3+59b6157b9`。
 
 ## 为什么 MoonBit 需要它
 

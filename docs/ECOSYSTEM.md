@@ -1,8 +1,8 @@
 # Ecosystem & Integration
 
-Downstream entry points for `moon-warc` (v0.8.8). Everything here is
-reproducible locally with the MoonBit toolchain and Python 3; no paid services
-are required.
+Downstream entry points for `moon-warc` v0.9.0. This is the prepared release
+and has not been published to `mooncakes.io`. Everything here is reproducible
+locally with the MoonBit toolchain and Python 3; no paid services are required.
 
 | Path | What it shows | Command |
 | --- | --- | --- |

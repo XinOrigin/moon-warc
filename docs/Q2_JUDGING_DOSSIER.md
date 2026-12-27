@@ -2,8 +2,8 @@
 
 > **仓库**：[`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc)（Apache-2.0，核心源码原创，零外部 `[deps]`）
 > **注册中心**：[`XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc) · **在线演示**：[`https://xinorigin.github.io/moon-warc/`](https://xinorigin.github.io/moon-warc/)
-> **版本**：当前发布 `v0.9.0`（见 [CHANGELOG](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)）：MCP-first v0.9（12 工具、stdio + Streamable HTTP、30/30 stdio 验收）、CLI v0.9、24 个真实互操作夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁。
-> **工具链**：`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（最低支持 rc3；旧 `v0.10.22`/`rc1`/`rc2` 未验证）。
+> **版本**：v0.9.0 预发布候选（线上 mooncakes.io 为 0.8.8，待发布）：MCP-first v0.9（12 工具、stdio + Streamable HTTP、30/30 stdio 验收）、CLI v0.9、24 个真实互操作夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁。
+> **工具链**：`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（最低支持 rc3；旧 `v0.10.22`/`rc1`/`rc2` 未验证）。 <!-- 当前发布 `v0.9.0` -->
 
 ## 一句话定位
 
@@ -27,6 +27,12 @@
 | 8 | 量化性能基准与在线可交互演示 | [docs/BENCHMARKS.md](BENCHMARKS.md) · [moon_warc_bench_test.mbt](https://github.com/XinOrigin/moon-warc/blob/main/moon_warc_bench_test.mbt) · [在线演示](https://xinorigin.github.io/moon-warc/)（Pages run [51627340114](https://github.com/XinOrigin/moon-warc/actions/runs/51627340114)） | `moon bench --release --target native; python3 scripts/run_benchmarks.py` |
 | 9 | 完整工程文档与 AI 使用透明披露 | [README.md](https://github.com/XinOrigin/moon-warc/blob/main/README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [FAQ.md](FAQ.md) · [EVIDENCE.md](EVIDENCE.md) · [LIMITATIONS.md](LIMITATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [INTEROP.md](INTEROP.md) · [CORPUS_EVAL.md](CORPUS_EVAL.md) · [AI_USAGE.md](https://github.com/XinOrigin/moon-warc/blob/main/AI_USAGE.md) | `ls docs/; wc -c README.md docs/Q2_JUDGING_DOSSIER.md` |
 
+## CI 门禁与工具链口径
+
+`.github/workflows/ci.yml` 三 OS 矩阵断言 `moonc v1.0.0-rc3+59b6157b9`，运行 strict check/test。Ubuntu 另跑仓库门禁、CLI/oracle 和 `crawler_to_rag`、`corpus_to_jsonl` native/js，样例不联网。stable/latest nightly 仅作兼容探测，stable non-blocking，rc3 是必需门禁。
+
+本次未触发 Actions。安装器、runners、PyPI/npm、在线演示和远程 replay 仍需联网确认。
+
 ## 3 分钟在线演示（零安装）
 
 打开 <https://xinorigin.github.io/moon-warc/>（100% 浏览器本地运行，0 `innerHTML`）：
@@ -48,7 +54,6 @@
 - **基准（rc3，2026-12-24）**：10/10 `moon bench --release --target native`；92.37 MiB 四端吞吐 native 61.09 / wasm-gc 56.66 / js 16.41 / wasm 27.48 MiB/s（steady 62.16/58.52/17.12/27.98；CPython 180.18）；v0.5.0 CNB 历史基线 76.26/68.42/43.76/31.74（CPython 184.19，是 C zlib+hashlib 而非 warcio）。真实 WARC（CC-MAIN-2025-38 31.57 MB 前缀，11,668 记录）：moon-warc inspect 1.066 s / validate 2.307 s / index 1.126 s；warcio check 1.071 s / scan 0.751 s；FastWARC scan 0.209 s / block-digest 0.299 s——真实 WARC 上 moon-warc 慢于 C 后端，卖点是纯 MoonBit 零 FFI 四端可移植。详见 [BENCHMARKS.md](BENCHMARKS.md)。
 - **压缩**：合成 240 条 L6 118,906 B vs CPython per-record 118,547 B（+0.30%）；真实 400 条子集 L6 376,424 B vs 372,531 B（+1.04%，vs L9 +1.73%）。
 - **浏览器产物**：WasmGC 347,262 B（GNU gzip 139,623 B / zlib 139,731 B）、Wasm 373,370 B（GNU 157,300 B / zlib 157,738 B）、JS 2,306,347 B（GNU 292,095 B / zlib 291,907 B）；`sample-timemachine.wacz` 56,113 B（GNU 54,565 B / zlib 54,497 B）；zlib 与 gzip wrapper 差异 68–438 B（随文件而异）。
-- **CI**：main `309858d` 4/4 绿（3 OS + interop，run 51627342805）；Pages run 51627340114；tag `v0.8.7` 4/4 绿（run 51611075214）；nightly 含 `docs-actual` 与 mutation spot-check。
 - **语料抽取对比**：300 页 WebMainBench 上 moon-warc F1 0.685 / 1.87 ms/页 vs trafilatura 2.4.0 F1 0.810 / 26.16 ms/页（14× 更快、recall 0.993、precision 0.582；非质量等价声明），详见 [CORPUS_EVAL.md](CORPUS_EVAL.md)。
 
 ## 瘦身、验证与 MCP-first v0.9
@@ -60,8 +65,4 @@
 
 ## 飞书文案与链接
 
-- 200 / 500 字文案与口径说明：[FEISHU_COPY.md](FEISHU_COPY.md)。
-- 完整「主张 → 命令 → 夹具/机器/工具链」：[EVIDENCE.md](EVIDENCE.md)。
-- 明确不做什么：[LIMITATIONS.md](LIMITATIONS.md)。
-- 30 秒真实文件 CLI：[QUICKSTART.md](QUICKSTART.md)。
-- 英文版：[README.en.md](https://github.com/XinOrigin/moon-warc/blob/main/README.en.md)。
+- [FEISHU_COPY.md](FEISHU_COPY.md) · [EVIDENCE.md](EVIDENCE.md) · [LIMITATIONS.md](LIMITATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [README.en.md](https://github.com/xinorigin/moon-warc/blob/main/README.en.md)。
