@@ -82,6 +82,9 @@ jobs:
           moon run cmd/main --target js
           moon run examples/crawler_to_rag --target native
           moon run examples/crawler_to_rag --target js
+          # Both corpus_to_jsonl runs consume the committed sample corpus only.
+          moon run examples/corpus_to_jsonl --target native
+          moon run examples/corpus_to_jsonl --target js
       - name: CLI smoke (native & js)
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: bash scripts/verify_cli.sh
