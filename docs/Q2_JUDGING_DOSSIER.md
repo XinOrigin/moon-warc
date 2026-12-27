@@ -2,8 +2,8 @@
 
 > **仓库**：[`XinOrigin/moon-warc`](https://github.com/XinOrigin/moon-warc)（Apache-2.0，核心源码原创，零外部 `[deps]`）
 > **注册中心**：[`XinOrigin/moon_warc`](https://mooncakes.io/docs/XinOrigin/moon_warc) · **在线演示**：[`https://xinorigin.github.io/moon-warc/`](https://xinorigin.github.io/moon-warc/)
-> **版本**：当前发布 `v0.9.0`（见 [CHANGELOG](https://github.com/XinOrigin/moon-warc/blob/main/CHANGELOG.md)）：MCP-first v0.9（12 工具、stdio + Streamable HTTP、30/30 stdio 验收）、CLI v0.9、24 个真实互操作夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁。
-> **工具链**：`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（最低支持 rc3；旧 `v0.10.22`/`rc1`/`rc2` 未验证）。
+> **版本**：v0.9.0 预发布候选（线上 mooncakes.io 为 0.8.8，待发布）：MCP-first v0.9（12 工具、stdio + Streamable HTTP、30/30 stdio 验收）、CLI v0.9、24 个真实互操作夹具；**771** 项四端测试（wasm-gc 694）、**40,649** 行源码（较 81,801 基线 −50.3%）、可执行验证模型/自动化门禁。
+> **工具链**：`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（最低支持 rc3；旧 `v0.10.22`/`rc1`/`rc2` 未验证）。 <!-- 当前发布 `v0.9.0` -->
 
 ## 一句话定位
 
