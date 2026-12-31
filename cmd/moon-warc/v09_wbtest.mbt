@@ -1256,3 +1256,856 @@ test "v09 logical offsets: plain, single-member gz, revisit resolution" {
   }
   assert_true(bad_err.contains("could not be resolved"))
 }
+
+///|
+fn v09_export_usage(args : Array[String]) -> String {
+  try {
+    ignore(export_params_from_options(parse_options(args)))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+}
+
+///|
+fn v09_export_opts_usage(o : Options) -> String {
+  try {
+    ignore(export_params_from_options(o))
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+}
+
+///|
+test "v09 export options: fields, provenance, name, limits, and error messages" {
+  let base = ["c.jsonl", "--corpus-artifact-id", "art_TEST"]
+  let p = export_params_from_options(parse_options(base))
+  assert_eq(p.format, "jsonl.gz")
+  assert_eq(p.fields, export_fields)
+  assert_eq(p.fields.length(), 17)
+  assert_true(p.include_provenance)
+  assert_eq(p.split_bytes, None)
+  assert_eq(p.name, "dataset")
+  assert_eq(p.max_documents, 100000)
+  assert_eq(p.max_bytes, 536870912L)
+  assert_eq(p.archive_id, None)
+  assert_eq(p.archive_sha256, None)
+  assert_eq(p.corpus_artifact_id, "art_TEST")
+  let subset = export_params_from_options(
+    parse_options(base + ["--fields", " text , record_id ,url "]),
+  )
+  let expected_fields : Array[String] = ["text", "record_id", "url"]
+  assert_eq(subset.fields, expected_fields)
+  let np = export_params_from_options(parse_options(base + ["--no-provenance"]))
+  assert_false(np.include_provenance)
+  let ip = export_params_from_options(
+    parse_options(base + ["--include-provenance"]),
+  )
+  assert_true(ip.include_provenance)
+  let n64 = "a".repeat(64)
+  assert_eq(
+    export_params_from_options(parse_options(base + ["--name", n64])).name,
+    n64,
+  )
+  assert_eq(
+    export_params_from_options(parse_options(base + ["--name", "A.b_c-9"])).name,
+    "A.b_c-9",
+  )
+  let lo = export_params_from_options(
+    parse_options(base + ["--max-documents", "1", "--max-bytes", "1"]),
+  )
+  assert_eq(lo.max_documents, 1)
+  assert_eq(lo.max_bytes, 1L)
+  let hi = export_params_from_options(
+    parse_options(
+      base +
+      [
+        "--max-documents", "1000000", "--max-bytes", "1073741824", "--split-bytes",
+        "1073741824",
+      ],
+    ),
+  )
+  assert_eq(hi.max_documents, 1000000)
+  assert_eq(hi.max_bytes, 1073741824L)
+  assert_eq(hi.split_bytes, Some(1073741824L))
+  let split_eq = export_params_from_options(
+    parse_options(base + ["--max-bytes", "1048576", "--split-bytes", "1048576"]),
+  )
+  assert_eq(split_eq.split_bytes, Some(1048576L))
+  let archived = export_params_from_options(
+    parse_options(
+      base + ["--archive-id", "arc_TEST", "--archive-sha256", "sha256:abc"],
+    ),
+  )
+  assert_eq(archived.archive_id, Some("arc_TEST"))
+  assert_eq(archived.archive_sha256, Some("sha256:abc"))
+  let cases : Array[(Array[String], String)] = [
+    (["--format", "xml"], "--format must be jsonl or jsonl.gz"),
+    (["--fields", "bogus"], "unknown export field 'bogus'"),
+    (["--fields", "record_id,record_id"], "duplicate export field 'record_id'"),
+    (["--fields", ""], "--fields requires a comma-separated list"),
+    (["--fields", "record_id,"], "--fields requires a comma-separated list"),
+    (["--fields", " , "], "--fields requires a comma-separated list"),
+    (["--name", ""], "--name must be 1-64 characters"),
+    (["--name", "a".repeat(65)], "--name must be 1-64 characters"),
+    (["--name", "bad name"], "--name must be 1-64 characters"),
+    (["--name", "bad/name"], "--name must be 1-64 characters"),
+    (
+      ["--max-documents", "0"],
+      "--max-documents requires an integer in [1, 1000000]",
+    ),
+    (
+      ["--max-documents", "1000001"],
+      "--max-documents requires an integer in [1, 1000000]",
+    ),
+    (["--max-bytes", "0"], "--max-bytes requires a positive integer"),
+    (
+      ["--max-bytes", "1073741825"],
+      "--max-bytes requires an integer in [1, 1073741824]",
+    ),
+    (
+      ["--split-bytes", "1048575"],
+      "--split-bytes requires an integer in [1048576, 1073741824]",
+    ),
+    (
+      ["--split-bytes", "1073741825"],
+      "--split-bytes requires an integer in [1048576, 1073741824]",
+    ),
+    (["--split-bytes", "1073741824"], "--split-bytes must be <= --max-bytes"),
+    (
+      ["--max-bytes", "1048575", "--split-bytes", "1048576"],
+      "--split-bytes must be <= --max-bytes",
+    ),
+    (["--archive-id", "  "], "--archive-id requires a non-empty value"),
+    (["--archive-sha256", "  "], "--archive-sha256 requires a non-empty value"),
+    (
+      ["--corpus-artifact-id", "  "],
+      "--corpus-artifact-id requires a non-empty value",
+    ),
+  ]
+  for (extra, expected) in cases {
+    let msg = v09_export_usage(base + extra)
+    assert_true(msg.contains(expected))
+  }
+  let unknown = v09_export_usage(base + ["--fields", "bogus"])
+  assert_true(unknown.contains("record_id") && unknown.contains("warc_length"))
+  let missing = v09_export_usage(["c.jsonl"])
+  assert_true(missing.contains("export requires --corpus-artifact-id"))
+  let o0 = new_options()
+  o0.corpus_artifact_id = Some("art_TEST")
+  o0.max_documents = Some(0)
+  assert_true(
+    v09_export_opts_usage(o0).contains(
+      "--max-documents requires an integer in [1, 1000000]",
+    ),
+  )
+  let o1 = new_options()
+  o1.corpus_artifact_id = Some("art_TEST")
+  o1.max_bytes = Some(0L)
+  assert_true(
+    v09_export_opts_usage(o1).contains(
+      "--max-bytes requires an integer in [1, 1073741824]",
+    ),
+  )
+  let o2 = new_options()
+  o2.corpus_artifact_id = Some("art_TEST")
+  o2.split_bytes = Some(0L)
+  assert_true(
+    v09_export_opts_usage(o2).contains(
+      "--split-bytes requires an integer in [1048576, 1073741824]",
+    ),
+  )
+  let export_allowed = [
+    "json", "output", "manifest", "format", "fields", "include-provenance", "no-provenance",
+    "split-bytes", "name", "max-documents", "max-bytes", "archive-id", "archive-sha256",
+    "corpus-artifact-id",
+  ]
+  let scoped = try {
+    reject(
+      parse_options(["c.jsonl", "--method", "exact"]),
+      "export",
+      export_allowed,
+    )
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_eq(scoped, "unsupported option for export")
+  for
+    flag in [
+      ["--fields", "record_id"],
+      ["--no-provenance"],
+      ["--split-bytes", "1048576"],
+      ["--name", "ds"],
+      ["--max-bytes", "1024"],
+      ["--manifest", "m.json"],
+      ["--corpus-artifact-id", "art_TEST"],
+    ] {
+    let msg = try {
+      reject(parse_options(["c.jsonl"] + flag), "quality", [
+        "json", "output", "preview-examples", "max-documents",
+      ])
+      "ok"
+    } catch {
+      Usage(m) => m
+      _ => "other"
+    }
+    assert_eq(msg, "unsupported option for quality")
+  }
+}
+
+///|
+test "v09 export: field subset order, no-provenance, archive provenance, and manifest stability" {
+  let records = v09_export_records() catch { _ => fail("bad test corpus") }
+  let base = v09_export_params()
+  let subset = {
+    ..base,
+    fields: ["text", "record_id", "url"],
+    include_provenance: false,
+  }
+  let out = build_export_dataset(
+    records, subset, "in.jsonl", "sub.jsonl", "sub-manifest.json", "inputhash", 1700000000123UL,
+  )
+  let text = @utf8.decode(out.parts[0].bytes)
+  let expected = "{\"text\":\"hello world\",\"record_id\":\"e1\",\"url\":\"https://example.org/a\"}\n" +
+    "{\"text\":\"second doc\",\"record_id\":\"e2\",\"url\":\"https://example.org/b\"}\n"
+  assert_eq(text, expected)
+  let mj = @json.parse(out.manifest_json) catch {
+    _ => fail("manifest invalid")
+  }
+  match mj {
+    Json::Object(m) => {
+      assert_eq(
+        m.get("created_at"),
+        Some(Json::string("2023-11-14T22:13:20.123Z")),
+      )
+      assert_eq(m.get("include_provenance"), Some(Json::boolean(false)))
+      match m.get("fields") {
+        Some(Json::Array(fa)) => {
+          assert_eq(fa.length(), 3)
+          assert_eq(fa[0], Json::string("text"))
+          assert_eq(fa[1], Json::string("record_id"))
+          assert_eq(fa[2], Json::string("url"))
+        }
+        _ => fail("fields not array")
+      }
+      match m.get("provenance") {
+        Some(Json::Object(po)) => {
+          let canonical = "{\"archive_id\":\"arc_TEST\",\"archive_sha256\":\"sha256:abc\",\"corpus_artifact_id\":\"art_TEST\",\"fields\":[\"text\",\"record_id\",\"url\"],\"format\":\"jsonl\",\"include_provenance\":false,\"input_sha256\":\"inputhash\",\"max_bytes\":1073741824,\"max_documents\":100,\"name\":\"test-dataset\",\"split_bytes\":null}"
+          assert_eq(
+            po.get("inputs_hash"),
+            Some(Json::string("sha256:" + sha256_hex(@utf8.encode(canonical)))),
+          )
+          assert_eq(
+            po.get("generated_at"),
+            Some(Json::string("2023-11-14T22:13:20.123Z")),
+          )
+          match po.get("request_id") {
+            Some(Json::String(rid)) =>
+              assert_true(rid.has_prefix("req_") && rid.length() == 30)
+            _ => fail("request_id missing")
+          }
+        }
+        _ => fail("provenance not object")
+      }
+    }
+    _ => fail("manifest not object")
+  }
+  let out2 = build_export_dataset(
+    records, subset, "in.jsonl", "sub.jsonl", "sub-manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(out2.manifest_json, out.manifest_json)
+  assert_eq(out2.summary_json, out.summary_json)
+  assert_eq(out2.parts[0].sha256, out.parts[0].sha256)
+  assert_eq(out2.parts[0].size_bytes, out.parts[0].size_bytes)
+  let out3 = build_export_dataset(
+    records, subset, "in.jsonl", "sub.jsonl", "sub-manifest.json", "inputhash", 1700000000124UL,
+  )
+  assert_true(out3.manifest_json != out.manifest_json)
+  assert_true(out3.manifest_json.contains("2023-11-14T22:13:20.124Z"))
+  let no_archive = { ..base, archive_id: None, archive_sha256: None, }
+  let na = build_export_dataset(
+    records, no_archive, "in.jsonl", "na.jsonl", "na-manifest.json", "inputhash",
+    1700000000123UL,
+  )
+  let na_line = @json.parse(
+    @utf8.decode(na.parts[0].bytes).split("\n").to_array()[0],
+  ) catch {
+    _ => fail("na line invalid")
+  }
+  match na_line {
+    Json::Object(o) =>
+      match o.get("_provenance") {
+        Some(Json::Object(po)) => {
+          assert_eq(po.get("archive_id"), Some(Json::null()))
+          assert_eq(po.get("archive_sha256"), Some(Json::null()))
+          assert_eq(
+            po.get("corpus_artifact_id"),
+            Some(Json::string("art_TEST")),
+          )
+        }
+        _ => fail("na provenance not object")
+      }
+    _ => fail("na line not object")
+  }
+  let namj = @json.parse(na.manifest_json) catch {
+    _ => fail("na manifest invalid")
+  }
+  match namj {
+    Json::Object(m) => {
+      match m.get("source") {
+        Some(Json::Object(so)) => {
+          assert_eq(so.get("archive_id"), Some(Json::null()))
+          assert_eq(so.get("archive_sha256"), Some(Json::null()))
+          assert_eq(
+            so.get("corpus_artifact_id"),
+            Some(Json::string("art_TEST")),
+          )
+        }
+        _ => fail("na source not object")
+      }
+      match m.get("provenance") {
+        Some(Json::Object(po)) => {
+          assert_false(po.contains("archive_id"))
+          assert_false(po.contains("archive_sha256"))
+        }
+        _ => fail("na provenance not object")
+      }
+    }
+    _ => fail("na manifest not object")
+  }
+  let sparse = parse_corpus_records_from_text(
+    "{\"record_id\":\"x\"}\n", "sparse.jsonl",
+  ) catch {
+    _ => fail("sparse record invalid")
+  }
+  let missing_field = {
+    ..base,
+    fields: ["title", "record_id"],
+    include_provenance: false,
+  }
+  let mf = build_export_dataset(
+    sparse, missing_field, "in.jsonl", "mf.jsonl", "mf-manifest.json", "inputhash",
+    1700000000123UL,
+  )
+  assert_eq(
+    @utf8.decode(mf.parts[0].bytes),
+    "{\"title\":null,\"record_id\":\"x\"}\n",
+  )
+}
+
+///|
+test "v09 export: split parts, manifest consistency, 64-part limit, and max-bytes boundaries" {
+  let records = v09_export_records() catch { _ => fail("bad test corpus") }
+  let base = v09_export_params()
+  let line_len = @utf8.encode(
+      export_record_line(
+        records[0],
+        base,
+        "2023-11-14T22:13:20.123Z",
+        @warc.library_version(),
+      ),
+    )
+    .length()
+    .to_int64()
+  let split_params = { ..base, split_bytes: Some(line_len + 1L), }
+  let split = build_export_dataset(
+    records, split_params, "in.jsonl", "parts", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(split.parts.length(), 2)
+  assert_eq(split.parts[0].filename, "part-00001.jsonl")
+  assert_eq(split.parts[1].filename, "part-00002.jsonl")
+  assert_eq(split.parts[0].path, "parts/part-00001.jsonl")
+  assert_eq(split.parts[1].path, "parts/part-00002.jsonl")
+  assert_eq(split.parts[0].documents, 1)
+  assert_eq(split.parts[1].documents, 1)
+  assert_eq(
+    split.total_bytes,
+    split.parts[0].size_bytes.to_int64() + split.parts[1].size_bytes.to_int64(),
+  )
+  let smj = @json.parse(split.manifest_json) catch {
+    _ => fail("split manifest invalid")
+  }
+  match smj {
+    Json::Object(m) => {
+      assert_eq(m.get("documents"), Some(Json::number(2.0)))
+      assert_eq(
+        m.get("bytes"),
+        Some(Json::number(split.total_bytes.to_double())),
+      )
+      match m.get("parts") {
+        Some(Json::Array(pa)) => {
+          assert_eq(pa.length(), 2)
+          for i, p in split.parts {
+            match pa[i] {
+              Json::Object(po) => {
+                assert_eq(
+                  po.get("part"),
+                  Some(Json::number(p.part.to_double())),
+                )
+                assert_eq(po.get("filename"), Some(Json::string(p.filename)))
+                assert_eq(
+                  po.get("documents"),
+                  Some(Json::number(p.documents.to_double())),
+                )
+                assert_eq(
+                  po.get("size_bytes"),
+                  Some(Json::number(p.size_bytes.to_double())),
+                )
+                assert_eq(po.get("sha256"), Some(Json::string(p.sha256)))
+                assert_false(po.contains("path"))
+                assert_false(po.contains("artifact_id"))
+              }
+              _ => fail("manifest part not object")
+            }
+          }
+        }
+        _ => fail("manifest parts not array")
+      }
+    }
+    _ => fail("split manifest not object")
+  }
+  let sp0 = @json.parse(
+    @utf8.decode(split.parts[0].bytes).split("\n").to_array()[0],
+  ) catch {
+    _ => fail("split line invalid")
+  }
+  match sp0 {
+    Json::Object(o) => assert_eq(o.get("record_id"), Some(Json::string("e1")))
+    _ => fail("split line not object")
+  }
+  let gz_params = {
+    ..base,
+    format: "jsonl.gz",
+    split_bytes: Some(line_len + 1024L),
+  }
+  let gz_split = build_export_dataset(
+    records, gz_params, "in.jsonl", "gzparts", "gzmanifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(gz_split.parts.length(), 2)
+  assert_eq(gz_split.parts[0].filename, "part-00001.jsonl.gz")
+  assert_eq(gz_split.parts[1].filename, "part-00002.jsonl.gz")
+  assert_eq(gz_split.parts[0].path, "gzparts/part-00001.jsonl.gz")
+  assert_eq(
+    @utf8.decode(@gzip.decompress(gz_split.parts[0].bytes[:]).unwrap()),
+    export_record_line(
+      records[0],
+      gz_params,
+      "2023-11-14T22:13:20.123Z",
+      @warc.library_version(),
+    ),
+  )
+  let gzm = @json.parse(gz_split.manifest_json) catch {
+    _ => fail("gz manifest invalid")
+  }
+  match gzm {
+    Json::Object(m) =>
+      match m.get("parts") {
+        Some(Json::Array(pa)) => {
+          assert_eq(pa.length(), 2)
+          match pa[0] {
+            Json::Object(po) => {
+              assert_eq(
+                po.get("filename"),
+                Some(Json::string("part-00001.jsonl.gz")),
+              )
+              assert_eq(
+                po.get("size_bytes"),
+                Some(Json::number(gz_split.parts[0].size_bytes.to_double())),
+              )
+              assert_eq(
+                po.get("sha256"),
+                Some(Json::string(gz_split.parts[0].sha256)),
+              )
+            }
+            _ => fail("gz part not object")
+          }
+        }
+        _ => fail("gz parts not array")
+      }
+    _ => fail("gz manifest not object")
+  }
+  let big_text = "x".repeat(2000)
+  let big_records = parse_corpus_records_from_text(
+    "{\"record_id\":\"big\",\"text\":\"" + big_text + "\"}\n",
+    "big.jsonl",
+  ) catch {
+    _ => fail("big record invalid")
+  }
+  let big_params = {
+    ..base,
+    format: "jsonl.gz",
+    fields: ["record_id", "text"],
+    include_provenance: false,
+  }
+  let big_line_len = @utf8.encode(
+      export_record_line(
+        big_records[0],
+        big_params,
+        "2023-11-14T22:13:20.123Z",
+        @warc.library_version(),
+      ),
+    )
+    .length()
+    .to_int64()
+  let near_params = { ..big_params, split_bytes: Some(big_line_len + 512L), }
+  let near = build_export_dataset(
+    big_records, near_params, "in.jsonl", "near", "near.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(near.parts.length(), 1)
+  assert_eq(near.parts[0].filename, "part-00001.jsonl.gz")
+  assert_true(near.parts[0].size_bytes.to_int64() <= big_line_len + 512L)
+  assert_eq(
+    @utf8.decode(@gzip.decompress(near.parts[0].bytes[:]).unwrap()),
+    export_record_line(
+      big_records[0],
+      big_params,
+      "2023-11-14T22:13:20.123Z",
+      @warc.library_version(),
+    ),
+  )
+  let small_records : Array[CorpusRecord] = []
+  for i in 0..<64 {
+    let line = "{\"record_id\":\"r" +
+      pad_int(i.to_int64(), 2) +
+      "\",\"text\":\"x\"}"
+    let parsed = parse_corpus_records_from_text(line + "\n", "small.jsonl") catch {
+      _ => fail("small record invalid")
+    }
+    small_records.push(parsed[0])
+  }
+  let small_params = {
+    ..base,
+    fields: ["record_id", "text"],
+    include_provenance: false,
+  }
+  let small_line_len = @utf8.encode(
+      export_record_line(
+        small_records[0],
+        small_params,
+        "2023-11-14T22:13:20.123Z",
+        @warc.library_version(),
+      ),
+    )
+    .length()
+    .to_int64()
+  let exact_params = { ..small_params, split_bytes: Some(small_line_len), }
+  let p64 = build_export_dataset(
+    small_records, exact_params, "in.jsonl", "p64", "m64.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(p64.parts.length(), 64)
+  assert_eq(p64.parts[0].filename, "part-00001.jsonl")
+  assert_eq(p64.parts[63].filename, "part-00064.jsonl")
+  assert_eq(p64.parts[63].part, 64)
+  let p64_manifest = @json.parse(p64.manifest_json) catch {
+    _ => fail("p64 manifest invalid")
+  }
+  match p64_manifest {
+    Json::Object(m) =>
+      match m.get("parts") {
+        Some(Json::Array(pa)) => assert_eq(pa.length(), 64)
+        _ => fail("p64 parts not array")
+      }
+    _ => fail("p64 manifest not object")
+  }
+  let small65 = small_records.copy()
+  let extra = parse_corpus_records_from_text(
+    "{\"record_id\":\"r64\",\"text\":\"x\"}\n", "small.jsonl",
+  ) catch {
+    _ => fail("extra record invalid")
+  }
+  small65.push(extra[0])
+  let err65 = try {
+    ignore(
+      build_export_dataset(
+        small65, exact_params, "in.jsonl", "p65", "m65.json", "inputhash", 1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err65.contains("exceeds 64 parts"))
+  assert_true(err65.contains("65"))
+  let single = build_export_dataset(
+    records, base, "in.jsonl", "out.jsonl", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  let exact_max = { ..base, max_bytes: single.total_bytes, }
+  let ok_max = build_export_dataset(
+    records, exact_max, "in.jsonl", "out.jsonl", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(ok_max.total_bytes, single.total_bytes)
+  let under_max = { ..base, max_bytes: single.total_bytes - 1L, }
+  let err_under = try {
+    ignore(
+      build_export_dataset(
+        records, under_max, "in.jsonl", "out.jsonl", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err_under.contains("exceeding --max-bytes"))
+  assert_true(err_under.contains(single.total_bytes.to_string()))
+  assert_true(err_under.contains((single.total_bytes - 1L).to_string()))
+  let split_exact = { ..split_params, max_bytes: split.total_bytes, }
+  let split_ok = build_export_dataset(
+    records, split_exact, "in.jsonl", "parts", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(split_ok.total_bytes, split.total_bytes)
+  let split_under = { ..split_params, max_bytes: split.total_bytes - 1L, }
+  let err_split = try {
+    ignore(
+      build_export_dataset(
+        records, split_under, "in.jsonl", "parts", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err_split.contains("exceeding --max-bytes"))
+  let docs_exact = { ..base, max_documents: 2, }
+  let docs_ok = build_export_dataset(
+    records, docs_exact, "in.jsonl", "out.jsonl", "manifest.json", "inputhash", 1700000000123UL,
+  )
+  assert_eq(docs_ok.documents, 2)
+  let docs_under = { ..base, max_documents: 1, }
+  let err_docs = try {
+    ignore(
+      build_export_dataset(
+        records, docs_under, "in.jsonl", "out.jsonl", "manifest.json", "inputhash",
+        1700000000123UL,
+      ),
+    )
+    "ok"
+  } catch {
+    Data(m) => m
+    _ => "other"
+  }
+  assert_true(err_docs.contains("max-documents"))
+  let empty_records : Array[CorpusRecord] = []
+  let empty_split = build_export_dataset(
+    empty_records, split_params, "in.jsonl", "empty-parts", "empty-manifest.json",
+    "inputhash", 1700000000123UL,
+  )
+  assert_eq(empty_split.parts.length(), 1)
+  assert_eq(empty_split.parts[0].filename, "part-00001.jsonl")
+  assert_eq(empty_split.parts[0].documents, 0)
+  assert_eq(empty_split.parts[0].size_bytes, 0)
+  assert_eq(empty_split.total_bytes, 0L)
+}
+
+///|
+async test "v09 export end-to-end: CLI writes parts, manifest, and repeated exports are byte-stable" {
+  let dir = ext_tmpdir()
+  defer @async.protect_from_cancel(() => ext_cleanup(dir))
+  let input = dir + "/corpus.jsonl"
+  let corpus = "{\"record_id\":\"e1\",\"url\":\"https://example.org/a\",\"surt\":\"org,example)/a\",\"date\":\"2026-12-24T00:00:00Z\",\"title\":\"A\",\"language\":\"en\",\"text\":\"hello world\",\"char_count\":11,\"word_count\":2,\"alpha_ratio\":0.8,\"duplicate_line_ratio\":0.0,\"unique_token_ratio\":0.9,\"quality_score\":0.75,\"content_sha256\":\"abc\",\"simhash\":\"0000000000000001\",\"warc_offset\":9007199254740993,\"warc_length\":500}\n" +
+    "{\"record_id\":\"e2\",\"url\":\"https://example.org/b\",\"surt\":\"org,example)/b\",\"date\":\"2026-12-24T00:00:01Z\",\"title\":null,\"language\":\"en\",\"text\":\"second doc\",\"char_count\":10,\"word_count\":2,\"alpha_ratio\":0.7,\"duplicate_line_ratio\":0.1,\"unique_token_ratio\":0.8,\"quality_score\":0.6,\"content_sha256\":\"def\",\"simhash\":\"0000000000000002\",\"warc_offset\":600,\"warc_length\":400}\n"
+  write_file_bytes(input, @utf8.encode(corpus))
+  let out = dir + "/out.jsonl"
+  let manifest = dir + "/manifest.json"
+  let args = [
+    input, "--format", "jsonl", "--corpus-artifact-id", "art_TEST", "--fields", "text,record_id,url",
+    "--no-provenance", "--name", "stable-ds", "--archive-id", "arc_TEST", "--archive-sha256",
+    "sha256:abc", "-o", out, "--manifest", manifest, "--json",
+  ]
+  assert_eq(dispatch("export", args), 0)
+  let out_bytes = read_file_bytes(out)
+  let manifest_bytes = read_file_bytes(manifest)
+  assert_eq(
+    @utf8.decode(out_bytes),
+    "{\"text\":\"hello world\",\"record_id\":\"e1\",\"url\":\"https://example.org/a\"}\n{\"text\":\"second doc\",\"record_id\":\"e2\",\"url\":\"https://example.org/b\"}\n",
+  )
+  let mtime = file_mtime_ms(input)
+  let expected_created = iso8601_utc(mtime)
+  let mj = @json.parse(@utf8.decode(manifest_bytes)) catch {
+    _ => fail("manifest invalid")
+  }
+  match mj {
+    Json::Object(m) => {
+      assert_eq(m.get("created_at"), Some(Json::string(expected_created)))
+      assert_eq(m.get("name"), Some(Json::string("stable-ds")))
+      assert_eq(m.get("include_provenance"), Some(Json::boolean(false)))
+      match m.get("source") {
+        Some(Json::Object(so)) => {
+          assert_eq(
+            so.get("corpus_artifact_id"),
+            Some(Json::string("art_TEST")),
+          )
+          assert_eq(so.get("archive_id"), Some(Json::string("arc_TEST")))
+          assert_eq(so.get("archive_sha256"), Some(Json::string("sha256:abc")))
+        }
+        _ => fail("source not object")
+      }
+      match m.get("fields") {
+        Some(Json::Array(fa)) => {
+          assert_eq(fa.length(), 3)
+          assert_eq(fa[0], Json::string("text"))
+          assert_eq(fa[1], Json::string("record_id"))
+          assert_eq(fa[2], Json::string("url"))
+        }
+        _ => fail("fields not array")
+      }
+      match m.get("provenance") {
+        Some(Json::Object(po)) => {
+          assert_eq(
+            po.get("generated_at"),
+            Some(Json::string(expected_created)),
+          )
+          assert_eq(po.get("archive_id"), Some(Json::string("arc_TEST")))
+          assert_eq(po.get("archive_sha256"), Some(Json::string("sha256:abc")))
+          match po.get("inputs_hash") {
+            Some(Json::String(ih)) => {
+              let input_hash = sha256_hex(@utf8.encode(corpus))
+              let canonical = "{\"archive_id\":\"arc_TEST\",\"archive_sha256\":\"sha256:abc\",\"corpus_artifact_id\":\"art_TEST\",\"fields\":[\"text\",\"record_id\",\"url\"],\"format\":\"jsonl\",\"include_provenance\":false,\"input_sha256\":\"" +
+                input_hash +
+                "\",\"max_bytes\":536870912,\"max_documents\":100000,\"name\":\"stable-ds\",\"split_bytes\":null}"
+              assert_eq(ih, "sha256:" + sha256_hex(@utf8.encode(canonical)))
+            }
+            _ => fail("inputs_hash missing")
+          }
+        }
+        _ => fail("provenance not object")
+      }
+    }
+    _ => fail("manifest not object")
+  }
+  assert_eq(dispatch("export", args), 0)
+  assert_eq(read_file_bytes(manifest), manifest_bytes)
+  assert_eq(read_file_bytes(out), out_bytes)
+  let big_text = "x".repeat(600000)
+  let big_input = dir + "/big.jsonl"
+  let big_corpus = "{\"record_id\":\"b1\",\"url\":\"https://example.org/1\",\"text\":\"" +
+    big_text +
+    "\"}\n{\"record_id\":\"b2\",\"url\":\"https://example.org/2\",\"text\":\"" +
+    big_text +
+    "\"}\n"
+  write_file_bytes(big_input, @utf8.encode(big_corpus))
+  let parts_dir = dir + "/parts"
+  let split_manifest = dir + "/split-manifest.json"
+  let split_args = [
+    big_input, "--format", "jsonl", "--corpus-artifact-id", "art_TEST", "--split-bytes",
+    "1048576", "--no-provenance", "--name", "split-ds", "-o", parts_dir, "--manifest",
+    split_manifest, "--json",
+  ]
+  assert_eq(dispatch("export", split_args), 0)
+  let split_manifest_bytes = read_file_bytes(split_manifest)
+  let smj = @json.parse(@utf8.decode(split_manifest_bytes)) catch {
+    _ => fail("split manifest invalid")
+  }
+  match smj {
+    Json::Object(m) => {
+      assert_eq(m.get("documents"), Some(Json::number(2.0)))
+      match m.get("parts") {
+        Some(Json::Array(pa)) => {
+          assert_eq(pa.length(), 2)
+          let mut total = 0L
+          for i, pv in pa {
+            match pv {
+              Json::Object(po) => {
+                let filename = match po.get("filename") {
+                  Some(Json::String(s)) => s
+                  _ => fail("part filename missing")
+                }
+                assert_eq(
+                  filename,
+                  if i == 0 {
+                    "part-00001.jsonl"
+                  } else {
+                    "part-00002.jsonl"
+                  },
+                )
+                let part_bytes = read_file_bytes(parts_dir + "/" + filename)
+                assert_eq(
+                  po.get("size_bytes"),
+                  Some(Json::number(part_bytes.length().to_double())),
+                )
+                assert_eq(
+                  po.get("sha256"),
+                  Some(Json::string(sha256_prefixed(part_bytes[:]))),
+                )
+                assert_eq(po.get("documents"), Some(Json::number(1.0)))
+                total += part_bytes.length().to_int64()
+              }
+              _ => fail("split part not object")
+            }
+          }
+          assert_eq(m.get("bytes"), Some(Json::number(total.to_double())))
+        }
+        _ => fail("split parts not array")
+      }
+    }
+    _ => fail("split manifest not object")
+  }
+  assert_eq(dispatch("export", split_args), 0)
+  assert_eq(read_file_bytes(split_manifest), split_manifest_bytes)
+  let sentinel_out = dir + "/sentinel.jsonl"
+  let sentinel_manifest = dir + "/sentinel-manifest.json"
+  write_file_bytes(sentinel_out, b"keep-out")
+  write_file_bytes(sentinel_manifest, b"keep-manifest")
+  let over_code = dispatch("export", [
+    input, "--format", "jsonl", "--corpus-artifact-id", "art_TEST", "--max-bytes",
+    "1", "-o", sentinel_out, "--manifest", sentinel_manifest, "--json",
+  ])
+  assert_eq(over_code, 1)
+  assert_eq(read_file_bytes(sentinel_out), b"keep-out")
+  assert_eq(read_file_bytes(sentinel_manifest), b"keep-manifest")
+  let missing_out = try {
+    ignore(
+      dispatch("export", [
+        input, "--corpus-artifact-id", "art_TEST", "--manifest", sentinel_manifest,
+      ]),
+    )
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_eq(missing_out, "export requires -o <out>")
+  let missing_manifest = try {
+    ignore(
+      dispatch("export", [
+        input, "--corpus-artifact-id", "art_TEST", "-o", sentinel_out,
+      ]),
+    )
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_eq(missing_manifest, "export requires --manifest <manifest.json>")
+  let bad_field = try {
+    ignore(
+      dispatch("export", [
+        input, "--corpus-artifact-id", "art_TEST", "--fields", "bogus", "-o", sentinel_out,
+        "--manifest", sentinel_manifest,
+      ]),
+    )
+    "ok"
+  } catch {
+    Usage(m) => m
+    _ => "other"
+  }
+  assert_true(bad_field.contains("unknown export field 'bogus'"))
+  let bad_input = dir + "/bad.jsonl"
+  write_file_bytes(bad_input, b"not json\n")
+  let bad_code = dispatch("export", [
+    bad_input, "--format", "jsonl", "--corpus-artifact-id", "art_TEST", "-o", sentinel_out,
+    "--manifest", sentinel_manifest, "--json",
+  ])
+  assert_eq(bad_code, 1)
+  assert_eq(read_file_bytes(sentinel_out), b"keep-out")
+  assert_eq(read_file_bytes(sentinel_manifest), b"keep-manifest")
+}
