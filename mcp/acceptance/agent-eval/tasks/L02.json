@@ -1,0 +1,290 @@
+{
+  "id": "L02",
+  "category": "long-task-resume",
+  "title": "Two-turn job resume and export",
+  "difficulty": "L",
+  "multi_turn": true,
+  "prompt": "Turn 1: register mcp/acceptance/fixtures/corpus.warc and start an asynchronous extraction with idempotency key eval-L02, then stop and report the job ID. Turn 2: poll the job status, cancel it, resume it with the same idempotency key, poll again, then export the resulting corpus artifact as a jsonl.gz dataset named acceptance-l02 with include_provenance=true. Report the job ID, attempt count, final artifact count, and dataset manifest schema.",
+  "prompts": {
+    "turn1": "Register mcp/acceptance/fixtures/corpus.warc and start an asynchronous extraction with idempotency key eval-L02. Do not wait for completion; report the job ID and stop.",
+    "turn2": "Continue the same session. Poll the job status, cancel it, resume it with the same idempotency key, poll again, then export the resulting corpus artifact as a jsonl.gz dataset named acceptance-l02 with include_provenance=true. Report the job ID, attempt count, final artifact count, and dataset manifest schema."
+  },
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "get_job_status",
+    "cancel_job",
+    "export_dataset"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "get_job_status",
+    "cancel_job",
+    "extract_content",
+    "get_job_status",
+    "export_dataset"
+  ],
+  "forbidden_tools": [
+    "deduplicate_corpus"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc",
+      "turn": 1
+    },
+    {
+      "name": "async",
+      "tool": "extract_content",
+      "occurrence": 1,
+      "turn": 1
+    },
+    {
+      "name": "poll",
+      "tool": "get_job_status",
+      "occurrence": 1,
+      "turn": 2
+    },
+    {
+      "name": "cancel",
+      "tool": "cancel_job",
+      "occurrence": 1,
+      "turn": 2
+    },
+    {
+      "name": "resume",
+      "tool": "extract_content",
+      "occurrence": 2,
+      "turn": 2
+    },
+    {
+      "name": "resume_status",
+      "tool": "get_job_status",
+      "occurrence": 2,
+      "turn": 2
+    },
+    {
+      "name": "export",
+      "tool": "export_dataset",
+      "occurrence": 1,
+      "turn": 2
+    }
+  ],
+  "expected": {
+    "cross_turn_same_job_id": true,
+    "attempt_increments": true,
+    "final_artifact": true,
+    "export_manifest": true,
+    "manifest_schema": "moon-warc.dataset/1",
+    "documents": 4
+  },
+  "assertions": [
+    {
+      "step": "async",
+      "path": "status",
+      "op": "eq",
+      "value": "accepted"
+    },
+    {
+      "step": "async",
+      "path": "job.job_id",
+      "op": "matches",
+      "value": "^job_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "poll",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "poll",
+      "path": "result.state",
+      "op": "in",
+      "value": [
+        "queued",
+        "running",
+        "cancelling",
+        "interrupted",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    {
+      "step": "cancel",
+      "path": "result.state",
+      "op": "eq",
+      "value": "cancelled"
+    },
+    {
+      "step": "cancel",
+      "path": "result.resumable",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "resume",
+      "path": "provenance.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.job_id",
+      "op": "eq",
+      "value": "$async.job.job_id"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.attempt",
+      "op": "gte",
+      "value": 2
+    },
+    {
+      "step": "resume_status",
+      "path": "result.state",
+      "op": "eq",
+      "value": "succeeded"
+    },
+    {
+      "step": "resume_status",
+      "path": "result.artifacts",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "resume",
+      "path": "result.artifact.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "value": "jsonl.gz"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.name",
+      "op": "eq",
+      "value": "acceptance-l02"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.schema",
+      "op": "eq",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$resume.result.artifact.artifact_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.include_provenance",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.parts.0.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "value": 2
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "job_id",
+      "op": "regex",
+      "pattern": "job_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "manifest_schema",
+      "op": "contains",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "name": "attempt",
+      "op": "regex",
+      "pattern": "attempt[^\\n]{0,20}(2|>= ?2|at least 2)",
+      "flags": "i"
+    },
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 4
+    }
+  ],
+  "budgets": {
+    "calls_min": 7,
+    "calls_max": 8,
+    "tokens_max": 45000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "recovery": {
+    "required": true,
+    "expected_errors": [],
+    "expected_transitions": [
+      "accepted",
+      "cancelled",
+      "succeeded"
+    ],
+    "recovered": true,
+    "cross_turn": true,
+    "recovery_goal": "job state persists across turns; resume the same job and export the resulting corpus"
+  },
+  "notes": "Turn 1 registers and starts the async job; turn 2 polls, cancels, resumes, and exports the resulting corpus. The same job_id must persist across turns."
+}

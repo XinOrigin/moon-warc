@@ -13,6 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The rc3-pinned matrix in ci.yml is the reproducible required gate. This
+  # lane probes the installer-selected stable release without replacing it.
+  nightly-stable:
+    name: Stable MoonBit compatibility (informational)
+    continue-on-error: true
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MoonBit (latest stable compatibility probe)
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Toolchain version (stable compatibility probe)
+        run: moon version --all
+      - name: Strict check (stable compatibility probe)
+        run: moon check --warn-list '@a' --target all
+      - name: Strict tests (stable compatibility probe)
+        run: moon test --warn-list '@a' --target all
+
   nightly-latest:
     timeout-minutes: 30
     runs-on: ubuntu-latest

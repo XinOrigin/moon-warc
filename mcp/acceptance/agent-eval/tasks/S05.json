@@ -1,0 +1,132 @@
+{
+  "id": "S05",
+  "category": "search-history",
+  "title": "Snapshot by URL, latest capture",
+  "difficulty": "S",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, fetch the latest capture of https://history.test/page by URL and report its timestamp and snapshot ID. Confirm the body was decoded and not truncated.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "get_snapshot"
+  ],
+  "optional_tools": [
+    "search_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "get_snapshot"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "get",
+      "tool": "get_snapshot",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "timestamp": "20260301000000000",
+    "snapshot_id_matches_latest": true,
+    "body_decoded": true,
+    "body_truncated": false
+  },
+  "assertions": [
+    {
+      "step": "get",
+      "path": "result.timestamp",
+      "op": "eq",
+      "value": "20260301000000000"
+    },
+    {
+      "step": "get",
+      "path": "result.snapshot_id",
+      "op": "matches",
+      "value": "^snap_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "get",
+      "path": "result.url",
+      "op": "eq",
+      "value": "https://history.test/page"
+    },
+    {
+      "step": "get",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "get",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "get",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$get.result.snapshot_id"
+    },
+    {
+      "step": "get",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "timestamp",
+      "op": "contains",
+      "value": "20260301000000000"
+    },
+    {
+      "name": "snapshot_id",
+      "op": "regex",
+      "pattern": "snap_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "decoded",
+      "op": "regex",
+      "pattern": "decoded[^\\n]{0,20}true|decoded successfully|body decoded",
+      "flags": "i"
+    },
+    {
+      "name": "not_truncated",
+      "op": "regex",
+      "pattern": "not truncated|truncated[^\\n]{0,20}false|no truncation",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 2,
+    "calls_max": 3,
+    "tokens_max": 20000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
