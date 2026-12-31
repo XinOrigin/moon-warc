@@ -1,7 +1,7 @@
 # English community post draft (ready to publish)
 
-> Verify numbers/links against the latest release before posting; based on
-> `v0.8.8` / `main` on 2026-12-24.
+> Release status: v0.9.0 pre-release candidate; mooncakes.io still serves
+> v0.8.8, pending merge and release. Verify numbers and links before posting.
 
 ## Title
 
