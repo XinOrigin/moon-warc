@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 
 export const LOG_LEVELS = ["debug", "info", "warn", "error", "silent"] as const;
@@ -33,10 +33,13 @@ function formatValue(value: unknown): string {
   if (value === null || value === undefined) {
     return String(value);
   }
+  if (value instanceof Error) {
+    return formatValue(value.message);
+  }
   try {
-    return JSON.stringify(value);
+    return JSON.stringify(jsonSafe(value));
   } catch {
-    return String(value);
+    return Object.prototype.toString.call(value);
   }
 }
 
@@ -48,7 +51,7 @@ function jsonSafe(value: unknown, depth = 0): unknown {
     return value.message;
   }
   if (depth >= 8) {
-    return String(value);
+    return value !== null && typeof value === "object" ? Object.prototype.toString.call(value) : String(value);
   }
   if (Array.isArray(value)) {
     return value.map((entry) => jsonSafe(entry, depth + 1));
@@ -74,7 +77,7 @@ export class Logger {
 
   constructor(level: LogLevel = "info", options: LoggerOptions = {}) {
     this.threshold = LEVEL_WEIGHT[level];
-    this.logsDir = options.logsDir ?? null;
+    this.logsDir = options.logsDir ? options.logsDir : null;
     this.retentionDays = Math.max(1, Math.trunc(options.retentionDays ?? DEFAULT_LOG_RETENTION_DAYS));
   }
 
@@ -141,27 +144,18 @@ export class Logger {
       return;
     }
     for (const name of entries) {
-      if (!name.endsWith(".jsonl")) {
+      const match = /^mcp-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(name);
+      if (!match) {
         continue;
       }
-      const filePath = path.join(this.logsDir, name);
-      const match = /^mcp-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(name);
-      let fileTime: number;
-      if (match) {
-        fileTime = Date.parse(`${match[1]}T00:00:00.000Z`);
-      } else {
-        try {
-          fileTime = statSync(filePath).mtimeMs;
-        } catch {
-          continue;
-        }
+      const fileTime = Date.parse(`${match[1]}T00:00:00.000Z`);
+      if (!Number.isFinite(fileTime) || fileTime >= cutoff) {
+        continue;
       }
-      if (Number.isFinite(fileTime) && fileTime < cutoff) {
-        try {
-          unlinkSync(filePath);
-        } catch {
-          // Best-effort retention cleanup.
-        }
+      try {
+        unlinkSync(path.join(this.logsDir, name));
+      } catch {
+        // Best-effort retention cleanup.
       }
     }
   }
