@@ -1,0 +1,162 @@
+{
+  "id": "D02",
+  "category": "compare-changes",
+  "title": "Compare identical captures",
+  "difficulty": "S",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, compare the second and third captures of https://history.test/page with each other in text mode. Report whether the bodies are equal, the similarity score, the lines added and removed, and whether a diff is present.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "search",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "compare",
+      "tool": "compare_snapshots",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "body_equal": true,
+    "similarity": 1,
+    "lines_added": 0,
+    "lines_removed": 0,
+    "diff": null
+  },
+  "assertions": [
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.2.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff",
+      "op": "not_exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.left_sha256",
+      "op": "eq",
+      "value": "$compare.result.body.right_sha256"
+    },
+    {
+      "step": "compare",
+      "path": "result.summary",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "equal",
+      "op": "regex",
+      "pattern": "equal[^\\n]{0,20}true|bodies are equal|identical",
+      "flags": "i"
+    },
+    {
+      "name": "similarity",
+      "op": "regex",
+      "pattern": "similarity[^\\n]{0,20}(1(\\.0+)?|100%)",
+      "flags": "i"
+    },
+    {
+      "name": "diff_absent",
+      "op": "regex",
+      "pattern": "diff[^\\n]{0,20}(null|none|absent|no diff)|no diff",
+      "flags": "i"
+    },
+    {
+      "name": "zero_lines",
+      "op": "regex",
+      "pattern": "(0|zero)[^\\n]{0,20}(added|removed)|lines?[_ ]?(added|removed)[^\\n]{0,20}0",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 4,
+    "tokens_max": 20000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
