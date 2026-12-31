@@ -1,0 +1,178 @@
+{
+  "id": "R01",
+  "category": "error-recovery",
+  "title": "Invalid archive validation",
+  "difficulty": "S",
+  "multi_turn": false,
+  "prompt": "Register mcp/acceptance/fixtures/invalid.warc and validate it in strict mode. Report whether the archive is valid, the error count, and the diagnostic code. Explain whether the validation call itself succeeded or returned a tool error.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/invalid.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "validate_archive"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "validate_archive"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "invalid.warc"
+    },
+    {
+      "name": "validate",
+      "tool": "validate_archive",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "ok": true,
+    "valid": false,
+    "error_count": 1,
+    "warning_count": 0,
+    "diagnostic_code": "PAYLOAD_DIGEST_MISMATCH",
+    "record_count": 2,
+    "format": "warc",
+    "size_bytes": 698,
+    "sha256": "sha256:40ccc5f013f97918fd0ab40e87b1b06ed9952c5bccb08a42afcf8161bc432faa"
+  },
+  "assertions": [
+    {
+      "step": "archive",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc"
+    },
+    {
+      "step": "archive",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 698
+    },
+    {
+      "step": "archive",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:40ccc5f013f97918fd0ab40e87b1b06ed9952c5bccb08a42afcf8161bc432faa"
+    },
+    {
+      "step": "validate",
+      "path": "ok",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.record_count",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.code",
+      "op": "eq",
+      "value": "PAYLOAD_DIGEST_MISMATCH"
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.severity",
+      "op": "eq",
+      "value": "error"
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "validate",
+      "path": "provenance.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "diagnostic_code",
+      "op": "contains",
+      "value": "PAYLOAD_DIGEST_MISMATCH"
+    },
+    {
+      "name": "invalid",
+      "op": "regex",
+      "pattern": "valid[^\\n]{0,20}false|not valid|invalid",
+      "flags": "i"
+    },
+    {
+      "name": "error_count",
+      "op": "numeric_eq",
+      "value": 1
+    },
+    {
+      "name": "call_ok",
+      "op": "regex",
+      "pattern": "ok[^\\n]{0,20}true|call[^\\n]{0,20}succeed|not a tool error|business failure",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 2,
+    "calls_max": 4,
+    "tokens_max": 20000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "recovery": {
+    "required": false,
+    "kind": "diagnostic",
+    "expected_valid": false,
+    "expected_code": "PAYLOAD_DIGEST_MISMATCH",
+    "diagnostic_correct": true
+  },
+  "notes": "Validation returns ok:true with valid:false and PAYLOAD_DIGEST_MISMATCH; this is a business diagnostic, not a tool error envelope."
+}

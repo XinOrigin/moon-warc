@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { ERROR_CODES } from "../dist/errors.js";
+import { TOOL_ERROR_CODES } from "../dist/tools/registry.js";
+import { parseToolErrorLists, parseToolNames } from "../scripts/acceptance-docs.mjs";
 import {
   connectSdkHost,
   makeTempDir,
@@ -16,6 +19,34 @@ import {
 
 let host;
 let tmp;
+
+function parseToolTable() {
+  const text = readFileSync(path.join(REPO_ROOT, "docs", "mcp", "tools.md"), "utf8");
+  const start = text.indexOf("## 1. Tool list and annotations");
+  const end = text.indexOf("## 2. Common envelope and definitions");
+  assert.ok(start >= 0 && end > start, "docs/mcp/tools.md §1 tool table not found");
+  const rows = [];
+  for (const line of text.slice(start, end).split(/\r?\n/)) {
+    const match =
+      /^\|\s*\d+\s*\|\s*`([a-z_]+)`\s*\|\s*([^|]+?)\s*\|\s*`[^`]+`\s*\|\s*[^|]+?\s*\|\s*`(true|false)`\s*\|\s*`(true|false)`\s*\|\s*`(true|false)`\s*\|\s*`(true|false)`\s*\|$/.exec(
+        line,
+      );
+    if (!match) {
+      continue;
+    }
+    rows.push({
+      name: match[1],
+      title: match[2].trim(),
+      annotations: {
+        readOnlyHint: match[3] === "true",
+        destructiveHint: match[4] === "true",
+        idempotentHint: match[5] === "true",
+        openWorldHint: match[6] === "true",
+      },
+    });
+  }
+  return rows;
+}
 
 before(async () => {
   tmp = makeTempDir();
@@ -163,6 +194,43 @@ test("tools/list exposes strict input schemas and output schemas", async () => {
   assert.ok(compare);
   assert.equal(compare.inputSchema.additionalProperties, false);
   assert.deepEqual(compare.inputSchema.required, ["left", "right"]);
+});
+
+test("tools/list names, titles, and annotations match docs/mcp/tools.md", async () => {
+  const { tools } = await host.client.listTools();
+  const documented = parseToolTable();
+  assert.equal(documented.length, 12);
+  assert.deepEqual(parseToolNames(), documented.map((row) => row.name));
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), documented.map((row) => row.name).sort());
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  for (const row of documented) {
+    const tool = byName.get(row.name);
+    assert.ok(tool, `missing tool ${row.name}`);
+    assert.equal(tool.title, row.title, `${row.name} title`);
+    assert.equal(tool.annotations.title, row.title, `${row.name} annotations.title`);
+    for (const key of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+      assert.equal(tool.annotations[key], row.annotations[key], `${row.name} ${key}`);
+    }
+    assert.ok(typeof tool.description === "string" && tool.description.trim().length > 0, `${row.name} description`);
+    assert.match(tool.description, /untrusted data/i, `${row.name} description must state the untrusted content rule`);
+  }
+});
+
+test("declared tool error codes match docs/mcp/tools.md Errors lines", () => {
+  const documented = parseToolErrorLists();
+  const names = parseToolNames();
+  assert.equal(names.length, 12);
+  assert.deepEqual(Object.keys(TOOL_ERROR_CODES).sort(), [...names].sort());
+  const taxonomy = new Set(ERROR_CODES);
+  for (const name of names) {
+    const declared = [...TOOL_ERROR_CODES[name]].sort();
+    const expected = [...(documented[name] ?? [])].sort();
+    assert.ok(expected.length > 0, `${name} has no documented Errors line`);
+    for (const code of declared) {
+      assert.ok(taxonomy.has(code), `${name} declares unknown error code ${code}`);
+    }
+    assert.deepEqual(declared, expected, `${name} declared error codes must match docs/mcp/tools.md`);
+  }
 });
 
 test("inspect_archive on the real WACZ sample returns summary and provenance", async () => {

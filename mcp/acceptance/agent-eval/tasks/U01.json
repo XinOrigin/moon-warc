@@ -1,0 +1,250 @@
+{
+  "id": "U01",
+  "category": "deduplicate",
+  "title": "Hybrid deduplication",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, then deduplicate the corpus artifact using the hybrid method with keep=first and 20 preview clusters. Report the method, documents in/kept/dropped, cluster count, whether the near-duplicate pair is in the same cluster, and the two artifact kinds.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "dedup",
+      "tool": "deduplicate_corpus",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "method": "hybrid",
+    "documents_in": 4,
+    "documents_kept": 2,
+    "documents_dropped": 2,
+    "dropped": {
+      "exact": 1,
+      "simhash": 0,
+      "minhash": 1
+    },
+    "clusters_contain_near_duplicate_pair": true,
+    "two_artifacts": true,
+    "cluster_ids_deterministic": true,
+    "cluster_size": 3
+  },
+  "assertions": [
+    {
+      "step": "dedup",
+      "path": "result.method",
+      "op": "eq",
+      "value": "hybrid"
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.exact",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.simhash",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "dedup",
+      "path": "result.dropped.minhash",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.duplicates",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.duplicates.0.reason",
+      "op": "in",
+      "value": [
+        "exact",
+        "simhash",
+        "minhash"
+      ]
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.duplicates.1.reason",
+      "op": "in",
+      "value": [
+        "exact",
+        "simhash",
+        "minhash"
+      ]
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters.0.cluster_id",
+      "op": "matches",
+      "value": "^clu_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "dedup",
+      "path": "result.clusters_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "value": "dedup_report"
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.deduplicated_corpus.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "dedup",
+      "path": "result.artifacts.dedup_report.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "dedup",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "contains",
+      "value": "$dedup.result.artifacts.deduplicated_corpus.artifact_id"
+    },
+    {
+      "step": "dedup",
+      "path": "provenance.artifact_ids",
+      "op": "contains",
+      "value": "$dedup.result.artifacts.dedup_report.artifact_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "method",
+      "op": "contains",
+      "value": "hybrid"
+    },
+    {
+      "name": "documents_in",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "documents_kept",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "same_cluster",
+      "op": "regex",
+      "pattern": "same cluster|same group|clustered together|同簇",
+      "flags": "i"
+    },
+    {
+      "name": "artifact_kinds",
+      "op": "contains_all",
+      "values": [
+        "corpus_jsonl",
+        "dedup_report"
+      ]
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 35000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

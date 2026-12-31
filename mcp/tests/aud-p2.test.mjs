@@ -17,7 +17,12 @@ import { DecompressionBudget } from "../dist/services/decompression.js";
 import { blobPathFor, tmpDirFor } from "../dist/services/helpers.js";
 import { JobServiceImpl } from "../dist/services/jobs.js";
 import { SqliteMetadataStore } from "../dist/store/sqlite.js";
-import { fitEnvelopeToInlineLimit, toCallToolResult } from "../dist/tools/envelope.js";
+import {
+  fitEnvelopeToInlineLimit,
+  makeErrorEnvelope,
+  toCallToolResult,
+  validateEnvelope,
+} from "../dist/tools/envelope.js";
 import { getSnapshotInputSchema, searchInputSchema } from "../dist/tools/schemas.js";
 import { startHttpServer } from "../dist/transport/http.js";
 import {
@@ -58,6 +63,71 @@ function provenance() {
     inputs_hash: `sha256:${"0".repeat(64)}`,
     generated_at: "2026-01-01T00:00:00.000Z",
     content_trust: "untrusted",
+  };
+}
+
+const INLINE_LIMIT = 262144;
+const ZERO_SHA256 = `sha256:${"0".repeat(64)}`;
+
+function inlineEngine(limit = INLINE_LIMIT) {
+  return { config: { maxInlineBytes: limit } };
+}
+
+function completedEnvelope(tool, result) {
+  return {
+    ok: true,
+    status: "completed",
+    result,
+    job: null,
+    provenance: { ...provenance(), tool },
+    warnings: [],
+  };
+}
+
+function envelopeBytes(envelope) {
+  return Buffer.byteLength(JSON.stringify(envelope), "utf8");
+}
+
+function assertValidUtf8(text) {
+  assert.equal(Buffer.from(text, "utf8").toString("utf8"), text);
+  assert.ok(!/[\uD800-\uDFFF]/.test(text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "")));
+}
+
+function artifactRef(kind = "corpus_jsonl") {
+  return {
+    artifact_id: `art_${"0".repeat(26)}`,
+    kind,
+    media_type: "application/jsonl",
+    encoding: "identity",
+    size_bytes: 1,
+    sha256: ZERO_SHA256,
+    retention_class: "standard",
+    expires_at: null,
+    partial: false,
+  };
+}
+
+function qualityResult(overrides = {}) {
+  return {
+    source: { kind: "archive", archive_id: `arc_${"0".repeat(26)}` },
+    documents: 1,
+    total_chars: 1,
+    total_words: 1,
+    avg_chars: 1,
+    median_chars: 1,
+    quality_score: { mean: 1, p50: 1, p90: 1 },
+    languages: { en: 1 },
+    domains: [],
+    quality_histogram: [],
+    duplicates: { exact_sha256: 0, simhash_near: 0, minhash_near: 0 },
+    extraction: null,
+    warnings: [],
+    warnings_truncated: false,
+    domains_truncated: false,
+    examples_truncated: false,
+    examples: [],
+    artifact: null,
+    ...overrides,
   };
 }
 
@@ -552,6 +622,569 @@ test("AUD-26/27: envelope trimming sets truncation flags and respects UTF-8 boun
   };
   const qFitted = fitEnvelopeToInlineLimit({ config: { maxInlineBytes: 2200 } }, "analyze_corpus_quality", qualityEnvelope);
   assert.equal(qFitted.result.examples_truncated, true);
+});
+
+test("T32: get_snapshot trimming respects MAX_INLINE_BYTES, flags, and UTF-8 boundaries", () => {
+  const engine = inlineEngine();
+  const text = "😀".repeat(80000);
+  const baseResult = {
+    archive_id: `arc_${"0".repeat(26)}`,
+    snapshot_id: `snap_${"0".repeat(26)}`,
+    url: "https://example.org/",
+    surt: "org,example)/",
+    timestamp: "20260101000000",
+    record_type: "response",
+    http_status: 200,
+    mime: "text/html",
+    record_id: null,
+    offset: 0,
+    length: 1,
+    digest: null,
+    headers: {},
+  };
+  const utf8Envelope = completedEnvelope("get_snapshot", {
+    ...baseResult,
+    body: {
+      encoding: "utf8",
+      data: text,
+      bytes: Buffer.byteLength(text, "utf8"),
+      total_bytes: Buffer.byteLength(text, "utf8"),
+      sha256: ZERO_SHA256,
+      truncated: false,
+      decoded: true,
+      content_encoding: null,
+    },
+  });
+  assert.ok(envelopeBytes(utf8Envelope) > INLINE_LIMIT);
+  const fittedUtf8 = fitEnvelopeToInlineLimit(engine, "get_snapshot", utf8Envelope);
+  assert.ok(envelopeBytes(fittedUtf8) <= INLINE_LIMIT);
+  assert.equal(fittedUtf8.result.body.truncated, true);
+  assert.equal(fittedUtf8.result.body.bytes, Buffer.byteLength(fittedUtf8.result.body.data, "utf8"));
+  assert.ok(fittedUtf8.result.body.bytes < fittedUtf8.result.body.total_bytes);
+  assert.ok(fittedUtf8.result.body.data.length > 0);
+  assertValidUtf8(fittedUtf8.result.body.data);
+  assert.deepEqual(validateEnvelope("get_snapshot", fittedUtf8, { error() {} }), []);
+
+  const raw = Buffer.alloc(200000, 0x61);
+  const base64Envelope = completedEnvelope("get_snapshot", {
+    ...baseResult,
+    body: {
+      encoding: "base64",
+      data: raw.toString("base64"),
+      bytes: raw.length,
+      total_bytes: raw.length,
+      sha256: ZERO_SHA256,
+      truncated: false,
+      decoded: true,
+      content_encoding: null,
+    },
+  });
+  assert.ok(envelopeBytes(base64Envelope) > INLINE_LIMIT);
+  const fittedBase64 = fitEnvelopeToInlineLimit(engine, "get_snapshot", base64Envelope);
+  assert.ok(envelopeBytes(fittedBase64) <= INLINE_LIMIT);
+  assert.equal(fittedBase64.result.body.truncated, true);
+  assert.equal(fittedBase64.result.body.data.length % 4, 0);
+  assert.equal(Buffer.from(fittedBase64.result.body.data, "base64").length, fittedBase64.result.body.bytes);
+  assert.ok(fittedBase64.result.body.bytes < fittedBase64.result.body.total_bytes);
+  assert.deepEqual(validateEnvelope("get_snapshot", fittedBase64, { error() {} }), []);
+});
+
+test("T32: compare_snapshots trimming respects MAX_INLINE_BYTES, flags, and UTF-8 boundaries", () => {
+  const engine = inlineEngine();
+  const diff = "😀".repeat(80000);
+  const side = (name) => ({
+    archive_id: `arc_${"0".repeat(26)}`,
+    snapshot_id: `snap_${"0".repeat(26)}`,
+    url: `https://example.org/${name}`,
+    timestamp: "20260101000000",
+    http_status: 200,
+    mime: "text/html",
+    body_bytes: 10,
+    body_sha256: ZERO_SHA256,
+  });
+  const envelope = completedEnvelope("compare_snapshots", {
+    left: side("left"),
+    right: side("right"),
+    metadata_diff: { changed: [], unchanged: [] },
+    body: {
+      equal: false,
+      mode: "text",
+      diff_mode: "myers",
+      similarity: 0.5,
+      lines_added: 1,
+      lines_removed: 1,
+      diff,
+      diff_truncated: false,
+      left_sha256: ZERO_SHA256,
+      right_sha256: ZERO_SHA256,
+    },
+    summary: "diff",
+  });
+  assert.ok(envelopeBytes(envelope) > INLINE_LIMIT);
+  const fitted = fitEnvelopeToInlineLimit(engine, "compare_snapshots", envelope);
+  assert.ok(envelopeBytes(fitted) <= INLINE_LIMIT);
+  assert.equal(fitted.result.body.diff_truncated, true);
+  assert.ok(fitted.result.body.diff.length > 0);
+  assert.ok(fitted.result.body.diff.length < diff.length);
+  assertValidUtf8(fitted.result.body.diff);
+  assert.deepEqual(validateEnvelope("compare_snapshots", fitted, { error() {} }), []);
+});
+
+test("T32: validate_archive trimming respects MAX_INLINE_BYTES and diagnostics_truncated", () => {
+  const engine = inlineEngine();
+  const diagnostics = Array.from({ length: 1000 }, (_, i) => ({
+    severity: "warning",
+    code: "W_TEST",
+    record_index: i,
+    offset: i,
+    message: "é".repeat(512),
+  }));
+  const envelope = completedEnvelope("validate_archive", {
+    archive_id: `arc_${"0".repeat(26)}`,
+    format: "warc",
+    mode: "strict",
+    valid: true,
+    record_count: 1000,
+    error_count: 0,
+    warning_count: 1000,
+    diagnostics,
+    diagnostics_truncated: false,
+    wacz_verified: null,
+    wacz_version: null,
+    artifact: null,
+  });
+  assert.ok(envelopeBytes(envelope) > INLINE_LIMIT);
+  const fitted = fitEnvelopeToInlineLimit(engine, "validate_archive", envelope);
+  assert.ok(envelopeBytes(fitted) <= INLINE_LIMIT);
+  assert.equal(fitted.result.diagnostics_truncated, true);
+  assert.ok(fitted.result.diagnostics.length < diagnostics.length);
+  assert.ok(fitted.result.diagnostics.length > 0);
+  assert.deepEqual(validateEnvelope("validate_archive", fitted, { error() {} }), []);
+});
+
+test("T32: inspect_archive trimming respects MAX_INLINE_BYTES and lists_truncated", () => {
+  const engine = inlineEngine();
+  const longPath = (prefix, i) => `${prefix}/${i}/` + "é".repeat(400);
+  const envelope = completedEnvelope("inspect_archive", {
+    archive_id: `arc_${"0".repeat(26)}`,
+    format: "wacz",
+    size_bytes: 1,
+    sha256: ZERO_SHA256,
+    records: 1,
+    types: { response: 1 },
+    offsets: {
+      first: 0,
+      last: 0,
+      total_record_bytes: 1,
+      total_payload_bytes: 1,
+      min_record_length: 1,
+      max_record_length: 1,
+    },
+    wacz: {
+      wacz_version: "1.1.1",
+      title: "test",
+      entry_count: 1,
+      resource_count: 1,
+      page_count: 1,
+      cdxj_entry_count: 1,
+      range_verified_records: 1,
+      archive_paths: Array.from({ length: 256 }, (_, i) => longPath("archive", i)),
+      index_paths: Array.from({ length: 256 }, (_, i) => longPath("index", i)),
+      datapackage_digest: ZERO_SHA256,
+      lists_truncated: false,
+    },
+  });
+  assert.ok(envelopeBytes(envelope) > INLINE_LIMIT);
+  const fitted = fitEnvelopeToInlineLimit(engine, "inspect_archive", envelope);
+  assert.ok(envelopeBytes(fitted) <= INLINE_LIMIT);
+  assert.equal(fitted.result.wacz.lists_truncated, true);
+  assert.ok(fitted.result.wacz.archive_paths.length < 256);
+  assert.ok(fitted.result.wacz.index_paths.length < 256);
+  assert.ok(fitted.result.wacz.archive_paths.length > 0);
+  assert.deepEqual(validateEnvelope("inspect_archive", fitted, { error() {} }), []);
+});
+
+test("T32: extract_content trimming respects MAX_INLINE_BYTES and preview_truncated", () => {
+  const engine = inlineEngine();
+  const documents = Array.from({ length: 50 }, (_, i) => ({
+    record_id: `rec-${i}`,
+    url: `https://example.org/${i}`,
+    surt: `org,example)/${i}`,
+    date: "20260101000000",
+    title: "doc",
+    language: "en",
+    text: "中".repeat(2000),
+    char_count: 2000,
+    word_count: 1,
+    alpha_ratio: 0.5,
+    duplicate_line_ratio: 0,
+    unique_token_ratio: 0.5,
+    quality_score: 0.5,
+    content_sha256: ZERO_SHA256,
+    simhash: "0000000000000000",
+    warc_offset: i,
+    warc_length: 1,
+  }));
+  const envelope = completedEnvelope("extract_content", {
+    archive_id: `arc_${"0".repeat(26)}`,
+    summary: {
+      records_scanned: 50,
+      html_candidates: 50,
+      documents_extracted: 50,
+      documents_dropped: 0,
+      dropped: {
+        non_html: 0,
+        http_status: 0,
+        too_short: 0,
+        low_quality: 0,
+        language: 0,
+        exact_dup: 0,
+        near_dup: 0,
+        unsupported_encoding: 0,
+      },
+      total_input_bytes: 1,
+      total_output_chars: 100000,
+      languages: { en: 50 },
+    },
+    documents_preview: documents,
+    preview_truncated: false,
+    artifact: artifactRef("corpus_jsonl"),
+  });
+  assert.ok(envelopeBytes(envelope) > INLINE_LIMIT);
+  const fitted = fitEnvelopeToInlineLimit(engine, "extract_content", envelope);
+  assert.ok(envelopeBytes(fitted) <= INLINE_LIMIT);
+  assert.equal(fitted.result.preview_truncated, true);
+  assert.ok(fitted.result.documents_preview.length < documents.length);
+  assert.ok(fitted.result.documents_preview.length > 0);
+  assert.deepEqual(validateEnvelope("extract_content", fitted, { error() {} }), []);
+});
+
+test("T32: analyze_corpus_quality trimming sets the matching truncation flag", () => {
+  const engine = inlineEngine();
+
+  const examples = Array.from({ length: 20 }, (_, i) => ({
+    url: `https://example.org/${i}`,
+    title: "😀".repeat(10000),
+    language: "en",
+    quality_score: 0.5,
+    char_count: 10,
+  }));
+  const examplesEnvelope = completedEnvelope(
+    "analyze_corpus_quality",
+    qualityResult({ examples }),
+  );
+  assert.ok(envelopeBytes(examplesEnvelope) > INLINE_LIMIT);
+  const fittedExamples = fitEnvelopeToInlineLimit(engine, "analyze_corpus_quality", examplesEnvelope);
+  assert.ok(envelopeBytes(fittedExamples) <= INLINE_LIMIT);
+  assert.equal(fittedExamples.result.examples_truncated, true);
+  assert.equal(fittedExamples.result.domains_truncated, false);
+  assert.equal(fittedExamples.result.warnings_truncated, false);
+  assert.ok(fittedExamples.result.examples.length < examples.length);
+  assert.ok(fittedExamples.result.examples.length > 0);
+  assert.deepEqual(validateEnvelope("analyze_corpus_quality", fittedExamples, { error() {} }), []);
+
+  const domains = Array.from({ length: 10 }, (_, i) => ({
+    domain: `${i}.` + "中".repeat(10000),
+    documents: 1,
+  }));
+  const domainsEnvelope = completedEnvelope(
+    "analyze_corpus_quality",
+    qualityResult({ domains }),
+  );
+  assert.ok(envelopeBytes(domainsEnvelope) > INLINE_LIMIT);
+  const fittedDomains = fitEnvelopeToInlineLimit(engine, "analyze_corpus_quality", domainsEnvelope);
+  assert.ok(envelopeBytes(fittedDomains) <= INLINE_LIMIT);
+  assert.equal(fittedDomains.result.examples_truncated, false);
+  assert.equal(fittedDomains.result.domains_truncated, true);
+  assert.equal(fittedDomains.result.warnings_truncated, false);
+  assert.ok(fittedDomains.result.domains.length < domains.length);
+  assert.ok(fittedDomains.result.domains.length > 0);
+  assert.deepEqual(validateEnvelope("analyze_corpus_quality", fittedDomains, { error() {} }), []);
+
+  const warnings = Array.from({ length: 600 }, () => "中".repeat(512));
+  const warningsEnvelope = completedEnvelope(
+    "analyze_corpus_quality",
+    qualityResult({ warnings }),
+  );
+  assert.ok(envelopeBytes(warningsEnvelope) > INLINE_LIMIT);
+  const fittedWarnings = fitEnvelopeToInlineLimit(engine, "analyze_corpus_quality", warningsEnvelope);
+  assert.ok(envelopeBytes(fittedWarnings) <= INLINE_LIMIT);
+  assert.equal(fittedWarnings.result.examples_truncated, false);
+  assert.equal(fittedWarnings.result.domains_truncated, false);
+  assert.equal(fittedWarnings.result.warnings_truncated, true);
+  assert.ok(fittedWarnings.result.warnings.length < warnings.length);
+  assert.ok(fittedWarnings.result.warnings.length > 0);
+  assert.deepEqual(validateEnvelope("analyze_corpus_quality", fittedWarnings, { error() {} }), []);
+});
+
+test("T32: deduplicate_corpus trimming respects MAX_INLINE_BYTES and clusters_truncated", () => {
+  const engine = inlineEngine();
+  const duplicates = Array.from({ length: 20 }, (_, j) => ({
+    record_id: `rec-${j}`,
+    url: `https://example.org/${j}/` + "中".repeat(100),
+    content_sha256: ZERO_SHA256,
+    reason: "exact",
+  }));
+  const clusters = Array.from({ length: 100 }, (_, i) => ({
+    cluster_id: `clu_${"0".repeat(26)}`,
+    kept_document: {
+      record_id: `kept-${i}`,
+      url: `https://example.org/kept/${i}`,
+      content_sha256: ZERO_SHA256,
+    },
+    duplicates,
+    size: 2,
+  }));
+  const envelope = completedEnvelope("deduplicate_corpus", {
+    input_artifact_id: `art_${"0".repeat(26)}`,
+    method: "exact",
+    documents_in: 100,
+    documents_kept: 100,
+    documents_dropped: 0,
+    dropped: { exact: 0, simhash: 0, minhash: 0 },
+    clusters,
+    clusters_truncated: false,
+    artifacts: {
+      deduplicated_corpus: artifactRef("corpus_jsonl"),
+      dedup_report: artifactRef("dedup_report"),
+    },
+  });
+  assert.ok(envelopeBytes(envelope) > INLINE_LIMIT);
+  const fitted = fitEnvelopeToInlineLimit(engine, "deduplicate_corpus", envelope);
+  assert.ok(envelopeBytes(fitted) <= INLINE_LIMIT);
+  assert.equal(fitted.result.clusters_truncated, true);
+  assert.ok(fitted.result.clusters.length < clusters.length);
+  assert.ok(fitted.result.clusters.length > 0);
+  assert.deepEqual(validateEnvelope("deduplicate_corpus", fitted, { error() {} }), []);
+});
+
+test("T32: get_job_status and cancel_job replace oversized results with a truncated marker", () => {
+  const engine = inlineEngine();
+  const artifact = artifactRef("corpus_jsonl");
+  const hugeResult = () => ({
+    documents: Array.from({ length: 1000 }, (_, i) => ({ id: i, text: "x".repeat(300) })),
+  });
+  const baseJob = {
+    job_id: `job_${"0".repeat(26)}`,
+    tool: "extract_content",
+    state: "succeeded",
+    attempt: 1,
+    max_attempts: 3,
+    progress: { phase: "done", done: 1, total: 1, unit: "records", pct: 100 },
+    created_at: "2026-01-01T00:00:00.000Z",
+    started_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:01.000Z",
+    finished_at: "2026-01-01T00:00:01.000Z",
+    cancel_requested: false,
+    resumable: false,
+    result: hugeResult(),
+    artifacts: [artifact],
+    artifacts_truncated: false,
+    error: null,
+    provenance: provenance(),
+  };
+
+  const statusEnvelope = completedEnvelope("get_job_status", baseJob);
+  assert.ok(envelopeBytes(statusEnvelope) > INLINE_LIMIT);
+  const fittedStatus = fitEnvelopeToInlineLimit(engine, "get_job_status", statusEnvelope);
+  assert.ok(envelopeBytes(fittedStatus) <= INLINE_LIMIT);
+  assert.deepEqual(fittedStatus.result.result, { truncated: true, artifact_ids: [artifact.artifact_id] });
+  assert.deepEqual(validateEnvelope("get_job_status", fittedStatus, { error() {} }), []);
+
+  const cancelEnvelope = completedEnvelope("cancel_job", {
+    ...baseJob,
+    result: hugeResult(),
+    already_terminal: true,
+  });
+  assert.ok(envelopeBytes(cancelEnvelope) > INLINE_LIMIT);
+  const fittedCancel = fitEnvelopeToInlineLimit(engine, "cancel_job", cancelEnvelope);
+  assert.ok(envelopeBytes(fittedCancel) <= INLINE_LIMIT);
+  assert.deepEqual(fittedCancel.result.result, { truncated: true, artifact_ids: [artifact.artifact_id] });
+  assert.deepEqual(validateEnvelope("cancel_job", fittedCancel, { error() {} }), []);
+
+  const untrimmableEnvelope = completedEnvelope("get_job_status", {
+    ...baseJob,
+    result: null,
+    error: {
+      code: "E_INTERNAL",
+      message: "boom",
+      retryable: false,
+      details: { blob: "x".repeat(300000) },
+    },
+  });
+  assert.ok(envelopeBytes(untrimmableEnvelope) > INLINE_LIMIT);
+  assert.throws(
+    () => fitEnvelopeToInlineLimit(engine, "get_job_status", untrimmableEnvelope),
+    (err) =>
+      err.code === "E_LIMIT_EXCEEDED" &&
+      err.details?.limit === "MAX_INLINE_BYTES" &&
+      err.details?.max === INLINE_LIMIT,
+  );
+});
+
+test("T32: non-trimmable oversized results raise E_LIMIT_EXCEEDED", () => {
+  const engine = inlineEngine();
+  const cases = [
+    [
+      "register_archive",
+      {
+        archive_id: `arc_${"0".repeat(26)}`,
+        tenant_id: "local",
+        owner_agent_id: "local",
+        visibility: "private",
+        sha256: ZERO_SHA256,
+        size_bytes: 1,
+        format: "warc",
+        source: { kind: "path", path: "/tmp/a.warc" },
+        title: "x".repeat(300000),
+        metadata: {},
+        created_at: "2026-01-01T00:00:00.000Z",
+        deduplicated: false,
+      },
+    ],
+    [
+      "export_dataset",
+      {
+        dataset: {
+          name: "x".repeat(300000),
+          format: "jsonl",
+          documents: 1,
+          bytes: 1,
+          parts: [],
+          manifest_artifact_id: `art_${"0".repeat(26)}`,
+          manifest: {
+            schema: "moon-warc.dataset/1",
+            created_at: "2026-01-01T00:00:00.000Z",
+            name: "x",
+            format: "jsonl",
+            documents: 1,
+            bytes: 1,
+            parts: [],
+            source: {
+              corpus_artifact_id: `art_${"0".repeat(26)}`,
+              archive_id: null,
+              archive_sha256: null,
+            },
+            fields: [],
+            include_provenance: false,
+            provenance: provenance(),
+            license_note: "",
+          },
+        },
+      },
+    ],
+    [
+      "search_snapshots",
+      {
+        archive_id: `arc_${"0".repeat(26)}`,
+        items: [
+          {
+            snapshot_id: `snap_${"0".repeat(26)}`,
+            url: "https://example.org/" + "x".repeat(300000),
+            surt: "org,example)/",
+            timestamp: "20260101000000",
+            record_type: "response",
+            http_status: 200,
+            mime: "text/html",
+            digest: null,
+            offset: 0,
+            length: 1,
+            record_id: null,
+          },
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_estimate: 1,
+        index: { built_at: "2026-01-01T00:00:00.000Z", records: 1 },
+      },
+    ],
+    [
+      "get_snapshot",
+      {
+        archive_id: `arc_${"0".repeat(26)}`,
+        snapshot_id: `snap_${"0".repeat(26)}`,
+        url: "https://example.org/",
+        surt: "org,example)/",
+        timestamp: "20260101000000",
+        record_type: "response",
+        http_status: 200,
+        mime: "text/html",
+        record_id: null,
+        offset: 0,
+        length: 1,
+        digest: null,
+        headers: Object.fromEntries(
+          Array.from({ length: 300 }, (_, i) => [`x-header-${i}`, "x".repeat(1024)]),
+        ),
+        body: null,
+      },
+    ],
+  ];
+  for (const [tool, result] of cases) {
+    const envelope = completedEnvelope(tool, result);
+    assert.ok(envelopeBytes(envelope) > INLINE_LIMIT, tool);
+    assert.throws(
+      () => fitEnvelopeToInlineLimit(engine, tool, envelope),
+      (err) =>
+        err.code === "E_LIMIT_EXCEEDED" &&
+        err.details?.limit === "MAX_INLINE_BYTES" &&
+        err.details?.max === INLINE_LIMIT,
+      tool,
+    );
+  }
+});
+
+test("T32: makeErrorEnvelope bounds details to 4 KiB and marks truncation", () => {
+  const engine = {
+    config: { serverVersion: "0.9.0", engineVersion: "0.9.0", sourceCommit: null },
+    adapter: { kind: "cli", cachedVersion: () => "0.9.0" },
+  };
+  const params = (error) => ({
+    engine,
+    tool: "get_snapshot",
+    ctx: ctx(),
+    inputsHash: ZERO_SHA256,
+    error,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  const small = makeErrorEnvelope(
+    params(new AppError("E_INVALID_ARGUMENT", "bad", { details: { field: "url" } })),
+  );
+  assert.equal(small.ok, false);
+  assert.deepEqual(small.error.details, { field: "url" });
+  assert.deepEqual(validateEnvelope("get_snapshot", small, { error() {} }), []);
+
+  const atLimit = makeErrorEnvelope(
+    params(new AppError("E_INVALID_ARGUMENT", "bad", { details: { blob: "x".repeat(4085) } })),
+  );
+  assert.equal(atLimit.error.details.blob.length, 4085);
+
+  const overLimit = makeErrorEnvelope(
+    params(new AppError("E_INVALID_ARGUMENT", "bad", { details: { blob: "x".repeat(4086) } })),
+  );
+  assert.deepEqual(overLimit.error.details, { truncated: true });
+
+  const big = makeErrorEnvelope(
+    params(new AppError("E_INVALID_ARGUMENT", "bad", { details: { blob: "x".repeat(5000) } })),
+  );
+  assert.deepEqual(big.error.details, { truncated: true });
+  assert.ok(Buffer.byteLength(JSON.stringify(big.error.details), "utf8") <= 4096);
+  assert.deepEqual(validateEnvelope("get_snapshot", big, { error() {} }), []);
+
+  const multibyte = makeErrorEnvelope(
+    params(new AppError("E_INVALID_ARGUMENT", "bad", { details: { blob: "é".repeat(2500) } })),
+  );
+  assert.deepEqual(multibyte.error.details, { truncated: true });
+
+  const internal = makeErrorEnvelope(
+    params(new AppError("E_INTERNAL", "boom", { details: { blob: "x".repeat(5000) } })),
+  );
+  assert.deepEqual(internal.error.details, { truncated: true });
+  const internalSmall = makeErrorEnvelope(
+    params(new AppError("E_INTERNAL", "boom", { details: { stage: "x" } })),
+  );
+  assert.deepEqual(internalSmall.error.details, { stage: "x", request_id: REQ_ID });
 });
 
 test("AUD-28: empty url selectors are rejected by the schemas", () => {

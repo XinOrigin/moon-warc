@@ -1,0 +1,220 @@
+{
+  "id": "D01",
+  "category": "compare-changes",
+  "title": "Compare two captures (text mode)",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, compare the first two captures of https://history.test/page in text mode with a 4096-byte diff limit. Report whether the bodies are equal, the number of lines added and removed, and the similarity score.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "search",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "compare",
+      "tool": "compare_snapshots",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "body_equal": false,
+    "mode": "text",
+    "lines_added": 3,
+    "lines_removed": 2,
+    "similarity_range": [
+      0,
+      1
+    ],
+    "diff_bounded": 4096
+  },
+  "assertions": [
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.timestamp",
+      "op": "eq",
+      "value": "20260101000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.timestamp",
+      "op": "eq",
+      "value": "20260201000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "lte",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff",
+      "op": "exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff.length",
+      "op": "lte",
+      "value": 4096
+    },
+    {
+      "step": "compare",
+      "path": "result.body.diff_truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.left_sha256",
+      "op": "ne",
+      "value": "$compare.result.body.right_sha256"
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.unchanged",
+      "op": "contains",
+      "value": "url"
+    },
+    {
+      "step": "compare",
+      "path": "result.summary",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$search.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.1",
+      "op": "eq",
+      "value": "$search.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "lines_added",
+      "op": "regex",
+      "pattern": "(lines?[_ ]?added|added lines?)[^\\n]{0,20}\\b3\\b|\\b3\\b[^\\n]{0,20}(lines?[_ ]?added|added lines?)",
+      "flags": "i"
+    },
+    {
+      "name": "lines_removed",
+      "op": "regex",
+      "pattern": "(lines?[_ ]?removed|removed lines?)[^\\n]{0,20}\\b2\\b|\\b2\\b[^\\n]{0,20}(lines?[_ ]?removed|removed lines?)",
+      "flags": "i"
+    },
+    {
+      "name": "not_equal",
+      "op": "regex",
+      "pattern": "equal[^\\n]{0,20}false|not equal|different",
+      "flags": "i"
+    },
+    {
+      "name": "similarity",
+      "op": "regex",
+      "pattern": "similarity[^\\n]{0,20}(0?\\.[0-9]+|1(\\.0+)?)",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 4,
+    "tokens_max": 25000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
