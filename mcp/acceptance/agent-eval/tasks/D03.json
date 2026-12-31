@@ -1,0 +1,237 @@
+{
+  "id": "D03",
+  "category": "compare-changes",
+  "title": "Compare across two archives",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "Register both mcp/acceptance/fixtures/history.warc and mcp/acceptance/fixtures/history-alt.warc. Compare the second capture of https://history.test/page from history.warc with the first capture of the same URL from history-alt.warc in text mode. Report whether the bodies are equal, the two snapshot IDs, the lines added and removed, and whether provenance includes an archive ID.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc",
+    "mcp/acceptance/fixtures/history-alt.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "register_archive",
+    "search_snapshots",
+    "search_snapshots",
+    "compare_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "hist",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "alt",
+      "tool": "register_archive",
+      "occurrence": 2,
+      "fixture": "history-alt.warc"
+    },
+    {
+      "name": "search1",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "search2",
+      "tool": "search_snapshots",
+      "occurrence": 2
+    },
+    {
+      "name": "compare",
+      "tool": "compare_snapshots",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "cross_archive": true,
+    "body_equal": false,
+    "both_snapshots_resolved": true,
+    "provenance_archive_id_omitted": true,
+    "lines_added": 3,
+    "lines_removed": 2
+  },
+  "assertions": [
+    {
+      "step": "hist",
+      "path": "result.archive_id",
+      "op": "matches",
+      "value": "^arc_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "alt",
+      "path": "result.archive_id",
+      "op": "matches",
+      "value": "^arc_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "hist",
+      "path": "result.archive_id",
+      "op": "ne",
+      "value": "$alt.result.archive_id"
+    },
+    {
+      "step": "search1",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$hist.result.archive_id"
+    },
+    {
+      "step": "search2",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$alt.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.archive_id",
+      "op": "eq",
+      "value": "$hist.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.archive_id",
+      "op": "eq",
+      "value": "$alt.result.archive_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.snapshot_id",
+      "op": "eq",
+      "value": "$search1.result.items.1.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.left.timestamp",
+      "op": "eq",
+      "value": "20260201000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.timestamp",
+      "op": "eq",
+      "value": "20260401000000000"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.snapshot_id",
+      "op": "eq",
+      "value": "$search2.result.items.0.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "text"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_added",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "compare",
+      "path": "result.body.lines_removed",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "result.left.body_sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "compare",
+      "path": "result.right.body_sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "length_gte",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids",
+      "op": "length_eq",
+      "value": 2
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.0",
+      "op": "eq",
+      "value": "$compare.result.left.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.snapshot_ids.1",
+      "op": "eq",
+      "value": "$compare.result.right.snapshot_id"
+    },
+    {
+      "step": "compare",
+      "path": "provenance.archive_id",
+      "op": "not_exists"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "not_equal",
+      "op": "regex",
+      "pattern": "equal[^\\n]{0,20}false|not equal|different",
+      "flags": "i"
+    },
+    {
+      "name": "snapshot_ids",
+      "op": "regex",
+      "pattern": "snap_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "archive_id_omitted",
+      "op": "regex",
+      "pattern": "archive[_ ]?id[^\\n]{0,40}(omit|absent|not present|null|none)|no archive[_ ]?id",
+      "flags": "i"
+    },
+    {
+      "name": "cross_archive",
+      "op": "regex",
+      "pattern": "cross[- ]archive|two archives|different archives",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 5,
+    "calls_max": 6,
+    "tokens_max": 30000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "notes": "Ground truth matches suite H08: history.warc second capture vs history-alt.warc first capture (lines_added=3, lines_removed=2)."
+}

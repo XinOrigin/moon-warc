@@ -27,6 +27,13 @@ This document lists explicit non-goals and known boundaries. If a use case is no
 - **CLI targets**: `cmd/moon-warc` builds for `native`, `js`, and `wasm`; `wasm-gc` is excluded from the CLI package so it does not affect the four-target library test matrix.
 - **No HTML/CSS/JS URL rewriting**: replay returns archived bytes; rendering is left to the caller (the demo uses a sandboxed iframe).
 
+## CI and toolchain boundary
+
+- **Reproducible required gate**: `.github/workflows/ci.yml` pins and verifies `moonc v1.0.0-rc3+59b6157b9` on Ubuntu, macOS, and Windows before strict check and test. This rc3 pin is the supported judging baseline. The Ubuntu-only gates include repository checks, CLI/oracle checks, and native/js runs of `crawler_to_rag` and `corpus_to_jsonl`, both of which use committed sample bytes. The static `examples/replayweb` fixture is not an executed MoonBit example gate.
+- **Stable and nightly compatibility**: `.github/workflows/nightly.yml` has a development-channel `nightly-latest` job and a non-blocking `nightly-stable` job. Each runs strict check and test, while the stable result is only a compatibility signal. It does not establish support for an unpinned release or replace the rc3 gate.
+- **Older toolchains**: local `moonc v0.10.22+124d61d05` cannot check the current source because it reports five `#trust_unsafe` unknown-attribute diagnostics in `codec/reader.mbt`. This workspace result does not change source compatibility claims. No support guarantee is made for `v0.10.22`, `rc1`, or `rc2`.
+- **Network-dependent confirmation**: this change was not dispatched to GitHub Actions. The rc3 and stable installer endpoints, hosted macOS and Windows runners, PyPI package installation in `interop`, npm installation in `mcp`, online demo assets, and live remote replay still require an online run. Offline example success does not cover those services.
+
 ## Verification and claims
 
 - **Tests, fuzzing, and executable verification models are best-effort**, not a formal third-party security audit or certification. Adversarial audits, fuzz suites, and the `verification/` models are documented in `CHANGELOG.md` and `AI_USAGE.md`; the models are Python re-implementations, not machine proofs of the MoonBit implementation.
