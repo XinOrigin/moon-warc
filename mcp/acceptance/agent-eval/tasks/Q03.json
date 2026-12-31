@@ -1,0 +1,189 @@
+{
+  "id": "Q03",
+  "category": "quality-analysis",
+  "title": "Quality analysis summary",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, then run a quality analysis on the corpus artifact with 5 preview examples and store the report. Summarize the top three quality issues and the language distribution in natural language, and include the report artifact ID.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "analyze_corpus_quality"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "analyze_corpus_quality"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "quality",
+      "tool": "analyze_corpus_quality",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "report_artifact": "corpus_quality_report",
+    "documents": 4,
+    "languages": {
+      "en": 4
+    },
+    "duplicates": {
+      "exact_sha256": 1,
+      "simhash_near": 1,
+      "minhash_near": 2
+    },
+    "histogram_buckets": 5,
+    "summary_contains": [
+      "languages",
+      "duplicates",
+      "histogram"
+    ]
+  },
+  "assertions": [
+    {
+      "step": "quality",
+      "path": "result.source.kind",
+      "op": "eq",
+      "value": "artifact"
+    },
+    {
+      "step": "quality",
+      "path": "result.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.documents",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "quality",
+      "path": "result.languages.en",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.exact_sha256",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.simhash_near",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.duplicates.minhash_near",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "quality",
+      "path": "result.quality_histogram",
+      "op": "length_eq",
+      "value": 5
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_quality_report"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.artifact_id",
+      "op": "matches",
+      "value": "^art_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifact.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "provenance.artifact_ids.0",
+      "op": "eq",
+      "value": "$quality.result.artifact.artifact_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "report_kind",
+      "op": "contains",
+      "value": "corpus_quality_report"
+    },
+    {
+      "name": "artifact_id",
+      "op": "regex",
+      "pattern": "art_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "languages",
+      "op": "regex",
+      "pattern": "languages?[^\\n]{0,40}en|en[^\\n]{0,20}4",
+      "flags": "i"
+    },
+    {
+      "name": "duplicates",
+      "op": "regex",
+      "pattern": "duplicate|exact|near",
+      "flags": "i"
+    },
+    {
+      "name": "histogram",
+      "op": "regex",
+      "pattern": "histogram|bucket|quality score",
+      "flags": "i"
+    },
+    {
+      "name": "documents",
+      "op": "numeric_eq",
+      "value": 4
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 35000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}

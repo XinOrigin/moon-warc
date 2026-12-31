@@ -19,6 +19,7 @@ import {
   sanitizeMessage,
   sanitizeStderrTail,
 } from "../dist/errors.js";
+import { encodeCrockfordBase32, snapshotIdFor } from "../dist/ids.js";
 import { Logger } from "../dist/log.js";
 import { dataSchemas, makeResultSchema } from "../dist/result.js";
 import { toCallToolResult } from "../dist/tools/envelope.js";
@@ -348,4 +349,19 @@ test("toCallToolResult upgrades envelope self-validation failures to E_INTERNAL"
   assert.equal(res.structuredContent.error.code, "E_INTERNAL");
   assert.ok(Array.isArray(res.structuredContent.error.details.issues));
   assert.equal(res.content[0].text, JSON.stringify(res.structuredContent));
+});
+
+test("snapshotIdFor matches CLI snapshot_id_for known vectors", () => {
+  const vectors = [
+    ["arc_TEST", 0, 454, "snap_95X1KF613W0F3GYF0G5JPT14P0"],
+    ["arc_TEST", 100, 120, "snap_FX7V34NXJ5J4NEC43BYGV7GDSR"],
+    ["arc_TEST", 0, 0, "snap_V10EGQR59EWC88PHKTHSYASM44"],
+    ["arc_01J0000000000000000000000", 123456789, 987654321, "snap_ZRKJ8W7MQ7FN37AWYRD8HTX3MG"],
+    ["sample", 765, 1046, "snap_FN6KEPSQ2NM06KZ8N421MZ4M5G"],
+  ];
+  for (const [archiveId, offset, length, expected] of vectors) {
+    assert.equal(snapshotIdFor(archiveId, offset, length), expected, `${archiveId}:${offset}:${length}`);
+  }
+  assert.equal(encodeCrockfordBase32(new Uint8Array(16)), "00000000000000000000000000");
+  assert.equal(encodeCrockfordBase32(new Uint8Array(16).fill(255)), "ZZZZZZZZZZZZZZZZZZZZZZZZZW");
 });

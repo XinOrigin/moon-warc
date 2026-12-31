@@ -4,7 +4,6 @@ import argparse
 import atexit
 import base64
 import hashlib
-import importlib.metadata
 import io
 import json
 import os
@@ -67,6 +66,7 @@ WARCIO_FALLBACK = 'import sys; sys.argv=["warcio"]+sys.argv[1:]; from warcio.cli
 WACZ_FALLBACK = 'import sys; sys.argv=["wacz"]+sys.argv[1:]; from wacz.main import main; sys.exit(main())'
 CDXJ_FALLBACK = 'import sys; sys.argv=["cdxj-indexer"]+sys.argv[1:]; from cdxj_indexer.main import main; sys.exit(main())'
 def check_dependencies(allow_version_drift: bool) -> Optional[Dict[str, str]]:
+    import importlib.metadata
     versions: Dict[str, str] = {}
     missing: List[str] = []
     for pkg in PINNED_VERSIONS:
@@ -346,7 +346,7 @@ def _cdxj_check(result: Dict[str, Any], probe: Dict[str, Any], ref_lines: List[s
     else:
         add_check(result, "cdxj_semantic", True, f"status={cmp_res['status']} diffs={len(cmp_res['diffs'])}")
         for diff in cmp_res["diffs"]: result["diffs"].append(diff)
-def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any]) -> None:
+def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any], offline: bool = False) -> None:
     expected = fx.get("expected", {})
     probe = parse_probe_output(run_probe(["inspect", str(path), path.name]))
     result["moon"] = _moon_summary(probe)
@@ -368,20 +368,23 @@ def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Di
             ok = lenient["complete"] == exp_len.get("complete") and lenient["record_count"] == exp_len.get("records") and lcodes == sorted(set(exp_len.get("codes", [])))
             result["moon"]["lenient"] = {"complete": lenient["complete"], "records": lenient["record_count"], "codes": lcodes}
             add_check(result, "moon_lenient", ok, f"complete={lenient['complete']} records={lenient['record_count']} codes={lcodes} expected={exp_len}")
-    warcio = run_warcio_check(path)
-    result["warcio_check"] = {"exit": warcio["exit"], "parse_ok": warcio["parse_ok"], "digest_failures": warcio["digest_failures"]}
-    exp_warcio = expected.get("warcio_check")
-    if exp_warcio:
-        ok = warcio["exit"] == exp_warcio.get("exit") and warcio["parse_ok"] == exp_warcio.get("parse_ok") and warcio["digest_failures"] == exp_warcio.get("digest_failures")
-        add_check(result, "warcio_check", ok, f"exit={warcio['exit']} parse_ok={warcio['parse_ok']} digest_failures={warcio['digest_failures']} expected={exp_warcio}")
-    cdxj = run_cdxj_indexer(path)
-    result["cdxj_indexer"] = {"exit": cdxj["exit"], "lines": cdxj["lines"]}
-    exp_cdxj = expected.get("cdxj_indexer")
-    if exp_cdxj: add_check(result, "cdxj_indexer", cdxj["exit"] == exp_cdxj.get("exit") and cdxj["lines"] == exp_cdxj.get("lines"), f"exit={cdxj['exit']} lines={cdxj['lines']} expected={exp_cdxj}")
+    cdxj = None
+    if not offline:
+        warcio = run_warcio_check(path)
+        result["warcio_check"] = {"exit": warcio["exit"], "parse_ok": warcio["parse_ok"], "digest_failures": warcio["digest_failures"]}
+        exp_warcio = expected.get("warcio_check")
+        if exp_warcio:
+            ok = warcio["exit"] == exp_warcio.get("exit") and warcio["parse_ok"] == exp_warcio.get("parse_ok") and warcio["digest_failures"] == exp_warcio.get("digest_failures")
+            add_check(result, "warcio_check", ok, f"exit={warcio['exit']} parse_ok={warcio['parse_ok']} digest_failures={warcio['digest_failures']} expected={exp_warcio}")
+        cdxj = run_cdxj_indexer(path)
+        result["cdxj_indexer"] = {"exit": cdxj["exit"], "lines": cdxj["lines"]}
+        exp_cdxj = expected.get("cdxj_indexer")
+        if exp_cdxj: add_check(result, "cdxj_indexer", cdxj["exit"] == exp_cdxj.get("exit") and cdxj["lines"] == exp_cdxj.get("lines"), f"exit={cdxj['exit']} lines={cdxj['lines']} expected={exp_cdxj}")
     exp_moon_cdxj = expected.get("moon_cdxj")
     if exp_moon_cdxj: add_check(result, "moon_cdxj_count", len(probe["cdxj"]) == exp_moon_cdxj.get("lines"), f"lines={len(probe['cdxj'])} expected={exp_moon_cdxj.get('lines')}")
-    if probe["parse"] == "ok" and cdxj["lines"] > 0: _cdxj_check(result, probe, cdxj["output"].splitlines(), path)
-    elif probe["parse"] == "ok" and cdxj["lines"] == 0 and len(probe["cdxj"]) == 0: add_check(result, "cdxj_semantic", True, "both tools produced 0 entries")
+    if not offline:
+        if probe["parse"] == "ok" and cdxj["lines"] > 0: _cdxj_check(result, probe, cdxj["output"].splitlines(), path)
+        elif probe["parse"] == "ok" and cdxj["lines"] == 0 and len(probe["cdxj"]) == 0: add_check(result, "cdxj_semantic", True, "both tools produced 0 entries")
     exp_encode = expected.get("moon_encode_warcio_check")
     if exp_encode and probe["parse"] == "ok":
         mode = "gz" if fx["kind"] == "warc.gz" else "warc"
@@ -390,16 +393,19 @@ def verify_warc_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Di
         if not enc or not enc.get("ok"): add_check(result, "moon_encode", False, f"encode failed: {enc}")
         else:
             add_check(result, "moon_encode", True, f"bytes={enc['bytes']} records={enc['records']}")
-            enc_check = run_warcio_check(out_path)
-            result["moon_encode_warcio_check"] = {"exit": enc_check["exit"], "parse_ok": enc_check["parse_ok"], "digest_failures": enc_check["digest_failures"]}
-            ok = enc_check["exit"] == exp_encode.get("exit") and enc_check["parse_ok"] == exp_encode.get("parse_ok") and enc_check["digest_failures"] == exp_encode.get("digest_failures")
-            add_check(result, "moon_encode_warcio_check", ok, f"exit={enc_check['exit']} parse_ok={enc_check['parse_ok']} digest_failures={enc_check['digest_failures']} expected={exp_encode}")
-def verify_wacz_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any]) -> None:
+            if not offline:
+                enc_check = run_warcio_check(out_path)
+                result["moon_encode_warcio_check"] = {"exit": enc_check["exit"], "parse_ok": enc_check["parse_ok"], "digest_failures": enc_check["digest_failures"]}
+                ok = enc_check["exit"] == exp_encode.get("exit") and enc_check["parse_ok"] == exp_encode.get("parse_ok") and enc_check["digest_failures"] == exp_encode.get("digest_failures")
+                add_check(result, "moon_encode_warcio_check", ok, f"exit={enc_check['exit']} parse_ok={enc_check['parse_ok']} digest_failures={enc_check['digest_failures']} expected={exp_encode}")
+def verify_wacz_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Dict[str, Any], offline: bool = False) -> None:
     expected = fx.get("expected", {})
-    wv = run_wacz_validate(path)
-    result["wacz_validate"] = {"exit": wv["exit"], "valid": wv["valid"]}
-    exp_wv = expected.get("wacz_validate")
-    if exp_wv: add_check(result, "wacz_validate", wv["exit"] == exp_wv.get("exit") and wv["valid"] == exp_wv.get("valid"), f"exit={wv['exit']} valid={wv['valid']} expected={exp_wv}")
+    wv = None
+    if not offline:
+        wv = run_wacz_validate(path)
+        result["wacz_validate"] = {"exit": wv["exit"], "valid": wv["valid"]}
+        exp_wv = expected.get("wacz_validate")
+        if exp_wv: add_check(result, "wacz_validate", wv["exit"] == exp_wv.get("exit") and wv["valid"] == exp_wv.get("valid"), f"exit={wv['exit']} valid={wv['valid']} expected={exp_wv}")
     wacz = parse_probe_output(run_probe(["wacz", str(path)])).get("wacz")
     result["moon_wacz"] = wacz
     exp_moon = expected.get("moon_wacz")
@@ -417,21 +423,23 @@ def verify_wacz_fixture(fx: Dict[str, Any], path: Path, tmpdir: Path, result: Di
             sub = exp_moon.get("error_contains", "")
             ok = bool(wacz and not wacz.get("ok")) and (not sub or sub in (wacz.get("error") or ""))
             add_check(result, "moon_wacz", ok, f"moon_wacz={wacz} expected_error_substr={sub!r}")
-    if wv["valid"]:
+    inspect_embedded = bool(wacz and wacz.get("ok")) if offline else bool(wv and wv["valid"])
+    if inspect_embedded:
         try:
             with zipfile.ZipFile(path) as zf:
                 archives = [n for n in zf.namelist() if n.startswith("archive/") and not n.endswith("/")]
                 for idx, name in enumerate(archives):
                     out = tmpdir / f"{path.name}.embedded-{idx}-{Path(name).name}"
                     out.write_bytes(zf.read(name))
-                    wc = run_warcio_check(out)
-                    add_check(result, f"embedded_warcio_check[{Path(name).name}]", wc["exit"] == 0 and wc["parse_ok"] and wc["digest_failures"] == 0, f"exit={wc['exit']} parse_ok={wc['parse_ok']} digest_failures={wc['digest_failures']}")
+                    if not offline:
+                        wc = run_warcio_check(out)
+                        add_check(result, f"embedded_warcio_check[{Path(name).name}]", wc["exit"] == 0 and wc["parse_ok"] and wc["digest_failures"] == 0, f"exit={wc['exit']} parse_ok={wc['parse_ok']} digest_failures={wc['digest_failures']}")
                     emb_probe = parse_probe_output(run_probe(["inspect", str(out), Path(name).name]))
                     strict = emb_probe["reports"].get("strict")
                     emb_ok = emb_probe["parse"] == "ok" and (strict is None or strict.get("valid") is True)
                     add_check(result, f"embedded_moon_inspect[{Path(name).name}]", emb_ok, f"parse={emb_probe['parse']} strict={strict}")
         except zipfile.BadZipFile as exc: add_check(result, "embedded_warc", False, f"bad zip: {exc}")
-def verify_cdxj_fixture(fx: Dict[str, Any], path: Path, result: Dict[str, Any]) -> None:
+def verify_cdxj_fixture(fx: Dict[str, Any], path: Path, result: Dict[str, Any], offline: bool = False, fixtures_dir: Path = FIXTURES_DIR) -> None:
     expected = fx.get("expected", {})
     committed_lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     result["reference_lines"] = len(committed_lines)
@@ -440,10 +448,13 @@ def verify_cdxj_fixture(fx: Dict[str, Any], path: Path, result: Dict[str, Any]) 
     if not source_rel:
         add_check(result, "cdxj_source", False, "missing source_fixture")
         return
-    source = FIXTURES_DIR / source_rel
-    fresh = run_cdxj_indexer(source)
-    fresh_lines = [l for l in fresh["output"].splitlines() if l.strip()]
-    add_check(result, "cdxj_reproducible", fresh["exit"] == 0 and fresh_lines == committed_lines, f"exit={fresh['exit']} fresh_lines={len(fresh_lines)} committed_lines={len(committed_lines)}")
+    source = fixtures_dir / source_rel
+    if not offline:
+        fresh = run_cdxj_indexer(source)
+        fresh_lines = [l for l in fresh["output"].splitlines() if l.strip()]
+        add_check(result, "cdxj_reproducible", fresh["exit"] == 0 and fresh_lines == committed_lines, f"exit={fresh['exit']} fresh_lines={len(fresh_lines)} committed_lines={len(committed_lines)}")
+    else:
+        fresh_lines = committed_lines
     probe = parse_probe_output(run_probe(["inspect", str(source), source.name]))
     result["moon"] = {"parse": probe["parse"], "parse_error": probe["parse_error"], "cdxj_count": len(probe["cdxj"])}
     if probe["parse"] == "ok": _cdxj_check(result, probe, fresh_lines, source)
@@ -503,11 +514,11 @@ def _fixture_row(fx: Dict[str, Any]) -> str:
         wc = fx.get("warcio_check")
         ref_s = f"warcio exit={wc['exit']} dig={wc['digest_failures']}" if wc else "-"
     elif fx["kind"] == "wacz":
-        wv = fx.get("wacz_validate", {})
+        wv = fx.get("wacz_validate") or {}
         mw = fx.get("moon_wacz") or {}
         moon_s = "wacz ok" if mw.get("ok") else f"wacz err: {str(mw.get('error', ''))[:20]}"
         compat_s = "-"
-        ref_s = f"wacz valid={wv.get('valid')} exit={wv.get('exit')}"
+        ref_s = f"wacz valid={wv.get('valid')} exit={wv.get('exit')}" if wv else "-"
     else:
         moon_s = f"parse err: {moon.get('parse_error', '')[:22]}" if moon.get("parse") == "err" else f"cdxj lines={moon.get('cdxj_count', '-')}"
         compat_s = "-"
@@ -521,10 +532,14 @@ def main() -> int:
     parser.add_argument("--fixtures", default=str(FIXTURES_DIR), help="fixtures/interop directory (default: fixtures/interop)")
     parser.add_argument("--allow-version-drift", action="store_true", help="warn instead of failing when reference tool versions differ from pins")
     parser.add_argument("--skip-reverse", action="store_true", help="skip reverse-direction generation tests")
+    parser.add_argument("--offline", "--no-reference", dest="offline", action="store_true", help="verify fixture integrity and moon-warc behavior without reference tools (alias: --no-reference)")
     parser.add_argument("--verbose", action="store_true", help="print detailed check output")
     args = parser.parse_args()
-    versions = check_dependencies(args.allow_version_drift)
-    if versions is None: return 2
+    if args.offline:
+        versions: Dict[str, str] = {}
+    else:
+        versions = check_dependencies(args.allow_version_drift)
+        if versions is None: return 2
     fixtures_dir = Path(args.fixtures).resolve()
     manifest_path = fixtures_dir / "MANIFEST.json"
     if not manifest_path.is_file():
@@ -535,7 +550,7 @@ def main() -> int:
     if probe_dir.exists(): shutil.rmtree(probe_dir)
     atexit.register(lambda: shutil.rmtree(probe_dir, ignore_errors=True))
     tmpdir = Path(tempfile.mkdtemp(prefix="moon-warc-interop-"))
-    report: Dict[str, Any] = {"tool_versions": versions, "pinned_versions": PINNED_VERSIONS, "moon_version": None, "fixtures": [], "reverse": None, "summary": {}}
+    report: Dict[str, Any] = {"tool_versions": versions, "pinned_versions": PINNED_VERSIONS, "moon_version": None, "fixtures": [], "reverse": None, "summary": {}, "mode": "offline" if args.offline else "full"}
     try:
         report["moon_version"] = run_cmd(["moon", "version", "--all"], timeout=60).stdout.strip()
         build_probe(probe_dir)
@@ -550,12 +565,12 @@ def main() -> int:
             sha = hashlib.sha256(data).hexdigest()
             add_check(result, "sha256", sha == fx.get("sha256"), f"sha256={sha} expected={fx.get('sha256')}")
             add_check(result, "bytes", len(data) == fx.get("bytes"), f"bytes={len(data)} expected={fx.get('bytes')}")
-            if fx["kind"] in ("warc", "warc.gz"): verify_warc_fixture(fx, path, tmpdir, result)
-            elif fx["kind"] == "wacz": verify_wacz_fixture(fx, path, tmpdir, result)
-            elif fx["kind"] == "cdxj": verify_cdxj_fixture(fx, path, result)
+            if fx["kind"] in ("warc", "warc.gz"): verify_warc_fixture(fx, path, tmpdir, result, offline=args.offline)
+            elif fx["kind"] == "wacz": verify_wacz_fixture(fx, path, tmpdir, result, offline=args.offline)
+            elif fx["kind"] == "cdxj": verify_cdxj_fixture(fx, path, result, offline=args.offline, fixtures_dir=fixtures_dir)
             else: add_check(result, "kind", False, f"unknown kind: {fx['kind']}")
             report["fixtures"].append(result)
-        if not args.skip_reverse: report["reverse"] = run_reverse_tests(tmpdir, args)
+        if not args.skip_reverse and not args.offline: report["reverse"] = run_reverse_tests(tmpdir, args)
     finally:
         shutil.rmtree(probe_dir, ignore_errors=True)
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -565,7 +580,8 @@ def main() -> int:
     report["summary"] = {"fixtures_passed": passed, "fixtures_failed": failed, "reverse_passed": (len(report["reverse"]["tests"]) - reverse_failed if report["reverse"] else 0), "reverse_failed": reverse_failed}
     print("=== moon-warc real-world interop matrix ===")
     print(f"moon: {report['moon_version'].splitlines()[0] if report['moon_version'] else 'unknown'}")
-    print("reference: " + ", ".join(f"{pkg}=={ver}" for pkg, ver in versions.items()))
+    if args.offline: print("reference: offline mode (reference tools skipped)")
+    else: print("reference: " + ", ".join(f"{pkg}=={ver}" for pkg, ver in versions.items()))
     print("")
     header = f"{'Fixture':<50} {'Kind':<8} {'moon strict':<30} {'moon compat':<30} {'reference':<30} {'Result'}"
     print(header)
@@ -582,9 +598,13 @@ def main() -> int:
             print(f"{t['id']:<52} {t['kind']:<8} {t['status']}")
             if args.verbose:
                 for chk in t["checks"]: print(f"    [{'ok' if chk['ok'] else 'FAIL'}] {chk['name']}: {chk['detail']}")
+    elif args.offline:
+        print("")
+        print("=== reverse direction: skipped (offline mode) ===")
     print("")
     print(f"SUMMARY: fixtures {passed}/{passed + failed} passed, reverse {report['summary']['reverse_passed']}/{report['summary']['reverse_passed'] + reverse_failed} passed")
     if failed or reverse_failed: print("RESULT: FAIL")
+    elif args.offline: print("RESULT: PASS (offline mode: reference-tool comparisons skipped)")
     else: print("RESULT: PASS (PASS* = expected reference-tool differences recorded in MANIFEST.json)")
     if args.json_path:
         Path(args.json_path).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

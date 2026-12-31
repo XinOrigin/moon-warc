@@ -1,0 +1,133 @@
+{
+  "id": "X02",
+  "category": "batch-extract",
+  "title": "Filtered extraction",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract only documents whose URL starts with https://corpus.test/ and whose capture date is between 20260101 and 20260103 inclusive, with HTTP status 200-299, at least 80 characters, and no deduplication. Report the extracted document count and list the preview document URLs to confirm every one matches the URL prefix.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "only_matching_documents": true,
+    "counts_reflect_filter": true,
+    "documents_extracted": 3,
+    "preview_urls": [
+      "https://corpus.test/a",
+      "https://corpus.test/b",
+      "https://corpus.test/c"
+    ]
+  },
+  "assertions": [
+    {
+      "step": "extract",
+      "path": "result.artifact.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_extracted",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "extract",
+      "path": "result.summary.documents_dropped",
+      "op": "gte",
+      "value": 0
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview",
+      "op": "length_lte",
+      "value": 10
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview.0.url",
+      "op": "matches",
+      "value": "^https://corpus\\.test/"
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview.1.url",
+      "op": "matches",
+      "value": "^https://corpus\\.test/"
+    },
+    {
+      "step": "extract",
+      "path": "result.documents_preview.2.url",
+      "op": "matches",
+      "value": "^https://corpus\\.test/"
+    },
+    {
+      "step": "extract",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "count",
+      "op": "numeric_eq",
+      "value": 3
+    },
+    {
+      "name": "url_prefix",
+      "op": "contains",
+      "value": "https://corpus.test/"
+    },
+    {
+      "name": "only_matching",
+      "op": "regex",
+      "pattern": "only[^\\n]{0,30}match|all[^\\n]{0,30}match|filtered",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 2,
+    "calls_max": 4,
+    "tokens_max": 20000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
