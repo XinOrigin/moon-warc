@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import https from "node:https";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
@@ -248,13 +249,74 @@ test("register_archive URL source enforces the SSRF guard without network access
   const cases = [
     ["http://example.com/archive.wacz", "scheme"],
     ["file:///etc/passwd", "scheme"],
+    ["ftp://example.com/archive.wacz", "scheme"],
+    ["data:text/plain,hello", "scheme"],
+    ["gopher://example.com/archive.wacz", "scheme"],
+    ["ws://example.com/archive.wacz", "scheme"],
+    ["wss://example.com/archive.wacz", "scheme"],
     ["https://user:pass@example.com/archive.wacz", "credentials"],
+    ["https://user@example.com/archive.wacz", "credentials"],
+    ["https://:pass@example.com/archive.wacz", "credentials"],
     ["https://example.com:8443/archive.wacz", "port"],
+    ["https://127.0.0.1:8443/archive.wacz", "port"],
+    ["https://127.0.0.1:80/archive.wacz", "port"],
+    ["https://127.0.0.1:0/archive.wacz", "port"],
     ["https://127.0.0.1/archive.wacz", "loopback"],
-    ["https://[::1]/archive.wacz", "loopback"],
+    ["https://127.0.0.1:443/archive.wacz", "loopback"],
+    ["https://127.255.255.254/archive.wacz", "loopback"],
+    ["https://0.0.0.0/archive.wacz", "private_ip"],
     ["https://10.0.0.1/archive.wacz", "private_ip"],
+    ["https://172.16.0.1/archive.wacz", "private_ip"],
+    ["https://172.31.255.255/archive.wacz", "private_ip"],
     ["https://192.168.1.10/archive.wacz", "private_ip"],
     ["https://169.254.169.254/latest/meta-data/", "link_local"],
+    ["https://169.254.0.1/archive.wacz", "link_local"],
+    ["https://100.64.0.1/archive.wacz", "private_ip"],
+    ["https://100.127.255.255/archive.wacz", "private_ip"],
+    ["https://224.0.0.1/archive.wacz", "private_ip"],
+    ["https://239.255.255.255/archive.wacz", "private_ip"],
+    ["https://240.0.0.1/archive.wacz", "private_ip"],
+    ["https://255.255.255.255/archive.wacz", "private_ip"],
+    ["https://192.0.0.1/archive.wacz", "private_ip"],
+    ["https://192.0.2.1/archive.wacz", "private_ip"],
+    ["https://192.31.196.1/archive.wacz", "private_ip"],
+    ["https://192.52.193.1/archive.wacz", "private_ip"],
+    ["https://192.88.99.1/archive.wacz", "private_ip"],
+    ["https://192.175.48.1/archive.wacz", "private_ip"],
+    ["https://198.18.0.1/archive.wacz", "private_ip"],
+    ["https://198.19.255.255/archive.wacz", "private_ip"],
+    ["https://198.51.100.1/archive.wacz", "private_ip"],
+    ["https://203.0.113.1/archive.wacz", "private_ip"],
+    ["https://[::1]/archive.wacz", "loopback"],
+    ["https://[::]/archive.wacz", "private_ip"],
+    ["https://[fc00::1]/archive.wacz", "private_ip"],
+    ["https://[fd12::1]/archive.wacz", "private_ip"],
+    ["https://[fe80::1]/archive.wacz", "link_local"],
+    ["https://[febf::1]/archive.wacz", "link_local"],
+    ["https://[ff02::1]/archive.wacz", "private_ip"],
+    ["https://[::ffff:127.0.0.1]/archive.wacz", "private_ip"],
+    ["https://[::ffff:10.0.0.1]/archive.wacz", "private_ip"],
+    ["https://[::ffff:169.254.169.254]/archive.wacz", "private_ip"],
+    ["https://[::ffff:0:127.0.0.1]/archive.wacz", "private_ip"],
+    ["https://[::127.0.0.1]/archive.wacz", "private_ip"],
+    ["https://[64:ff9b::127.0.0.1]/archive.wacz", "private_ip"],
+    ["https://[64:ff9b::a9fe:a9fe]/archive.wacz", "private_ip"],
+    ["https://[64:ff9b:1::1]/archive.wacz", "private_ip"],
+    ["https://[100::1]/archive.wacz", "private_ip"],
+    ["https://[2001::1]/archive.wacz", "private_ip"],
+    ["https://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/archive.wacz", "private_ip"],
+    ["https://[2001:1::1]/archive.wacz", "private_ip"],
+    ["https://[2001:2::1]/archive.wacz", "private_ip"],
+    ["https://[2001:3::1]/archive.wacz", "private_ip"],
+    ["https://[2001:4:112::1]/archive.wacz", "private_ip"],
+    ["https://[2001:10::1]/archive.wacz", "private_ip"],
+    ["https://[2001:20::1]/archive.wacz", "private_ip"],
+    ["https://[2001:30::1]/archive.wacz", "private_ip"],
+    ["https://[2001:db8::1]/archive.wacz", "private_ip"],
+    ["https://[2002:7f00:1::]/archive.wacz", "private_ip"],
+    ["https://[3fff::1]/archive.wacz", "private_ip"],
+    ["https://[5f00::1]/archive.wacz", "private_ip"],
+    ["https://[fec0::1]/archive.wacz", "private_ip"],
     ["https://localhost/archive.wacz", "loopback"],
   ];
   for (const [url, reason] of cases) {
@@ -262,6 +324,194 @@ test("register_archive URL source enforces the SSRF guard without network access
     assert.equal(res.isError, true, `expected error for ${url}`);
     assert.equal(res.structuredContent.error.code, "E_NETWORK_BLOCKED", `url ${url}`);
     assert.equal(res.structuredContent.error.details.reason, reason, `url ${url}`);
+  }
+});
+
+test("register_archive path jail covers root prefix, symlink chains, control characters, and ~ expansion", async () => {
+  const rootDir = path.join(tmp.dir, "jail-boundary-root");
+  const siblingDir = path.join(tmp.dir, "jail-boundary-root-other");
+  const outsideDir = path.join(tmp.dir, "jail-boundary-outside");
+  mkdirSync(rootDir, { recursive: true });
+  mkdirSync(siblingDir, { recursive: true });
+  mkdirSync(outsideDir, { recursive: true });
+  const warcBytes = readFileSync(SAMPLE_WARC);
+  const inside = path.join(rootDir, "inside.warc");
+  const hidden = path.join(rootDir, "..hidden.warc");
+  const sibling = path.join(siblingDir, "sibling.warc");
+  const outside = path.join(outsideDir, "outside.warc");
+  writeFileSync(inside, warcBytes);
+  writeFileSync(hidden, warcBytes);
+  writeFileSync(sibling, warcBytes);
+  writeFileSync(outside, warcBytes);
+  const chain1 = path.join(rootDir, "chain1.warc");
+  const chain2 = path.join(rootDir, "chain2.warc");
+  symlinkSync(chain2, chain1);
+  symlinkSync(outside, chain2);
+  const dirLink = path.join(rootDir, "dir-link");
+  symlinkSync(outsideDir, dirLink);
+
+  const jailed = await connectSdkHost({ env: { MOON_WARC_ROOTS: rootDir } });
+  try {
+    const hiddenRes = await jailed.call("register_archive", { source: { kind: "path", path: hidden } });
+    assert.equal(hiddenRes.isError, false, JSON.stringify(hiddenRes.structuredContent));
+
+    const cases = [
+      [sibling, "E_PATH_OUTSIDE_ROOT", { root_count: 1 }],
+      [chain1, "E_PATH_OUTSIDE_ROOT", { root_count: 1 }],
+      [`${rootDir}/sub/../inside.warc`, "E_PATH_OUTSIDE_ROOT", { root_count: 1 }],
+      ["//server/share/x.warc", "E_PATH_OUTSIDE_ROOT", { root_count: 1 }],
+      ["C:relative.warc", "E_PATH_OUTSIDE_ROOT", { root_count: 1 }],
+      [`${inside}\n.warc`, "E_INVALID_ARGUMENT", undefined],
+      [`${inside}\t.warc`, "E_INVALID_ARGUMENT", undefined],
+      [`${inside}\u007f.warc`, "E_INVALID_ARGUMENT", undefined],
+      ["a".repeat(4096), "E_INVALID_ARGUMENT", undefined],
+      [dirLink, "E_PATH_NOT_FOUND", { reason: "not_regular_file" }],
+      ["~", "E_PATH_NOT_FOUND", { reason: "not_regular_file" }],
+    ];
+    for (const [filePath, code, details] of cases) {
+      const res = await jailed.call("register_archive", { source: { kind: "path", path: filePath } });
+      assert.equal(res.isError, true, `expected error for ${filePath.slice(0, 32)}`);
+      assert.equal(
+        res.structuredContent.error.code,
+        code,
+        `${filePath.slice(0, 32)}: ${JSON.stringify(res.structuredContent.error)}`,
+      );
+      if (details) {
+        for (const [key, value] of Object.entries(details)) {
+          assert.equal(res.structuredContent.error.details[key], value, `${filePath.slice(0, 32)}: details.${key}`);
+        }
+      }
+    }
+    const overlong = await jailed.call("register_archive", { source: { kind: "path", path: "a".repeat(4097) } });
+    assert.equal(overlong.isError, true);
+    assert.match(overlong.content[0].text, /Input validation error/);
+  } finally {
+    await jailed.close();
+  }
+
+  const multiRoot = await connectSdkHost({ env: { MOON_WARC_ROOTS: `${rootDir}${path.delimiter}${siblingDir}` } });
+  try {
+    const siblingRes = await multiRoot.call("register_archive", { source: { kind: "path", path: sibling } });
+    assert.equal(siblingRes.isError, false, JSON.stringify(siblingRes.structuredContent));
+    const outsideRes = await multiRoot.call("register_archive", { source: { kind: "path", path: outside } });
+    assert.equal(outsideRes.isError, true);
+    assert.equal(outsideRes.structuredContent.error.code, "E_PATH_OUTSIDE_ROOT");
+    assert.equal(outsideRes.structuredContent.error.details.root_count, 2);
+  } finally {
+    await multiRoot.close();
+  }
+});
+
+test("register_archive URL redirects are re-validated against the SSRF guard", async (t) => {
+  if (spawnSync("openssl", ["version"]).status !== 0) {
+    t.skip("openssl is required to generate a local TLS certificate");
+    return;
+  }
+  const certDir = makeTempDir("moon-warc-redirect-tls-");
+  const keyPath = path.join(certDir.dir, "key.pem");
+  const certPath = path.join(certDir.dir, "cert.pem");
+  const generated = spawnSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      keyPath,
+      "-out",
+      certPath,
+      "-days",
+      "2",
+      "-subj",
+      "/CN=127.0.0.1",
+      "-addext",
+      "subjectAltName=IP:127.0.0.1",
+      "-addext",
+      "basicConstraints=critical,CA:TRUE",
+    ],
+    { encoding: "utf8" },
+  );
+  if (generated.status !== 0) {
+    certDir.cleanup();
+    t.skip(`openssl failed: ${generated.stderr || generated.stdout}`);
+    return;
+  }
+  const warcBytes = readFileSync(SAMPLE_WARC);
+  const hits = new Map();
+  const server = https.createServer(
+    { key: readFileSync(keyPath), cert: readFileSync(certPath) },
+    (req, res) => {
+      const pathname = new URL(req.url ?? "/", "https://127.0.0.1").pathname;
+      hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
+      const redirect = (location) => {
+        res.writeHead(302, location === null ? {} : { Location: location });
+        res.end();
+      };
+      if (pathname === "/ok") {
+        res.writeHead(200, { "Content-Type": "application/warc" });
+        res.end(warcBytes);
+        return;
+      }
+      if (pathname === "/redirect-ok") return redirect("/ok");
+      if (pathname === "/redirect-private") return redirect("https://169.254.169.254/latest/meta-data/");
+      if (pathname === "/redirect-loopback-v6") return redirect("https://[::1]/a.warc");
+      if (pathname === "/redirect-mapped") return redirect("https://[::ffff:0:127.0.0.1]/a.warc");
+      if (pathname === "/redirect-downgrade") return redirect(`http://127.0.0.1:${server.address().port}/ok`);
+      if (pathname === "/redirect-credentials") return redirect("https://user:pass@127.0.0.1/a.warc");
+      if (pathname === "/redirect-port") return redirect("https://127.0.0.1:8443/a.warc");
+      if (pathname === "/redirect-loop") return redirect("/redirect-loop");
+      if (pathname === "/redirect-missing-location") return redirect(null);
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("not found");
+    },
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const origin = `https://127.0.0.1:${port}`;
+  const redirectHost = await connectSdkHost({
+    env: {
+      MOON_WARC_TEST_ALLOW_ORIGIN: origin,
+      NODE_EXTRA_CA_CERTS: certPath,
+      MOON_WARC_MCP_MAX_REDIRECTS: "2",
+    },
+  });
+  try {
+    const ok = await redirectHost.call("register_archive", { source: { kind: "url", url: `${origin}/ok` } });
+    assert.equal(ok.isError, false, JSON.stringify(ok.structuredContent));
+    const redirectedOk = await redirectHost.call("register_archive", {
+      source: { kind: "url", url: `${origin}/redirect-ok` },
+    });
+    assert.equal(redirectedOk.isError, false, JSON.stringify(redirectedOk.structuredContent));
+    assert.equal(redirectedOk.structuredContent.result.format, "warc");
+
+    const cases = [
+      ["/redirect-private", "E_NETWORK_BLOCKED", { reason: "link_local", host: "169.254.169.254" }],
+      ["/redirect-loopback-v6", "E_NETWORK_BLOCKED", { reason: "loopback", host: "::1" }],
+      ["/redirect-mapped", "E_NETWORK_BLOCKED", { reason: "private_ip", host: "::ffff:0:7f00:1" }],
+      ["/redirect-downgrade", "E_NETWORK_BLOCKED", { reason: "scheme" }],
+      ["/redirect-credentials", "E_NETWORK_BLOCKED", { reason: "credentials" }],
+      ["/redirect-port", "E_NETWORK_BLOCKED", { reason: "port" }],
+      ["/redirect-loop", "E_UPSTREAM_ERROR", { reason: "too_many_redirects" }],
+      ["/redirect-missing-location", "E_UPSTREAM_ERROR", { status: 302 }],
+    ];
+    for (const [pathname, code, details] of cases) {
+      const res = await redirectHost.call("register_archive", {
+        source: { kind: "url", url: `${origin}${pathname}` },
+      });
+      assert.equal(res.isError, true, pathname);
+      const error = res.structuredContent.error;
+      assert.equal(error.code, code, `${pathname}: ${JSON.stringify(error)}`);
+      for (const [key, value] of Object.entries(details)) {
+        assert.equal(error.details[key], value, `${pathname}: details.${key}`);
+      }
+    }
+    assert.equal(hits.get("/ok"), 2, "only the allowed origin was fetched");
+  } finally {
+    await redirectHost.close();
+    await new Promise((resolve) => server.close(resolve));
+    certDir.cleanup();
   }
 });
 
