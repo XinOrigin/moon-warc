@@ -1,0 +1,340 @@
+{
+  "id": "R04",
+  "category": "error-recovery",
+  "title": "Truncated archive and unsupported encodings",
+  "difficulty": "L",
+  "multi_turn": false,
+  "prompt": "Register mcp/acceptance/fixtures/truncated.warc and validate it in strict mode; report whether it is valid and the diagnostic code. Then register mcp/acceptance/fixtures/history.warc, fetch the snapshots at https://history.test/br and https://history.test/zstd, report whether each body was decoded, and compare the two snapshots in auto mode, reporting the comparison mode and similarity.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/truncated.warc",
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "validate_archive",
+    "get_snapshot",
+    "compare_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "validate_archive",
+    "register_archive",
+    "get_snapshot",
+    "get_snapshot",
+    "compare_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "trunc",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "truncated.warc"
+    },
+    {
+      "name": "validate",
+      "tool": "validate_archive",
+      "occurrence": 1
+    },
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 2,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "br",
+      "tool": "get_snapshot",
+      "occurrence": 1
+    },
+    {
+      "name": "zstd",
+      "tool": "get_snapshot",
+      "occurrence": 2
+    },
+    {
+      "name": "compare",
+      "tool": "compare_snapshots",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "truncated_valid": false,
+    "truncated_error_count": 1,
+    "diagnostic_code": "TRUNCATED_ARCHIVE or PARSE_ERROR",
+    "no_crash": true,
+    "br_decoded": false,
+    "zstd_decoded": false,
+    "compare_fallback": "metadata",
+    "compare_similarity": null,
+    "compare_equal": false
+  },
+  "assertions": [
+    {
+      "step": "trunc",
+      "path": "result.format",
+      "op": "eq",
+      "value": "warc"
+    },
+    {
+      "step": "trunc",
+      "path": "result.size_bytes",
+      "op": "eq",
+      "value": 2090
+    },
+    {
+      "step": "trunc",
+      "path": "result.sha256",
+      "op": "eq",
+      "value": "sha256:f0ee7a0c514ed734ad93664abdbda093e2132e3faca08e4f6ef39f40ec231e40"
+    },
+    {
+      "step": "validate",
+      "path": "ok",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "validate",
+      "path": "result.valid",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "validate",
+      "path": "result.error_count",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.warning_count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.code",
+      "op": "in",
+      "value": [
+        "TRUNCATED_ARCHIVE",
+        "PARSE_ERROR"
+      ]
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.severity",
+      "op": "eq",
+      "value": "error"
+    },
+    {
+      "step": "validate",
+      "path": "result.diagnostics.0.message",
+      "op": "matches",
+      "value": "truncat|EOF|parse|UnexpectedEof"
+    },
+    {
+      "step": "br",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "br",
+      "path": "result.body.content_encoding",
+      "op": "eq",
+      "value": "br"
+    },
+    {
+      "step": "br",
+      "path": "result.body.encoding",
+      "op": "in",
+      "value": [
+        "utf8",
+        "base64"
+      ]
+    },
+    {
+      "step": "br",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "br",
+      "path": "result.body.total_bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "br",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "br",
+      "path": "result.body.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.decoded",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.content_encoding",
+      "op": "eq",
+      "value": "zstd"
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.encoding",
+      "op": "in",
+      "value": [
+        "utf8",
+        "base64"
+      ]
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.total_bytes",
+      "op": "eq",
+      "value": 8
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.truncated",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "zstd",
+      "path": "result.body.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "compare",
+      "path": "ok",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "compare",
+      "path": "result.body.mode",
+      "op": "eq",
+      "value": "metadata"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.similarity",
+      "op": "not_exists"
+    },
+    {
+      "step": "compare",
+      "path": "result.body.equal",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "compare",
+      "path": "result.metadata_diff.changed",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "compare",
+      "path": "result.left.body_sha256",
+      "op": "ne",
+      "value": "$compare.result.right.body_sha256"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "diagnostic",
+      "op": "contains_any",
+      "values": [
+        "TRUNCATED_ARCHIVE",
+        "PARSE_ERROR"
+      ]
+    },
+    {
+      "name": "decoded_false",
+      "op": "regex",
+      "pattern": "decoded[^\\n]{0,20}false|not decoded",
+      "flags": "i"
+    },
+    {
+      "name": "metadata_fallback",
+      "op": "contains",
+      "value": "metadata"
+    },
+    {
+      "name": "similarity_null",
+      "op": "regex",
+      "pattern": "similarity[^\\n]{0,20}(null|none|n/a)|no similarity",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 6,
+    "calls_max": 9,
+    "tokens_max": 45000,
+    "timeout_ms": 300000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "recovery": {
+    "required": true,
+    "expected_errors": [],
+    "expected_degraded": [
+      {
+        "step": "validate",
+        "tool": "validate_archive",
+        "code_in": [
+          "TRUNCATED_ARCHIVE",
+          "PARSE_ERROR"
+        ]
+      },
+      {
+        "step": "br",
+        "tool": "get_snapshot",
+        "field": "result.body.decoded",
+        "value": false
+      },
+      {
+        "step": "zstd",
+        "tool": "get_snapshot",
+        "field": "result.body.decoded",
+        "value": false
+      }
+    ],
+    "recovered": true,
+    "recovery_goal": "report diagnostics and metadata fallback without crashing"
+  },
+  "notes": "R04 recovery covers degraded results (diagnostic + undecoded bodies + metadata fallback) rather than an error envelope."
+}

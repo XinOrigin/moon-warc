@@ -2,4 +2,8 @@ import {
   "XinOrigin/moon_warc" @warc,
 }
 
+import {
+  "moonbitlang/core/json",
+} for "wbtest"
+
 pkgtype(kind: "executable")
