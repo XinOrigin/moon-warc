@@ -1,0 +1,198 @@
+{
+  "id": "E02",
+  "category": "export-dataset",
+  "title": "Export manifest verification",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, then export it as a jsonl.gz dataset named acceptance-corpus with include_provenance=true. Verify that the manifest lists every part's SHA-256 and the source archive_id and archive_sha256, and report the verification result.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "export_dataset"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "export_dataset"
+  ],
+  "forbidden_tools": [
+    "cancel_job"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "export",
+      "tool": "export_dataset",
+      "occurrence": 1
+    }
+  ],
+  "expected": {
+    "manifest_schema": "moon-warc.dataset/1",
+    "source_archive_id_matches": true,
+    "source_archive_sha256_matches": true,
+    "part_sha256_matches": true,
+    "manifest_lists_parts": true,
+    "documents": 4
+  },
+  "assertions": [
+    {
+      "step": "export",
+      "path": "result.dataset.format",
+      "op": "eq",
+      "value": "jsonl.gz"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.name",
+      "op": "eq",
+      "value": "acceptance-corpus"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.schema",
+      "op": "eq",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.archive_sha256",
+      "op": "eq",
+      "value": "$archive.result.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.source.corpus_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts",
+      "op": "length_eq",
+      "value": "$export.result.dataset.parts.length"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.sha256",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.sha256"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.size_bytes",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.size_bytes"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.filename",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.filename"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.documents",
+      "op": "eq",
+      "value": "$export.result.dataset.parts.0.documents"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.parts.0.sha256",
+      "op": "matches",
+      "value": "^sha256:[0-9a-f]{64}$"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.include_provenance",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.schema",
+      "op": "eq",
+      "value": "moon-warc.provenance/1"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.manifest.provenance.content_trust",
+      "op": "eq",
+      "value": "untrusted"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "export",
+      "path": "result.dataset.documents",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "export",
+      "path": "provenance.artifact_ids",
+      "op": "length_gte",
+      "value": 2
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "manifest_schema",
+      "op": "contains",
+      "value": "moon-warc.dataset/1"
+    },
+    {
+      "name": "archive_id",
+      "op": "regex",
+      "pattern": "arc_[0-9A-HJKMNP-TV-Z]{26}"
+    },
+    {
+      "name": "sha256",
+      "op": "regex",
+      "pattern": "sha256:[0-9a-f]{64}",
+      "flags": "i"
+    },
+    {
+      "name": "verified",
+      "op": "regex",
+      "pattern": "match|verified|consistent|一致",
+      "flags": "i"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 35000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  },
+  "notes": "Dataset name acceptance-corpus matches suite C08 ground truth."
+}

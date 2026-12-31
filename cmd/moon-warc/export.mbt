@@ -310,7 +310,7 @@ fn build_export_dataset(
       let mut part_no = 1
       for line in lines {
         let lb = @utf8.encode(line).length().to_int64()
-        if lb > budget {
+        if lb > limit {
           raise Data(
             "record exceeds --split-bytes \{limit} (record is \{lb} bytes)",
           )

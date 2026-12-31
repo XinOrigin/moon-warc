@@ -1,0 +1,284 @@
+{
+  "id": "U02",
+  "category": "deduplicate",
+  "title": "Keep policy",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "From mcp/acceptance/fixtures/corpus.warc, extract the corpus with at least 80 characters and no deduplication, then run hybrid deduplication twice on the corpus artifact: once with keep=first and once with keep=highest_quality. Report whether the surviving documents differ between the two runs and the counts for each run.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/corpus.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "extract_content",
+    "deduplicate_corpus",
+    "deduplicate_corpus"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "corpus.warc"
+    },
+    {
+      "name": "extract",
+      "tool": "extract_content",
+      "occurrence": 1
+    },
+    {
+      "name": "first",
+      "tool": "deduplicate_corpus",
+      "occurrence": 1
+    },
+    {
+      "name": "quality",
+      "tool": "deduplicate_corpus",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "survivor_differs": true,
+    "counts_consistent": true,
+    "documents_in": 4,
+    "documents_kept": 2,
+    "documents_dropped": 2,
+    "first_dropped": {
+      "exact": 1,
+      "simhash": 0,
+      "minhash": 1
+    },
+    "quality_dropped": {
+      "exact": 0,
+      "simhash": 0,
+      "minhash": 2
+    },
+    "first_kept_record_id": "<urn:uuid:00000000-0000-4000-8000-000000000023>",
+    "quality_kept_record_id": "<urn:uuid:00000000-0000-4000-8000-000000000025>",
+    "cluster_size": 3
+  },
+  "assertions": [
+    {
+      "step": "first",
+      "path": "result.method",
+      "op": "eq",
+      "value": "hybrid"
+    },
+    {
+      "step": "quality",
+      "path": "result.method",
+      "op": "eq",
+      "value": "hybrid"
+    },
+    {
+      "step": "first",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": "$extract.result.summary.documents_extracted"
+    },
+    {
+      "step": "first",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_in",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "first",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "first",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "quality",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "first",
+      "path": "result.dropped.exact",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "first",
+      "path": "result.dropped.minhash",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.dropped.exact",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "step": "quality",
+      "path": "result.dropped.minhash",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "step": "first",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters",
+      "op": "length_gte",
+      "value": 1
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "ne",
+      "value": "$quality.result.clusters.0.kept_document.record_id"
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "eq",
+      "value": "$extract.result.documents_preview.0.record_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters.0.kept_document.record_id",
+      "op": "eq",
+      "value": "$extract.result.documents_preview.2.record_id"
+    },
+    {
+      "step": "first",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "quality",
+      "path": "result.clusters.0.size",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "step": "first",
+      "path": "result.documents_kept",
+      "op": "eq",
+      "value": "$quality.result.documents_kept"
+    },
+    {
+      "step": "first",
+      "path": "result.documents_dropped",
+      "op": "eq",
+      "value": "$quality.result.documents_dropped"
+    },
+    {
+      "step": "first",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "quality",
+      "path": "result.input_artifact_id",
+      "op": "eq",
+      "value": "$extract.result.artifact.artifact_id"
+    },
+    {
+      "step": "first",
+      "path": "result.artifacts.deduplicated_corpus.kind",
+      "op": "eq",
+      "value": "corpus_jsonl"
+    },
+    {
+      "step": "quality",
+      "path": "result.artifacts.dedup_report.kind",
+      "op": "eq",
+      "value": "dedup_report"
+    },
+    {
+      "step": "first",
+      "path": "result.artifacts.deduplicated_corpus.partial",
+      "op": "eq",
+      "value": false
+    },
+    {
+      "step": "quality",
+      "path": "result.artifacts.dedup_report.partial",
+      "op": "eq",
+      "value": false
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "differs",
+      "op": "regex",
+      "pattern": "differ|different|distinct|not the same",
+      "flags": "i"
+    },
+    {
+      "name": "documents_in",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "documents_kept",
+      "op": "numeric_eq",
+      "value": 2
+    },
+    {
+      "name": "policies",
+      "op": "contains_all",
+      "values": [
+        "first",
+        "highest_quality"
+      ]
+    }
+  ],
+  "budgets": {
+    "calls_min": 4,
+    "calls_max": 6,
+    "tokens_max": 35000,
+    "timeout_ms": 240000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
