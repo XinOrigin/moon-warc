@@ -93,7 +93,7 @@ function boundDetails(details: Record<string, unknown> | undefined): Record<stri
     return undefined;
   }
   const serialized = JSON.stringify(cleaned);
-  if (serialized.length > 4096) {
+  if (Buffer.byteLength(serialized, "utf8") > 4096) {
     return { truncated: true };
   }
   return cleaned;

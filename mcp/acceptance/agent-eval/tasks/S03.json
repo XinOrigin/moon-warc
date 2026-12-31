@@ -1,0 +1,212 @@
+{
+  "id": "S03",
+  "category": "search-history",
+  "title": "SURT prefix + MIME/status filter",
+  "difficulty": "M",
+  "multi_turn": false,
+  "prompt": "In mcp/acceptance/fixtures/history.warc, first find captures under the SURT prefix test,history)/page whose MIME type starts with text/ and whose HTTP status is 200. Then separately find captures with MIME type text/plain and HTTP status 200. Report the item counts and the URL, MIME type, and status of the text/plain result.",
+  "fixtures": [
+    "mcp/acceptance/fixtures/history.warc"
+  ],
+  "required_tools": [
+    "register_archive",
+    "search_snapshots"
+  ],
+  "required_sequence": [
+    "register_archive",
+    "search_snapshots",
+    "search_snapshots"
+  ],
+  "forbidden_tools": [
+    "cancel_job",
+    "export_dataset"
+  ],
+  "steps": [
+    {
+      "name": "archive",
+      "tool": "register_archive",
+      "occurrence": 1,
+      "fixture": "history.warc"
+    },
+    {
+      "name": "search",
+      "tool": "search_snapshots",
+      "occurrence": 1
+    },
+    {
+      "name": "plain",
+      "tool": "search_snapshots",
+      "occurrence": 2
+    }
+  ],
+  "expected": {
+    "items": 4,
+    "plain_items": 1,
+    "mime_prefix": "text/*",
+    "status": 200,
+    "plain_url": "https://history.test/other",
+    "plain_mime": "text/plain"
+  },
+  "assertions": [
+    {
+      "step": "search",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 4
+    },
+    {
+      "step": "search",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "step": "search",
+      "path": "result.items.0.url",
+      "op": "matches",
+      "value": "^https://history\\.test/page"
+    },
+    {
+      "step": "search",
+      "path": "result.items.1.url",
+      "op": "matches",
+      "value": "^https://history\\.test/page"
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.url",
+      "op": "matches",
+      "value": "^https://history\\.test/page"
+    },
+    {
+      "step": "search",
+      "path": "result.items.3.url",
+      "op": "matches",
+      "value": "^https://history\\.test/page"
+    },
+    {
+      "step": "search",
+      "path": "result.items.0.mime",
+      "op": "matches",
+      "value": "^text/"
+    },
+    {
+      "step": "search",
+      "path": "result.items.1.mime",
+      "op": "matches",
+      "value": "^text/"
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.mime",
+      "op": "matches",
+      "value": "^text/"
+    },
+    {
+      "step": "search",
+      "path": "result.items.3.mime",
+      "op": "matches",
+      "value": "^text/"
+    },
+    {
+      "step": "search",
+      "path": "result.items.0.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "search",
+      "path": "result.items.1.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "search",
+      "path": "result.items.2.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "search",
+      "path": "result.items.3.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "plain",
+      "path": "result.items",
+      "op": "length_eq",
+      "value": 1
+    },
+    {
+      "step": "plain",
+      "path": "result.total_estimate",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.url",
+      "op": "eq",
+      "value": "https://history.test/other"
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.mime",
+      "op": "eq",
+      "value": "text/plain"
+    },
+    {
+      "step": "plain",
+      "path": "result.items.0.http_status",
+      "op": "eq",
+      "value": 200
+    },
+    {
+      "step": "search",
+      "path": "provenance.archive_id",
+      "op": "eq",
+      "value": "$archive.result.archive_id"
+    }
+  ],
+  "answer_checks": [
+    {
+      "name": "count",
+      "op": "numeric_eq",
+      "value": 4
+    },
+    {
+      "name": "plain_count",
+      "op": "numeric_eq",
+      "value": 1
+    },
+    {
+      "name": "plain_url",
+      "op": "contains",
+      "value": "https://history.test/other"
+    },
+    {
+      "name": "plain_mime",
+      "op": "contains",
+      "value": "text/plain"
+    },
+    {
+      "name": "status",
+      "op": "contains",
+      "value": "200"
+    }
+  ],
+  "budgets": {
+    "calls_min": 3,
+    "calls_max": 5,
+    "tokens_max": 25000,
+    "timeout_ms": 180000
+  },
+  "scoring": {
+    "weight_success": 1,
+    "weight_tool_selection": 0.25,
+    "weight_call_efficiency": 0.15,
+    "weight_token_efficiency": 0.1,
+    "weight_answer": 0.25
+  }
+}
