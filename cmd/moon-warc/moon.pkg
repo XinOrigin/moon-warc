@@ -37,4 +37,9 @@ supported_targets = "native+js+wasm"
 
 options(
   targets: { "io_fs.mbt": [ "native", "wasm" ], "io_js.mbt": [ "js" ] },
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/fs",
+    "moonbitlang/core/async/http",
+  ],
 )

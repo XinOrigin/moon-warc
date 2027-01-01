@@ -2,7 +2,7 @@ name = "XinOrigin/moon_warc"
 
 version = "0.9.0"
 
-supported_targets = [ "wasm", "wasm-gc", "js", "native" ]
+supported_targets = "wasm+wasm-gc+js+native"
 
 readme = "README.mbt.md"
 
